@@ -34,7 +34,7 @@
                     Open Play
                 </a>
                 <a
-                    href="{{ route('bookings.pass', ['code' => 'CP-20261129-X8F2']) }}"
+                    href="{{ route('bookings.lookup') }}"
                     class="inline-flex min-h-11 items-center rounded-full px-4 text-sm font-semibold transition duration-200 {{ request()->routeIs('bookings.*') ? 'bg-rally-lime text-rally-forest font-bold' : 'text-rally-on-dark-muted hover:text-rally-on-dark' }}"
                 >
                     My Booking Pass
@@ -101,7 +101,7 @@
                     <span>OPEN PLAY QUEUE</span>
                     <svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5"/></svg>
                 </a>
-                <a href="{{ route('bookings.pass', ['code' => 'CP-20261129-X8F2']) }}" class="flex min-h-16 items-center justify-between text-xl font-bold tracking-tight {{ request()->routeIs('bookings.*') ? 'text-rally-lime' : 'text-rally-on-dark' }}">
+                <a href="{{ route('bookings.lookup') }}" class="flex min-h-16 items-center justify-between text-xl font-bold tracking-tight {{ request()->routeIs('bookings.*') ? 'text-rally-lime' : 'text-rally-on-dark' }}">
                     <span>MY BOOKING PASS</span>
                     <svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5"/></svg>
                 </a>
@@ -145,7 +145,7 @@
                         <ul class="mt-3 space-y-2.5 text-rally-on-dark/90">
                             <li><a href="{{ route('venues.index') }}" class="hover:text-rally-lime transition">Partner Venues</a></li>
                             <li><a href="{{ route('open-play.show', ['session' => 'friday-night-pickleball']) }}" class="hover:text-rally-lime transition">Open Play Board</a></li>
-                            <li><a href="{{ route('bookings.pass', ['code' => 'CP-20261129-X8F2']) }}" class="hover:text-rally-lime transition">Sample QR Pass</a></li>
+                            <li><a href="{{ route('bookings.lookup') }}" class="hover:text-rally-lime transition">Find My Booking Pass</a></li>
                         </ul>
                     </div>
                     <div>

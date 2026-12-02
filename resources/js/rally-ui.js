@@ -15,35 +15,6 @@ function makeCode(prefix = 'CP') {
     return `${prefix}-20261129-${suffix}`;
 }
 
-function renderQrSvg(code) {
-    const size = 11;
-    let seed = 0;
-    for (let i = 0; i < code.length; i += 1) seed = (seed * 31 + code.charCodeAt(i)) % 9973;
-
-    const cells = [];
-    for (let r = 0; r < size; r += 1) {
-        for (let c = 0; c < size; c += 1) {
-            const inCorner = (r < 3 && c < 3) || (r < 3 && c >= size - 3) || (r >= size - 3 && c < 3);
-            let filled = false;
-            if (inCorner) {
-                const lr = r >= size - 3 ? r - (size - 3) : r;
-                const lc = c >= size - 3 ? c - (size - 3) : c;
-                filled = lr === 0 || lr === 2 || lc === 0 || lc === 2 || (lr === 1 && lc === 1);
-            } else {
-                filled = ((seed + r * 17 + c * 31 + r * c * 7) % 5) < 2;
-            }
-            if (filled) {
-                cells.push(`<rect x="${12 + c * 12}" y="${12 + r * 12}" width="10" height="10" rx="2" fill="#173F32"/>`);
-            }
-        }
-    }
-
-    return `<svg viewBox="0 0 156 156" class="h-40 w-40" role="img" aria-label="Booking QR code ${escapeHtml(code)}">
-        <rect width="156" height="156" rx="12" fill="#FFFFFF"/>
-        ${cells.join('')}
-    </svg>`;
-}
-
 let toastTimer = null;
 function showToast(message) {
     const toast = document.getElementById('rally-toast');
@@ -121,314 +92,6 @@ function initMobileNav() {
     });
 
     closeBtn?.addEventListener('click', closeMobileNav);
-}
-
-function initVenueDirectory() {
-    const page = document.querySelector('[data-page="venue-directory"]');
-    if (!page) return;
-
-    const searchInput = document.getElementById('venue-search-input');
-    const cards = [...page.querySelectorAll('[data-venue-card]')];
-    const emptyState = document.getElementById('directory-empty');
-    const countLabel = document.getElementById('venue-count-label');
-    let activeEnv = 'all';
-
-    function filterCards() {
-        const query = (searchInput?.value || '').trim().toLowerCase();
-        let visible = 0;
-
-        cards.forEach((card) => {
-            const matchesEnv = activeEnv === 'all' || card.dataset.environment === activeEnv;
-            const matchesQuery = !query || (card.dataset.search || '').includes(query);
-            const show = matchesEnv && matchesQuery;
-            card.classList.toggle('hidden', !show);
-            if (show) visible += 1;
-        });
-
-        emptyState?.classList.toggle('hidden', visible > 0);
-        if (countLabel) {
-            countLabel.textContent = `Showing ${visible} active ${visible === 1 ? 'venue' : 'venues'}`;
-        }
-    }
-
-    searchInput?.addEventListener('input', filterCards);
-
-    document.querySelectorAll('[data-directory-filter]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-            activeEnv = btn.dataset.directoryFilter;
-            document.querySelectorAll('[data-directory-filter]').forEach((b) => {
-                const isActive = b.dataset.directoryFilter === activeEnv;
-                b.className = isActive
-                    ? 'directory-filter-btn min-h-11 rounded-full bg-rally-lime px-4 text-sm font-bold text-rally-forest transition duration-200 hover:bg-rally-lime-hover cursor-pointer'
-                    : 'directory-filter-btn min-h-11 rounded-full border border-white/18 bg-white/8 px-4 text-sm font-semibold text-rally-on-dark transition duration-200 hover:bg-white/15 cursor-pointer';
-            });
-            filterCards();
-        });
-    });
-}
-
-function initVenueBooking() {
-    const page = document.querySelector('[data-page="venue-booking"]');
-    if (!page) return;
-
-    const maxHours = Number(page.dataset.maxHours || 2);
-    const venueName = page.dataset.venueName || 'Partner Venue';
-    const passBaseUrl = page.dataset.passBaseUrl || '/bookings';
-    const selected = new Map();
-    let activeDate = document.getElementById('booking-active-date-label')?.textContent.trim() || 'Sun, Nov 29, 2026';
-
-    const capPill = document.getElementById('booking-cap-pill');
-    const capWarning = document.getElementById('booking-cap-warning');
-    const selectedList = document.getElementById('booking-selected-list');
-    const confirmCta = document.getElementById('venue-confirm-cta');
-    const mobileBar = document.getElementById('mobile-sticky-bar');
-    const mobileCount = document.getElementById('mobile-bar-count');
-    const mobileMeta = document.getElementById('mobile-bar-meta');
-    const dateLabel = document.getElementById('booking-active-date-label');
-
-    function styleSlotTile(btn, isSelected) {
-        const dot = btn.querySelector('[data-slot-dot]');
-        const label = btn.querySelector('[data-slot-label]');
-        const meta = btn.querySelector('[data-slot-meta]');
-        const defaultMeta = btn.dataset.defaultMeta || 'Tap for instant book';
-
-        if (isSelected) {
-            btn.className = 'flex min-h-[84px] flex-col justify-between rounded-2xl border-2 border-rally-forest bg-rally-lime p-3.5 text-left transition duration-200 ease-[var(--ease-onda)] hover:bg-rally-lime-hover active:scale-[0.98] cursor-pointer';
-            if (dot) dot.className = 'h-2.5 w-2.5 rounded-full bg-rally-forest';
-            if (label) {
-                label.className = 'text-xs font-bold text-rally-forest';
-                label.textContent = 'Your Pick · 1 hr';
-            }
-            if (meta) {
-                meta.className = 'text-[11px] font-medium text-rally-forest/80';
-                meta.textContent = 'Tap again to remove';
-            }
-        } else {
-            btn.className = 'flex min-h-[84px] flex-col justify-between rounded-2xl border border-slot-available-border bg-slot-available-bg p-3.5 text-left transition duration-200 ease-[var(--ease-onda)] hover:border-rally-forest hover:bg-rally-court-soft active:scale-[0.98] cursor-pointer';
-            if (dot) dot.className = 'h-2.5 w-2.5 rounded-full bg-rally-court';
-            if (label) {
-                label.className = 'text-xs font-bold text-rally-court';
-                label.textContent = 'Available';
-            }
-            if (meta) {
-                meta.className = 'text-[11px] text-rally-muted';
-                meta.textContent = defaultMeta;
-            }
-        }
-    }
-
-    function clearSelections() {
-        selected.forEach((_, id) => {
-            const tile = page.querySelector(`[data-slot-id="${id}"]`);
-            if (tile) styleSlotTile(tile, false);
-        });
-        selected.clear();
-        capWarning?.classList.add('hidden');
-        renderSummary();
-    }
-
-    function renderSummary() {
-        const items = [...selected.values()];
-        if (capPill) capPill.textContent = `${items.length} / ${maxHours} hrs`;
-        if (confirmCta) confirmCta.disabled = items.length === 0;
-
-        if (mobileBar) {
-            mobileBar.classList.toggle('hidden', items.length === 0);
-            if (items.length > 0 && mobileCount && mobileMeta) {
-                mobileCount.textContent = `${items.length} ${items.length === 1 ? 'slot' : 'slots'} selected · ${activeDate}`;
-                mobileMeta.textContent = items.map((i) => `${i.court} ${i.time.split(' – ')[0]}`).join(' · ');
-            }
-        }
-
-        if (!selectedList) return;
-        if (items.length === 0) {
-            selectedList.innerHTML = `
-                <div class="rounded-2xl border border-dashed border-rally-border bg-rally-subtle px-4 py-5 text-center text-xs text-rally-muted">
-                    Select 1 or ${maxHours} <strong class="font-semibold text-rally-court">Available</strong> slots to confirm immediately.
-                </div>
-            `;
-            return;
-        }
-
-        selectedList.innerHTML = items.map((item) => `
-            <div class="flex items-center justify-between gap-2 rounded-2xl border border-rally-forest/15 bg-rally-subtle px-3.5 py-2.5">
-                <div class="min-w-0">
-                    <div class="text-xs font-bold text-rally-forest">${escapeHtml(item.court)}</div>
-                    <div class="font-mono text-xs text-rally-muted tabular-nums">${escapeHtml(item.time)}</div>
-                </div>
-                <button type="button" data-remove-slot="${item.id}" class="min-h-11 rounded-xl px-3 text-xs font-semibold text-slot-danger-fg transition hover:bg-slot-danger-bg cursor-pointer">
-                    Remove
-                </button>
-            </div>
-        `).join('');
-    }
-
-    page.addEventListener('click', (e) => {
-        const dateBtn = e.target.closest('[data-booking-date]');
-        if (dateBtn) {
-            const nextDate = dateBtn.dataset.bookingDate;
-            if (nextDate !== activeDate && selected.size > 0) {
-                clearSelections();
-                showToast(`Switched to ${nextDate}. Cleared prior date selection.`);
-            }
-            activeDate = nextDate;
-            if (dateLabel) dateLabel.textContent = activeDate;
-            page.querySelectorAll('[data-booking-date]').forEach((b) => {
-                const isAct = b === dateBtn;
-                b.setAttribute('aria-selected', String(isAct));
-                b.className = isAct
-                    ? 'booking-date-btn flex min-h-14 min-w-[76px] shrink-0 flex-col items-center justify-center rounded-xl border border-rally-forest bg-rally-lime px-3 py-1.5 font-bold text-rally-forest transition duration-200 cursor-pointer'
-                    : 'booking-date-btn flex min-h-14 min-w-[76px] shrink-0 flex-col items-center justify-center rounded-xl border border-rally-border bg-rally-subtle px-3 py-1.5 text-rally-charcoal transition duration-200 hover:border-rally-court cursor-pointer';
-            });
-            return;
-        }
-
-        const courtFilterBtn = e.target.closest('[data-court-filter]');
-        if (courtFilterBtn) {
-            const target = courtFilterBtn.dataset.courtFilter;
-            page.querySelectorAll('[data-court-filter]').forEach((b) => {
-                const isAct = b.dataset.courtFilter === target;
-                b.className = isAct
-                    ? 'court-filter-btn min-h-11 rounded-full bg-rally-forest px-3.5 text-xs font-bold text-rally-lime transition cursor-pointer'
-                    : 'court-filter-btn min-h-11 rounded-full border border-rally-border bg-rally-subtle px-3.5 text-xs font-semibold text-rally-charcoal transition hover:border-rally-court cursor-pointer';
-            });
-            page.querySelectorAll('[data-court-card]').forEach((card) => {
-                const show = target === 'all' || card.dataset.courtCard === target;
-                card.classList.toggle('hidden', !show);
-            });
-            return;
-        }
-
-        const removeBtn = e.target.closest('[data-remove-slot]');
-        if (removeBtn) {
-            const id = removeBtn.dataset.removeSlot;
-            const tile = page.querySelector(`[data-slot-id="${id}"]`);
-            selected.delete(id);
-            if (tile) styleSlotTile(tile, false);
-            capWarning?.classList.add('hidden');
-            renderSummary();
-            return;
-        }
-
-        const tile = e.target.closest('[data-slot-tile]');
-        if (tile) {
-            const id = tile.dataset.slotId;
-            if (selected.has(id)) {
-                selected.delete(id);
-                styleSlotTile(tile, false);
-                capWarning?.classList.add('hidden');
-            } else if (selected.size >= maxHours) {
-                capWarning?.classList.remove('hidden');
-                showToast(`Daily cap: max ${maxHours} hours per player at ${venueName}.`);
-            } else {
-                selected.set(id, { id, court: tile.dataset.courtName, time: tile.dataset.slotTime });
-                styleSlotTile(tile, true);
-                capWarning?.classList.add('hidden');
-            }
-            renderSummary();
-            return;
-        }
-
-        const wlTrigger = e.target.closest('[data-waitlist-trigger]');
-        if (wlTrigger) {
-            if (selected.size >= maxHours) {
-                capWarning?.classList.remove('hidden');
-                showToast(`Remove one selected slot before joining a waitlist (max ${maxHours} hrs/day).`);
-                return;
-            }
-            const modal = document.getElementById('venue-waitlist-modal');
-            const slotEl = document.getElementById('waitlist-modal-slot');
-            const rankEl = document.getElementById('waitlist-modal-rank');
-            const nextPos = Number(wlTrigger.dataset.queueCount || 0) + 1;
-            if (slotEl) slotEl.textContent = `${venueName} · ${wlTrigger.dataset.courtName} · ${activeDate} · ${wlTrigger.dataset.slotTime}`;
-            if (rankEl) rankEl.textContent = `You will be Position #${nextPos} in line for this slot.`;
-            if (modal) {
-                modal.dataset.court = wlTrigger.dataset.courtName;
-                modal.dataset.time = wlTrigger.dataset.slotTime;
-                modal.dataset.pos = String(nextPos);
-                openModal(modal);
-            }
-            return;
-        }
-
-        if (e.target.closest('[data-close-waitlist]')) {
-            closeModal(document.getElementById('venue-waitlist-modal'));
-        }
-    });
-
-    document.getElementById('venue-instant-book-form')?.addEventListener('submit', (e) => {
-        e.preventDefault();
-        if (selected.size === 0) return;
-        const items = [...selected.values()];
-        const code = makeCode('CP');
-        const params = new URLSearchParams({
-            state: 'confirmed',
-            venue: venueName,
-            court: items[0].court,
-            date: activeDate,
-            time: items[0].time,
-            slots: JSON.stringify(items.map(({ court, time }) => ({ court, time }))),
-            user: document.getElementById('guest-name')?.value.trim() || 'Guest Player',
-            phone: document.getElementById('guest-phone')?.value.trim() || '0917 555 0194',
-        });
-        window.location.href = `${passBaseUrl}/${code}?${params.toString()}`;
-    });
-
-    document.getElementById('venue-waitlist-form')?.addEventListener('submit', (e) => {
-        e.preventDefault();
-        const modal = document.getElementById('venue-waitlist-modal');
-        const code = makeCode('CP');
-        const court = modal?.dataset.court || 'Court 1';
-        const time = modal?.dataset.time || '05:00 PM – 06:00 PM';
-        const params = new URLSearchParams({
-            state: 'waitlisted',
-            pos: modal?.dataset.pos || '1',
-            venue: venueName,
-            court,
-            date: activeDate,
-            time,
-            slots: JSON.stringify([{ court, time }]),
-            user: document.getElementById('wl-guest-name')?.value.trim() || 'Guest Player',
-            phone: document.getElementById('wl-guest-phone')?.value.trim() || '0918 230 4411',
-        });
-        window.location.href = `${passBaseUrl}/${code}?${params.toString()}`;
-    });
-}
-
-function initBookingPass() {
-    const page = document.querySelector('[data-page="booking-pass"]');
-    if (!page) return;
-
-    const qrTarget = document.getElementById('pass-qr-target');
-    if (qrTarget) {
-        qrTarget.innerHTML = renderQrSvg(qrTarget.dataset.qrCode || 'CP-20261129-X8F2');
-    }
-
-    const trigger = document.getElementById('self-cancel-trigger');
-    const confirmBox = document.getElementById('self-cancel-confirm');
-    const abortBtn = document.getElementById('cancel-abort-btn');
-    const confirmBtn = document.getElementById('cancel-confirm-btn');
-
-    trigger?.addEventListener('click', () => confirmBox?.classList.remove('hidden'));
-    abortBtn?.addEventListener('click', () => confirmBox?.classList.add('hidden'));
-    confirmBtn?.addEventListener('click', () => {
-        const banner = document.getElementById('pass-status-banner');
-        const title = document.getElementById('pass-status-title');
-        const sub = document.getElementById('pass-status-subtitle');
-        const livePill = document.getElementById('pass-live-pill');
-        const qrWrapper = document.getElementById('pass-qr-wrapper');
-        const qrCaption = document.getElementById('pass-qr-caption');
-
-        if (banner) banner.className = 'relative overflow-hidden px-6 py-6 bg-slot-blocked-bg text-slot-blocked-fg border-b border-rally-border';
-        if (title) title.textContent = 'Cancelled — Slot Released';
-        if (sub) sub.textContent = 'Your reservation has been cancelled and the slot lock is now released.';
-        if (livePill) livePill.textContent = 'Inactive';
-        if (qrWrapper) qrWrapper.classList.add('opacity-40', 'grayscale');
-        if (qrCaption) qrCaption.textContent = 'Pass cancelled — no longer valid for check-in';
-        confirmBox?.classList.add('hidden');
-        trigger?.classList.add('hidden');
-        showToast('Booking cancelled and slot released (frontend preview).');
-    });
 }
 
 function initOpenPlay() {
@@ -557,16 +220,6 @@ function initOpenPlay() {
     }, 1000);
 
     render();
-}
-
-function initStaffLogin() {
-    const form = document.getElementById('staff-login-form');
-    if (!form) return;
-    form.addEventListener('submit', (e) => {
-        e.preventDefault();
-        const email = (document.getElementById('staff-email')?.value || '').toLowerCase();
-        window.location.href = email.includes('admin') ? '/admin' : '/owner';
-    });
 }
 
 function initOwnerAgenda() {
@@ -1204,14 +857,20 @@ function initAdminPages() {
     }
 }
 
+function initLivewireToastBridge() {
+    window.addEventListener('rally-toast', (event) => {
+        const message = event?.detail?.message ?? (Array.isArray(event?.detail) ? event.detail[0]?.message : null);
+        if (typeof message === 'string' && message.trim() !== '') {
+            showToast(message);
+        }
+    });
+}
+
 export function initRallyUi() {
     initModalDismiss();
     initMobileNav();
-    initVenueDirectory();
-    initVenueBooking();
-    initBookingPass();
+    initLivewireToastBridge();
     initOpenPlay();
-    initStaffLogin();
     initOwnerAgenda();
     initOwnerCheckIn();
     initOwnerSettings();

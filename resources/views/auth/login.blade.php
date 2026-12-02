@@ -49,20 +49,30 @@
 
         {{-- Right Warm Ivory Login Card --}}
         <div class="flex flex-1 items-center justify-center px-4 py-10 sm:px-8">
-            <div class="w-full max-w-md rounded-3xl border border-rally-border bg-rally-surface p-7 shadow-[var(--shadow-rally-card)] sm:p-9" data-page="staff-login">
+            <div class="w-full max-w-md rounded-3xl border border-rally-border bg-rally-surface p-7 shadow-[var(--shadow-rally-card)] sm:p-9">
                 <h2 class="text-2xl font-bold tracking-tight text-rally-forest">Staff Sign In</h2>
                 <p class="mt-1.5 text-sm text-rally-muted">
                     Players do not need an account to reserve courts. This portal is for Court Owners and Super Admins.
                 </p>
 
-                <form id="staff-login-form" class="mt-6 space-y-4">
+                @if ($errors->any())
+                    <div role="alert" class="mt-5 rounded-2xl border border-slot-danger-fg/30 bg-slot-danger-bg px-4 py-3 text-xs font-semibold text-slot-danger-fg">
+                        {{ $errors->first() }}
+                    </div>
+                @endif
+
+                <form method="POST" action="{{ route('login.store') }}" class="mt-6 space-y-4">
+                    @csrf
+
                     <div>
                         <label for="staff-email" class="block text-xs font-semibold text-rally-charcoal">Work Email</label>
                         <input
                             id="staff-email"
                             name="email"
                             type="email"
+                            value="{{ old('email') }}"
                             required
+                            autofocus
                             autocomplete="email"
                             placeholder="owner@ormocpickleballhub.ph"
                             class="mt-1.5 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-4 text-sm text-rally-charcoal placeholder:text-rally-muted focus:border-rally-court focus:bg-rally-surface focus:outline-none"
@@ -82,6 +92,20 @@
                         >
                     </div>
 
+                    <div class="flex items-center justify-between pt-0.5">
+                        <label for="staff-remember" class="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-rally-muted">
+                            <input
+                                id="staff-remember"
+                                name="remember"
+                                type="checkbox"
+                                value="1"
+                                @checked(old('remember'))
+                                class="h-4 w-4 rounded border-rally-border accent-rally-forest"
+                            >
+                            <span>Keep me signed in on this desk device</span>
+                        </label>
+                    </div>
+
                     <x-rally.button type="submit" variant="primary" :arrow="true" class="w-full justify-between">
                         Sign In to Portal
                     </x-rally.button>
@@ -89,18 +113,9 @@
 
                 <x-rally.section-divider class="my-6" />
 
-                {{-- Direct Frontend Preview Shortcuts (until Phase B backend auth is wired) --}}
-                <div>
-                    <p class="text-xs font-semibold text-rally-muted">Quick frontend preview (backend auth wired in Phase B):</p>
-                    <div class="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                        <a href="{{ route('owner.agenda') }}" class="flex min-h-11 items-center justify-center rounded-xl border border-rally-court bg-rally-court-soft px-3 text-xs font-bold text-rally-forest transition hover:bg-rally-lime">
-                            Enter Court Owner →
-                        </a>
-                        <a href="{{ route('admin.dashboard') }}" class="flex min-h-11 items-center justify-center rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs font-bold text-rally-forest transition hover:border-rally-forest">
-                            Enter Super Admin →
-                        </a>
-                    </div>
-                </div>
+                <p class="text-center text-xs text-rally-muted">
+                    Protected by rate-limited session authentication · <span class="font-mono">Asia/Manila</span>
+                </p>
             </div>
         </div>
     </div>

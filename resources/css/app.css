@@ -96,6 +96,15 @@
     font-variant-numeric: tabular-nums;
 }
 
+.no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+    display: none;
+}
+
 /* Onda-inspired hairline architectural court divider |———————| */
 .rally-divider {
     position: relative;

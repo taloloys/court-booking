@@ -22,7 +22,7 @@
                             </div>
                             <p class="mt-1 text-xs text-rally-muted">{{ $venue['address'] }} · {{ $venue['phone'] }}</p>
                         </div>
-                        <a href="{{ route('venues.show', ['slug' => $venue['slug']]) }}" class="inline-flex min-h-11 shrink-0 items-center text-xs font-semibold text-rally-court hover:underline">
+                        <a href="{{ route('venues.show', ['venue' => $venue['slug']]) }}" class="inline-flex min-h-11 shrink-0 items-center text-xs font-semibold text-rally-court hover:underline">
                             Public Matrix ↗
                         </a>
                     </div>

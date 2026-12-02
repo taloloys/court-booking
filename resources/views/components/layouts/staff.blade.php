@@ -1,9 +1,15 @@
 @props([
     'title' => 'RALLY Staff Portal',
     'portal' => 'owner', // owner | admin
-    'roleLabel' => 'Court Owner',
-    'venueName' => 'Ormoc Pickleball Hub',
+    'roleLabel' => null,
+    'venueName' => null,
 ])
+
+@php
+    $authUser = auth()->user();
+    $resolvedRoleLabel = $roleLabel ?? ($authUser?->role?->label() ?? ($portal === 'admin' ? 'Super Admin' : 'Court Owner'));
+    $resolvedVenueName = $venueName ?? ($authUser?->venue?->name ?? ($portal === 'admin' ? 'All Partner Venues' : 'Ormoc Pickleball Hub'));
+@endphp
 
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
@@ -142,17 +148,20 @@
                             {{ $portal === 'admin' ? 'SA' : 'CO' }}
                         </span>
                         <div class="min-w-0">
-                            <div class="truncate text-xs font-bold text-rally-forest">{{ $venueName }}</div>
-                            <div class="text-[11px] text-rally-muted">{{ $roleLabel }}</div>
+                            <div class="truncate text-xs font-bold text-rally-forest">{{ $resolvedVenueName }}</div>
+                            <div class="text-[11px] text-rally-muted">{{ $resolvedRoleLabel }}</div>
                         </div>
                     </div>
                     <div class="mt-3 grid grid-cols-2 gap-1.5 border-t border-rally-border pt-2.5">
                         <a href="{{ route('venues.index') }}" class="flex min-h-9 items-center justify-center rounded-lg border border-rally-border bg-rally-subtle text-[11px] font-semibold text-rally-charcoal transition hover:border-rally-court">
                             Public Site ↗
                         </a>
-                        <a href="{{ route('login') }}" class="flex min-h-9 items-center justify-center rounded-lg border border-rally-border bg-rally-subtle text-[11px] font-semibold text-rally-muted transition hover:text-rally-forest">
-                            Switch Role
-                        </a>
+                        <form method="POST" action="{{ route('logout') }}">
+                            @csrf
+                            <button type="submit" class="flex min-h-9 w-full cursor-pointer items-center justify-center rounded-lg border border-rally-border bg-rally-subtle text-[11px] font-semibold text-rally-muted transition hover:text-rally-forest">
+                                Sign Out
+                            </button>
+                        </form>
                     </div>
                 </div>
             </div>
@@ -170,10 +179,10 @@
                         <div class="min-w-0">
                             <div class="flex items-center gap-2">
                                 <span class="rounded-full bg-rally-lime px-2.5 py-0.5 text-[10px] font-bold text-rally-forest uppercase">
-                                    {{ $roleLabel }}
+                                    {{ $resolvedRoleLabel }}
                                 </span>
                                 <span class="truncate text-xs font-bold text-rally-on-dark lg:text-sm lg:text-rally-forest">
-                                    {{ $venueName }}
+                                    {{ $resolvedVenueName }}
                                 </span>
                             </div>
                         </div>
@@ -192,9 +201,12 @@
                                 <span>Scan QR</span>
                             </a>
                         @endif
-                        <a href="{{ route('login') }}" class="inline-flex min-h-11 items-center rounded-xl border border-white/18 bg-white/8 px-3 text-xs font-semibold text-rally-on-dark transition hover:bg-white/15 lg:hidden">
-                            Switch Role
-                        </a>
+                        <form method="POST" action="{{ route('logout') }}" class="lg:hidden">
+                            @csrf
+                            <button type="submit" class="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-white/18 bg-white/8 px-3 text-xs font-semibold text-rally-on-dark transition hover:bg-white/15">
+                                Sign Out
+                            </button>
+                        </form>
                     </div>
                 </div>
             </header>
