@@ -2,8 +2,190 @@
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
+@source '../views/**/*.blade.php';
+@source '../js/**/*.js';
 
 @theme {
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+    /* RALLY Brand & Surface Palette */
+    --color-rally-forest: #173F32;
+    --color-rally-forest-deep: #0F2B22;
+    --color-rally-court: #24764E;
+    --color-rally-court-soft: #E8F5EE;
+    --color-rally-lime: #C8F169;
+    --color-rally-lime-hover: #B6E352;
+    --color-rally-ivory: #F4F1E7;
+    --color-rally-surface: #FFFFFF;
+    --color-rally-subtle: #FAF8F3;
+    --color-rally-border: #E2DDD0;
+    --color-rally-charcoal: #252B28;
+    --color-rally-muted: #55615B;
+    --color-rally-on-dark: #F4F1E7;
+    --color-rally-on-dark-muted: #A9C2B7;
+
+    /* Semantic Queue & Slot Status Tokens */
+    --color-slot-available-bg: #ECF8F1;
+    --color-slot-available-border: #24764E;
+    --color-slot-waitlist-bg: #FEF6E4;
+    --color-slot-waitlist-fg: #9A4A06;
+    --color-slot-waitlist-border: #E09112;
+    --color-slot-blocked-bg: #E9ECEA;
+    --color-slot-blocked-fg: #55615B;
+    --color-slot-checked-bg: #EBF3FE;
+    --color-slot-checked-fg: #1D4ED8;
+    --color-slot-danger-bg: #FEECEC;
+    --color-slot-danger-fg: #B91C1C;
+
+    --shadow-rally-card: 0 2px 10px -3px rgb(23 63 50 / 0.06), 0 1px 2px -1px rgb(23 63 50 / 0.04);
+    --shadow-rally-float: 0 16px 36px -10px rgb(15 43 34 / 0.22), 0 4px 12px -4px rgb(15 43 34 / 0.1);
+    --ease-onda: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@layer base {
+    html {
+        background-color: var(--color-rally-ivory);
+        color: var(--color-rally-charcoal);
+        scroll-behavior: smooth;
+    }
+
+    body {
+        font-family: var(--font-sans);
+        caret-color: var(--color-rally-court);
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+    }
+
+    ::selection {
+        background-color: var(--color-rally-lime);
+        color: var(--color-rally-forest);
+    }
+
+    :focus-visible {
+        outline: 2px solid var(--color-rally-court);
+        outline-offset: 2px;
+    }
+
+    a {
+        text-underline-offset: 3px;
+    }
+
+    /* Subtle themed scrollbars */
+    ::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+    }
+
+    ::-webkit-scrollbar-track {
+        background: var(--color-rally-ivory);
+    }
+
+    ::-webkit-scrollbar-thumb {
+        background: #C9C3B4;
+        border-radius: 9999px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+        background: var(--color-rally-court);
+    }
+}
+
+.tabular-nums {
+    font-variant-numeric: tabular-nums;
+}
+
+/* Onda-inspired hairline architectural court divider |———————| */
+.rally-divider {
+    position: relative;
+    height: 1px;
+    width: 100%;
+    background-color: var(--color-rally-border);
+}
+
+.rally-divider::before,
+.rally-divider::after {
+    content: '';
+    position: absolute;
+    top: -3px;
+    height: 7px;
+    width: 1px;
+    background-color: #C9C3B4;
+}
+
+.rally-divider::before {
+    left: 0;
+}
+
+.rally-divider::after {
+    right: 0;
+}
+
+.rally-divider-dark {
+    background-color: rgb(255 255 255 / 0.12);
+}
+
+.rally-divider-dark::before,
+.rally-divider-dark::after {
+    background-color: rgb(255 255 255 / 0.28);
+}
+
+/* Onda-inspired floating dark pill dock */
+.rally-pill-dock {
+    background-color: var(--color-rally-forest-deep);
+    box-shadow: 0 18px 40px -10px rgb(15 43 34 / 0.42), 0 0 0 1px rgb(255 255 255 / 0.12);
+}
+
+/* Smooth sheet & panel motion */
+.rally-panel-enter {
+    animation: rallyReveal 260ms var(--ease-onda);
+}
+
+.rally-sheet-enter {
+    animation: rallySheetUp 280ms var(--ease-onda);
+}
+
+@keyframes rallyReveal {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes rallySheetUp {
+    from {
+        opacity: 0;
+        transform: translateY(16px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* Clean print formatting for Digital QR Booking Pass */
+@media print {
+    header,
+    footer,
+    nav,
+    .no-print,
+    #rally-toast {
+        display: none !important;
+    }
+
+    body {
+        background: #FFFFFF !important;
+        color: #173F32 !important;
+    }
+
+    #digital-pass-card {
+        box-shadow: none !important;
+        border: 1px solid #C9C3B4 !important;
+        break-inside: avoid;
+    }
 }
