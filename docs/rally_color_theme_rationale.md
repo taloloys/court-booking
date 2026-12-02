@@ -2,7 +2,7 @@
 
 ## 1. Brand direction
 
-**Brand concept:** RALLY — Pickleball & Badminton Court Reservation  
+**Brand concept:** RALLY — Pickleball Court Reservation  
 **Brand personality:** Modern, energetic, welcoming, and premium  
 **Design direction:** A premium sports-club experience supported by a clean, easy-to-use reservation and queue interface.
 
@@ -135,7 +135,7 @@ The main principle is to let forest green establish the identity, let off-white 
 | **Readable information** | Charcoal text (`#252B28`) and white surfaces (`#FFFFFF`) create clear content hierarchy |
 | **Consistent interaction states** | Court green (`#24764E`) supports secondary and active interface elements |
 
-The palette is intended to make the website feel like a professional pickleball & badminton club with a convenient digital reservation experience—not simply an administrative booking system.
+The palette is intended to make the website feel like a professional pickleball club with a convenient digital reservation experience—not simply an administrative booking system.
 
 ---
 

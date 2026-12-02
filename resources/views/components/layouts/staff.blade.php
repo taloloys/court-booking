@@ -2,7 +2,7 @@
     'title' => 'RALLY Staff Portal',
     'portal' => 'owner', // owner | admin
     'roleLabel' => 'Court Owner',
-    'venueName' => 'Metro Pickleball Club',
+    'venueName' => 'Ormoc Pickleball Hub',
 ])
 
 <!DOCTYPE html>

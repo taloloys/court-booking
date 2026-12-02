@@ -4,20 +4,20 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 $frontendVenues = [
-    'metro-pickleball-club' => [
-        'slug' => 'metro-pickleball-club',
-        'name' => 'Metro Pickleball Club',
+    'ormoc-pickleball-hub' => [
+        'slug' => 'ormoc-pickleball-hub',
+        'name' => 'Ormoc Pickleball Hub',
         'environment' => 'indoor',
         'environment_label' => 'Indoor',
         'surface' => 'Taraflex Pro',
-        'address' => 'BGC, Taguig',
+        'address' => 'Real St., Ormoc City, Leyte',
         'phone' => '0917 800 1122',
         'hours' => '06:00 AM – 10:00 PM',
         'max_daily_hours' => 2,
         'court_count' => 2,
         'open_slots_today' => 8,
-        'owner_email' => 'owner@metropickleball.ph',
-        'description' => 'Air-conditioned indoor pickleball club with tournament-grade Taraflex surfaces, instant online slot booking, and Friday night open-play paddle queues.',
+        'owner_email' => 'owner@ormocpickleballhub.ph',
+        'description' => 'Rain-or-shine indoor pickleball hub in Ormoc City with high ceilings, tournament-grade Taraflex surfaces, instant slot booking, and Friday night open-play paddle queues.',
         'courts' => [
             [
                 'id' => 'c1',
@@ -47,20 +47,20 @@ $frontendVenues = [
             ],
         ],
     ],
-    'ortigas-picklepark' => [
-        'slug' => 'ortigas-picklepark',
-        'name' => 'Ortigas Picklepark',
+    'uptown-pickle-yard-ormoc' => [
+        'slug' => 'uptown-pickle-yard-ormoc',
+        'name' => 'Uptown Pickle Yard Ormoc',
         'environment' => 'outdoor',
         'environment_label' => 'Outdoor',
         'surface' => 'Acrylic Pro',
-        'address' => 'Ortigas Center, Pasig',
+        'address' => 'Brgy. Cogon Combado, Ormoc City, Leyte',
         'phone' => '0917 800 3344',
         'hours' => '06:00 AM – 10:00 PM',
         'max_daily_hours' => 2,
         'court_count' => 2,
         'open_slots_today' => 10,
-        'owner_email' => 'owner@ortigaspicklepark.ph',
-        'description' => 'Covered outdoor pickleball park with cushioned pro-grade acrylic courts, anti-glare stadium LED lighting, and fair per-slot waitlist queuing.',
+        'owner_email' => 'owner@uptownpickleyard.ph',
+        'description' => 'Community outdoor pickleball yard in uptown Ormoc featuring cushioned pro-grade acrylic hard courts, stadium LED lighting, open-play nights, and fair per-slot waitlists.',
         'courts' => [
             [
                 'id' => 'p1',
@@ -143,7 +143,7 @@ Route::get('/bookings/{code}', function (Request $request, string $code) {
         'code' => strtoupper($code),
         'status' => $request->query('state', $isWaitlistSample ? 'waitlisted' : 'confirmed'),
         'queue_position' => (int) $request->query('pos', 1),
-        'venue' => $request->query('venue', 'Metro Pickleball Club'),
+        'venue' => $request->query('venue', 'Ormoc Pickleball Hub'),
         'court' => $slots[0]['court'],
         'date' => $request->query('date', 'Sun, Nov 29, 2026'),
         'time' => $slots[0]['time'],
@@ -173,16 +173,16 @@ Route::prefix('owner')->name('owner.')->group(function () {
 Route::prefix('admin')->name('admin.')->group(function () use ($frontendVenues) {
     Route::get('/', fn () => view('admin.dashboard', [
         'bookings' => [
-            ['code' => 'CP-20261129-M3K1', 'venue_key' => 'metro-pickleball', 'venue' => 'Metro Pickleball Club', 'court' => 'Court 1', 'slot' => '05:00 PM', 'user' => 'Ana Santos', 'filter_status' => 'confirmed', 'pill_variant' => 'confirmed', 'status_label' => 'Confirmed', 'meta' => '2 queued'],
-            ['code' => 'CP-20261129-W104', 'venue_key' => 'metro-pickleball', 'venue' => 'Metro Pickleball Club', 'court' => 'Court 1', 'slot' => '05:00 PM', 'user' => 'Marco Reyes', 'filter_status' => 'waitlisted', 'pill_variant' => 'waitlisted', 'status_label' => 'Waitlist #1', 'meta' => 'Per-slot queue'],
-            ['code' => 'CP-20261129-R8P2', 'venue_key' => 'metro-pickleball', 'venue' => 'Metro Pickleball Club', 'court' => 'Court 1', 'slot' => '07:00 PM', 'user' => 'Diego Navarro', 'filter_status' => 'checked_in', 'pill_variant' => 'checked_in', 'status_label' => 'Checked In', 'meta' => 'QR Verified'],
-            ['code' => 'CP-20261129-T700', 'venue_key' => 'metro-pickleball', 'venue' => 'Metro Pickleball Club', 'court' => 'Court 2', 'slot' => '06:00 PM', 'user' => 'BGC Open Doubles', 'filter_status' => 'tournament', 'pill_variant' => 'tournament', 'status_label' => 'Tournament', 'standings_url' => 'https://standings.rally.app/bgc-doubles-2026', 'meta' => ''],
-            ['code' => 'WI-20261129-001', 'venue_key' => 'metro-pickleball', 'venue' => 'Metro Pickleball Club', 'court' => 'Court 1', 'slot' => '08:00 PM', 'user' => 'On-Site Walk-In', 'filter_status' => 'walk_in', 'pill_variant' => 'walk_in', 'status_label' => 'Walk-In Block', 'meta' => 'Caretaker Desk'],
-            ['code' => 'CP-20261129-B2A8', 'venue_key' => 'ortigas-picklepark', 'venue' => 'Ortigas Picklepark', 'court' => 'Court 1', 'slot' => '06:00 PM', 'user' => 'Jerome Bautista', 'filter_status' => 'confirmed', 'pill_variant' => 'confirmed', 'status_label' => 'Confirmed', 'meta' => '1 queued'],
+            ['code' => 'CP-20261129-M3K1', 'venue_key' => 'ormoc-pickleball-hub', 'venue' => 'Ormoc Pickleball Hub', 'court' => 'Court 1', 'slot' => '05:00 PM', 'user' => 'Ana Santos', 'filter_status' => 'confirmed', 'pill_variant' => 'confirmed', 'status_label' => 'Confirmed', 'meta' => '2 queued'],
+            ['code' => 'CP-20261129-W104', 'venue_key' => 'ormoc-pickleball-hub', 'venue' => 'Ormoc Pickleball Hub', 'court' => 'Court 1', 'slot' => '05:00 PM', 'user' => 'Marco Reyes', 'filter_status' => 'waitlisted', 'pill_variant' => 'waitlisted', 'status_label' => 'Waitlist #1', 'meta' => 'Per-slot queue'],
+            ['code' => 'CP-20261129-R8P2', 'venue_key' => 'ormoc-pickleball-hub', 'venue' => 'Ormoc Pickleball Hub', 'court' => 'Court 1', 'slot' => '07:00 PM', 'user' => 'Diego Navarro', 'filter_status' => 'checked_in', 'pill_variant' => 'checked_in', 'status_label' => 'Checked In', 'meta' => 'QR Verified'],
+            ['code' => 'CP-20261129-T700', 'venue_key' => 'ormoc-pickleball-hub', 'venue' => 'Ormoc Pickleball Hub', 'court' => 'Court 2', 'slot' => '06:00 PM', 'user' => 'Ormoc Open Doubles', 'filter_status' => 'tournament', 'pill_variant' => 'tournament', 'status_label' => 'Tournament', 'standings_url' => 'https://standings.rally.app/ormoc-doubles-2026', 'meta' => ''],
+            ['code' => 'WI-20261129-001', 'venue_key' => 'ormoc-pickleball-hub', 'venue' => 'Ormoc Pickleball Hub', 'court' => 'Court 1', 'slot' => '08:00 PM', 'user' => 'On-Site Walk-In', 'filter_status' => 'walk_in', 'pill_variant' => 'walk_in', 'status_label' => 'Walk-In Block', 'meta' => 'Caretaker Desk'],
+            ['code' => 'CP-20261129-B2A8', 'venue_key' => 'uptown-pickle-yard-ormoc', 'venue' => 'Uptown Pickle Yard Ormoc', 'court' => 'Court 1', 'slot' => '06:00 PM', 'user' => 'Jerome Bautista', 'filter_status' => 'confirmed', 'pill_variant' => 'confirmed', 'status_label' => 'Confirmed', 'meta' => '1 queued'],
         ],
         'auditLogs' => [
-            ['action' => 'walk_in.blocked', 'time' => '5:12 PM', 'detail' => 'Blocked Court 1 (08:00 PM) for physical walk-in', 'actor' => 'Court Owner · Metro Pickleball'],
-            ['action' => 'booking.checked_in', 'time' => '4:58 PM', 'detail' => 'Verified QR pass CP-20261129-R8P2 (Diego Navarro)', 'actor' => 'Court Owner · Metro Pickleball'],
+            ['action' => 'walk_in.blocked', 'time' => '5:12 PM', 'detail' => 'Blocked Court 1 (08:00 PM) for physical walk-in', 'actor' => 'Court Owner · Ormoc Pickleball Hub'],
+            ['action' => 'booking.checked_in', 'time' => '4:58 PM', 'detail' => 'Verified QR pass CP-20261129-R8P2 (Diego Navarro)', 'actor' => 'Court Owner · Ormoc Pickleball Hub'],
             ['action' => 'booking.cancelled', 'time' => '4:40 PM', 'detail' => 'Player released Court 1 (06:00 PM) — #1 waitlist ready', 'actor' => 'Public Player Self-Cancel'],
             ['action' => 'tournament.linked', 'time' => '3:15 PM', 'detail' => 'Attached Live Standings bridge URL to Court 2 Tournament Block', 'actor' => 'Super Admin'],
             ['action' => 'venue.updated', 'time' => '1:05 PM', 'detail' => 'Confirmed daily anti-hoarding cap: 2 hrs/player/day', 'actor' => 'Super Admin'],

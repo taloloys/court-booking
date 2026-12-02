@@ -1,5 +1,5 @@
-# CourtPass / RacketHub System Plan
-### *Pure Multi-Venue Court Reservation, Per-Slot Waitlist Queue, Open Play Paddle Stack & Tournament Platform for Pickleball and Badminton*
+# RALLY / CourtPass System Plan
+### *Pure Multi-Venue Pickleball Court Reservation, Per-Slot Waitlist Queue, Open Play Paddle Stack & Tournament Platform*
 
 ---
 
@@ -7,7 +7,7 @@
 | :--- | :--- |
 | **Document Classification** | `PROJECT PROPOSAL & SYSTEM ARCHITECTURE (PURE BOOKING & QUEUE EDITION)` |
 | **Concept Inspiration** | Church *"Pamisa"* Slot Allocation & Queuing Model |
-| **Primary Sports** | Pickleball & Badminton |
+| **Primary Sport** | Pickleball Only |
 | **Operational Model** | Instant Court Reservation + Per-Slot Waitlist Queue + Open Play Paddle Queue (Zero Payment Processing) |
 | **Target Stack** | Laravel 13 + Livewire + Tailwind CSS |
 
@@ -15,7 +15,7 @@
 
 ## 1. Executive Summary & Problem-Solution Matrix
 
-The racquet sports market is experiencing rapid growth across Badminton and **Pickleball**. However, court reservation and on-court queuing remain chaotic, relying on messy group chats and paper lists. This platform focuses **100% on friction-free court booking and queuing** without payment friction or billing complexity.
+**Pickleball** is experiencing rapid community adoption across indoor and outdoor clubs. However, court reservation and on-court queuing remain chaotic, relying on messy group chats and paper lists. This platform focuses **100% on friction-free Pickleball court booking and queuing** without payment friction or billing complexity.
 
 | Domain | Current Market Pain Point | Platform Solution (Our System) |
 | :--- | :--- | :--- |
@@ -31,7 +31,7 @@ We adopt the slot-allocation and crowd-scheduling mechanics of our church/pamisa
 
 | Church / Pamisa System | Court Booking Equivalent | Operational Logic & Value |
 | :--- | :--- | :--- |
-| **Parishes / Chapels** | **Partner Venues / Court Facilities** | Court owners onboard their venue, specify court count (e.g., Court 1–4), sport type, surface (taraflex/wood), and daily per-player hour limit. |
+| **Parishes / Chapels** | **Partner Venues / Court Facilities** | Court owners onboard their Pickleball venue, specify court count (e.g., Court 1–4), environment (`indoor`/`outdoor`), surface (taraflex/acrylic/concrete), and daily per-player hour limit. |
 | **Mass Times / Schedules** | **Court Time Slots (1-Hour Blocks)** | Operating hours (e.g., 6:00 AM – 10:00 PM) split into bookable hourly slots with instant confirmation and a per-slot waitlist queue. |
 | **Mass Intention Types** | **Booking Service Types** | Three offerings: **(1) Hourly Court Reservation**, **(2) Open Play Queue Pass**, or **(3) Tournament Block**. |
 | **Parish Admin Roster** | **Court Owner "One-Tap" Portal** | Mobile dashboard for court owners to see today's bookings, block slots in 1 tap for walk-in players, and manually promote waitlisted players when a slot opens. |
@@ -58,7 +58,7 @@ Because booking is free of online payment friction, the platform uses three clea
 
 ### 📱 Portal 1: Player Booking & Queue Web App
 *Public, ultra-responsive mobile experience*
-* **Venue Discovery:** Filter by location, sport (`Pickleball` / `Badminton`), and surface
+* **Venue Discovery:** Filter by location, court environment (`Indoor` / `Outdoor`), and surface
 * **Live Slot Matrix:** Real-time view of `Available` (Instant Book) vs. `Booked` (Tap to Join Waitlist Queue) vs. `Walk-In Blocked`
 * **Digital QR Pass:** Mobile booking pass with scannable QR code, live waitlist queue position (`wire:poll`), and self-service **Cancel Booking / Leave Queue**
 * **Open Play Board:** Join capped Open Play sessions and watch the live 4-player paddle rotation board
@@ -87,7 +87,7 @@ Designed for high concurrency (preventing double-bookings), clear queue ordering
 | Table | Primary Fields & Types | Purpose & Business Rule |
 | :--- | :--- | :--- |
 | `venues` | `id, name, slug, address, lat, lng, contact_phone, rules, operating_open_time, operating_close_time, max_daily_hours_per_player, status` | Stores partner court facilities, operating window, and daily per-player hour cap. |
-| `courts` | `id, venue_id, name, sport (badminton\|pickleball), surface, is_active` | Specific physical playing courts inside a venue. |
+| `courts` | `id, venue_id, name, environment (indoor\|outdoor), surface, is_active` | Specific physical Pickleball courts inside a venue. |
 | `bookings` | `id, booking_code, venue_id, user_name, phone, booking_type, status (confirmed\|waitlisted\|checked_in\|cancelled\|no_show), queue_position, tournament_standings_url` | Master booking or slot-waitlist record. |
 | `booking_slots` | `id, booking_id, court_id, date, start_time, end_time, active_lock_key` | Specific 1-hour blocks. `active_lock_key` enforces a unique index on active `(court_id, date, start_time)` while allowing multiple waitlisted rows per slot. |
 | `open_play_sessions` | `id, venue_id, court_id, session_date, start_time, end_time, max_players, status` | "Pamisa"-style community open play sessions with capped capacity. |
@@ -101,6 +101,6 @@ Designed for high concurrency (preventing double-bookings), clear queue ordering
 
 | Phase | Target Scope | Deliverables & Milestone | Timeline |
 | :---: | :--- | :--- | :---: |
-| **Phase 1**<br>*(MVP Pilot)* | **Core Court Booking & Slot Waitlist Queue** | • Onboard 2 pilot venues with Pickleball & Badminton courts.<br>• Live slot booking matrix with instant confirmation & daily anti-hoarding cap.<br>• Per-slot Waitlist Queue + Court Owner 1-tap **"Promote Next in Queue"**.<br>• Mobile **"1-Tap Walk-In Blocker"** & Digital QR Booking Pass with self-cancel. | **Weeks 1 – 3**<br>*(Fastest Value)* |
+| **Phase 1**<br>*(MVP Pilot)* | **Core Court Booking & Slot Waitlist Queue** | • Onboard 2 pilot Pickleball venues in Ormoc City (`Ormoc Pickleball Hub` & `Uptown Pickle Yard Ormoc`).<br>• Live slot booking matrix with instant confirmation & daily anti-hoarding cap.<br>• Per-slot Waitlist Queue + Court Owner 1-tap **"Promote Next in Queue"**.<br>• Mobile **"1-Tap Walk-In Blocker"** & Digital QR Booking Pass with self-cancel. | **Weeks 1 – 3**<br>*(Fastest Value)* |
 | **Phase 2**<br>*(Community)* | **Open Play & Paddle Stack Queuing Engine** | • "Pamisa"-style capped Open Play drop-in sessions (e.g. 16 players max).<br>• Automated session waitlist promotion on cancellation.<br>• Live Digital Paddle Stack & 4-player on-court rotation board. | **Weeks 4 – 5** |
 | **Phase 3**<br>*(Expansion)* | **Tournament Bridge & Multi-City** | • Multi-court Tournament Block booking linked to **Tournament Live Standings**.<br>• Multi-city venue filters, security audit, and Laravel Cloud deployment. | **Week 6+** |

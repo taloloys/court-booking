@@ -1,4 +1,4 @@
-# CourtPass / RacketHub — Complete Engineering Development Plan & Checklist
+# RALLY / CourtPass — Complete Pickleball Engineering Development Plan & Checklist
 
 > **Source of Truth:** Always follow [AGENTS.md](./AGENTS.md) and [CLAUDE.md](./CLAUDE.md) for business rules, slot concurrency invariants, queuing mechanics, and architectural constraints.  
 > **Reference System Plan:** See [docs/Court_Booking_Platform_System_Plan.md](./docs/Court_Booking_Platform_System_Plan.md) for stakeholder context.  
@@ -49,7 +49,7 @@ vendor/bin/pint
 
 ### Backend & Schema Tasks
 - [ ] **Create Enums (`app/Enums/`):**
-  - [ ] `Sport` (`pickleball`, `badminton` + labels and badge colors)
+  - [ ] `CourtEnvironment` (`indoor`, `outdoor` + labels and badge colors)
   - [ ] `UserRole` (`court_owner`, `super_admin`)
   - [ ] `VenueStatus` (`active`, `inactive`)
   - [ ] `BookingType` (`hourly`, `open_play`, `tournament`, `walk_in`)
@@ -59,7 +59,7 @@ vendor/bin/pint
 - [ ] **Create Migrations (`database/migrations/`):**
   - [ ] Create `venues` table (`id`, `name`, `slug` unique, `address`, `lat` nullable, `lng` nullable, `contact_phone`, `rules` text nullable, `operating_open_time` default `06:00:00`, `operating_close_time` default `22:00:00`, `max_daily_hours_per_player` unsignedTinyInteger default `2`, `status` default `active`, timestamps)
   - [ ] Add `role` and nullable `venue_id` (constrained to `venues`, `nullOnDelete`) to `users` table
-  - [ ] Create `courts` table (`id`, `venue_id` constrained cascadeOnDelete, `name`, `sport`, `surface`, `is_active` default true, unique `[venue_id, name]`, timestamps)
+  - [ ] Create `courts` table (`id`, `venue_id` constrained cascadeOnDelete, `name`, `environment` (`indoor` | `outdoor`), `surface`, `is_active` default true, unique `[venue_id, name]`, timestamps)
   - [ ] Create `bookings` table (`id`, `booking_code` unique, `venue_id` constrained cascadeOnDelete, `user_name`, `phone`, `booking_type`, `status` default `confirmed`, `queue_position` unsignedSmallInteger nullable, `tournament_standings_url` nullable, `cancelled_reason` nullable, timestamps)
   - [ ] Create `booking_slots` table (`id`, `booking_id` constrained cascadeOnDelete, `court_id` constrained cascadeOnDelete, `date` date, `start_time` time, `end_time` time, `active_lock_key` nullable unique index strategy so at most one active primary booking (`confirmed` or `checked_in`) can hold `[court_id, date, start_time]`, plus composite index on `[court_id, date, start_time]`, timestamps)
   - [ ] Create `open_play_sessions` table (`id`, `venue_id` constrained cascadeOnDelete, `court_id` constrained cascadeOnDelete, `session_date` date, `start_time` time, `end_time` time, `max_players` unsignedSmallInteger default 16, `status` default `open`, timestamps)
@@ -69,9 +69,9 @@ vendor/bin/pint
   - [ ] Configure `$fillable`, enum casts, and relationships for all 8 models (`Venue`, `Court`, `Booking`, `BookingSlot`, `OpenPlaySession`, `OpenPlayRegistration`, `AuditLog`, `User`)
 - [ ] **Create Factories & Pilot Seeders (`database/factories/`, `database/seeders/`):**
   - [ ] Seed 1 `super_admin` user and 2 pilot `court_owner` users reading initial passwords from `.env` (`SUPER_ADMIN_INITIAL_PASSWORD`, `PILOT_OWNER_INITIAL_PASSWORD`)
-  - [ ] Seed 2 pilot venues:
-    - **Pilot Venue 1 (Metro Pickleball Club):** 2 Pickleball courts (`Court 1`, `Court 2` — `taraflex`, `06:00` to `22:00`, max 2 hrs/day per player)
-    - **Pilot Venue 2 (Smash Zone Badminton Center):** 2 Badminton courts (`Court 1`, `Court 2` — `wood`, `06:00` to `22:00`, max 2 hrs/day per player)
+  - [ ] Seed 2 pilot Pickleball venues in Ormoc City, Leyte:
+    - **Pilot Venue 1 (Ormoc Pickleball Hub):** 2 indoor Pickleball courts (`Court 1`, `Court 2` — `indoor`, `taraflex`, `06:00` to `22:00`, max 2 hrs/day per player)
+    - **Pilot Venue 2 (Uptown Pickle Yard Ormoc):** 2 outdoor Pickleball courts (`Court 1`, `Court 2` — `outdoor`, `acrylic`, `06:00` to `22:00`, max 2 hrs/day per player)
 
 ### Tests & Verification
 - [ ] Write model & schema integrity tests asserting relationships, cascades, and unique active-lock constraints on `booking_slots` (allowing 1 active primary booking + multiple waitlisted queue entries per slot)
@@ -155,7 +155,7 @@ vendor/bin/pint
 - [ ] **`VenueManager` (`/admin/venues`):**
   - [ ] Create/edit partner venues, operating hours (`operating_open_time`, `operating_close_time`), `max_daily_hours_per_player` anti-hoarding limit, contact info, and status (`active`/`inactive`)
   - [ ] Assign/manage `court_owner` accounts per venue
-  - [ ] Configure courts per venue (name, `pickleball` or `badminton`, surface type, active status)
+  - [ ] Configure Pickleball courts per venue (name, `indoor` or `outdoor` environment, surface type, active status)
 - [ ] **`AdminDashboard` (`/admin`):**
   - [ ] Operational KPI cards: Active Venues & Courts, Confirmed Bookings Today, Players Currently in Slot Waitlist Queues, Checked-In Sessions Today
   - [ ] Filterable master bookings & waitlist queue monitor across all venues (filter by venue, date, court, status)
@@ -192,9 +192,9 @@ vendor/bin/pint
 
 ### Livewire Components (`app/Livewire/Public/`)
 - [ ] **`VenueDirectory` (`/`):**
-  - [ ] Mobile-first venue cards with sport filter (`All`, `Pickleball`, `Badminton`), search by name/location, surface badges, court counts, and operating hours
+  - [ ] Mobile-first Pickleball venue cards with environment filter (`All Courts`, `Indoor`, `Outdoor`), search by name/location, surface badges, court counts, and operating hours
 - [ ] **`VenueSlotBooking` (`/venues/{venue:slug}`):**
-  - [ ] Date picker strip + sport filter + interactive hourly court slot matrix on Soft White (`#FFFFFF`) court cards over a Warm Ivory (`#F4F1E7`) canvas with `wire:poll.8s`:
+  - [ ] Date picker strip + court filter + interactive hourly court slot matrix on Soft White (`#FFFFFF`) court cards over a Warm Ivory (`#F4F1E7`) canvas with `wire:poll.8s`:
     - **Available:** Court Green (`#24764E`) indicator paired with explicit `"Available"` label
     - **Selected:** Electric Lime (`#C8F169`) background with Deep Forest Green (`#173F32`) text and `"Selected"` label
     - **Booked (Join Waitlist Queue):** Amber indicator paired with `"Booked · Join Queue (#N)"` label

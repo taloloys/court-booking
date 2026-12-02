@@ -48,10 +48,10 @@
             </div>
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 @foreach ([
-                    ['label' => 'Metro · Court 1', 'pct' => 50, 'meta' => '3 / 6 slots locked'],
-                    ['label' => 'Metro · Court 2', 'pct' => 17, 'meta' => '1 / 6 slots locked'],
-                    ['label' => 'Ortigas · Court 1', 'pct' => 33, 'meta' => '2 / 6 slots locked'],
-                    ['label' => 'Ortigas · Court 2', 'pct' => 0, 'meta' => '0 / 6 slots locked'],
+                    ['label' => 'Ormoc Hub · Court 1', 'pct' => 50, 'meta' => '3 / 6 slots locked'],
+                    ['label' => 'Ormoc Hub · Court 2', 'pct' => 17, 'meta' => '1 / 6 slots locked'],
+                    ['label' => 'Uptown Yard · Court 1', 'pct' => 33, 'meta' => '2 / 6 slots locked'],
+                    ['label' => 'Uptown Yard · Court 2', 'pct' => 0, 'meta' => '0 / 6 slots locked'],
                 ] as $bar)
                     <div class="rounded-2xl border border-rally-border bg-rally-subtle p-3.5">
                         <div class="flex items-center justify-between gap-2 text-xs">
@@ -75,8 +75,8 @@
                     <div class="flex flex-wrap gap-2">
                         <select id="admin-filter-venue" aria-label="Filter by venue" class="min-h-11 rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs font-semibold text-rally-charcoal focus:border-rally-court focus:outline-none">
                             <option value="all">All Venues</option>
-                            <option value="metro-pickleball">Metro Pickleball Club</option>
-                            <option value="ortigas-picklepark">Ortigas Picklepark</option>
+                            <option value="ormoc-pickleball-hub">Ormoc Pickleball Hub</option>
+                            <option value="uptown-pickle-yard-ormoc">Uptown Pickle Yard Ormoc</option>
                         </select>
                         <select id="admin-filter-status" aria-label="Filter by status" class="min-h-11 rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs font-semibold text-rally-charcoal focus:border-rally-court focus:outline-none">
                             <option value="all">All Statuses</option>

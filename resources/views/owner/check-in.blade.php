@@ -1,4 +1,4 @@
-<x-layouts.staff title="QR & Code Check-In — Court Owner Companion | RALLY" portal="owner" roleLabel="Court Owner" venueName="Metro Pickleball Club">
+<x-layouts.staff title="QR & Code Check-In — Court Owner Companion | RALLY" portal="owner" roleLabel="Court Owner" venueName="Ormoc Pickleball Hub">
     <section class="mx-auto max-w-4xl px-4 py-6 sm:px-6 lg:px-8" data-page="owner-checkin">
         <div class="flex flex-wrap items-center justify-between gap-4">
             <div>

@@ -1,9 +1,9 @@
-<x-layouts.staff title="Venue & Court Settings — Court Owner Companion | RALLY" portal="owner" roleLabel="Court Owner" venueName="Metro Pickleball Club">
+<x-layouts.staff title="Venue & Court Settings — Court Owner Companion | RALLY" portal="owner" roleLabel="Court Owner" venueName="Ormoc Pickleball Hub">
     <section class="mx-auto max-w-3xl px-4 py-6 sm:px-6 lg:px-8" data-page="owner-settings">
         <div class="flex flex-wrap items-center justify-between gap-4">
             <div>
                 <h1 class="text-2xl font-bold tracking-tight text-rally-forest sm:text-3xl">Venue &amp; Court Settings</h1>
-                <p class="mt-1 text-sm text-rally-muted">Configure operating hours, daily anti-hoarding limits, and active courts for Metro Pickleball Club.</p>
+                <p class="mt-1 text-sm text-rally-muted">Configure operating hours, daily anti-hoarding limits, and active courts for Ormoc Pickleball Hub.</p>
             </div>
             <a href="{{ route('owner.agenda') }}" class="inline-flex min-h-11 items-center text-xs font-semibold text-rally-court hover:underline">
                 ← Back to Court Grid
@@ -46,7 +46,7 @@
 
             {{-- Court Availability Toggles --}}
             <div class="rounded-3xl border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-card)]">
-                <h2 class="text-base font-bold text-rally-forest">Courts at Metro Pickleball Club</h2>
+                <h2 class="text-base font-bold text-rally-forest">Courts at Ormoc Pickleball Hub</h2>
                 <p class="mt-1 text-xs text-rally-muted">Temporarily pause a court during maintenance without deleting existing records.</p>
 
                 <x-rally.section-divider class="my-4" />

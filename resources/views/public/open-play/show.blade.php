@@ -1,4 +1,4 @@
-<x-layouts.app title="Open Play Paddle Stack — Metro Pickleball Club | RALLY" :darkCanvas="true">
+<x-layouts.app title="Open Play Paddle Stack — Ormoc Pickleball Hub | RALLY" :darkCanvas="true">
     <section class="relative mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8" data-page="open-play">
         {{-- Onda-Inspired Courtside Scoreboard Header --}}
         <div class="flex flex-col gap-5 pb-6 lg:flex-row lg:items-end lg:justify-between">
@@ -12,7 +12,7 @@
                     </x-rally.status-pill>
                 </div>
                 <p class="mt-2 text-sm text-rally-on-dark-muted">
-                    Metro Pickleball Club · Court 1 · 06:00 PM – 10:00 PM · Capped 16-Player Paddle Stack
+                    Ormoc Pickleball Hub · Court 1 · 06:00 PM – 10:00 PM · Capped 16-Player Paddle Stack
                 </p>
 
                 {{-- Capacity Progress Bar --}}

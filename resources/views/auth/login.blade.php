@@ -64,7 +64,7 @@
                             type="email"
                             required
                             autocomplete="email"
-                            placeholder="owner@metropickleball.ph"
+                            placeholder="owner@ormocpickleballhub.ph"
                             class="mt-1.5 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-4 text-sm text-rally-charcoal placeholder:text-rally-muted focus:border-rally-court focus:bg-rally-surface focus:outline-none"
                         >
                     </div>

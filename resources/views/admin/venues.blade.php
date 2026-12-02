@@ -81,12 +81,12 @@
                 <form id="onboard-venue-form" class="mt-4 space-y-3.5">
                     <div>
                         <label for="new-venue-name" class="block text-xs font-semibold text-rally-charcoal">Venue Name</label>
-                        <input id="new-venue-name" type="text" required placeholder="e.g. Makati Pickleball Pavilion" class="mt-1 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 text-sm focus:border-rally-court focus:bg-rally-surface focus:outline-none">
+                        <input id="new-venue-name" type="text" required placeholder="e.g. Ace Pickleball Hub Ormoc" class="mt-1 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 text-sm focus:border-rally-court focus:bg-rally-surface focus:outline-none">
                     </div>
                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div>
                             <label for="new-venue-address" class="block text-xs font-semibold text-rally-charcoal">Location / Address</label>
-                            <input id="new-venue-address" type="text" required placeholder="Salcedo Village, Makati" class="mt-1 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 text-sm focus:border-rally-court focus:bg-rally-surface focus:outline-none">
+                            <input id="new-venue-address" type="text" required placeholder="Brgy. Linao, Ormoc City, Leyte" class="mt-1 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 text-sm focus:border-rally-court focus:bg-rally-surface focus:outline-none">
                         </div>
                         <div>
                             <label for="new-venue-environment" class="block text-xs font-semibold text-rally-charcoal">Court Environment</label>
@@ -103,7 +103,7 @@
                         </div>
                         <div>
                             <label for="new-venue-owner" class="block text-xs font-semibold text-rally-charcoal">Court Owner Email</label>
-                            <input id="new-venue-owner" type="email" required placeholder="owner@makatipickleball.ph" class="mt-1 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 text-sm focus:border-rally-court focus:bg-rally-surface focus:outline-none">
+                            <input id="new-venue-owner" type="email" required placeholder="owner@acepickleballormoc.ph" class="mt-1 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 text-sm focus:border-rally-court focus:bg-rally-surface focus:outline-none">
                         </div>
                     </div>
                     <div class="flex gap-3 pt-2">

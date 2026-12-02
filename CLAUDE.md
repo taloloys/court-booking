@@ -3,7 +3,7 @@
 @AGENTS.md
 @DEV_PLAN.md
 
-`AGENTS.md` is the single source of truth for **CourtPass / RacketHub**: scope, business rules, data model, slot waitlist & open-play queuing rules, and architecture. `DEV_PLAN.md` tracks the phase-by-phase implementation checklist. Everything below adds working guardrails. If the files ever disagree, `AGENTS.md` wins.
+`AGENTS.md` is the single source of truth for **RALLY / CourtPass** (Pickleball-only): scope, business rules, data model, slot waitlist & open-play queuing rules, and architecture. `DEV_PLAN.md` tracks the phase-by-phase implementation checklist. Everything below adds working guardrails. If the files ever disagree, `AGENTS.md` wins.
 
 ---
 
@@ -23,7 +23,7 @@
 * **Enforce manual queue promotion & anti-hoarding limits:** Hourly bookings enforce `$venue->max_daily_hours_per_player` per phone number per day. When a confirmed booking is cancelled or marked no-show, the slot lock is cleared and the Court Owner manually triggers `promoteNextInQueue()` to confirm the next waitlisted player.
 * **Never leak cross-venue data:** Every `court_owner` Livewire component and action must scope queries to `auth()->user()->venue_id` and authorize server-side inside every callable action method.
 * **Never edit deployed migrations, commit `.env`, or hardcode initial passwords.**
-* **Do not expand scope** (payments, native apps, player chat, multi-sport bracket rules) unless explicitly asked.
+* **Do not expand scope** (other sports outside Pickleball, payments, native apps, player chat, tournament bracket rules) unless explicitly asked.
 
 ---
 

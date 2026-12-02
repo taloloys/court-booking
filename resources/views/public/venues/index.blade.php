@@ -180,7 +180,7 @@
                         Friday Night Pickleball Open Play &amp; Live Paddle Stack
                     </h2>
                     <p class="mt-2 text-sm text-rally-on-dark-muted">
-                        Capped 16-player drop-in session with automatic waitlist promotion and a live 2v2 court rotation board at Metro Pickleball Club.
+                        Capped 16-player drop-in session with automatic waitlist promotion and a live 2v2 court rotation board at Ormoc Pickleball Hub.
                     </p>
                     {{-- Capacity Bar --}}
                     <div class="mt-4 max-w-md">

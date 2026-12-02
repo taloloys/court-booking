@@ -1,12 +1,12 @@
 # AGENTS.md
 
-Guidance for AI coding agents working on the **CourtPass / RacketHub** repository. Read this fully before making changes.
+Guidance for AI coding agents working on the **RALLY / CourtPass** repository. Read this fully before making changes.
 
 ---
 
 ## Project Overview
 
-**CourtPass / RacketHub** is a pure multi-venue court reservation, per-slot waitlist queuing, open-play paddle queuing, and tournament venue booking platform for **Pickleball** and **Badminton**, inspired by the slot-allocation and crowd-queuing workflow of our church (*"Pamisa"*) reservation system — **with zero payment processing, zero fee/markup math, and zero financial ledgers**.
+**RALLY / CourtPass** is a pure multi-venue **Pickleball** court reservation, per-slot waitlist queuing, open-play paddle queuing, and tournament venue booking platform, inspired by the slot-allocation and crowd-queuing workflow of our church (*"Pamisa"*) reservation system — **with zero payment processing, zero fee/markup math, and zero financial ledgers**.
 
 * **Anyone with the public link (Players / Organizers)** can browse partner venues, view the live hourly court availability matrix, book available slots with **instant confirmation** (up to the venue's daily per-player hour cap), join a **per-slot Waitlist Queue** if a time slot is already booked, receive a Digital Booking Pass with a verification QR code and live queue status, self-cancel if plans change, or register for capped Open Play drop-in sessions (no player login required).
 * **Court Owners (`court_owner`)** log into a fast, mobile-first companion portal scoped strictly to their venue to view their daily court agenda, tap **"Instant 1-Tap Block"** for physical walk-in players, scan player booking QR codes at check-in, mark cancellations or no-shows, and tap **"Promote Next in Queue"** to manually promote waitlisted players when a slot opens up.
@@ -18,7 +18,7 @@ Guidance for AI coding agents working on the **CourtPass / RacketHub** repositor
 * **Phase 2 (Community Open Play & Paddle Stack Queuing Engine):** *"Pamisa"*-style capped Open Play drop-in sessions (e.g., max 16 players), automated session waitlists, and live digital paddle stack / 4-player on-court rotation board.
 * **Phase 3 (Expansion & Tournament Bridge):** Multi-court Tournament Block bookings with automated linking to the Tournament Live Standings app, plus multi-city venue filters and production hardening.
 
-**Out of scope (do not build unless explicitly asked):** payment gateways (PayMongo/Xendit/GCash), manual payment receipt uploads, pricing/markup/discount calculators, payout settlement ledgers, 30-day reschedule credit tokens, native iOS/Android mobile apps, player social networks/chat, equipment e-commerce store, or modifying tournament bracket rules inside this repository.
+**Out of scope (do not build unless explicitly asked):** other sports (e.g., Badminton/Tennis/Padel — this platform is strictly **Pickleball-only**), payment gateways (PayMongo/Xendit/GCash), manual payment receipt uploads, pricing/markup/discount calculators, payout settlement ledgers, 30-day reschedule credit tokens, native iOS/Android mobile apps, player social networks/chat, equipment e-commerce store, or modifying tournament bracket rules inside this repository.
 
 ---
 
@@ -81,7 +81,7 @@ Roles live in a `role` column on `users` (`court_owner`, `super_admin`), plus a 
 ## Data Model (8 Core Tables — Zero Financial Tables)
 
 1. **`venues`**: `id`, `name`, `slug` (unique), `address`, `lat` (nullable), `lng` (nullable), `contact_phone`, `rules` (nullable), `operating_open_time` (default `06:00`), `operating_close_time` (default `22:00`), `max_daily_hours_per_player` (unsigned tiny int, default `2`), `status` (`active` | `inactive`).
-2. **`courts`**: `id`, `venue_id`, `name` (e.g. `Court 1`), `sport` (`pickleball` | `badminton`), `surface` (e.g. `taraflex`, `wood`, `acrylic`, `concrete`), `is_active` (boolean).
+2. **`courts`**: `id`, `venue_id`, `name` (e.g. `Court 1`), `environment` (`indoor` | `outdoor`), `surface` (e.g. `taraflex`, `acrylic`, `concrete`), `is_active` (boolean).
 3. **`bookings`**: `id`, `booking_code` (unique, e.g. `CP-20261124-X8F2`), `venue_id`, `user_name`, `phone`, `booking_type` (`hourly` | `open_play` | `tournament` | `walk_in`), `status` (`confirmed` | `waitlisted` | `checked_in` | `cancelled` | `no_show`), `queue_position` (unsigned small int, nullable — set when `status = waitlisted`), `tournament_standings_url` (nullable), `cancelled_reason` (nullable).
 4. **`booking_slots`**: `id`, `booking_id`, `court_id`, `date` (date), `start_time` (time), `end_time` (time), `active_lock_key` (nullable string/virtual key set only when parent booking is `confirmed` or `checked_in`, enforcing a unique database constraint on active `(court_id, date, start_time)` while allowing multiple `waitlisted` rows for the same slot).
    * **Concurrency Invariant:** At most one active primary booking (`confirmed` or `checked_in`) can hold a `(court_id, date, start_time)` coordinate at any time.
@@ -125,7 +125,7 @@ Roles live in a `role` column on `users` (`court_owner`, `super_admin`), plus a 
 app/
   Models/            Venue, Court, Booking, BookingSlot, OpenPlaySession,
                      OpenPlayRegistration, AuditLog, User
-  Enums/             Sport, UserRole, BookingType, BookingStatus,
+  Enums/             CourtEnvironment, UserRole, BookingType, BookingStatus,
                      VenueStatus, OpenPlayStatus, RegistrationStatus
   Services/          SlotAvailabilityService, SlotBookingService,
                      WalkInBlockerService, OpenPlayQueueService, AuditLogger

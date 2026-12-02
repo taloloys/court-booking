@@ -618,7 +618,7 @@ function initOwnerAgenda() {
                 time: '06:00 PM – 07:00 PM',
                 short: '06:00 PM',
                 status: 'booked',
-                booking: { code: 'CP-20261129-T700', user: 'BGC Open Doubles (Tournament)', phone: 'Tournament Block', checkedIn: false },
+                booking: { code: 'CP-20261129-T700', user: 'Ormoc Open Doubles (Tournament)', phone: 'Tournament Block', checkedIn: false },
                 waitlist: [],
             },
             { id: 'c2-19', time: '07:00 PM – 08:00 PM', short: '07:00 PM', status: 'available', booking: null, waitlist: [] },
@@ -1076,7 +1076,7 @@ function initOwnerCheckIn() {
             resultBox.className = 'mt-5 rounded-2xl border border-slot-danger-fg/30 bg-slot-danger-bg p-4';
             resultBox.innerHTML = `
                 <div class="text-xs font-bold text-slot-danger-fg">Code Not Found</div>
-                <p class="mt-1 text-xs text-slot-danger-fg/90">No active reservation matched <span class="font-mono font-bold">${escapeHtml(code)}</span> at Metro Pickleball Club today.</p>
+                <p class="mt-1 text-xs text-slot-danger-fg/90">No active reservation matched <span class="font-mono font-bold">${escapeHtml(code)}</span> at Ormoc Pickleball Hub today.</p>
             `;
         }
     }

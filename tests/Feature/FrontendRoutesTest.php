@@ -11,20 +11,20 @@ class FrontendRoutesTest extends TestCase
         $this->get('/')
             ->assertOk()
             ->assertSeeText('Reserve your court. Skip the group chat.')
-            ->assertSee('Metro Pickleball Club')
-            ->assertSee('Ortigas Picklepark')
+            ->assertSee('Ormoc Pickleball Hub')
+            ->assertSee('Uptown Pickle Yard Ormoc')
             ->assertDontSee('Badminton');
 
-        $this->get('/venues/metro-pickleball-club')
+        $this->get('/venues/ormoc-pickleball-hub')
             ->assertOk()
-            ->assertSee('Metro Pickleball Club')
+            ->assertSee('Ormoc Pickleball Hub')
             ->assertSee('Instant Booking')
             ->assertSee('Walk-In Blocked')
             ->assertDontSee('Badminton');
 
-        $this->get('/venues/ortigas-picklepark')
+        $this->get('/venues/uptown-pickle-yard-ormoc')
             ->assertOk()
-            ->assertSee('Ortigas Picklepark')
+            ->assertSee('Uptown Pickle Yard Ormoc')
             ->assertDontSee('Badminton');
 
         $this->get('/bookings/CP-20261129-X8F2')
@@ -66,7 +66,7 @@ class FrontendRoutesTest extends TestCase
             ->assertSee("Today's Court Grid", false)
             ->assertSee('Needs Attention')
             ->assertSee('Live Timeline')
-            ->assertSee('Metro Pickleball Club');
+            ->assertSee('Ormoc Pickleball Hub');
 
         $this->get('/owner/check-in')
             ->assertOk()

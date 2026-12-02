@@ -1,4 +1,4 @@
-<x-layouts.staff title="Daily Court Agenda — Court Owner Companion | RALLY" portal="owner" roleLabel="Court Owner" venueName="Metro Pickleball Club">
+<x-layouts.staff title="Daily Court Agenda — Court Owner Companion | RALLY" portal="owner" roleLabel="Court Owner" venueName="Ormoc Pickleball Hub">
     <section class="mx-auto max-w-7xl px-4 py-6 pb-20 sm:px-6 lg:px-8" data-page="owner-agenda">
         {{-- Compact Operational Header --}}
         <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -10,7 +10,7 @@
                         Preview · 8s poll in Phase D
                     </span>
                 </div>
-                <p class="mt-1 text-sm text-rally-muted">Metro Pickleball Club · Tap open slots for 1-tap walk-in locks or promote waitlisted players.</p>
+                <p class="mt-1 text-sm text-rally-muted">Ormoc Pickleball Hub · Tap open slots for 1-tap walk-in locks or promote waitlisted players.</p>
             </div>
 
             <div class="flex flex-wrap items-center gap-2.5">
