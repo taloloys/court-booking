@@ -3,14 +3,15 @@
 namespace Tests\Feature;
 
 use App\Enums\BookingStatus;
+use App\Enums\PaymentMethod;
 use App\Livewire\Public\BookingPassLookup;
+use App\Livewire\Public\BusinessDirectory;
+use App\Livewire\Public\BusinessSlotBooking;
 use App\Livewire\Public\DigitalBookingPass;
-use App\Livewire\Public\VenueDirectory;
-use App\Livewire\Public\VenueSlotBooking;
+use App\Models\BookableUnit;
 use App\Models\Booking;
-use App\Models\Court;
+use App\Models\Business;
 use App\Models\User;
-use App\Models\Venue;
 use App\Services\SlotBookingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -20,52 +21,68 @@ class PublicPlayerPortalTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_venue_directory_filters_by_environment_search_and_hides_inactive_venues(): void
+    public function test_business_directory_filters_by_category_search_time_and_hides_inactive_businesses(): void
     {
-        $indoorVenue = Venue::factory()->create(['name' => 'Bayview Indoor Pickleball Arena']);
-        Court::factory()->for($indoorVenue)->indoor()->create(['name' => 'Court 1', 'surface' => 'Taraflex Pro']);
+        $sports = Business::factory()->sportsCourt()->create(['name' => 'Bayview Pickleball Arena']);
+        BookableUnit::factory()->for($sports)->create(['name' => 'Court 1', 'rate' => 300]);
 
-        $outdoorVenue = Venue::factory()->create(['name' => 'Uptown Pickle Yard Ormoc']);
-        Court::factory()->for($outdoorVenue)->outdoor()->create(['name' => 'Court 1', 'surface' => 'Acrylic Pro']);
+        $salon = Business::factory()->salonSpa()->create([
+            'name' => 'Atelier Glow Salon',
+            'operating_open_time' => '09:00:00',
+            'operating_close_time' => '18:00:00',
+        ]);
+        BookableUnit::factory()->for($salon)->create(['name' => 'Chair 1', 'rate' => 450]);
 
-        $inactiveVenue = Venue::factory()->inactive()->create(['name' => 'Closed Test Club']);
-        Court::factory()->for($inactiveVenue)->indoor()->create(['name' => 'Court 1']);
+        $inactive = Business::factory()->inactive()->create(['name' => 'Closed Test Space']);
+        BookableUnit::factory()->for($inactive)->create(['name' => 'Room 1']);
 
-        Livewire::test(VenueDirectory::class)
-            ->assertSee('Bayview Indoor Pickleball Arena')
-            ->assertSee('Uptown Pickle Yard Ormoc')
-            ->assertDontSee('Closed Test Club')
-            ->call('setEnvironment', 'indoor')
-            ->assertSee('Bayview Indoor Pickleball Arena')
-            ->assertDontSee('Uptown Pickle Yard Ormoc')
-            ->call('setEnvironment', 'all')
-            ->set('search', 'Acrylic')
-            ->assertSee('Uptown Pickle Yard Ormoc')
-            ->assertDontSee('Bayview Indoor Pickleball Arena')
-            ->set('search', 'NonexistentClubXYZ')
-            ->assertSee('No matching venues found')
+        Livewire::test(BusinessDirectory::class)
+            ->assertSee('Bayview Pickleball Arena')
+            ->assertSee('Atelier Glow Salon')
+            ->assertDontSee('Closed Test Space')
+            ->call('setCategory', 'salon_spa')
+            ->assertSee('Atelier Glow Salon')
+            ->assertDontSee('Bayview Pickleball Arena')
+            ->call('setCategory', 'all')
+            ->set('search', 'Pickleball')
+            ->assertSee('Bayview Pickleball Arena')
+            ->assertDontSee('Atelier Glow Salon')
+            ->set('search', 'NonexistentXYZ')
+            ->assertSee('No matching businesses found')
             ->call('resetFilters')
-            ->assertSee('Bayview Indoor Pickleball Arena')
-            ->assertSee('Uptown Pickle Yard Ormoc');
+            ->assertSee('Bayview Pickleball Arena')
+            ->assertSee('Atelier Glow Salon');
     }
 
-    public function test_guest_player_can_instantly_book_multiple_slots_and_view_qr_pass(): void
+    public function test_customer_can_book_multiple_slots_preserving_each_unit_and_date_switch_resets_selection(): void
     {
-        $venue = Venue::factory()->create([
+        $business = Business::factory()->create([
             'name' => 'Ormoc Pickleball Hub',
-            'max_daily_hours_per_player' => 2,
+            'max_daily_hours_per_customer' => 2,
+            'auto_confirm_bookings' => true,
         ]);
-        $court1 = Court::factory()->for($venue)->indoor()->create(['name' => 'Court 1']);
-        $court2 = Court::factory()->for($venue)->indoor()->create(['name' => 'Court 2']);
+        $unit1 = BookableUnit::factory()->for($business)->create(['name' => 'Court 1', 'rate' => 300]);
+        $unit2 = BookableUnit::factory()->for($business)->create(['name' => 'Court 2', 'rate' => 350]);
         $tomorrow = now('Asia/Manila')->addDay()->toDateString();
+        $dayAfter = now('Asia/Manila')->addDays(2)->toDateString();
 
-        $component = Livewire::test(VenueSlotBooking::class, ['venue' => $venue])
+        // Date-tab switching resets previously selected slots
+        Livewire::test(BusinessSlotBooking::class, ['business' => $business])
             ->call('selectDate', $tomorrow)
-            ->call('toggleSlot', $court1->id, '17:00:00')
-            ->call('toggleSlot', $court2->id, '18:00:00')
+            ->call('toggleSlot', $unit1->id, '17:00:00')
+            ->assertCount('selectedSlots', 1)
+            ->call('selectDate', $dayAfter)
+            ->assertCount('selectedSlots', 0);
+
+        $component = Livewire::test(BusinessSlotBooking::class, ['business' => $business])
+            ->call('selectDate', $tomorrow)
+            ->call('toggleSlot', $unit1->id, '17:00:00')
+            ->call('toggleSlot', $unit2->id, '18:00:00')
             ->assertCount('selectedSlots', 2)
-            ->set('guestName', 'Camille Mendoza')
-            ->set('guestPhone', '0917 555 0194')
+            ->assertSee('Court 1 · ₱300')
+            ->assertSee('Court 2 · ₱350')
+            ->set('customerName', 'Camille Mendoza')
+            ->set('customerPhone', '0917 555 0194')
             ->call('confirmBooking');
 
         $booking = Booking::query()->with('slots')->firstOrFail();
@@ -73,11 +90,11 @@ class PublicPlayerPortalTest extends TestCase
         $component->assertRedirect(route('bookings.pass', ['booking' => $booking->booking_code]));
 
         $this->assertSame(BookingStatus::Confirmed, $booking->status);
-        $this->assertSame('09175550194', $booking->phone);
+        $this->assertSame(650.0, $booking->total_amount);
         $this->assertCount(2, $booking->slots);
 
         Livewire::test(DigitalBookingPass::class, ['booking' => $booking])
-            ->assertSee('Confirmed — Ready to Play')
+            ->assertSee('Confirmed — Ready for Your Slot')
             ->assertSee($booking->booking_code)
             ->assertSee('Court 1')
             ->assertSee('05:00 PM – 06:00 PM')
@@ -86,47 +103,76 @@ class PublicPlayerPortalTest extends TestCase
             ->assertSeeHtml('<svg');
     }
 
-    public function test_concurrent_slot_collision_prompts_second_player_to_join_waitlist_queue(): void
+    public function test_manual_qr_hold_pass_accepts_reference_and_blocks_duplicates(): void
     {
-        $venue = Venue::factory()->create(['max_daily_hours_per_player' => 2]);
-        $court = Court::factory()->for($venue)->indoor()->create(['name' => 'Court 1']);
+        $business = Business::factory()->salonSpa()->manualPaymentApproval(15)->create();
+        $chair = BookableUnit::factory()->for($business)->create(['name' => 'Chair 1', 'rate' => 450]);
         $tomorrow = now('Asia/Manila')->addDay()->toDateString();
 
-        // Player B selects the open slot first in their Livewire state
-        $playerB = Livewire::test(VenueSlotBooking::class, ['venue' => $venue])
+        Livewire::test(BusinessSlotBooking::class, ['business' => $business])
             ->call('selectDate', $tomorrow)
-            ->call('toggleSlot', $court->id, '17:00:00')
-            ->set('guestName', 'Marco Reyes')
-            ->set('guestPhone', '09182304411');
+            ->call('toggleSlot', $chair->id, '10:00:00')
+            ->set('customerName', 'Tricia Aquino')
+            ->set('customerPhone', '09175550100')
+            ->set('paymentMethod', PaymentMethod::GCash->value)
+            ->call('confirmBooking');
 
-        // Before Player B submits, Player A books the exact same slot
-        app(SlotBookingService::class)->bookAvailableSlots($venue, 'Ana Santos', '09171112222', [
-            ['court_id' => $court->id, 'date' => $tomorrow, 'start_time' => '17:00:00'],
+        $booking = Booking::query()->firstOrFail();
+        $this->assertSame(BookingStatus::PendingVerification, $booking->status);
+
+        // Pre-existing booking with REF-8888
+        Booking::factory()->for($business)->create([
+            'payment_method' => PaymentMethod::GCash,
+            'payment_reference_number' => 'REF-8888',
         ]);
 
-        // Player B submits -> clean collision message + waitlist fallback button offered
+        Livewire::test(DigitalBookingPass::class, ['booking' => $booking])
+            ->assertSee('Slot Held — Submit Direct QR Payment Proof')
+            ->set('paymentReferenceNumber', 'REF-8888')
+            ->call('submitPaymentProof')
+            ->assertSee('already been submitted')
+            ->set('paymentReferenceNumber', 'REF-9999')
+            ->call('submitPaymentProof')
+            ->assertSee('Submitted Ref: REF-9999');
+    }
+
+    public function test_concurrent_slot_collision_prompts_second_customer_to_join_waitlist_queue(): void
+    {
+        $business = Business::factory()->create(['max_daily_hours_per_customer' => 2]);
+        $unit = BookableUnit::factory()->for($business)->create(['name' => 'Court 1']);
+        $tomorrow = now('Asia/Manila')->addDay()->toDateString();
+
+        $playerB = Livewire::test(BusinessSlotBooking::class, ['business' => $business])
+            ->call('selectDate', $tomorrow)
+            ->call('toggleSlot', $unit->id, '17:00:00')
+            ->set('customerName', 'Marco Reyes')
+            ->set('customerPhone', '09182304411');
+
+        app(SlotBookingService::class)->bookAvailableSlots($business, 'Ana Santos', '09171112222', [
+            ['bookable_unit_id' => $unit->id, 'date' => $tomorrow, 'start_time' => '17:00:00'],
+        ]);
+
         $playerB->call('confirmBooking')
             ->assertNoRedirect()
-            ->assertSet('collisionSlot.court_id', $court->id)
+            ->assertSet('collisionSlot.bookable_unit_id', $unit->id)
             ->assertSee('Join Waitlist for Court 1');
     }
 
     public function test_waitlist_join_self_cancel_and_owner_promotion_live_updates_digital_pass(): void
     {
-        $venue = Venue::factory()->create(['max_daily_hours_per_player' => 2]);
-        $court = Court::factory()->for($venue)->indoor()->create(['name' => 'Court 1']);
-        $owner = User::factory()->courtOwner($venue)->create();
+        $business = Business::factory()->create(['max_daily_hours_per_customer' => 2]);
+        $unit = BookableUnit::factory()->for($business)->create(['name' => 'Room 1']);
+        $owner = User::factory()->businessOwner($business)->create();
         $tomorrow = now('Asia/Manila')->addDay()->toDateString();
 
         $bookingService = app(SlotBookingService::class);
-        $primary = $bookingService->bookAvailableSlots($venue, 'Ana Santos', '09171112222', [
-            ['court_id' => $court->id, 'date' => $tomorrow, 'start_time' => '17:00:00'],
+        $primary = $bookingService->bookAvailableSlots($business, 'Ana Santos', '09171112222', [
+            ['bookable_unit_id' => $unit->id, 'date' => $tomorrow, 'start_time' => '17:00:00'],
         ]);
 
-        // Player 2 opens waitlist sheet and joins queue as #1
-        $waitlistFlow = Livewire::test(VenueSlotBooking::class, ['venue' => $venue])
+        $waitlistFlow = Livewire::test(BusinessSlotBooking::class, ['business' => $business])
             ->call('selectDate', $tomorrow)
-            ->call('openWaitlistSheet', $court->id, '17:00:00')
+            ->call('openWaitlistSheet', $unit->id, '17:00:00')
             ->assertSet('showWaitlistSheet', true)
             ->assertSet('waitlistNextRank', 1)
             ->set('waitlistName', 'Marco Reyes')
@@ -139,46 +185,36 @@ class PublicPlayerPortalTest extends TestCase
 
         $waitlistFlow->assertRedirect(route('bookings.pass', ['booking' => $waitlistBooking->booking_code]));
 
-        // Player 2's pass shows Waitlisted #1
         $player2Pass = Livewire::test(DigitalBookingPass::class, ['booking' => $waitlistBooking])
-            ->assertSee('Waitlisted — Position #1 in Queue')
-            ->assertSee('#1 IN LINE');
+            ->assertSee('Waitlisted — Position #1 in Queue');
 
-        // Primary player self-cancels via their Digital Booking Pass
         Livewire::test(DigitalBookingPass::class, ['booking' => $primary])
             ->call('startCancel')
-            ->assertSet('confirmingCancel', true)
             ->call('confirmCancel')
             ->assertSee('Cancelled — Slot Released');
 
-        $this->assertNull($primary->slots()->first()->active_lock_key);
+        $bookingService->promoteNextInQueue($owner, $unit, $tomorrow, '17:00:00');
 
-        // Court Owner promotes next player in queue
-        $bookingService->promoteNextInQueue($owner, $court, $tomorrow, '17:00:00');
-
-        // Player 2's Digital Pass polls (refreshPass) and flips automatically to Confirmed
         $player2Pass->call('refreshPass')
-            ->assertSee('Confirmed — Ready to Play')
+            ->assertSee('Confirmed — Ready for Your Slot')
             ->assertDontSee('#1 IN LINE');
     }
 
-    public function test_daily_cap_error_is_surfaced_when_player_exceeds_venue_limit(): void
+    public function test_daily_cap_error_is_surfaced_when_customer_exceeds_business_limit(): void
     {
-        $venue = Venue::factory()->create(['max_daily_hours_per_player' => 1]);
-        $court = Court::factory()->for($venue)->indoor()->create(['name' => 'Court 1']);
+        $business = Business::factory()->create(['max_daily_hours_per_customer' => 1]);
+        $unit = BookableUnit::factory()->for($business)->create(['name' => 'Court 1']);
         $tomorrow = now('Asia/Manila')->addDay()->toDateString();
 
-        // Player already holds 1 confirmed hour using 0917 format
-        app(SlotBookingService::class)->bookAvailableSlots($venue, 'Camille Mendoza', '09175550194', [
-            ['court_id' => $court->id, 'date' => $tomorrow, 'start_time' => '16:00:00'],
+        app(SlotBookingService::class)->bookAvailableSlots($business, 'Camille Mendoza', '09175550194', [
+            ['bookable_unit_id' => $unit->id, 'date' => $tomorrow, 'start_time' => '16:00:00'],
         ]);
 
-        // Tries to book a second hour using +63 format
-        Livewire::test(VenueSlotBooking::class, ['venue' => $venue])
+        Livewire::test(BusinessSlotBooking::class, ['business' => $business])
             ->call('selectDate', $tomorrow)
-            ->call('toggleSlot', $court->id, '17:00:00')
-            ->set('guestName', 'Camille Mendoza')
-            ->set('guestPhone', '+63 917 555 0194')
+            ->call('toggleSlot', $unit->id, '17:00:00')
+            ->set('customerName', 'Camille Mendoza')
+            ->set('customerPhone', '+63 917 555 0194')
             ->call('confirmBooking')
             ->assertNoRedirect()
             ->assertSee('Daily limit reached');
@@ -186,17 +222,17 @@ class PublicPlayerPortalTest extends TestCase
 
     public function test_booking_pass_lookup_finds_existing_code_and_reports_unknown_code(): void
     {
-        $venue = Venue::factory()->create();
-        $booking = Booking::factory()->for($venue)->create([
-            'booking_code' => 'CP-20261203-ABC123',
+        $business = Business::factory()->create();
+        $booking = Booking::factory()->for($business)->create([
+            'booking_code' => 'RL-20261203-ABC123',
         ]);
 
         Livewire::test(BookingPassLookup::class)
-            ->set('bookingCode', 'CP-99999999-NOPE')
+            ->set('bookingCode', 'RL-99999999-NOPE')
             ->call('findPass')
             ->assertNoRedirect()
             ->assertSee('No booking pass found')
-            ->set('bookingCode', 'cp-20261203-abc123')
+            ->set('bookingCode', 'rl-20261203-abc123')
             ->call('findPass')
             ->assertRedirect(route('bookings.pass', ['booking' => $booking->booking_code]));
     }

@@ -7,8 +7,8 @@ use RuntimeException;
 class SlotAlreadyTakenException extends RuntimeException
 {
     public function __construct(
-        string $message = 'This time slot was just reserved by another player.',
-        public readonly ?int $courtId = null,
+        string $message = 'This time slot was just reserved by another customer.',
+        public readonly ?int $bookableUnitId = null,
         public readonly ?string $date = null,
         public readonly ?string $startTime = null,
     ) {

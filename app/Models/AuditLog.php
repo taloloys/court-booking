@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 #[Fillable([
     'user_id',
-    'venue_id',
+    'business_id',
     'action',
     'subject',
     'old_values',
@@ -34,8 +34,8 @@ class AuditLog extends Model
         return $this->belongsTo(User::class);
     }
 
-    public function venue(): BelongsTo
+    public function business(): BelongsTo
     {
-        return $this->belongsTo(Venue::class);
+        return $this->belongsTo(Business::class);
     }
 }

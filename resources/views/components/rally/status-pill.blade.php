@@ -1,15 +1,15 @@
 @props([
-    'variant' => 'confirmed', // confirmed | waitlisted | checked_in | walk_in | cancelled | lime | tournament
+    'variant' => 'confirmed', // confirmed | waitlisted | pending_verification | checked_in | walk_in | cancelled | expired | suspended | accent | lime | trial | tournament
 ])
 
 @php
     $classes = match ($variant) {
-        'confirmed' => 'bg-slot-available-bg text-rally-court',
-        'waitlisted' => 'bg-slot-waitlist-bg text-slot-waitlist-fg',
+        'confirmed', 'active' => 'bg-slot-available-bg text-slot-available-fg',
+        'waitlisted', 'pending_verification', 'past_due' => 'bg-slot-waitlist-bg text-slot-waitlist-fg',
         'checked_in' => 'bg-slot-checked-bg text-slot-checked-fg',
         'walk_in' => 'bg-slot-blocked-bg text-slot-blocked-fg',
-        'cancelled' => 'bg-slot-danger-bg text-slot-danger-fg',
-        'lime', 'tournament' => 'bg-rally-lime text-rally-forest',
+        'cancelled', 'no_show', 'expired', 'suspended' => 'bg-slot-danger-bg text-slot-danger-fg',
+        'accent', 'lime', 'trial', 'tournament' => 'bg-rally-accent text-white',
         default => 'bg-rally-subtle text-rally-charcoal ring-1 ring-rally-border',
     };
 @endphp

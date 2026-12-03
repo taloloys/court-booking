@@ -3,7 +3,7 @@
 @AGENTS.md
 @DEV_PLAN.md
 
-`AGENTS.md` is the single source of truth for **RALLY / CourtPass** (Pickleball-only): scope, business rules, data model, slot waitlist & open-play queuing rules, and architecture. `DEV_PLAN.md` tracks the phase-by-phase implementation checklist. Everything below adds working guardrails. If the files ever disagree, `AGENTS.md` wins.
+`AGENTS.md` is the single source of truth for **RALLY** (Multi-Industry B2B2C Reservation SaaS): scope, business rules, B2B subscription cutoff rules, direct-to-owner payment verification, data model, waitlist & group-session queuing rules, and architecture. `DEV_PLAN.md` tracks the phase-by-phase implementation checklist. Everything below adds working guardrails. If the files ever disagree, `AGENTS.md` wins.
 
 ---
 
@@ -18,15 +18,15 @@
 
 ## Non-Negotiable Guardrails
 
-* **Zero payment or financial logic:** Do not add payment gateways, GCash receipt uploads, court rates, partner markup/discount calculators, reschedule credit tokens, or payout settlement tables. This platform is strictly for court booking and queuing.
-* **Never allow double-booking:** Every instant slot booking, queue promotion, and walk-in block must go through `SlotBookingService` / `WalkInBlockerService` inside a database transaction (`DB::transaction()`) with row locking (`lockForUpdate()`) and the active `(court_id, date, start_time)` uniqueness guarantee (`active_lock_key`).
-* **Enforce manual queue promotion & anti-hoarding limits:** Hourly bookings enforce `$venue->max_daily_hours_per_player` per phone number per day. When a confirmed booking is cancelled or marked no-show, the slot lock is cleared and the Court Owner manually triggers `promoteNextInQueue()` to confirm the next waitlisted player.
-* **Never leak cross-venue data:** Every `court_owner` Livewire component and action must scope queries to `auth()->user()->venue_id` and authorize server-side inside every callable action method.
+* **Direct-to-owner payments only (no gateway splitting):** Customers pay directly to the business owner's GCash QR, Maya QR, or on-site. Never add payment gateway splitting, escrow ledgers, or per-booking commission calculators. Business monetization is strictly the flat ₱700/month SaaS subscription.
+* **Never allow double-booking:** Every slot booking, temporary payment hold, queue promotion, and walk-in block must go through `SlotBookingService` / `WalkInBlockerService` inside `DB::transaction()` with `lockForUpdate()` and the unique `booking_slots.active_lock_key` constraint.
+* **Enforce subscription cutoffs & anti-hoarding limits:** `/owner/*` operational routes must pass `EnsureBusinessSubscriptionActive`. Bookings enforce `$business->max_daily_hours_per_customer` per normalized phone number per day, block duplicate payment reference numbers per business, and release expired `pending_verification` holds.
+* **Never leak cross-business data:** Every `business_owner` Livewire component and action must scope queries to `auth()->user()->business_id` and authorize server-side via `EnsureOwnerHasBusinessAccess::assertCanAccessBusiness()`.
 * **Never edit deployed migrations, commit `.env`, or hardcode initial passwords.**
-* **Do not expand scope** (other sports outside Pickleball, payments, native apps, player chat, tournament bracket rules) unless explicitly asked.
+* **Do not expand scope** unless explicitly asked.
 
 ---
 
 ## Asking vs. Proceeding
 
-Ask a clarifying question only when a wrong assumption would break a Business Rule in `AGENTS.md`, affect queue ordering/promotion behavior, or compromise slot concurrency. For minor UI/UX details, state your assumption in one line and proceed.
+Ask a clarifying question only when a wrong assumption would break a Business Rule in `AGENTS.md`, affect queue ordering/payment-hold behavior, or compromise slot concurrency. For minor UI/UX details, state your assumption in one line and proceed.

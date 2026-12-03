@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'password', 'role', 'venue_id'])]
+#[Fillable(['name', 'email', 'password', 'role', 'business_id'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -33,9 +33,9 @@ class User extends Authenticatable
         ];
     }
 
-    public function venue(): BelongsTo
+    public function business(): BelongsTo
     {
-        return $this->belongsTo(Venue::class);
+        return $this->belongsTo(Business::class);
     }
 
     public function auditLogs(): HasMany
@@ -48,23 +48,23 @@ class User extends Authenticatable
         return $this->role === UserRole::SuperAdmin;
     }
 
-    public function isCourtOwner(): bool
+    public function isBusinessOwner(): bool
     {
-        return $this->role === UserRole::CourtOwner;
+        return $this->role === UserRole::BusinessOwner;
     }
 
-    public function canAccessVenue(Venue|int $venue): bool
+    public function canAccessBusiness(Business|int $business): bool
     {
         if ($this->isSuperAdmin()) {
             return true;
         }
 
-        if (! $this->isCourtOwner() || $this->venue_id === null) {
+        if (! $this->isBusinessOwner() || $this->business_id === null) {
             return false;
         }
 
-        $targetVenueId = $venue instanceof Venue ? $venue->id : $venue;
+        $targetBusinessId = $business instanceof Business ? $business->id : $business;
 
-        return $this->venue_id === $targetVenueId;
+        return $this->business_id === $targetBusinessId;
     }
 }

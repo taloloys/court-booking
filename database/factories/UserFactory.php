@@ -3,8 +3,8 @@
 namespace Database\Factories;
 
 use App\Enums\UserRole;
+use App\Models\Business;
 use App\Models\User;
-use App\Models\Venue;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -23,8 +23,8 @@ class UserFactory extends Factory
             'email' => fake()->unique()->safeEmail(),
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
-            'role' => UserRole::CourtOwner,
-            'venue_id' => null,
+            'role' => UserRole::BusinessOwner,
+            'business_id' => null,
             'remember_token' => Str::random(10),
         ];
     }
@@ -33,15 +33,15 @@ class UserFactory extends Factory
     {
         return $this->state(fn () => [
             'role' => UserRole::SuperAdmin,
-            'venue_id' => null,
+            'business_id' => null,
         ]);
     }
 
-    public function courtOwner(?Venue $venue = null): static
+    public function businessOwner(?Business $business = null): static
     {
         return $this->state(fn () => [
-            'role' => UserRole::CourtOwner,
-            'venue_id' => $venue?->id ?? Venue::factory(),
+            'role' => UserRole::BusinessOwner,
+            'business_id' => $business?->id ?? Business::factory(),
         ]);
     }
 

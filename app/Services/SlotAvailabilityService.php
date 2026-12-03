@@ -4,16 +4,20 @@ namespace App\Services;
 
 use App\Enums\BookingStatus;
 use App\Enums\BookingType;
+use App\Models\BookableUnit;
 use App\Models\BookingSlot;
-use App\Models\Court;
-use App\Models\Venue;
+use App\Models\Business;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
 class SlotAvailabilityService
 {
+    public function __construct(
+        private readonly SlotBookingService $bookingService,
+    ) {}
+
     /**
-     * Generate 1-hour time slot definitions between a venue's operating open and close times.
+     * Generate time slot definitions between a business's operating open and close times.
      *
      * @return array<int, array{
      *     start_time: string,
@@ -24,10 +28,11 @@ class SlotAvailabilityService
      *     period: string
      * }>
      */
-    public function generateHourlyTimes(Venue $venue): array
+    public function generateSlotTimes(Business $business, int $durationMinutes = 60): array
     {
-        $open = CarbonImmutable::parse($venue->operating_open_time);
-        $close = CarbonImmutable::parse($venue->operating_close_time);
+        $open = CarbonImmutable::parse($business->operating_open_time);
+        $close = CarbonImmutable::parse($business->operating_close_time);
+        $step = max(15, $durationMinutes);
 
         if ($close->lessThanOrEqualTo($open)) {
             return [];
@@ -36,8 +41,8 @@ class SlotAvailabilityService
         $times = [];
         $cursor = $open;
 
-        while ($cursor->addHour()->lessThanOrEqualTo($close)) {
-            $next = $cursor->addHour();
+        while ($cursor->addMinutes($step)->lessThanOrEqualTo($close)) {
+            $next = $cursor->addMinutes($step);
             $hour = (int) $cursor->format('G');
 
             $times[] = [
@@ -60,35 +65,39 @@ class SlotAvailabilityService
     }
 
     /**
-     * Build the full daily slot availability matrix for a venue's active courts.
+     * Build the full daily slot availability matrix for a business's active units.
      *
      * @return array{
      *     date: string,
      *     times: array<int, array<string, mixed>>,
-     *     courts: array<int, array<string, mixed>>
+     *     units: array<int, array<string, mixed>>
      * }
      */
-    public function getDailyMatrix(Venue $venue, string $date): array
+    public function getDailyMatrix(Business $business, string $date): array
     {
+        $this->bookingService->releaseExpiredHolds($business->id);
+
         $normalizedDate = CarbonImmutable::parse($date, 'Asia/Manila')->toDateString();
         $nowManila = CarbonImmutable::now('Asia/Manila');
-        $times = $this->generateHourlyTimes($venue);
+        $units = $business->activeUnits()->get();
 
-        $courts = $venue->activeCourts()->get();
-
-        if ($courts->isEmpty()) {
+        if ($units->isEmpty()) {
             return [
                 'date' => $normalizedDate,
-                'times' => $times,
-                'courts' => [],
+                'times' => $this->generateSlotTimes($business),
+                'units' => [],
             ];
         }
 
+        $defaultDuration = (int) ($units->first()?->slot_duration_minutes ?? 60);
+        $times = $this->generateSlotTimes($business, $defaultDuration);
+
         $bookingSlots = BookingSlot::query()
             ->with('booking')
-            ->whereIn('court_id', $courts->pluck('id'))
+            ->whereIn('bookable_unit_id', $units->pluck('id'))
             ->whereDate('date', $normalizedDate)
             ->whereHas('booking', fn ($q) => $q->whereIn('status', [
+                BookingStatus::PendingVerification->value,
                 BookingStatus::Confirmed->value,
                 BookingStatus::CheckedIn->value,
                 BookingStatus::Waitlisted->value,
@@ -104,7 +113,7 @@ class SlotAvailabilityService
                 continue;
             }
 
-            $coord = $slot->court_id.'|'.BookingSlot::normalizeTime((string) $slot->start_time);
+            $coord = $slot->bookable_unit_id.'|'.BookingSlot::normalizeTime((string) $slot->start_time);
 
             if ($booking->status->holdsSlotLock()) {
                 $activeByCoord[$coord] = $booking;
@@ -112,7 +121,7 @@ class SlotAvailabilityService
                 $waitlistByCoord[$coord][] = [
                     'booking_id' => $booking->id,
                     'booking_code' => $booking->booking_code,
-                    'user_name' => $booking->user_name,
+                    'customer_name' => $booking->customer_name,
                     'phone' => $booking->phone,
                     'queue_position' => $booking->queue_position ?? 9999,
                 ];
@@ -128,14 +137,15 @@ class SlotAvailabilityService
         }
         unset($entries);
 
-        $courtMatrices = [];
+        $unitMatrices = [];
 
-        foreach ($courts as $court) {
-            $courtSlots = [];
+        foreach ($units as $unit) {
+            $unitTimes = $this->generateSlotTimes($business, $unit->slot_duration_minutes);
+            $unitSlots = [];
             $openCount = 0;
 
-            foreach ($times as $timeDef) {
-                $coord = $court->id.'|'.$timeDef['start_time'];
+            foreach ($unitTimes as $timeDef) {
+                $coord = $unit->id.'|'.$timeDef['start_time'];
                 $activeBooking = $activeByCoord[$coord] ?? null;
                 $waitlist = $waitlistByCoord[$coord] ?? [];
 
@@ -149,14 +159,18 @@ class SlotAvailabilityService
                     }
                 } elseif ($activeBooking->booking_type === BookingType::WalkIn) {
                     $status = 'walk_in_blocked';
+                } elseif ($activeBooking->status === BookingStatus::PendingVerification) {
+                    $status = 'pending_verification';
                 } else {
                     $status = 'booked';
                 }
 
-                $courtSlots[$timeDef['start_time']] = [
-                    'key' => $court->id.'|'.$normalizedDate.'|'.$timeDef['start_time'],
-                    'court_id' => $court->id,
-                    'court_name' => $court->name,
+                $unitSlots[$timeDef['start_time']] = [
+                    'key' => $unit->id.'|'.$normalizedDate.'|'.$timeDef['start_time'],
+                    'bookable_unit_id' => $unit->id,
+                    'unit_name' => $unit->name,
+                    'unit_rate' => (float) $unit->rate,
+                    'formatted_rate' => $unit->formattedRate(),
                     'date' => $normalizedDate,
                     'start_time' => $timeDef['start_time'],
                     'end_time' => $timeDef['end_time'],
@@ -171,89 +185,108 @@ class SlotAvailabilityService
                     'active_booking' => $activeBooking ? [
                         'id' => $activeBooking->id,
                         'booking_code' => $activeBooking->booking_code,
-                        'user_name' => $activeBooking->user_name,
+                        'customer_name' => $activeBooking->customer_name,
                         'phone' => $activeBooking->phone,
                         'status' => $activeBooking->status->value,
                         'booking_type' => $activeBooking->booking_type->value,
-                        'tournament_standings_url' => $activeBooking->tournament_standings_url,
+                        'payment_method' => $activeBooking->payment_method->value,
+                        'payment_reference_number' => $activeBooking->payment_reference_number,
+                        'hold_expires_at' => $activeBooking->hold_expires_at?->toIso8601String(),
+                        'external_bridge_url' => $activeBooking->external_bridge_url,
                     ] : null,
                 ];
             }
 
-            $courtMatrices[] = [
-                'id' => $court->id,
-                'name' => $court->name,
-                'environment' => $court->environment->value,
-                'environment_label' => $court->environment->label(),
-                'surface' => $court->surface,
+            $unitMatrices[] = [
+                'id' => $unit->id,
+                'name' => $unit->name,
+                'description' => $unit->description,
+                'rate' => (float) $unit->rate,
+                'formatted_rate' => $unit->formattedRate(),
+                'slot_duration_minutes' => $unit->slot_duration_minutes,
+                'capacity' => $unit->capacity,
+                'metadata' => $unit->metadata ?? [],
                 'open_count' => $openCount,
-                'total_count' => count($times),
-                'slots' => $courtSlots,
+                'total_count' => count($unitTimes),
+                'slots' => $unitSlots,
             ];
         }
 
         return [
             'date' => $normalizedDate,
             'times' => $times,
-            'courts' => $courtMatrices,
+            'units' => $unitMatrices,
         ];
     }
 
     /**
-     * Batch-count remaining open slots per venue for a target date without N+1 queries.
+     * Batch-count remaining open slots per business for a target date and optional period/hour filter without N+1 queries.
      *
-     * @param  Collection<int, Venue>  $venues
+     * @param  Collection<int, Business>  $businesses
      * @return array<int, int>
      */
-    public function countOpenSlotsByVenueForDate(Collection $venues, string $date): array
+    public function countOpenSlotsByBusinessForDate(Collection $businesses, string $date, ?string $timeFilter = null): array
     {
-        if ($venues->isEmpty()) {
+        if ($businesses->isEmpty()) {
             return [];
         }
+
+        $this->bookingService->releaseExpiredHolds();
 
         $normalizedDate = CarbonImmutable::parse($date, 'Asia/Manila')->toDateString();
         $nowManila = CarbonImmutable::now('Asia/Manila');
 
-        $courts = Court::query()
-            ->whereIn('venue_id', $venues->pluck('id'))
+        $units = BookableUnit::query()
+            ->whereIn('business_id', $businesses->pluck('id'))
             ->where('is_active', true)
-            ->get(['id', 'venue_id']);
+            ->get(['id', 'business_id', 'slot_duration_minutes']);
 
-        $courtsByVenue = $courts->groupBy('venue_id');
+        $unitsByBusiness = $units->groupBy('business_id');
 
         $lockedSlots = BookingSlot::query()
-            ->whereIn('court_id', $courts->pluck('id'))
+            ->whereIn('bookable_unit_id', $units->pluck('id'))
             ->whereDate('date', $normalizedDate)
             ->whereNotNull('active_lock_key')
-            ->get(['court_id', 'start_time']);
+            ->get(['bookable_unit_id', 'start_time']);
 
         $lockedLookup = [];
         foreach ($lockedSlots as $slot) {
-            $lockedLookup[$slot->court_id.'|'.BookingSlot::normalizeTime((string) $slot->start_time)] = true;
+            $lockedLookup[$slot->bookable_unit_id.'|'.BookingSlot::normalizeTime((string) $slot->start_time)] = true;
         }
 
         $counts = [];
 
-        foreach ($venues as $venue) {
-            $venueCourts = $courtsByVenue->get($venue->id, collect());
-            $times = $this->generateHourlyTimes($venue);
+        foreach ($businesses as $business) {
+            $businessUnits = $unitsByBusiness->get($business->id, collect());
             $open = 0;
 
-            foreach ($times as $timeDef) {
-                $slotStart = CarbonImmutable::parse($normalizedDate.' '.$timeDef['start_time'], 'Asia/Manila');
-                if ($slotStart->lessThan($nowManila)) {
-                    continue;
-                }
+            foreach ($businessUnits as $unit) {
+                $times = $this->generateSlotTimes($business, $unit->slot_duration_minutes);
 
-                foreach ($venueCourts as $court) {
-                    $key = $court->id.'|'.$timeDef['start_time'];
+                foreach ($times as $timeDef) {
+                    if ($timeFilter !== null && $timeFilter !== 'all') {
+                        if (in_array($timeFilter, ['morning', 'afternoon', 'evening'], true)) {
+                            if ($timeDef['period'] !== $timeFilter) {
+                                continue;
+                            }
+                        } elseif ($timeDef['start_time'] !== BookingSlot::normalizeTime($timeFilter)) {
+                            continue;
+                        }
+                    }
+
+                    $slotStart = CarbonImmutable::parse($normalizedDate.' '.$timeDef['start_time'], 'Asia/Manila');
+                    if ($slotStart->lessThan($nowManila)) {
+                        continue;
+                    }
+
+                    $key = $unit->id.'|'.$timeDef['start_time'];
                     if (! isset($lockedLookup[$key])) {
                         $open++;
                     }
                 }
             }
 
-            $counts[$venue->id] = $open;
+            $counts[$business->id] = $open;
         }
 
         return $counts;

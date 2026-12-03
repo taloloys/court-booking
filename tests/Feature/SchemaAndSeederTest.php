@@ -3,13 +3,14 @@
 namespace Tests\Feature;
 
 use App\Enums\BookingStatus;
-use App\Enums\CourtEnvironment;
+use App\Enums\BusinessCategory;
+use App\Enums\PaymentMethod;
 use App\Enums\UserRole;
+use App\Models\BookableUnit;
 use App\Models\Booking;
 use App\Models\BookingSlot;
-use App\Models\Court;
+use App\Models\Business;
 use App\Models\User;
-use App\Models\Venue;
 use Database\Seeders\PilotSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -22,50 +23,48 @@ class SchemaAndSeederTest extends TestCase
 
     public function test_booking_slots_enforce_single_active_lock_while_allowing_multiple_waitlisted_rows(): void
     {
-        $venue = Venue::factory()->create();
-        $court = Court::factory()->for($venue)->indoor()->create(['name' => 'Court 1']);
+        $business = Business::factory()->create();
+        $unit = BookableUnit::factory()->for($business)->create(['name' => 'Court 1']);
         $date = now()->addDay()->toDateString();
-        $lockKey = BookingSlot::makeActiveLockKey($court->id, $date, '17:00:00');
+        $lockKey = BookingSlot::makeActiveLockKey($unit->id, $date, '17:00:00');
 
-        $primaryBooking = Booking::factory()->for($venue)->create([
+        $primaryBooking = Booking::factory()->for($business)->create([
             'status' => BookingStatus::Confirmed,
         ]);
 
-        BookingSlot::factory()->for($primaryBooking)->for($court)->create([
+        BookingSlot::factory()->for($primaryBooking)->for($unit)->create([
             'date' => $date,
             'start_time' => '17:00:00',
             'end_time' => '18:00:00',
             'active_lock_key' => $lockKey,
         ]);
 
-        // Multiple waitlisted bookings for the same coordinate with NULL active_lock_key are allowed
-        $waitlist1 = Booking::factory()->for($venue)->waitlisted(1)->create();
-        $waitlist2 = Booking::factory()->for($venue)->waitlisted(2)->create();
+        $waitlist1 = Booking::factory()->for($business)->waitlisted(1)->create();
+        $waitlist2 = Booking::factory()->for($business)->waitlisted(2)->create();
 
-        BookingSlot::factory()->for($waitlist1)->for($court)->create([
+        BookingSlot::factory()->for($waitlist1)->for($unit)->create([
             'date' => $date,
             'start_time' => '17:00:00',
             'end_time' => '18:00:00',
             'active_lock_key' => null,
         ]);
 
-        BookingSlot::factory()->for($waitlist2)->for($court)->create([
+        BookingSlot::factory()->for($waitlist2)->for($unit)->create([
             'date' => $date,
             'start_time' => '17:00:00',
             'end_time' => '18:00:00',
             'active_lock_key' => null,
         ]);
 
-        $this->assertSame(3, BookingSlot::query()->where('court_id', $court->id)->count());
+        $this->assertSame(3, BookingSlot::query()->where('bookable_unit_id', $unit->id)->count());
 
-        // Attempting a second active lock on the exact same slot MUST fail at the DB constraint level
-        $conflictingBooking = Booking::factory()->for($venue)->create([
+        $conflictingBooking = Booking::factory()->for($business)->create([
             'status' => BookingStatus::Confirmed,
         ]);
 
         $this->expectException(QueryException::class);
 
-        BookingSlot::factory()->for($conflictingBooking)->for($court)->create([
+        BookingSlot::factory()->for($conflictingBooking)->for($unit)->create([
             'date' => $date,
             'start_time' => '17:00:00',
             'end_time' => '18:00:00',
@@ -73,37 +72,60 @@ class SchemaAndSeederTest extends TestCase
         ]);
     }
 
-    public function test_pilot_seeder_creates_ormoc_venues_courts_and_role_accounts_idempotently(): void
+    public function test_payment_reference_number_is_unique_per_business(): void
+    {
+        $bizA = Business::factory()->create();
+        $bizB = Business::factory()->create();
+
+        Booking::factory()->for($bizA)->create([
+            'payment_method' => PaymentMethod::GCash,
+            'payment_reference_number' => 'GCASH-998877',
+        ]);
+
+        // Same reference at a different business is allowed
+        Booking::factory()->for($bizB)->create([
+            'payment_method' => PaymentMethod::GCash,
+            'payment_reference_number' => 'GCASH-998877',
+        ]);
+
+        $this->expectException(QueryException::class);
+
+        // Duplicate reference within the same business is rejected at DB level
+        Booking::factory()->for($bizA)->create([
+            'payment_method' => PaymentMethod::GCash,
+            'payment_reference_number' => 'GCASH-998877',
+        ]);
+    }
+
+    public function test_pilot_seeder_creates_multi_industry_businesses_units_and_role_accounts_idempotently(): void
     {
         config()->set('rally.seed.super_admin_password', 'TestAdminPass!2026');
         config()->set('rally.seed.pilot_owner_password', 'TestOwnerPass!2026');
 
         $this->seed(PilotSeeder::class);
-        $this->seed(PilotSeeder::class); // idempotent second run
+        $this->seed(PilotSeeder::class);
 
-        $this->assertDatabaseCount('venues', 2);
-        $this->assertDatabaseCount('courts', 4);
-        $this->assertDatabaseCount('users', 3);
+        $this->assertDatabaseCount('businesses', 4);
+        $this->assertDatabaseCount('bookable_units', 9);
+        $this->assertDatabaseCount('users', 5);
+        $this->assertDatabaseCount('group_sessions', 1);
 
-        $ormocHub = Venue::query()->where('slug', 'ormoc-pickleball-hub')->firstOrFail();
-        $uptownYard = Venue::query()->where('slug', 'uptown-pickle-yard-ormoc')->firstOrFail();
+        $sports = Business::query()->where('slug', 'ormoc-pickleball-hub')->firstOrFail();
+        $salon = Business::query()->where('slug', 'atelier-glow-salon-spa')->firstOrFail();
+        $clinic = Business::query()->where('slug', 'clearview-dental-wellness')->firstOrFail();
+        $studio = Business::query()->where('slug', 'pulse-sound-photo-studio')->firstOrFail();
 
-        $this->assertSame(2, $ormocHub->courts()->count());
-        $this->assertTrue($ormocHub->courts->every(fn (Court $c) => $c->environment === CourtEnvironment::Indoor));
-
-        $this->assertSame(2, $uptownYard->courts()->count());
-        $this->assertTrue($uptownYard->courts->every(fn (Court $c) => $c->environment === CourtEnvironment::Outdoor));
+        $this->assertSame(BusinessCategory::SportsCourt, $sports->category);
+        $this->assertSame(BusinessCategory::SalonSpa, $salon->category);
+        $this->assertSame(BusinessCategory::Clinic, $clinic->category);
+        $this->assertSame(BusinessCategory::Studio, $studio->category);
 
         $admin = User::query()->where('role', UserRole::SuperAdmin->value)->firstOrFail();
-        $this->assertNull($admin->venue_id);
+        $this->assertNull($admin->business_id);
 
-        $ormocOwner = User::query()->where('email', 'owner@ormocpickleballhub.ph')->firstOrFail();
-        $this->assertSame(UserRole::CourtOwner, $ormocOwner->role);
-        $this->assertSame($ormocHub->id, $ormocOwner->venue_id);
-
-        $uptownOwner = User::query()->where('email', 'owner@uptownpickleyard.ph')->firstOrFail();
-        $this->assertSame(UserRole::CourtOwner, $uptownOwner->role);
-        $this->assertSame($uptownYard->id, $uptownOwner->venue_id);
+        $salonOwner = User::query()->where('email', 'owner@atelierglow.ph')->firstOrFail();
+        $this->assertSame(UserRole::BusinessOwner, $salonOwner->role);
+        $this->assertSame($salon->id, $salonOwner->business_id);
     }
 
     public function test_pilot_seeder_fails_when_initial_passwords_are_missing(): void

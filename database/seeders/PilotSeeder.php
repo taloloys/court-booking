@@ -2,12 +2,16 @@
 
 namespace Database\Seeders;
 
-use App\Enums\CourtEnvironment;
+use App\Enums\BusinessCategory;
+use App\Enums\BusinessStatus;
+use App\Enums\GroupSessionStatus;
+use App\Enums\PaymentMethod;
+use App\Enums\SubscriptionStatus;
 use App\Enums\UserRole;
-use App\Enums\VenueStatus;
-use App\Models\Court;
+use App\Models\BookableUnit;
+use App\Models\Business;
+use App\Models\GroupSession;
 use App\Models\User;
-use App\Models\Venue;
 use Illuminate\Database\Seeder;
 use RuntimeException;
 
@@ -26,93 +30,245 @@ class PilotSeeder extends Seeder
             throw new RuntimeException('PILOT_OWNER_INITIAL_PASSWORD must be configured before running PilotSeeder.');
         }
 
-        $ormocHub = Venue::query()->updateOrCreate(
+        // 1. Sports Court Pilot
+        $pickleHub = Business::query()->updateOrCreate(
             ['slug' => 'ormoc-pickleball-hub'],
             [
                 'name' => 'Ormoc Pickleball Hub',
+                'category' => BusinessCategory::SportsCourt,
+                'unit_label' => 'Court',
+                'session_label' => 'Open Play',
+                'group_sessions_enabled' => true,
                 'address' => 'Real St., Ormoc City, Leyte',
                 'lat' => 11.0063900,
                 'lng' => 124.6075000,
                 'contact_phone' => '09178001122',
-                'description' => 'Rain-or-shine indoor pickleball hub in Ormoc City with high ceilings, tournament-grade Taraflex surfaces, instant slot booking, and Friday night open-play paddle queues.',
-                'rules' => "Maximum 2 active/waitlisted hours per mobile number per day.\nArrive 10 minutes before your slot and present your Digital QR Pass at the front desk.\nUnclaimed bookings 15 minutes past start time may be marked No-Show and promoted to the waitlist queue.",
+                'description' => 'Rain-or-shine indoor sports court facility with tournament-grade Taraflex surfaces, instant slot booking, and Friday night open-play paddle queues.',
+                'rules' => "Maximum 2 active/waitlisted hours per mobile number per day.\nArrive 10 minutes before your slot and present your Digital QR Pass at the front desk.\nUnclaimed bookings 15 minutes past start time may be marked No-Show.",
                 'operating_open_time' => '06:00:00',
                 'operating_close_time' => '22:00:00',
-                'max_daily_hours_per_player' => 2,
-                'status' => VenueStatus::Active,
+                'max_daily_hours_per_customer' => 2,
+                'status' => BusinessStatus::Active,
+                'subscription_status' => SubscriptionStatus::Active,
+                'trial_ends_at' => now()->subDays(5),
+                'subscription_ends_at' => now()->addDays(25),
+                'is_manually_suspended' => false,
+                'gcash_account_name' => 'Ormoc Pickleball Hub',
+                'gcash_account_number' => '0917 800 1122',
+                'accepted_payment_methods' => [PaymentMethod::GCash->value, PaymentMethod::OnSite->value],
+                'auto_confirm_bookings' => true,
+                'payment_hold_minutes' => 15,
             ],
         );
 
-        foreach (['Court 1', 'Court 2'] as $courtName) {
-            Court::query()->updateOrCreate(
-                ['venue_id' => $ormocHub->id, 'name' => $courtName],
+        $court1 = null;
+        foreach (['Court 1', 'Court 2'] as $index => $courtName) {
+            $unit = BookableUnit::query()->updateOrCreate(
+                ['business_id' => $pickleHub->id, 'name' => $courtName],
                 [
-                    'environment' => CourtEnvironment::Indoor,
-                    'surface' => 'Taraflex Pro',
+                    'description' => 'Indoor Taraflex Pro · Climate Controlled',
+                    'rate' => 300.00,
+                    'slot_duration_minutes' => 60,
+                    'capacity' => 4,
+                    'metadata' => ['environment' => 'Indoor', 'surface' => 'Taraflex Pro'],
                     'is_active' => true,
+                ],
+            );
+            if ($index === 0) {
+                $court1 = $unit;
+            }
+        }
+
+        if ($court1 !== null) {
+            GroupSession::query()->updateOrCreate(
+                ['slug' => 'friday-night-pickleball'],
+                [
+                    'business_id' => $pickleHub->id,
+                    'bookable_unit_id' => $court1->id,
+                    'title' => 'Friday Night Open Play Stack',
+                    'session_date' => now('Asia/Manila')->addDay()->toDateString(),
+                    'start_time' => '18:00:00',
+                    'end_time' => '22:00:00',
+                    'max_participants' => 16,
+                    'rate_per_participant' => 150.00,
+                    'status' => GroupSessionStatus::Open,
                 ],
             );
         }
 
-        $uptownYard = Venue::query()->updateOrCreate(
-            ['slug' => 'uptown-pickle-yard-ormoc'],
+        // 2. Salon & Spa Pilot (Manual GCash/Maya QR Verification Mode)
+        $atelierGlow = Business::query()->updateOrCreate(
+            ['slug' => 'atelier-glow-salon-spa'],
             [
-                'name' => 'Uptown Pickle Yard Ormoc',
-                'address' => 'Brgy. Cogon Combado, Ormoc City, Leyte',
-                'lat' => 11.0191200,
-                'lng' => 124.6143800,
-                'contact_phone' => '09178003344',
-                'description' => 'Community outdoor pickleball yard in uptown Ormoc featuring cushioned pro-grade acrylic hard courts, stadium LED lighting, open-play nights, and fair per-slot waitlists.',
-                'rules' => "Maximum 2 active/waitlisted hours per mobile number per day.\nNon-marking court shoes required on acrylic surfaces.\nUnclaimed bookings 15 minutes past start time may be marked No-Show and promoted to the waitlist queue.",
-                'operating_open_time' => '06:00:00',
-                'operating_close_time' => '22:00:00',
-                'max_daily_hours_per_player' => 2,
-                'status' => VenueStatus::Active,
+                'name' => 'Atelier Glow Salon & Spa',
+                'category' => BusinessCategory::SalonSpa,
+                'unit_label' => 'Chair',
+                'session_label' => 'Walk-In Queue',
+                'group_sessions_enabled' => false,
+                'address' => 'Bonifacio St., Ormoc City, Leyte',
+                'lat' => 11.0074000,
+                'lng' => 124.6061000,
+                'contact_phone' => '09178005566',
+                'description' => 'Boutique hair styling, scalp spa, and nail studio with direct GCash/Maya QR slot holds and zero-waiting chair scheduling.',
+                'rules' => "Pay booking deposit via GCash or Maya QR within 15 minutes to lock your chair.\nEnter your exact reference number on your booking pass.\nPlease arrive 10 minutes before your appointment.",
+                'operating_open_time' => '09:00:00',
+                'operating_close_time' => '20:00:00',
+                'max_daily_hours_per_customer' => 2,
+                'status' => BusinessStatus::Active,
+                'subscription_status' => SubscriptionStatus::Trial,
+                'trial_ends_at' => now()->addDays(21),
+                'subscription_ends_at' => null,
+                'is_manually_suspended' => false,
+                'gcash_account_name' => 'Atelier Glow Studio OPC',
+                'gcash_account_number' => '0917 800 5566',
+                'accepted_payment_methods' => [PaymentMethod::GCash->value, PaymentMethod::Maya->value],
+                'auto_confirm_bookings' => false,
+                'payment_hold_minutes' => 15,
             ],
         );
 
-        foreach (['Court 1', 'Court 2'] as $courtName) {
-            Court::query()->updateOrCreate(
-                ['venue_id' => $uptownYard->id, 'name' => $courtName],
+        foreach ([
+            ['name' => 'Styling Chair 1', 'description' => 'Senior Stylist · Cut, Color & Blowout', 'rate' => 450.00],
+            ['name' => 'Styling Chair 2', 'description' => 'Express Cut & Keratin Treatment', 'rate' => 350.00],
+            ['name' => 'Private Spa Room', 'description' => 'Aromatherapy Facial & Scalp Therapy', 'rate' => 850.00],
+        ] as $unitData) {
+            BookableUnit::query()->updateOrCreate(
+                ['business_id' => $atelierGlow->id, 'name' => $unitData['name']],
                 [
-                    'environment' => CourtEnvironment::Outdoor,
-                    'surface' => 'Acrylic Pro',
+                    'description' => $unitData['description'],
+                    'rate' => $unitData['rate'],
+                    'slot_duration_minutes' => 60,
+                    'capacity' => 1,
+                    'metadata' => ['service_tier' => 'Signature'],
                     'is_active' => true,
                 ],
             );
         }
 
+        // 3. Clinic & Wellness Pilot
+        $clearViewClinic = Business::query()->updateOrCreate(
+            ['slug' => 'clearview-dental-wellness'],
+            [
+                'name' => 'ClearView Dental & Wellness',
+                'category' => BusinessCategory::Clinic,
+                'unit_label' => 'Room',
+                'session_label' => 'Patient Queue',
+                'group_sessions_enabled' => false,
+                'address' => 'Aviles St., Ormoc City, Leyte',
+                'lat' => 11.0089000,
+                'lng' => 124.6092000,
+                'contact_phone' => '09189007788',
+                'description' => 'Modern dental prophylaxis, orthodontic consults, and wellness diagnostics with predictable hourly room reservations and fair waitlist backfills.',
+                'rules' => "Arrive 15 minutes early for patient intake.\nPresent your Digital QR Pass at reception.\nCancel at least 2 hours prior so waitlisted patients can take the slot.",
+                'operating_open_time' => '08:00:00',
+                'operating_close_time' => '18:00:00',
+                'max_daily_hours_per_customer' => 2,
+                'status' => BusinessStatus::Active,
+                'subscription_status' => SubscriptionStatus::Active,
+                'trial_ends_at' => now()->subDays(12),
+                'subscription_ends_at' => now()->addDays(18),
+                'is_manually_suspended' => false,
+                'gcash_account_name' => 'ClearView Clinic',
+                'gcash_account_number' => '0918 900 7788',
+                'accepted_payment_methods' => [PaymentMethod::OnSite->value, PaymentMethod::GCash->value],
+                'auto_confirm_bookings' => true,
+                'payment_hold_minutes' => 15,
+            ],
+        );
+
+        foreach ([
+            ['name' => 'Consult Room A', 'description' => 'Dental Prophylaxis & Digital Checkup', 'rate' => 600.00],
+            ['name' => 'Consult Room B', 'description' => 'Orthodontic & Cosmetic Suite', 'rate' => 750.00],
+        ] as $unitData) {
+            BookableUnit::query()->updateOrCreate(
+                ['business_id' => $clearViewClinic->id, 'name' => $unitData['name']],
+                [
+                    'description' => $unitData['description'],
+                    'rate' => $unitData['rate'],
+                    'slot_duration_minutes' => 60,
+                    'capacity' => 1,
+                    'metadata' => ['air_filtered' => true],
+                    'is_active' => true,
+                ],
+            );
+        }
+
+        // 4. Studio & Creative Pilot (Manual Payment Approval + Group Sessions enabled)
+        $pulseStudio = Business::query()->updateOrCreate(
+            ['slug' => 'pulse-sound-photo-studio'],
+            [
+                'name' => 'Pulse Sound & Photo Studio',
+                'category' => BusinessCategory::Studio,
+                'unit_label' => 'Studio',
+                'session_label' => 'Group Session',
+                'group_sessions_enabled' => true,
+                'address' => 'Lilia Ave., Cogon, Ormoc City, Leyte',
+                'lat' => 11.0152000,
+                'lng' => 124.6130000,
+                'contact_phone' => '09178009900',
+                'description' => 'Acoustically treated podcast booth and cyclorama photography studio with direct GCash/Maya booking holds and batch workshop queues.',
+                'rules' => "Upload GCash or Maya screenshot + reference number within 20 minutes to confirm your studio hold.\nRespect studio turnaround buffers between sessions.",
+                'operating_open_time' => '08:00:00',
+                'operating_close_time' => '22:00:00',
+                'max_daily_hours_per_customer' => 3,
+                'status' => BusinessStatus::Active,
+                'subscription_status' => SubscriptionStatus::Trial,
+                'trial_ends_at' => now()->addDays(14),
+                'subscription_ends_at' => null,
+                'is_manually_suspended' => false,
+                'gcash_account_name' => 'Pulse Creative Space',
+                'gcash_account_number' => '0917 800 9900',
+                'accepted_payment_methods' => [PaymentMethod::GCash->value, PaymentMethod::Maya->value, PaymentMethod::OnSite->value],
+                'auto_confirm_bookings' => false,
+                'payment_hold_minutes' => 20,
+            ],
+        );
+
+        foreach ([
+            ['name' => 'Studio A · Cyclorama', 'description' => 'Full Strobe Lighting & Seamless Backdrop', 'rate' => 950.00],
+            ['name' => 'Podcast Booth B', 'description' => '4-Mic Treated Vocal & Video Suite', 'rate' => 550.00],
+        ] as $unitData) {
+            BookableUnit::query()->updateOrCreate(
+                ['business_id' => $pulseStudio->id, 'name' => $unitData['name']],
+                [
+                    'description' => $unitData['description'],
+                    'rate' => $unitData['rate'],
+                    'slot_duration_minutes' => 60,
+                    'capacity' => 4,
+                    'metadata' => ['acoustics' => 'Treated'],
+                    'is_active' => true,
+                ],
+            );
+        }
+
+        // Staff Accounts
         User::query()->updateOrCreate(
             ['email' => (string) config('rally.seed.super_admin_email', 'admin@rally.ph')],
             [
                 'name' => 'RALLY Super Admin',
                 'password' => $superAdminPassword,
                 'role' => UserRole::SuperAdmin,
-                'venue_id' => null,
+                'business_id' => null,
                 'email_verified_at' => now(),
             ],
         );
 
-        User::query()->updateOrCreate(
-            ['email' => 'owner@ormocpickleballhub.ph'],
-            [
-                'name' => 'Ormoc Hub Court Owner',
-                'password' => $pilotOwnerPassword,
-                'role' => UserRole::CourtOwner,
-                'venue_id' => $ormocHub->id,
-                'email_verified_at' => now(),
-            ],
-        );
-
-        User::query()->updateOrCreate(
-            ['email' => 'owner@uptownpickleyard.ph'],
-            [
-                'name' => 'Uptown Yard Court Owner',
-                'password' => $pilotOwnerPassword,
-                'role' => UserRole::CourtOwner,
-                'venue_id' => $uptownYard->id,
-                'email_verified_at' => now(),
-            ],
-        );
+        foreach ([
+            ['email' => 'owner@ormocpickleballhub.ph', 'name' => 'Ormoc Hub Owner', 'business' => $pickleHub],
+            ['email' => 'owner@atelierglow.ph', 'name' => 'Atelier Glow Owner', 'business' => $atelierGlow],
+            ['email' => 'owner@clearviewclinic.ph', 'name' => 'ClearView Clinic Owner', 'business' => $clearViewClinic],
+            ['email' => 'owner@pulsestudio.ph', 'name' => 'Pulse Studio Owner', 'business' => $pulseStudio],
+        ] as $ownerSeed) {
+            User::query()->updateOrCreate(
+                ['email' => $ownerSeed['email']],
+                [
+                    'name' => $ownerSeed['name'],
+                    'password' => $pilotOwnerPassword,
+                    'role' => UserRole::BusinessOwner,
+                    'business_id' => $ownerSeed['business']->id,
+                    'email_verified_at' => now(),
+                ],
+            );
+        }
     }
 }

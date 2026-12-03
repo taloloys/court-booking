@@ -22,7 +22,7 @@ class BookingPassLookup extends Component
         $code = strtoupper(trim($this->bookingCode));
 
         if ($code === '') {
-            $this->lookupError = 'Enter your booking code (e.g. CP-20261202-X8F2K9).';
+            $this->lookupError = 'Enter your booking code (e.g. RL-20261203-X8F2K9).';
 
             return null;
         }
@@ -42,7 +42,7 @@ class BookingPassLookup extends Component
     {
         $recentCode = session('rally.last_booking_code');
         $recentBooking = is_string($recentCode) && $recentCode !== ''
-            ? Booking::query()->with(['venue', 'slots.court'])->where('booking_code', $recentCode)->first()
+            ? Booking::query()->with(['business', 'slots.bookableUnit'])->where('booking_code', $recentCode)->first()
             : null;
 
         return view('livewire.public.booking-pass-lookup', [

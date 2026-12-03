@@ -11,10 +11,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 #[Fillable([
     'booking_id',
-    'court_id',
+    'bookable_unit_id',
     'date',
     'start_time',
     'end_time',
+    'unit_rate',
     'active_lock_key',
 ])]
 class BookingSlot extends Model
@@ -26,6 +27,7 @@ class BookingSlot extends Model
     {
         return [
             'date' => 'date',
+            'unit_rate' => 'float',
         ];
     }
 
@@ -34,9 +36,9 @@ class BookingSlot extends Model
         return $this->belongsTo(Booking::class);
     }
 
-    public function court(): BelongsTo
+    public function bookableUnit(): BelongsTo
     {
-        return $this->belongsTo(Court::class);
+        return $this->belongsTo(BookableUnit::class);
     }
 
     public static function normalizeTime(string $time): string
@@ -44,12 +46,12 @@ class BookingSlot extends Model
         return CarbonImmutable::parse($time)->format('H:i:s');
     }
 
-    public static function makeActiveLockKey(int $courtId, string $date, string $startTime): string
+    public static function makeActiveLockKey(int $bookableUnitId, string $date, string $startTime): string
     {
         $normalizedDate = CarbonImmutable::parse($date)->toDateString();
         $normalizedStart = self::normalizeTime($startTime);
 
-        return "{$courtId}|{$normalizedDate}|{$normalizedStart}";
+        return "{$bookableUnitId}|{$normalizedDate}|{$normalizedStart}";
     }
 
     public function formattedTimeRange(): string

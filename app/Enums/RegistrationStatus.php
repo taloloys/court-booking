@@ -7,7 +7,7 @@ enum RegistrationStatus: string
     case Registered = 'registered';
     case Waitlist = 'waitlist';
     case CheckedIn = 'checked_in';
-    case OnCourt = 'on_court';
+    case Active = 'active';
     case Cancelled = 'cancelled';
 
     public function label(): string
@@ -16,7 +16,7 @@ enum RegistrationStatus: string
             self::Registered => 'Registered',
             self::Waitlist => 'Waitlist',
             self::CheckedIn => 'Checked In',
-            self::OnCourt => 'On Court',
+            self::Active => 'Active',
             self::Cancelled => 'Cancelled',
         };
     }

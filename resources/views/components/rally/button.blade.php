@@ -8,20 +8,20 @@
 @php
     $base = 'group inline-flex min-h-12 items-center justify-center gap-3 rounded-xl px-5 py-2.5 text-sm font-bold transition duration-300 ease-[var(--ease-onda)] active:scale-[0.98] cursor-pointer disabled:cursor-not-allowed disabled:opacity-50';
     $styles = match ($variant) {
-        'primary' => 'bg-rally-lime text-rally-forest hover:bg-rally-lime-hover shadow-xs',
-        'secondary' => 'bg-rally-forest text-rally-on-dark hover:bg-rally-forest-deep',
-        'outline' => 'border border-rally-court bg-rally-surface text-rally-court hover:bg-rally-court-soft',
+        'primary' => 'bg-rally-accent text-white hover:bg-rally-accent-hover shadow-xs',
+        'secondary' => 'bg-rally-ink text-rally-on-dark hover:bg-rally-ink-deep',
+        'outline' => 'border border-rally-accent bg-rally-surface text-rally-accent hover:bg-rally-accent-soft',
         'danger' => 'border border-slot-danger-fg/30 bg-slot-danger-bg text-slot-danger-fg hover:bg-slot-danger-fg hover:text-white',
         'ghost' => 'border border-rally-border bg-rally-surface text-rally-charcoal hover:bg-rally-subtle',
-        'dark' => 'border border-white/18 bg-rally-forest-deep/75 text-rally-on-dark hover:bg-rally-forest-deep',
-        default => 'bg-rally-lime text-rally-forest hover:bg-rally-lime-hover',
+        'dark' => 'border border-white/18 bg-rally-ink-deep/80 text-rally-on-dark hover:bg-rally-ink-deep',
+        default => 'bg-rally-accent text-white hover:bg-rally-accent-hover',
     };
     $chipStyles = match ($variant) {
-        'primary' => 'bg-rally-forest/12 text-rally-forest',
-        'secondary', 'dark' => 'bg-white/14 text-rally-lime',
-        'outline' => 'bg-rally-court/12 text-rally-court',
+        'primary' => 'bg-white/16 text-white',
+        'secondary', 'dark' => 'bg-white/14 text-rally-accent-light',
+        'outline' => 'bg-rally-accent/12 text-rally-accent',
         'danger' => 'bg-slot-danger-fg/12 text-slot-danger-fg group-hover:bg-white/20 group-hover:text-white',
-        default => 'bg-rally-forest/10 text-rally-forest',
+        default => 'bg-white/16 text-white',
     };
 @endphp
 

@@ -1,0 +1,477 @@
+<?php
+
+namespace App\Livewire\Public;
+
+use App\Enums\BusinessStatus;
+use App\Enums\PaymentMethod;
+use App\Exceptions\AlreadyWaitlistedException;
+use App\Exceptions\DailyBookingLimitExceededException;
+use App\Exceptions\DuplicatePaymentReferenceException;
+use App\Exceptions\InvalidSlotRequestException;
+use App\Exceptions\SlotAlreadyTakenException;
+use App\Exceptions\SlotNotBookedException;
+use App\Models\BookableUnit;
+use App\Models\BookingSlot;
+use App\Models\Business;
+use App\Services\SlotAvailabilityService;
+use App\Services\SlotBookingService;
+use App\Support\PhoneNormalizer;
+use Carbon\CarbonImmutable;
+use Illuminate\Contracts\View\View;
+use Livewire\Attributes\Layout;
+use Livewire\Attributes\Url;
+use Livewire\Component;
+
+#[Layout('components.layouts.app')]
+class BusinessSlotBooking extends Component
+{
+    public Business $business;
+
+    #[Url(except: '')]
+    public string $date = '';
+
+    public string $unitFilter = 'all';
+
+    public string $periodFilter = 'all';
+
+    /** @var array<int, string> */
+    public array $selectedSlots = [];
+
+    public string $customerName = '';
+
+    public string $customerPhone = '';
+
+    public string $paymentMethod = 'on_site';
+
+    public bool $showMobileBookingSheet = false;
+
+    public ?string $bookingError = null;
+
+    /** @var array{bookable_unit_id: int, unit_name: string, start_time: string, time_label: string}|null */
+    public ?array $collisionSlot = null;
+
+    // Waitlist Bottom Sheet State
+    public bool $showWaitlistSheet = false;
+
+    public ?int $waitlistUnitId = null;
+
+    public string $waitlistUnitName = '';
+
+    public string $waitlistStartTime = '';
+
+    public string $waitlistTimeLabel = '';
+
+    public int $waitlistNextRank = 1;
+
+    public string $waitlistName = '';
+
+    public string $waitlistPhone = '';
+
+    public ?string $waitlistError = null;
+
+    public function mount(Business $business): void
+    {
+        if ($business->status !== BusinessStatus::Active) {
+            abort(404);
+        }
+
+        $this->business = $business->load('activeUnits');
+        $this->date = $this->resolveValidDate($this->date);
+
+        $accepted = $this->business->acceptedPaymentMethods();
+        $this->paymentMethod = $accepted[0]->value;
+    }
+
+    public function selectDate(string $date): void
+    {
+        $resolved = $this->resolveValidDate($date);
+        if ($resolved !== $this->date) {
+            $this->date = $resolved;
+            $this->selectedSlots = [];
+            $this->bookingError = null;
+            $this->collisionSlot = null;
+            $this->showMobileBookingSheet = false;
+            $this->closeWaitlistSheet();
+        }
+    }
+
+    public function previousDate(): void
+    {
+        $today = CarbonImmutable::now('Asia/Manila')->startOfDay();
+        $current = CarbonImmutable::parse($this->resolveValidDate($this->date), 'Asia/Manila')->startOfDay();
+
+        if ($current->greaterThan($today)) {
+            $this->selectDate($current->subDay()->toDateString());
+        }
+    }
+
+    public function nextDate(): void
+    {
+        $maxDate = CarbonImmutable::now('Asia/Manila')->startOfDay()->addDays(14);
+        $current = CarbonImmutable::parse($this->resolveValidDate($this->date), 'Asia/Manila')->startOfDay();
+
+        if ($current->lessThan($maxDate)) {
+            $this->selectDate($current->addDay()->toDateString());
+        }
+    }
+
+    public function setUnitFilter(string $filter): void
+    {
+        $this->unitFilter = $filter;
+    }
+
+    public function setPeriodFilter(string $period): void
+    {
+        if (in_array($period, ['all', 'morning', 'afternoon', 'evening'], true)) {
+            $this->periodFilter = $period;
+        }
+    }
+
+    public function toggleSlot(int $unitId, string $startTime, SlotAvailabilityService $availabilityService): void
+    {
+        $this->bookingError = null;
+        $this->collisionSlot = null;
+
+        if (! $this->business->isAcceptingPublicBookings()) {
+            $this->bookingError = 'Online reservations are temporarily paused for this business.';
+
+            return;
+        }
+
+        $normalizedStart = BookingSlot::normalizeTime($startTime);
+        $slotKey = "{$unitId}|{$this->date}|{$normalizedStart}";
+
+        if (in_array($slotKey, $this->selectedSlots, true)) {
+            $this->selectedSlots = array_values(array_diff($this->selectedSlots, [$slotKey]));
+
+            return;
+        }
+
+        $matrix = $availabilityService->getDailyMatrix($this->business, $this->date);
+        $slotData = $this->findSlotInMatrix($matrix, $unitId, $normalizedStart);
+
+        if ($slotData === null || $slotData['is_past'] || $slotData['status'] !== 'available') {
+            $this->bookingError = 'That slot is no longer available for booking.';
+
+            return;
+        }
+
+        if (count($this->selectedSlots) >= $this->business->max_daily_hours_per_customer) {
+            $this->bookingError = "Daily limit reached: you can select up to {$this->business->max_daily_hours_per_customer} slots per day at {$this->business->name}.";
+            $this->dispatch('rally-toast', message: "Max {$this->business->max_daily_hours_per_customer} slots/day at this business.");
+
+            return;
+        }
+
+        $this->selectedSlots[] = $slotKey;
+    }
+
+    public function removeSelectedSlot(string $slotKey): void
+    {
+        $this->selectedSlots = array_values(array_diff($this->selectedSlots, [$slotKey]));
+        $this->bookingError = null;
+    }
+
+    public function openMobileBookingSheet(): void
+    {
+        $this->showMobileBookingSheet = true;
+    }
+
+    public function closeMobileBookingSheet(): void
+    {
+        $this->showMobileBookingSheet = false;
+    }
+
+    public function confirmBooking(
+        SlotBookingService $bookingService,
+        SlotAvailabilityService $availabilityService,
+    ): mixed {
+        $this->bookingError = null;
+        $this->collisionSlot = null;
+
+        if (! $this->business->isAcceptingPublicBookings()) {
+            $this->bookingError = 'Online reservations are temporarily paused for this business.';
+
+            return null;
+        }
+
+        if ($this->selectedSlots === []) {
+            $this->bookingError = 'Select at least one available time slot first.';
+
+            return null;
+        }
+
+        $this->validate([
+            'customerName' => ['required', 'string', 'min:2', 'max:100'],
+            'customerPhone' => ['required', 'string', 'max:32', function (string $attribute, mixed $value, \Closure $fail): void {
+                if (! PhoneNormalizer::isValid((string) $value)) {
+                    $fail('Enter a valid mobile number (e.g. 0917 555 0194).');
+                }
+            }],
+            'paymentMethod' => ['required', 'string'],
+        ], [
+            'customerName.required' => 'Enter your name to continue.',
+            'customerPhone.required' => 'Enter your mobile number so the business can verify your pass.',
+        ]);
+
+        $method = PaymentMethod::tryFrom($this->paymentMethod) ?? PaymentMethod::OnSite;
+
+        $requestedSlots = [];
+        foreach ($this->selectedSlots as $slotKey) {
+            [$unitId, $slotDate, $startTime] = explode('|', $slotKey);
+            $requestedSlots[] = [
+                'bookable_unit_id' => (int) $unitId,
+                'date' => $slotDate,
+                'start_time' => $startTime,
+            ];
+        }
+
+        try {
+            $booking = $bookingService->bookAvailableSlots(
+                business: $this->business,
+                customerName: $this->customerName,
+                phone: $this->customerPhone,
+                requestedSlots: $requestedSlots,
+                paymentMethod: $method,
+            );
+
+            session()->put('rally.last_booking_code', $booking->booking_code);
+
+            return $this->redirectRoute('bookings.pass', ['booking' => $booking->booking_code]);
+        } catch (DailyBookingLimitExceededException|InvalidSlotRequestException|DuplicatePaymentReferenceException $e) {
+            $this->bookingError = $e->getMessage();
+        } catch (SlotAlreadyTakenException $e) {
+            $this->bookingError = $e->getMessage();
+
+            $matrix = $availabilityService->getDailyMatrix($this->business, $this->date);
+            $this->selectedSlots = array_values(array_filter(
+                $this->selectedSlots,
+                function (string $key) use ($matrix): bool {
+                    [$uId, , $sTime] = explode('|', $key);
+                    $slot = $this->findSlotInMatrix($matrix, (int) $uId, $sTime);
+
+                    return $slot !== null && $slot['status'] === 'available' && ! $slot['is_past'];
+                },
+            ));
+
+            if ($e->bookableUnitId !== null && $e->startTime !== null) {
+                $slot = $this->findSlotInMatrix($matrix, $e->bookableUnitId, $e->startTime);
+                if ($slot !== null && $slot['status'] === 'booked') {
+                    $this->collisionSlot = [
+                        'bookable_unit_id' => $slot['bookable_unit_id'],
+                        'unit_name' => $slot['unit_name'],
+                        'start_time' => $slot['start_time'],
+                        'time_label' => "{$slot['start_label']} – {$slot['end_label']}",
+                    ];
+                }
+            }
+        }
+
+        return null;
+    }
+
+    public function openWaitlistSheet(int $unitId, string $startTime, SlotAvailabilityService $availabilityService): void
+    {
+        if (! $this->business->isAcceptingPublicBookings()) {
+            $this->dispatch('rally-toast', message: 'Online reservations are temporarily paused for this business.');
+
+            return;
+        }
+
+        $normalizedStart = BookingSlot::normalizeTime($startTime);
+        $matrix = $availabilityService->getDailyMatrix($this->business, $this->date);
+        $slot = $this->findSlotInMatrix($matrix, $unitId, $normalizedStart);
+
+        if ($slot === null || $slot['is_past'] || $slot['status'] !== 'booked') {
+            $this->dispatch('rally-toast', message: 'This slot is no longer accepting waitlist entries.');
+
+            return;
+        }
+
+        $this->waitlistUnitId = $unitId;
+        $this->waitlistUnitName = $slot['unit_name'];
+        $this->waitlistStartTime = $slot['start_time'];
+        $this->waitlistTimeLabel = "{$slot['start_label']} – {$slot['end_label']}";
+        $this->waitlistNextRank = $slot['waitlist_count'] + 1;
+        $this->waitlistName = $this->waitlistName !== '' ? $this->waitlistName : $this->customerName;
+        $this->waitlistPhone = $this->waitlistPhone !== '' ? $this->waitlistPhone : $this->customerPhone;
+        $this->waitlistError = null;
+        $this->showMobileBookingSheet = false;
+        $this->showWaitlistSheet = true;
+    }
+
+    public function closeWaitlistSheet(): void
+    {
+        $this->showWaitlistSheet = false;
+        $this->waitlistError = null;
+    }
+
+    public function submitWaitlist(SlotBookingService $bookingService): mixed
+    {
+        $this->waitlistError = null;
+
+        if ($this->waitlistUnitId === null || $this->waitlistStartTime === '') {
+            $this->waitlistError = 'Select a booked time slot to join its waitlist.';
+
+            return null;
+        }
+
+        $this->validate([
+            'waitlistName' => ['required', 'string', 'min:2', 'max:100'],
+            'waitlistPhone' => ['required', 'string', 'max:32', function (string $attribute, mixed $value, \Closure $fail): void {
+                if (! PhoneNormalizer::isValid((string) $value)) {
+                    $fail('Enter a valid mobile number (e.g. 0918 230 4411).');
+                }
+            }],
+        ], [
+            'waitlistName.required' => 'Enter your name to join the waitlist.',
+            'waitlistPhone.required' => 'Enter your mobile number so the business can contact you when promoted.',
+        ]);
+
+        $unit = BookableUnit::query()
+            ->where('business_id', $this->business->id)
+            ->findOrFail($this->waitlistUnitId);
+
+        try {
+            $booking = $bookingService->joinSlotWaitlist(
+                unit: $unit,
+                date: $this->date,
+                startTime: $this->waitlistStartTime,
+                customerName: $this->waitlistName,
+                phone: $this->waitlistPhone,
+            );
+
+            session()->put('rally.last_booking_code', $booking->booking_code);
+
+            return $this->redirectRoute('bookings.pass', ['booking' => $booking->booking_code]);
+        } catch (DailyBookingLimitExceededException|AlreadyWaitlistedException|SlotNotBookedException|InvalidSlotRequestException $e) {
+            $this->waitlistError = $e->getMessage();
+        }
+
+        return null;
+    }
+
+    public function render(SlotAvailabilityService $availabilityService): View
+    {
+        $this->date = $this->resolveValidDate($this->date);
+        $matrix = $availabilityService->getDailyMatrix($this->business, $this->date);
+
+        $this->selectedSlots = array_values(array_filter(
+            $this->selectedSlots,
+            function (string $key) use ($matrix): bool {
+                [$uId, $sDate, $sTime] = explode('|', $key);
+                if ($sDate !== $this->date) {
+                    return false;
+                }
+                $slot = $this->findSlotInMatrix($matrix, (int) $uId, $sTime);
+
+                return $slot !== null && $slot['status'] === 'available' && ! $slot['is_past'];
+            },
+        ));
+
+        $visibleUnits = collect($matrix['units'])
+            ->when($this->unitFilter !== 'all', fn ($u) => $u->where('id', (int) $this->unitFilter))
+            ->values()
+            ->all();
+
+        $visibleTimes = collect($matrix['times'])
+            ->when($this->periodFilter !== 'all', fn ($t) => $t->where('period', $this->periodFilter))
+            ->values()
+            ->all();
+
+        $selectedDetails = [];
+        $groupedSummary = [];
+        $selectedTotalAmount = 0.0;
+
+        foreach ($this->selectedSlots as $key) {
+            [$uId, , $sTime] = explode('|', $key);
+            $slot = $this->findSlotInMatrix($matrix, (int) $uId, $sTime);
+            if ($slot !== null) {
+                $selectedDetails[] = [
+                    'key' => $key,
+                    'unit_name' => $slot['unit_name'],
+                    'time_range' => "{$slot['start_label']} – {$slot['end_label']}",
+                    'start_label' => $slot['start_label'],
+                    'formatted_rate' => $slot['formatted_rate'],
+                    'unit_rate' => $slot['unit_rate'],
+                ];
+                $groupedSummary[$slot['unit_name']][] = $slot['start_label'];
+                $selectedTotalAmount += (float) $slot['unit_rate'];
+            }
+        }
+
+        $today = CarbonImmutable::now('Asia/Manila')->startOfDay();
+        $activeCarbon = CarbonImmutable::parse($this->date, 'Asia/Manila')->startOfDay();
+        $dateStrip = [];
+        for ($i = 0; $i < 7; $i++) {
+            $day = $today->addDays($i);
+            $dateStrip[] = [
+                'value' => $day->toDateString(),
+                'day' => $i === 0 ? 'Today' : ($i === 1 ? 'Tmrw' : $day->format('D')),
+                'num' => $day->format('d'),
+                'month' => $day->format('M'),
+            ];
+        }
+
+        $rulesLines = array_values(array_filter(
+            array_map('trim', preg_split('/\r\n|\r|\n/', (string) $this->business->rules) ?: []),
+        ));
+
+        $selectedMethod = PaymentMethod::tryFrom($this->paymentMethod) ?? PaymentMethod::OnSite;
+        $requiresQrHold = ! $this->business->auto_confirm_bookings && $selectedMethod->requiresQrProof();
+
+        return view('livewire.public.business-slot-booking', [
+            'matrix' => $matrix,
+            'visibleUnits' => $visibleUnits,
+            'visibleTimes' => $visibleTimes,
+            'selectedDetails' => $selectedDetails,
+            'groupedSummary' => $groupedSummary,
+            'selectedTotalAmount' => $selectedTotalAmount,
+            'acceptedMethods' => $this->business->acceptedPaymentMethods(),
+            'requiresQrHold' => $requiresQrHold,
+            'isPaused' => ! $this->business->isAcceptingPublicBookings(),
+            'dateStrip' => $dateStrip,
+            'activeDateLabel' => $activeCarbon->format('D, M j, Y'),
+            'canGoPrevious' => $activeCarbon->greaterThan($today),
+            'canGoNext' => $activeCarbon->lessThan($today->addDays(14)),
+            'rulesLines' => $rulesLines,
+        ])->title("{$this->business->name} — Book {$this->business->unitLabelPlural()} | RALLY");
+    }
+
+    /**
+     * @param  array<string, mixed>  $matrix
+     * @return array<string, mixed>|null
+     */
+    private function findSlotInMatrix(array $matrix, int $unitId, string $startTime): ?array
+    {
+        foreach ($matrix['units'] as $unit) {
+            if ((int) $unit['id'] === $unitId) {
+                return $unit['slots'][$startTime] ?? null;
+            }
+        }
+
+        return null;
+    }
+
+    private function resolveValidDate(string $raw): string
+    {
+        $today = CarbonImmutable::now('Asia/Manila')->startOfDay();
+        $maxDate = $today->addDays(14);
+
+        if ($raw === '') {
+            return $today->toDateString();
+        }
+
+        try {
+            $parsed = CarbonImmutable::parse($raw, 'Asia/Manila')->startOfDay();
+        } catch (\Throwable) {
+            return $today->toDateString();
+        }
+
+        if ($parsed->lessThan($today) || $parsed->greaterThan($maxDate)) {
+            return $today->toDateString();
+        }
+
+        return $parsed->toDateString();
+    }
+}

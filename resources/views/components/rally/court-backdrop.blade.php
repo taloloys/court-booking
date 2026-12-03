@@ -3,8 +3,8 @@
 ])
 
 @php
-    $stroke = $variant === 'card' ? 'rgba(23, 63, 50, 0.08)' : 'rgba(200, 241, 105, 0.14)';
-    $secondaryStroke = $variant === 'card' ? 'rgba(36, 118, 78, 0.06)' : 'rgba(244, 241, 231, 0.08)';
+    $stroke = $variant === 'card' ? 'rgba(17, 24, 39, 0.07)' : 'rgba(165, 180, 252, 0.14)';
+    $secondaryStroke = $variant === 'card' ? 'rgba(67, 56, 202, 0.06)' : 'rgba(248, 250, 252, 0.07)';
 @endphp
 
 <svg
@@ -14,7 +14,7 @@
     preserveAspectRatio="xMidYMid slice"
     aria-hidden="true"
 >
-    {{-- Perspective pickleball court blueprint geometry --}}
+    {{-- Architectural scheduling grid geometry --}}
     <path d="M120 340L260 40H700L840 340H120Z" stroke="{{ $stroke }}" stroke-width="1.5"/>
     <path d="M214 140H746" stroke="{{ $stroke }}" stroke-width="1.5" stroke-dasharray="6 6"/>
     <path d="M180 212H780" stroke="{{ $secondaryStroke }}" stroke-width="1.25"/>

@@ -4,13 +4,14 @@ namespace App\Services;
 
 use App\Enums\BookingStatus;
 use App\Enums\BookingType;
+use App\Enums\PaymentMethod;
 use App\Exceptions\InvalidBookingStateException;
 use App\Exceptions\InvalidSlotRequestException;
 use App\Exceptions\SlotAlreadyTakenException;
-use App\Http\Middleware\EnsureOwnerHasVenueAccess;
+use App\Http\Middleware\EnsureOwnerHasBusinessAccess;
+use App\Models\BookableUnit;
 use App\Models\Booking;
 use App\Models\BookingSlot;
-use App\Models\Court;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
@@ -23,51 +24,52 @@ class WalkInBlockerService
     ) {}
 
     /**
-     * Atomically block an open slot for physical walk-in players (1-Tap Quick Block).
+     * Atomically block an open slot for physical walk-in customers (1-Tap Quick Block).
      */
     public function blockSlot(
         User $actor,
-        Court $court,
+        BookableUnit $unit,
         string $date,
         string $startTime,
         ?string $label = null,
     ): Booking {
-        EnsureOwnerHasVenueAccess::assertCanAccessVenue($actor, $court->venue_id);
+        EnsureOwnerHasBusinessAccess::assertCanAccessBusiness($actor, $unit->business_id);
 
-        $venue = $court->venue;
+        $business = $unit->business;
         $normalizedDate = CarbonImmutable::parse($date, 'Asia/Manila')->toDateString();
+        $duration = max(15, $unit->slot_duration_minutes);
         $start = CarbonImmutable::parse($startTime);
-        $end = $start->addHour();
+        $end = $start->addMinutes($duration);
         $normalizedStart = $start->format('H:i:s');
         $normalizedEnd = $end->format('H:i:s');
 
-        if ($start->minute !== 0 || $start->second !== 0) {
-            throw new InvalidSlotRequestException('Walk-in blocks must align to hourly boundaries.');
+        if ($start->second !== 0 || ($duration === 60 && $start->minute !== 0)) {
+            throw new InvalidSlotRequestException('Walk-in blocks must align to unit slot boundaries.');
         }
 
-        if ($venue !== null) {
-            $open = CarbonImmutable::parse($venue->operating_open_time)->format('H:i:s');
-            $close = CarbonImmutable::parse($venue->operating_close_time)->format('H:i:s');
+        if ($business !== null) {
+            $open = CarbonImmutable::parse($business->operating_open_time)->format('H:i:s');
+            $close = CarbonImmutable::parse($business->operating_close_time)->format('H:i:s');
 
             if ($normalizedStart < $open || $normalizedEnd > $close) {
-                throw new InvalidSlotRequestException('Cannot block a slot outside venue operating hours.');
+                throw new InvalidSlotRequestException('Cannot block a slot outside business operating hours.');
             }
         }
 
-        $lockKey = BookingSlot::makeActiveLockKey($court->id, $normalizedDate, $normalizedStart);
+        $lockKey = BookingSlot::makeActiveLockKey($unit->id, $normalizedDate, $normalizedStart);
 
         try {
-            return DB::transaction(function () use ($actor, $court, $normalizedDate, $normalizedStart, $normalizedEnd, $lockKey, $label): Booking {
-                $lockedCourt = Court::query()->whereKey($court->id)->lockForUpdate()->firstOrFail();
+            return DB::transaction(function () use ($actor, $unit, $normalizedDate, $normalizedStart, $normalizedEnd, $lockKey, $label): Booking {
+                $lockedUnit = BookableUnit::query()->whereKey($unit->id)->lockForUpdate()->firstOrFail();
 
-                if (! $lockedCourt->is_active) {
-                    throw new InvalidSlotRequestException('Cannot block an inactive court.');
+                if (! $lockedUnit->is_active) {
+                    throw new InvalidSlotRequestException('Cannot block an inactive resource.');
                 }
 
                 if (BookingSlot::query()->where('active_lock_key', $lockKey)->exists()) {
                     throw new SlotAlreadyTakenException(
                         message: 'This slot already has an active booking or walk-in block.',
-                        courtId: $court->id,
+                        bookableUnitId: $unit->id,
                         date: $normalizedDate,
                         startTime: $normalizedStart,
                     );
@@ -75,43 +77,46 @@ class WalkInBlockerService
 
                 $booking = Booking::query()->create([
                     'booking_code' => $this->generateWalkInCode($normalizedDate),
-                    'venue_id' => $court->venue_id,
-                    'user_name' => $label !== null && trim($label) !== '' ? trim($label) : 'On-Site Walk-In',
+                    'business_id' => $unit->business_id,
+                    'customer_name' => $label !== null && trim($label) !== '' ? trim($label) : 'On-Site Walk-In',
                     'phone' => 'WALK-IN',
                     'booking_type' => BookingType::WalkIn,
                     'status' => BookingStatus::Confirmed,
+                    'payment_method' => PaymentMethod::OnSite,
+                    'total_amount' => (float) $lockedUnit->rate,
                 ]);
 
                 $booking->slots()->create([
-                    'court_id' => $court->id,
+                    'bookable_unit_id' => $unit->id,
                     'date' => $normalizedDate,
                     'start_time' => $normalizedStart,
                     'end_time' => $normalizedEnd,
+                    'unit_rate' => (float) $lockedUnit->rate,
                     'active_lock_key' => $lockKey,
                 ]);
 
                 $this->auditLogger->log(
                     user: $actor,
-                    venue: $court->venue_id,
+                    business: $unit->business_id,
                     action: 'walk_in.blocked',
-                    subject: "{$court->name} ({$normalizedDate} {$normalizedStart})",
+                    subject: "{$unit->name} ({$normalizedDate} {$normalizedStart})",
                     newValues: [
                         'booking_id' => $booking->id,
                         'booking_code' => $booking->booking_code,
-                        'court_id' => $court->id,
+                        'bookable_unit_id' => $unit->id,
                         'date' => $normalizedDate,
                         'start_time' => $normalizedStart,
                     ],
                 );
 
-                return $booking->load(['venue', 'slots.court']);
+                return $booking->load(['business', 'slots.bookableUnit']);
             });
         } catch (QueryException $e) {
             $sqlState = (string) ($e->errorInfo[0] ?? $e->getCode());
             if (in_array($sqlState, ['23000', '23505'], true)) {
                 throw new SlotAlreadyTakenException(
                     message: 'This slot was just reserved before the walk-in block could be applied.',
-                    courtId: $court->id,
+                    bookableUnitId: $unit->id,
                     date: $normalizedDate,
                     startTime: $normalizedStart,
                 );
@@ -126,7 +131,7 @@ class WalkInBlockerService
      */
     public function unblockSlot(User $actor, Booking $walkInBooking): Booking
     {
-        EnsureOwnerHasVenueAccess::assertCanAccessVenue($actor, $walkInBooking->venue_id);
+        EnsureOwnerHasBusinessAccess::assertCanAccessBusiness($actor, $walkInBooking->business_id);
 
         return DB::transaction(function () use ($actor, $walkInBooking): Booking {
             $locked = Booking::query()
@@ -154,14 +159,14 @@ class WalkInBlockerService
 
             $this->auditLogger->log(
                 user: $actor,
-                venue: $locked->venue_id,
+                business: $locked->business_id,
                 action: 'walk_in.unblocked',
                 subject: "Walk-In {$locked->booking_code}",
                 oldValues: ['status' => BookingStatus::Confirmed->value],
                 newValues: ['status' => BookingStatus::Cancelled->value],
             );
 
-            return $locked->fresh(['venue', 'slots.court']);
+            return $locked->fresh(['business', 'slots.bookableUnit']);
         });
     }
 

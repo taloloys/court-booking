@@ -1,0 +1,152 @@
+<?php
+
+namespace App\Livewire\Public;
+
+use App\Enums\BusinessCategory;
+use App\Models\Business;
+use App\Services\SlotAvailabilityService;
+use Carbon\CarbonImmutable;
+use Illuminate\Contracts\View\View;
+use Livewire\Attributes\Layout;
+use Livewire\Attributes\Title;
+use Livewire\Attributes\Url;
+use Livewire\Component;
+
+#[Layout('components.layouts.app')]
+#[Title('RALLY — Book Courts, Salons, Clinics & Studios')]
+class BusinessDirectory extends Component
+{
+    #[Url(except: '')]
+    public string $search = '';
+
+    #[Url(except: 'all')]
+    public string $category = 'all';
+
+    #[Url(except: '')]
+    public string $date = '';
+
+    #[Url(except: 'all')]
+    public string $timeFilter = 'all';
+
+    public bool $onlyAvailable = false;
+
+    public function mount(): void
+    {
+        $this->date = $this->resolveValidDate($this->date);
+    }
+
+    public function setCategory(string $category): void
+    {
+        $valid = array_merge(['all'], array_map(static fn (BusinessCategory $c) => $c->value, BusinessCategory::cases()));
+
+        if (in_array($category, $valid, true)) {
+            $this->category = $category;
+        }
+    }
+
+    public function setTimeFilter(string $timeFilter): void
+    {
+        $allowed = ['all', 'morning', 'afternoon', 'evening', '09:00:00', '14:00:00', '17:00:00', '19:00:00'];
+        if (in_array($timeFilter, $allowed, true)) {
+            $this->timeFilter = $timeFilter;
+        }
+    }
+
+    public function selectDate(string $date): void
+    {
+        $this->date = $this->resolveValidDate($date);
+    }
+
+    public function resetFilters(): void
+    {
+        $this->search = '';
+        $this->category = 'all';
+        $this->timeFilter = 'all';
+        $this->onlyAvailable = false;
+        $this->date = CarbonImmutable::now('Asia/Manila')->toDateString();
+    }
+
+    public function render(SlotAvailabilityService $availabilityService): View
+    {
+        $selectedDate = $this->resolveValidDate($this->date);
+        $this->date = $selectedDate;
+
+        $businessesQuery = Business::query()
+            ->active()
+            ->with(['activeUnits'])
+            ->orderBy('name');
+
+        if ($this->category !== 'all' && BusinessCategory::tryFrom($this->category) !== null) {
+            $businessesQuery->category($this->category);
+        }
+
+        $trimmedSearch = trim($this->search);
+        if ($trimmedSearch !== '') {
+            $like = '%'.mb_strtolower($trimmedSearch).'%';
+            $businessesQuery->where(function ($query) use ($like): void {
+                $query->whereRaw('LOWER(name) LIKE ?', [$like])
+                    ->orWhereRaw('LOWER(address) LIKE ?', [$like])
+                    ->orWhereRaw('LOWER(unit_label) LIKE ?', [$like])
+                    ->orWhereRaw('LOWER(category) LIKE ?', [$like])
+                    ->orWhereHas('activeUnits', fn ($unitQuery) => $unitQuery
+                        ->whereRaw('LOWER(name) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(description) LIKE ?', [$like]));
+            });
+        }
+
+        $businesses = $businessesQuery->get();
+        $openCounts = $availabilityService->countOpenSlotsByBusinessForDate($businesses, $selectedDate, $this->timeFilter);
+
+        if ($this->onlyAvailable) {
+            $businesses = $businesses
+                ->filter(fn (Business $b) => ($openCounts[$b->id] ?? 0) > 0 && $b->hasActiveSubscription())
+                ->values();
+        }
+
+        $today = CarbonImmutable::now('Asia/Manila')->startOfDay();
+        $dateChips = [];
+        for ($i = 0; $i < 7; $i++) {
+            $day = $today->addDays($i);
+            $dateChips[] = [
+                'value' => $day->toDateString(),
+                'top' => match ($i) {
+                    0 => 'Today',
+                    1 => 'Tomorrow',
+                    default => $day->format('D'),
+                },
+                'bottom' => $day->format('M j'),
+            ];
+        }
+
+        return view('livewire.public.business-directory', [
+            'businesses' => $businesses,
+            'openCounts' => $openCounts,
+            'dateChips' => $dateChips,
+            'categories' => BusinessCategory::cases(),
+            'selectedDateLabel' => CarbonImmutable::parse($selectedDate, 'Asia/Manila')->format('D, M j, Y'),
+            'totalActiveBusinesses' => Business::query()->active()->count(),
+        ]);
+    }
+
+    private function resolveValidDate(string $raw): string
+    {
+        $today = CarbonImmutable::now('Asia/Manila')->startOfDay();
+        $maxDate = $today->addDays(14);
+
+        if ($raw === '') {
+            return $today->toDateString();
+        }
+
+        try {
+            $parsed = CarbonImmutable::parse($raw, 'Asia/Manila')->startOfDay();
+        } catch (\Throwable) {
+            return $today->toDateString();
+        }
+
+        if ($parsed->lessThan($today) || $parsed->greaterThan($maxDate)) {
+            return $today->toDateString();
+        }
+
+        return $parsed->toDateString();
+    }
+}

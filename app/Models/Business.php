@@ -1,0 +1,263 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\BusinessCategory;
+use App\Enums\BusinessStatus;
+use App\Enums\PaymentMethod;
+use App\Enums\SubscriptionStatus;
+use Carbon\CarbonImmutable;
+use Database\Factories\BusinessFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
+
+#[Fillable([
+    'name',
+    'slug',
+    'category',
+    'unit_label',
+    'session_label',
+    'group_sessions_enabled',
+    'address',
+    'lat',
+    'lng',
+    'contact_phone',
+    'description',
+    'rules',
+    'cover_photo_path',
+    'gallery_photos',
+    'operating_open_time',
+    'operating_close_time',
+    'max_daily_hours_per_customer',
+    'status',
+    'subscription_status',
+    'trial_ends_at',
+    'subscription_ends_at',
+    'is_manually_suspended',
+    'suspension_reason',
+    'gcash_qr_path',
+    'maya_qr_path',
+    'gcash_account_name',
+    'gcash_account_number',
+    'accepted_payment_methods',
+    'auto_confirm_bookings',
+    'payment_hold_minutes',
+])]
+class Business extends Model
+{
+    /** @use HasFactory<BusinessFactory> */
+    use HasFactory;
+
+    protected function casts(): array
+    {
+        return [
+            'category' => BusinessCategory::class,
+            'group_sessions_enabled' => 'boolean',
+            'lat' => 'float',
+            'lng' => 'float',
+            'gallery_photos' => 'array',
+            'max_daily_hours_per_customer' => 'integer',
+            'status' => BusinessStatus::class,
+            'subscription_status' => SubscriptionStatus::class,
+            'trial_ends_at' => 'datetime',
+            'subscription_ends_at' => 'datetime',
+            'is_manually_suspended' => 'boolean',
+            'accepted_payment_methods' => 'array',
+            'auto_confirm_bookings' => 'boolean',
+            'payment_hold_minutes' => 'integer',
+        ];
+    }
+
+    public function scopeActive(Builder $query): Builder
+    {
+        return $query->where('status', BusinessStatus::Active->value);
+    }
+
+    public function scopeCategory(Builder $query, BusinessCategory|string $category): Builder
+    {
+        $value = $category instanceof BusinessCategory ? $category->value : $category;
+
+        return $query->where('category', $value);
+    }
+
+    public function scopeAcceptingBookings(Builder $query): Builder
+    {
+        $now = now();
+
+        return $query->active()
+            ->where('is_manually_suspended', false)
+            ->where('subscription_status', '!=', SubscriptionStatus::Suspended->value)
+            ->where(function (Builder $sub) use ($now): void {
+                $sub->where(function (Builder $trial) use ($now): void {
+                    $trial->where('subscription_status', SubscriptionStatus::Trial->value)
+                        ->where(fn (Builder $t) => $t->whereNull('trial_ends_at')->orWhere('trial_ends_at', '>', $now));
+                })->orWhere(function (Builder $active) use ($now): void {
+                    $active->where('subscription_status', SubscriptionStatus::Active->value)
+                        ->where(fn (Builder $a) => $a->whereNull('subscription_ends_at')->orWhere('subscription_ends_at', '>', $now));
+                })->orWhere('subscription_status', SubscriptionStatus::PastDue->value);
+            });
+    }
+
+    public function scopeSubscriptionExpired(Builder $query): Builder
+    {
+        $now = now();
+
+        return $query->where('is_manually_suspended', false)
+            ->where(function (Builder $q) use ($now): void {
+                $q->where(function (Builder $trial) use ($now): void {
+                    $trial->where('subscription_status', SubscriptionStatus::Trial->value)
+                        ->whereNotNull('trial_ends_at')
+                        ->where('trial_ends_at', '<=', $now);
+                })->orWhere(function (Builder $active) use ($now): void {
+                    $active->where('subscription_status', SubscriptionStatus::Active->value)
+                        ->whereNotNull('subscription_ends_at')
+                        ->where('subscription_ends_at', '<=', $now);
+                });
+            });
+    }
+
+    public function bookableUnits(): HasMany
+    {
+        return $this->hasMany(BookableUnit::class);
+    }
+
+    public function activeUnits(): HasMany
+    {
+        return $this->hasMany(BookableUnit::class)->where('is_active', true)->orderBy('name');
+    }
+
+    public function bookings(): HasMany
+    {
+        return $this->hasMany(Booking::class);
+    }
+
+    public function groupSessions(): HasMany
+    {
+        return $this->hasMany(GroupSession::class);
+    }
+
+    public function owners(): HasMany
+    {
+        return $this->hasMany(User::class);
+    }
+
+    public function auditLogs(): HasMany
+    {
+        return $this->hasMany(AuditLog::class);
+    }
+
+    public function isSubscriptionSuspended(): bool
+    {
+        if ($this->is_manually_suspended || $this->subscription_status === SubscriptionStatus::Suspended) {
+            return true;
+        }
+
+        $now = now();
+
+        if ($this->subscription_status === SubscriptionStatus::Trial
+            && $this->trial_ends_at !== null
+            && $this->trial_ends_at->lessThanOrEqualTo($now)) {
+            return true;
+        }
+
+        if ($this->subscription_status === SubscriptionStatus::Active
+            && $this->subscription_ends_at !== null
+            && $this->subscription_ends_at->lessThanOrEqualTo($now)) {
+            return true;
+        }
+
+        return false;
+    }
+
+    public function hasActiveSubscription(): bool
+    {
+        return ! $this->isSubscriptionSuspended();
+    }
+
+    public function isAcceptingPublicBookings(): bool
+    {
+        return $this->status === BusinessStatus::Active && $this->hasActiveSubscription();
+    }
+
+    public function unitLabelPlural(): string
+    {
+        return Str::plural($this->unit_label ?: 'Unit');
+    }
+
+    /**
+     * @return array<int, PaymentMethod>
+     */
+    public function acceptedPaymentMethods(): array
+    {
+        $raw = $this->accepted_payment_methods;
+
+        if (! is_array($raw) || $raw === []) {
+            return [PaymentMethod::OnSite];
+        }
+
+        $methods = [];
+        foreach ($raw as $value) {
+            $parsed = PaymentMethod::tryFrom((string) $value);
+            if ($parsed !== null) {
+                $methods[] = $parsed;
+            }
+        }
+
+        return $methods !== [] ? $methods : [PaymentMethod::OnSite];
+    }
+
+    public function acceptsPaymentMethod(PaymentMethod $method): bool
+    {
+        return in_array($method, $this->acceptedPaymentMethods(), true);
+    }
+
+    public function formattedOperatingHours(): string
+    {
+        $open = CarbonImmutable::parse($this->operating_open_time)->format('h:i A');
+        $close = CarbonImmutable::parse($this->operating_close_time)->format('h:i A');
+
+        return "{$open} – {$close}";
+    }
+
+    public function startingRate(): float
+    {
+        $units = $this->relationLoaded('activeUnits') ? $this->activeUnits : $this->activeUnits()->get();
+
+        if ($units->isEmpty()) {
+            return 0.0;
+        }
+
+        return (float) $units->min('rate');
+    }
+
+    public function subscriptionBadgeText(): string
+    {
+        if ($this->is_manually_suspended || $this->subscription_status === SubscriptionStatus::Suspended) {
+            return 'Suspended';
+        }
+
+        if ($this->subscription_status === SubscriptionStatus::Trial && $this->trial_ends_at !== null) {
+            if ($this->trial_ends_at->isPast()) {
+                return 'Trial Expired';
+            }
+
+            $days = max(1, (int) now()->diffInDays($this->trial_ends_at, false));
+
+            return "Trial · {$days}d left";
+        }
+
+        if ($this->subscription_status === SubscriptionStatus::Active && $this->subscription_ends_at !== null) {
+            if ($this->subscription_ends_at->isPast()) {
+                return 'Subscription Expired';
+            }
+
+            return 'Active · Until '.$this->subscription_ends_at->timezone('Asia/Manila')->format('M j, Y');
+        }
+
+        return $this->subscription_status->label();
+    }
+}

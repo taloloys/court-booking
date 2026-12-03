@@ -1,33 +1,40 @@
 # AGENTS.md
 
-Guidance for AI coding agents working on the **RALLY / CourtPass** repository. Read this fully before making changes.
+Guidance for AI coding agents working on the **RALLY** repository. Read this fully before making changes.
 
 ---
 
 ## Project Overview
 
-**RALLY / CourtPass** is a pure multi-venue **Pickleball** court reservation, per-slot waitlist queuing, open-play paddle queuing, and tournament venue booking platform, inspired by the slot-allocation and crowd-queuing workflow of our church (*"Pamisa"*) reservation system — **with zero payment processing, zero fee/markup math, and zero financial ledgers**.
+**RALLY** is a generalized, multi-industry **B2B2C reservation, waitlist queuing, optional group-session, and direct-to-owner payment verification SaaS platform** built with Laravel 13, Livewire 4, and Tailwind CSS v4.
 
-* **Anyone with the public link (Players / Organizers)** can browse partner venues, view the live hourly court availability matrix, book available slots with **instant confirmation** (up to the venue's daily per-player hour cap), join a **per-slot Waitlist Queue** if a time slot is already booked, receive a Digital Booking Pass with a verification QR code and live queue status, self-cancel if plans change, or register for capped Open Play drop-in sessions (no player login required).
-* **Court Owners (`court_owner`)** log into a fast, mobile-first companion portal scoped strictly to their venue to view their daily court agenda, tap **"Instant 1-Tap Block"** for physical walk-in players, scan player booking QR codes at check-in, mark cancellations or no-shows, and tap **"Promote Next in Queue"** to manually promote waitlisted players when a slot opens up.
-* **Super Admins (`super_admin` — Management)** onboard partner venues, configure courts and operating hours, set daily per-player booking caps, monitor global bookings and waitlist queues across all venues, inspect audit logs, and bridge Tournament Block bookings to the **Tournament Live Standings** app.
+It supports any slot- or resource-based business across categories including **Sports Courts (`sports_court`)**, **Salons & Spas (`salon_spa`)**, **Clinics & Wellness (`clinic`)**, **Studios & Creative (`studio`)**, **Rentals & Bays (`rental`)**, **Event Spaces (`events`)**, and **Other (`other`)**.
 
-### Scope by Roadmap Phase
+* **Public Customers (No Login Required):** Browse businesses on `/` by industry category, keyword, date, and time window; view live availability on `/b/{slug}`; reserve single or multi-unit slots (`BookableUnit`) with instant confirmation or direct-to-owner GCash/Maya QR payment verification; join per-slot waitlist queues when prime slots are full; receive a scannable Digital QR Booking Pass (`/bookings/{booking_code}`); self-cancel when plans change; or join optional capped Group/Batch Sessions (`/sessions/{session}`).
+* **Business Owners (`business_owner`):** Log into a mobile-first companion portal scoped strictly to their assigned business (`/owner`, `/owner/check-in`, `/owner/settings`) to manage today's agenda, approve or reject pending QR payment holds, tap **"1-Tap Walk-In Block"** for physical walk-ins, scan booking QR passes for check-in, manually **"Promote Next in Queue"** when a slot opens, and configure operating hours, terminology (`unit_label`, `session_label`), payment QR details, and the Auto-Confirm vs. Manual Payment Approval toggle.
+* **Super Admins (`super_admin`):** Onboard multi-industry businesses, configure initial units and owners, monitor global bookings/queues and immutable audit logs (`/admin`, `/admin/businesses`), and manage B2B SaaS subscriptions with 1-tap actions (**Record Payment / +30 Days**, **Manually Suspend Access**, **Reactivate Access**).
 
-* **Phase 1 (MVP Pilot — Core Court Booking & Slot Waitlist Queue):** 1–2 pilot venues, dynamic hourly slot booking matrix, instant confirmation for available slots, per-slot waitlist queue with manual Court Owner promotion, Digital QR Booking Pass with self-cancel, Court Owner 1-Tap Walk-in Blocker, and Super Admin venue/court setup.
-* **Phase 2 (Community Open Play & Paddle Stack Queuing Engine):** *"Pamisa"*-style capped Open Play drop-in sessions (e.g., max 16 players), automated session waitlists, and live digital paddle stack / 4-player on-court rotation board.
-* **Phase 3 (Expansion & Tournament Bridge):** Multi-court Tournament Block bookings with automated linking to the Tournament Live Standings app, plus multi-city venue filters and production hardening.
+---
 
-**Out of scope (do not build unless explicitly asked):** other sports (e.g., Badminton/Tennis/Padel — this platform is strictly **Pickleball-only**), payment gateways (PayMongo/Xendit/GCash), manual payment receipt uploads, pricing/markup/discount calculators, payout settlement ledgers, 30-day reschedule credit tokens, native iOS/Android mobile apps, player social networks/chat, equipment e-commerce store, or modifying tournament bracket rules inside this repository.
+## B2B SaaS Monetization & Direct-to-Owner Payment Model
+
+1. **Flat Monthly SaaS Subscription (₱700/month):**
+   - Business owners pay a flat **₱700/month** subscription with a **30-day free trial**, **0% per-booking commission**, and **no lock-in**.
+   - Businesses track `subscription_status` (`trial`, `active`, `past_due`, `suspended`), `trial_ends_at`, `subscription_ends_at`, `is_manually_suspended`, and `suspension_reason`.
+   - When a business's trial or paid subscription expires (automatically flipped via daily `subscriptions:check-expirations` command) or is manually suspended by a `super_admin`, `EnsureBusinessSubscriptionActive` redirects `/owner/*` routes to `/owner/billing-locked` with renewal instructions while preserving all historical data, and public bookings on `/b/{slug}` pause gracefully.
+2. **Direct-to-Owner Payment Verification (Zero Gateway Splitting):**
+   - RALLY does not process, hold, or split customer funds. Customers pay directly to the business owner's GCash QR, Maya QR, or on-site.
+   - If `auto_confirm_bookings` is `true` (or `on_site` payment is selected when accepted), bookings confirm immediately (`confirmed`).
+   - If `auto_confirm_bookings` is `false` for online QR payments (`gcash`, `maya`), the slot is locked under a temporary hold (`pending_verification` with `hold_expires_at = now() + payment_hold_minutes`, default 15 minutes). The customer submits their payment reference number + screenshot proof on their booking pass; duplicate reference numbers within the same business are blocked and flagged; expired unpaid holds automatically release their slot lock (`expired`).
 
 ---
 
 ## Tech Stack
 
 * **Backend:** PHP 8.3+, Laravel 13
-* **Database:** MySQL (`utf8mb4`)
-* **Frontend:** Livewire + Blade, Tailwind CSS (via Vite)
-* **Testing & Formatting:** Pest (or PHPUnit) for tests, Laravel Pint for formatting
+* **Database:** MySQL (`utf8mb4`) in production/local; SQLite `:memory:` supported for automated tests
+* **Frontend:** Livewire 4 + Blade, Tailwind CSS v4 (via Vite), Alpine.js (bundled with Livewire 4)
+* **Testing & Formatting:** PHPUnit (`php artisan test`), Laravel Pint (`vendor/bin/pint`)
 * **Hosting:** Laravel Cloud (deploys from GitHub `main`)
 * **Local Environment:** Windows + XAMPP, project at `C:\xampp\htdocs\court-booking`
 * **Timezone:** `Asia/Manila`
@@ -43,124 +50,104 @@ composer install
 npm install
 php artisan migrate
 php artisan db:seed
-php artisan serve        # backend
-npm run dev              # Vite, in a second terminal
-php artisan test         # run the test suite
-vendor/bin/pint          # format PHP code
-npm run build            # production assets
+php artisan serve                          # backend
+npm run dev                                # Vite, in a second terminal
+php artisan subscriptions:check-expirations # auto-suspend expired trials/subscriptions
+php artisan test                           # run the test suite
+vendor/bin/pint                            # format PHP code
+npm run build                              # production assets
 ```
 
-Run `php artisan test` and `vendor/bin/pint` before considering any task done.
+Run `php artisan test`, `vendor/bin/pint`, and `npm run build` before considering any task done.
 
 ---
 
-## Roles, Portals, and Permissions
+## URL Architecture, Roles, and Permissions
 
-Roles live in a `role` column on `users` (`court_owner`, `super_admin`), plus a nullable `venue_id` foreign key on `users` that binds a `court_owner` to their specific venue. Players book or join queues as public guests using their name, phone number, and an unguessable `booking_code` pass URL.
+Roles live in a `role` column on `users` (`business_owner`, `super_admin`), plus a nullable `business_id` foreign key on `users` that binds a `business_owner` to their specific business. Customers book or join queues as public guests using their name, phone number, and an unguessable `booking_code` pass URL.
 
-| Capability | Public Player | Court Owner (`court_owner`) | Super Admin (`super_admin`) |
-| :--- | :---: | :---: | :---: |
-| Browse venues, courts & live slot matrix | Yes | Yes | Yes |
-| Instantly reserve available hourly slots & view QR pass | Yes | Yes | Yes |
-| Join per-slot Waitlist Queue on booked slots & self-cancel | Yes | Yes | Yes |
-| Register for Open Play sessions & view live paddle queue | Yes | Yes | Yes |
-| View daily court agenda & scan booking QR for check-in | No | Own Venue Only | All Venues |
-| **1-Tap Quick Block** / unblock slots for walk-in players | No | Own Venue Only | All Venues |
-| Mark booking as Cancelled / No-Show & **Promote Next in Queue** | No | Own Venue Only | All Venues |
-| Adjust venue operating hours & daily per-player slot cap | No | Own Venue Only | All Venues |
-| Onboard venues, manage courts & assign court owners | No | No | Yes |
-| Attach Tournament Live Standings bridge URLs | No | Own Venue Only | All Venues |
-| View global Audit Logs & master bookings/queue monitor | No | No | Yes |
+| Route | Portal / Purpose | Middleware |
+| :--- | :--- | :--- |
+| `/` | Multi-industry business directory, date/time availability search & B2B owner calculator | Public |
+| `/b/{business:slug}` | Business landing, live slot matrix, instant/QR hold booking & waitlist (`/venues/{slug}` 301 redirects here) | Public |
+| `/pass` | Guest booking code lookup | Public |
+| `/bookings/{booking:booking_code}` | Scannable Digital QR Booking Pass, QR payment proof submission & self-cancel | Public |
+| `/sessions/{session}` | Optional Group / Batch Queue Session board (`/open-play/{session}` alias) | Public |
+| `/login`, `POST /login`, `POST /logout` | Rate-limited staff authentication | Public / Auth |
+| `/owner` | Business Owner Companion — Today's Agenda, Needs Attention & Live Timeline | `auth`, `role:business_owner,super_admin`, `owner.business`, `business.subscription` |
+| `/owner/check-in` | QR & booking code verification check-in | `auth`, `role:business_owner,super_admin`, `owner.business`, `business.subscription` |
+| `/owner/settings` | Business hours, labels, unit rates/toggles, payment QR & auto-confirm settings | `auth`, `role:business_owner,super_admin`, `owner.business`, `business.subscription` |
+| `/owner/billing-locked` | Subscription cutoff lock screen with renewal instructions | `auth`, `role:business_owner,super_admin`, `owner.business` |
+| `/admin` | Super Admin Operations Monitor, KPIs, bookings & audit trail | `auth`, `role:super_admin` |
+| `/admin/businesses` | Business onboarding, unit management & subscription cutoff controls (`/admin/venues` redirects here) | `auth`, `role:super_admin` |
 
 **Authorization & Multi-Tenant Isolation Rules:**
-1. Authorization is enforced server-side inside every Livewire action (Gate/Policy or explicit role + venue check), never only via route middleware or hidden buttons.
-2. Every `court_owner` query and action **must** verify `$venue->id === auth()->user()->venue_id`. A Court Owner must never read or mutate another venue's courts, bookings, or queues.
+1. Authorization is enforced server-side inside every Livewire action (`EnsureOwnerHasBusinessAccess::assertCanAccessBusiness()` or explicit role check), never only via route middleware or hidden buttons.
+2. Every `business_owner` query and action **must** verify `$business->id === auth()->user()->business_id`. A Business Owner must never read or mutate another business's units, bookings, payment proofs, or queues.
+3. All `/owner/*` operational routes (except `/owner/billing-locked`) **must** pass `EnsureBusinessSubscriptionActive`.
 
 ---
 
-## Data Model (8 Core Tables — Zero Financial Tables)
+## Data Model (8 Core Tables)
 
-1. **`venues`**: `id`, `name`, `slug` (unique), `address`, `lat` (nullable), `lng` (nullable), `contact_phone`, `rules` (nullable), `operating_open_time` (default `06:00`), `operating_close_time` (default `22:00`), `max_daily_hours_per_player` (unsigned tiny int, default `2`), `status` (`active` | `inactive`).
-2. **`courts`**: `id`, `venue_id`, `name` (e.g. `Court 1`), `environment` (`indoor` | `outdoor`), `surface` (e.g. `taraflex`, `acrylic`, `concrete`), `is_active` (boolean).
-3. **`bookings`**: `id`, `booking_code` (unique, e.g. `CP-20261124-X8F2`), `venue_id`, `user_name`, `phone`, `booking_type` (`hourly` | `open_play` | `tournament` | `walk_in`), `status` (`confirmed` | `waitlisted` | `checked_in` | `cancelled` | `no_show`), `queue_position` (unsigned small int, nullable — set when `status = waitlisted`), `tournament_standings_url` (nullable), `cancelled_reason` (nullable).
-4. **`booking_slots`**: `id`, `booking_id`, `court_id`, `date` (date), `start_time` (time), `end_time` (time), `active_lock_key` (nullable string/virtual key set only when parent booking is `confirmed` or `checked_in`, enforcing a unique database constraint on active `(court_id, date, start_time)` while allowing multiple `waitlisted` rows for the same slot).
-   * **Concurrency Invariant:** At most one active primary booking (`confirmed` or `checked_in`) can hold a `(court_id, date, start_time)` coordinate at any time.
-5. **`open_play_sessions`**: `id`, `venue_id`, `court_id`, `session_date`, `start_time`, `end_time`, `max_players` (int, e.g. `16`), `status` (`open` | `full` | `in_progress` | `completed` | `cancelled`).
-6. **`open_play_registrations`**: `id`, `session_id`, `booking_id` (nullable), `player_name`, `contact`, `queue_number` (int), `status` (`registered` | `waitlist` | `checked_in` | `on_court` | `cancelled`).
-7. **`audit_logs`**: `id`, `user_id` (nullable), `venue_id` (nullable), `action`, `subject`, `old_values` (JSON nullable), `new_values` (JSON nullable), `created_at`.
-8. **`users`**: standard Laravel table plus `role` (`court_owner` | `super_admin`) and `venue_id` (nullable FK to `venues`).
+1. **`businesses`**: `id`, `name`, `slug` (unique), `category` (`sports_court` | `salon_spa` | `clinic` | `studio` | `rental` | `events` | `other`), `unit_label` (e.g. `Court`, `Chair`, `Room`, `Studio`), `session_label` (e.g. `Open Play`, `Walk-In Queue`, `Group Session`), `group_sessions_enabled` (bool), `address`, `lat` (nullable), `lng` (nullable), `contact_phone`, `description` (nullable), `rules` (nullable), `cover_photo_path` (nullable), `gallery_photos` (JSON nullable), `operating_open_time` (default `06:00:00`), `operating_close_time` (default `22:00:00`), `max_daily_hours_per_customer` (unsigned tiny int, default `2`), `status` (`active` | `inactive`), `subscription_status` (`trial` | `active` | `past_due` | `suspended`), `trial_ends_at` (nullable), `subscription_ends_at` (nullable), `is_manually_suspended` (bool), `suspension_reason` (nullable), `gcash_qr_path` (nullable), `maya_qr_path` (nullable), `gcash_account_name` (nullable), `gcash_account_number` (nullable), `accepted_payment_methods` (JSON nullable), `auto_confirm_bookings` (bool, default `true`), `payment_hold_minutes` (unsigned small int, default `15`).
+2. **`bookable_units`**: `id`, `business_id` (FK), `name` (e.g. `Court 1`, `Styling Chair 1`, `Room A`), `description` (nullable), `rate` (decimal 10,2, default `0`), `slot_duration_minutes` (unsigned small int, default `60`), `capacity` (unsigned small int, default `1`), `metadata` (JSON nullable), `is_active` (bool).
+3. **`bookings`**: `id`, `booking_code` (unique, e.g. `RL-20261203-X8F2K9`), `business_id` (FK), `customer_name`, `phone`, `booking_type` (`standard` | `group_session` | `event_block` | `walk_in`), `status` (`pending_verification` | `confirmed` | `waitlisted` | `checked_in` | `cancelled` | `no_show` | `expired`), `queue_position` (unsigned small int, nullable), `payment_method` (`gcash` | `maya` | `on_site`), `total_amount` (decimal 10,2), `payment_reference_number` (nullable, unique per `business_id`), `payment_proof_path` (nullable), `payment_submitted_at` (nullable), `payment_verified_at` (nullable), `hold_expires_at` (nullable), `is_duplicate_reference_flagged` (bool), `external_bridge_url` (nullable), `cancelled_reason` (nullable).
+4. **`booking_slots`**: `id`, `booking_id` (FK), `bookable_unit_id` (FK), `date`, `start_time`, `end_time`, `unit_rate` (decimal 10,2), `active_lock_key` (nullable unique string set only when parent booking holds a slot lock: `pending_verification`, `confirmed`, or `checked_in`).
+5. **`group_sessions`**: `id`, `business_id` (FK), `bookable_unit_id` (FK), `title`, `slug` (unique), `session_date`, `start_time`, `end_time`, `max_participants`, `rate_per_participant`, `status` (`open` | `full` | `in_progress` | `completed` | `cancelled`).
+6. **`group_session_registrations`**: `id`, `group_session_id` (FK), `booking_id` (nullable FK), `participant_name`, `contact`, `queue_number`, `status` (`registered` | `waitlist` | `checked_in` | `active` | `cancelled`).
+7. **`audit_logs`**: `id`, `user_id` (nullable FK), `business_id` (nullable FK), `action`, `subject`, `old_values` (JSON nullable), `new_values` (JSON nullable), `timestamps`.
+8. **`users`**: standard Laravel table plus `role` (`business_owner` | `super_admin`) and `business_id` (nullable FK to `businesses`).
 
 ---
 
-## Business Rules (Do Not Change Without Asking)
+## Core Business Rules & Invariants
 
 1. **Zero Double-Booking Invariant:**
-   * All slot reservations, queue promotions, and walk-in blocks must run inside `DB::transaction()` using row locks (`lockForUpdate()`) and a database-level uniqueness constraint (`active_lock_key`) so two concurrent requests can never confirm the same `(court_id, date, start_time)`.
-2. **Instant Confirmation & Daily Anti-Hoarding Limit:**
-   * Because there is no payment checkout step, selecting an available slot and submitting a name + phone immediately creates a `confirmed` booking.
-   * To prevent a single player from hoarding free slots all day, `SlotBookingService` enforces `$venue->max_daily_hours_per_player` (default `2` hours per phone number per venue per date across active `confirmed`, `checked_in`, and `waitlisted` slots).
-3. **Per-Slot Waitlist Queue & Manual Court Owner Promotion:**
-   * When a slot is already `confirmed` or `checked_in`, another player can join that slot's **Waitlist Queue**.
-   * Each waitlisted booking receives the next sequential `queue_position` (`1, 2, 3...`) for that `(court_id, date, start_time)` with `status = waitlisted` and `active_lock_key = null`.
-   * When a `confirmed` booking is cancelled (by the player via their Digital Booking Pass or by the Court Owner marking `cancelled` / `no_show`), the slot's active lock is released.
-   * **Manual Promotion by Court Owner:** The Court Owner sees the queue indicator on their Daily Court Agenda and taps **"Promote Next in Queue"**, which atomically transitions the next waitlisted booking into `status = confirmed` and locks the slot.
-4. **Court Owner "Instant 1-Tap Block" for Walk-ins:**
-   * Caretakers on-site can block any open slot on their venue's daily agenda in one tap.
-   * A walk-in block creates a `bookings` row with `booking_type = walk_in` and `status = confirmed`, locking the slot in `booking_slots` immediately. Caretakers can also unblock a `walk_in` slot if tapped by mistake.
-5. **Open Play Capped Sessions & Paddle Stack Queue ("Pamisa" Style):**
-   * Each Open Play session has a strict `max_players` cap (e.g. 16 players).
-   * Registrations up to `max_players` get `status = registered`. Registrations after the cap is reached receive `status = waitlist` ordered by `queue_number`.
-   * If a registered player cancels, the first `waitlist` player is promoted into `registered`.
-   * During the session, the Live Digital Paddle Stack tracks **Now Playing on Court (4 players)**, **On Deck / Next Up (4 players)**, and the remaining queue order.
-6. **Tournament Standings Bridge:**
-   * When a `tournament` block booking is confirmed, the system can store or generate a deep link (`tournament_standings_url`) to the **Tournament Live Standings** application.
+   * All slot reservations, payment hold releases, queue promotions, and walk-in blocks must run inside `DB::transaction()` using row locks (`lockForUpdate()`) and the unique database constraint on `booking_slots.active_lock_key` so two concurrent requests can never lock the same `(bookable_unit_id, date, start_time)`.
+2. **Subscription Cutoff Gate:**
+   * `EnsureBusinessSubscriptionActive` blocks suspended or expired-trial/expired-subscription owners from `/owner/*` (redirecting to `/owner/billing-locked`).
+   * Daily Artisan command `subscriptions:check-expirations` marks expired `trial` and `active` businesses as `suspended` and logs `subscription.auto_suspended` to `audit_logs`.
+   * Public bookings on `/b/{slug}` pause gracefully when a business is suspended while preserving all records.
+3. **Direct-to-Owner Payment Verification & Anti-Ghosting:**
+   * If `auto_confirm_bookings` is `true` (or `payment_method = on_site`), bookings confirm immediately (`confirmed`).
+   * If `auto_confirm_bookings` is `false` for `gcash`/`maya`, the slot is locked as `pending_verification` until `hold_expires_at = now() + payment_hold_minutes`.
+   * Submitting a duplicate `payment_reference_number` within the same `business_id` is blocked (`DuplicatePaymentReferenceException` + unique DB index `[business_id, payment_reference_number]`) and logged to `audit_logs`.
+   * Expired unpaid holds automatically release their `active_lock_key` and transition to `expired`.
+4. **Daily Anti-Hoarding Cap:**
+   * `SlotBookingService` enforces `$business->max_daily_hours_per_customer` across normalized PH phone variants (`PhoneNormalizer`) for statuses `pending_verification`, `confirmed`, `checked_in`, and `waitlisted`.
+5. **Per-Slot Waitlist Queue & Manual Owner Promotion:**
+   * Already-booked slots allow guests to join a sequential waitlist (`queue_position` `1, 2, 3...`, `active_lock_key = null`).
+   * Releasing a slot does not auto-promote; the Business Owner triggers **"Promote Next in Queue"** (`promoteNextInQueue()`).
+6. **1-Tap Walk-In Blocker:**
+   * Owners can lock/unblock open slots on-site as `booking_type = walk_in` (`WalkInBlockerService`).
 7. **Audit Trail:**
-   * Every walk-in block/unblock, booking cancellation/no-show, manual queue promotion, check-in, and venue/court setting change is recorded in `audit_logs`.
-
----
-
-## Architecture
-
-```text
-app/
-  Models/            Venue, Court, Booking, BookingSlot, OpenPlaySession,
-                     OpenPlayRegistration, AuditLog, User
-  Enums/             CourtEnvironment, UserRole, BookingType, BookingStatus,
-                     VenueStatus, OpenPlayStatus, RegistrationStatus
-  Services/          SlotAvailabilityService, SlotBookingService,
-                     WalkInBlockerService, OpenPlayQueueService, AuditLogger
-  Livewire/          Public/, Owner/, Admin/
-  Http/Middleware/   EnsureUserHasRole, EnsureOwnerHasVenueAccess
-```
-
-* Keep all business logic in `app/Services`, never inside Livewire components or Blade views.
-* `SlotAvailabilityService`, `SlotBookingService`, `WalkInBlockerService`, and `OpenPlayQueueService` are core domain services and must be thoroughly unit tested (including race conditions, daily slot caps, waitlist queue ordering, manual queue promotion, and walk-in blocks).
+   * Bookings, payment submissions/approvals/rejections, duplicate-reference blocks, expired holds, walk-in blocks, queue promotions, check-ins, settings updates, and subscription changes are logged in `audit_logs`.
 
 ---
 
 ## Frontend and UX (RALLY Brand & Color Theme)
 
-> **Design Source of Truth:** Always follow [docs/rally_color_theme_rationale.md](./docs/rally_color_theme_rationale.md) for the official **RALLY** color palette, contrast rules, and component treatments.
+> **Design Source of Truth:** Follow [docs/rally_color_theme_rationale.md](./docs/rally_color_theme_rationale.md) for the **RALLY** color palette (Midnight Slate & Royal Indigo) and contrast rules.
 
-* **RALLY Color Palette (Tailwind Theme Tokens):**
-  * **Deep Forest Green (`#173F32` / `rally-forest`):** Primary brand foundation (~60% visual anchor) — navigation bar, footer, dark hero headers, major headings on light backgrounds, and dark text on lime buttons.
-  * **Court Green (`#24764E` / `rally-court`):** Secondary interactive & availability green — `"Available"` slot status indicators, active nav states, secondary buttons, and icons.
-  * **Electric Lime (`#C8F169` / `rally-lime`):** High-energy accent & CTA (~10% share) — primary `"Book a Court"` / `"Confirm Court Booking"` buttons, currently **selected** date/time slots, and key action badges. **Always pair with dark text (`#173F32` or `#252B28`) for WCAG contrast; never use white text on lime.**
-  * **Warm Ivory (`#F4F1E7` / `rally-ivory`):** Main page canvas (~30% share) — comfortable warm off-white page and section background behind cards.
-  * **Soft White (`#FFFFFF` / `rally-surface`):** Card surfaces — court cards, booking forms, slot grid containers, queue drawers, modals, and dashboard panels.
-  * **Charcoal (`#252B28` / `rally-charcoal`):** Main body text, form labels, and supporting details on light surfaces.
-* **Status Semantics & Accessibility:**
-  * Never communicate slot status by color alone; always pair colors with explicit text labels or icons (`"Available"`, `"Selected"`, `"Booked · Join Queue (#N)"`, `"Walk-In Blocked"`).
-  * Every interactive slot button must have a minimum `44x44px` touch target and visible hover, focus, selected, and disabled states.
-* **Portal 1 (Player Matrix):** Warm Ivory (`#F4F1E7`) page canvas with Deep Forest Green (`#173F32`) header and Soft White (`#FFFFFF`) court cards. Visual hourly grid per court (`Court Green #24764E` = `"Available"`, `Electric Lime #C8F169` with `#173F32` text = `"Selected"`, `Amber` = `"Booked · Tap to Join Waitlist Queue"` with queue count badge, `Muted Gray` = `"Unavailable / Walk-In Blocked"`). Sticky bottom bar with Electric Lime CTA for quick name + phone submission.
-* **Portal 2 (Court Owner Companion):** Zero clutter. Defaults directly to **Today's Court Grid** with 1-tap `Block Walk-In` on empty slots, 1-tap `Promote Next in Queue` (highlighted with Electric Lime `#C8F169` CTA when waitlisted players are waiting on an open slot), and 1-tap `Check In` / `Mark No-Show` on booked slots.
-* **Live Updates:** Use `wire:poll.8s` on the public slot matrix and owner daily agenda so newly booked, waitlisted, promoted, or walk-in-blocked slots update automatically without page refresh.
+* **RALLY Multi-Industry Color Palette:**
+  * **Midnight Slate (`#111827` / `rally-ink`, Deep `#0B0F19` / `rally-ink-deep`):** Primary brand foundation — navbar, footer, hero headers, major headings, and QR foreground.
+  * **Royal Indigo (`#4338CA` / `rally-accent`, Hover `#3730A3` / `rally-accent-hover`):** Primary CTAs and selected slots. **Always pair with `#FFFFFF` white text (8.6:1 AAA); never dark text on indigo.**
+  * **Periwinkle Highlight (`#A5B4FC` / `rally-accent-light`):** High-contrast accent text, icons, and live dots on dark `rally-ink` surfaces (9.3:1 AAA).
+  * **Soft Indigo Tint (`#EEF2FF` / `rally-accent-soft`):** Subtle active badges and selected summary chips on light surfaces.
+  * **Cool Porcelain (`#F6F7F9` / `rally-canvas`):** Main page canvas behind cards.
+  * **Pure White (`#FFFFFF` / `rally-surface`):** Card surfaces, booking rails, modals, and dashboard panels.
+  * **Graphite (`#1F2937` / `rally-charcoal`):** Body copy and labels.
+  * **Semantic Slot States:** Emerald (`#ECFDF5` / `#047857`) for Available, Royal Indigo (`#4338CA` / `#FFFFFF`) for Your Pick, Warm Amber (`#FEF3C7` / `#92400E`) for Booked/Waitlist/Pending QR Hold, Slate (`#F1F5F9` / `#475569`) for Walk-In Blocked, Blue (`#EFF6FF` / `#1D4ED8`) for Checked In, Crimson (`#FEE2E2` / `#B91C1C`) for Cancelled/Expired/Suspended.
+* **Accessibility & Live Updates:**
+  * Minimum `44x44px` touch targets on all interactive buttons/slots; never convey slot status by color alone.
+  * Use `wire:poll.8s` on public slot booking and owner agenda matrices.
 
 ---
 
 ## Working Agreement
 
-1. Follow the build order in `DEV_PLAN.md`: migrations & enums -> models & seeders -> core slot-booking, waitlist & walk-in services with unit tests -> auth & tenant middleware -> Super Admin portal -> Court Owner companion -> Public Player booking & waitlist flow -> Open Play & Paddle Stack Queue -> Tournament Bridge.
-2. If a request conflicts with the Business Rules above, stop and ask instead of working around it.
-3. Never commit `.env` or hardcoded credentials. Seed initial accounts from `.env` variables (`SUPER_ADMIN_INITIAL_PASSWORD`, `PILOT_OWNER_INITIAL_PASSWORD`).
-4. Run `php artisan test` and `vendor/bin/pint` after every implementation phase.
+1. Follow the roadmap in [DEV_PLAN.md](./DEV_PLAN.md).
+2. Keep business logic in `app/Services`, never inside Livewire components or Blade views.
+3. Never commit `.env` or hardcoded credentials. Seed initial accounts from `.env` (`SUPER_ADMIN_INITIAL_PASSWORD`, `PILOT_OWNER_INITIAL_PASSWORD`).
+4. Run `php artisan test`, `vendor/bin/pint`, and `npm run build` after every implementation milestone.

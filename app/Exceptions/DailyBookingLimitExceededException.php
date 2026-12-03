@@ -14,7 +14,7 @@ class DailyBookingLimitExceededException extends RuntimeException
         parent::__construct(
             $message !== ''
                 ? $message
-                : "Daily limit reached: maximum {$limit} active or waitlisted hours per player per venue per day."
+                : "Daily limit reached: maximum {$limit} active or waitlisted hours per customer per business per day."
         );
     }
 }

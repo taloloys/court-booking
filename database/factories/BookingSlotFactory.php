@@ -2,9 +2,9 @@
 
 namespace Database\Factories;
 
+use App\Models\BookableUnit;
 use App\Models\Booking;
 use App\Models\BookingSlot;
-use App\Models\Court;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -20,10 +20,11 @@ class BookingSlotFactory extends Factory
 
         return [
             'booking_id' => Booking::factory(),
-            'court_id' => Court::factory(),
+            'bookable_unit_id' => BookableUnit::factory(),
             'date' => $date,
             'start_time' => $startTime,
             'end_time' => $endTime,
+            'unit_rate' => 350.00,
             'active_lock_key' => null,
         ];
     }
@@ -32,7 +33,7 @@ class BookingSlotFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'active_lock_key' => BookingSlot::makeActiveLockKey(
-                (int) $attributes['court_id'],
+                (int) $attributes['bookable_unit_id'],
                 (string) $attributes['date'],
                 (string) $attributes['start_time'],
             ),

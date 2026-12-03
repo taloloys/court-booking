@@ -14,9 +14,9 @@ class AuditLogFactory extends Factory
     {
         return [
             'user_id' => null,
-            'venue_id' => null,
+            'business_id' => null,
             'action' => 'booking.confirmed',
-            'subject' => 'Booking CP-20261202-ABCD',
+            'subject' => 'Booking RL-20261203-ABCD',
             'old_values' => null,
             'new_values' => ['status' => 'confirmed'],
         ];

@@ -1,6 +1,7 @@
 <?php
 
-use App\Http\Middleware\EnsureOwnerHasVenueAccess;
+use App\Http\Middleware\EnsureBusinessSubscriptionActive;
+use App\Http\Middleware\EnsureOwnerHasBusinessAccess;
 use App\Http\Middleware\EnsureUserHasRole;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -16,7 +17,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
             'role' => EnsureUserHasRole::class,
-            'owner.venue' => EnsureOwnerHasVenueAccess::class,
+            'owner.business' => EnsureOwnerHasBusinessAccess::class,
+            'business.subscription' => EnsureBusinessSubscriptionActive::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

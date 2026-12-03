@@ -3,8 +3,8 @@
 namespace App\Services;
 
 use App\Models\AuditLog;
+use App\Models\Business;
 use App\Models\User;
-use App\Models\Venue;
 
 class AuditLogger
 {
@@ -14,17 +14,17 @@ class AuditLogger
      */
     public function log(
         ?User $user,
-        Venue|int|null $venue,
+        Business|int|null $business,
         string $action,
         string $subject,
         ?array $oldValues = null,
         ?array $newValues = null,
     ): AuditLog {
-        $venueId = $venue instanceof Venue ? $venue->id : $venue;
+        $businessId = $business instanceof Business ? $business->id : $business;
 
         return AuditLog::query()->create([
             'user_id' => $user?->id,
-            'venue_id' => $venueId,
+            'business_id' => $businessId,
             'action' => $action,
             'subject' => $subject,
             'old_values' => $oldValues,
