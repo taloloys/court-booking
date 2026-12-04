@@ -130,6 +130,21 @@
                                                 1-Tap Quick Block (Walk-In)
                                             </button>
                                         </article>
+                                    @elseif ($slot['status'] === 'group_session' && $ab)
+                                        <article class="flex flex-col justify-between gap-3 rounded-3xl border border-rally-accent/35 bg-rally-accent-soft/75 p-5 sm:flex-row sm:items-center">
+                                            <div>
+                                                <div class="flex items-center gap-2.5">
+                                                    <span class="font-mono text-base font-bold text-rally-ink tabular-nums">{{ $slot['start_label'] }} – {{ $slot['end_label'] }}</span>
+                                                    <x-rally.status-pill variant="accent">{{ $business->session_label ?: 'Open Play' }}</x-rally.status-pill>
+                                                </div>
+                                                <p class="mt-1 text-xs font-medium text-rally-charcoal">{{ $ab['customer_name'] }} · {{ $ab['booking_code'] }}</p>
+                                            </div>
+                                            @if ($ab['group_session_id'])
+                                                <a href="{{ route('owner.sessions.show', ['session' => $ab['group_session_id']]) }}" class="inline-flex min-h-11 items-center justify-center rounded-xl bg-rally-accent px-4 text-xs font-bold text-white transition hover:bg-rally-accent-hover">
+                                                    Open Host Console →
+                                                </a>
+                                            @endif
+                                        </article>
                                     @elseif ($slot['status'] === 'walk_in_blocked' && $ab)
                                         <article class="flex flex-col justify-between gap-3 rounded-3xl border border-dashed border-rally-muted/45 bg-slot-blocked-bg p-5 sm:flex-row sm:items-center">
                                             <div>

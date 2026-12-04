@@ -1,0 +1,203 @@
+# System Requirements Reference — `myreservation.store` (RALLY Platform)
+
+> **Purpose:** Authoritative product & stakeholder reference document derived from the **December 3, 2026 Software Team Online Meeting** and follow-up directives. Use this document alongside [AGENTS.md](../AGENTS.md) and [DEV_PLAN.md](../DEV_PLAN.md) when planning, prioritizing, and implementing the full system.
+
+---
+
+## 1. Document Metadata
+
+| Field | Details |
+| :--- | :--- |
+| **Meeting Date** | December 3, 2026 (`12-3-2026`) |
+| **Participants** | Jude Alexes M. Ramas & Software Team |
+| **Subject** | Reservation App (Pickleball, Sports, and Any Business Needing Reservations) |
+| **Proposed Domain** | `myreservation.store` *(Priority: verify availability and register immediately)* |
+| **Attribution / Branding** | **Powered by KA-FE Electronics Software Systems** *(with clickable link to company site)* |
+| **Launch Priority** | **Phase 1: Pickleball Court Reservations & Open Play** → **Phase 2+: Pension Houses, Coffee Shops, Study Hubs, Function Halls & Other Businesses** |
+
+---
+
+## 2. Guiding Design & Operational Principles
+
+1. **Plain, Simple, Easy to Use (*Dali Pagamit*):** Zero clutter. Landing page immediately presents a search bar so customers can find open slots in seconds.
+2. **One-Time Flexible Build, Low Intervention:** Build the core once so it is flexible, independent, and self-service. Avoid constant manual code modifications; require minimal day-to-day intervention from both Super Admins and Business Owners. New features can be layered in as the platform grows.
+3. **Pickleball First, Multi-Industry Ready:** Ship Pickleball court reservations and Pickleball Open Play first so the team can immediately pitch and onboard local pickleball owners/staff. Keep the underlying data model generalized so Pension Houses, Study Hubs, Coffee Shops, Function Halls, and other sports/businesses can be added seamlessly without rewriting the engine.
+4. **Owner Autonomy Over Payments & Verification:** Give business owners full freedom to choose between **manual payment verification** (checking if proof is legitimate before approving) or **auto-approve** (instant confirmation, still subject to owner review/disapproval anytime or on-site verification).
+
+---
+
+## 3. Structured System Requirements
+
+### REQ-01 — Instant Search, Category Filter & Natural-Language ("AI") Date/Time Search
+* **Immediate Search Box:** Prominent search textbox directly on the landing page.
+* **Date & Time Availability Search:** Searching by date and time displays **all vacant/available slots** across matching businesses.
+* **Category Filter:** Options include **All (Default)**, **Pickleball Court**, **Pension House**, **Coffee Shop**, plus extensible categories (**Study Hubs**, **Function Halls**, other sports, etc.).
+* **Category-Specific Result Cards:** For **Pension Houses / Hotels**, if a searched date and time matches availability, immediately display room details (available rooms, room types, rates).
+* **Natural-Language / Free AI Search (Research Item):** Investigate whether a free AI or smart natural-language parser can interpret queries like `"2pm on Dec. 27, 2026"` directly from the search box and automatically search across all businesses or a selected category.
+  * *Technical Note:* Can be implemented cleanly with a deterministic date/time NLP parser (zero API cost, instant latency) with optional free-tier LLM fallback if needed.
+
+### REQ-02 — Guest-First Booking ("No Signup Needed") & Phone-Linked Customer History
+* **No Signup Required:** Players and clients can book directly without creating an account.
+* **Optional Customer Registration Nudge:** Remind guests during/after booking that registering an account unlocks **booking history, personal reports**, and faster repeat bookings.
+* **Cellphone Number as Universal Reference ID:** Always store the customer's **cellphone number and name** with every booking. If an unregistered customer later registers using that same cellphone number, all previous guest transactions linked to that number automatically appear in their account history.
+
+### REQ-03 — B2B SaaS Pricing, 1-Month Free Trial, Auto-Lock & Owner Payment Submission
+* **Pricing Model:** Fixed flat monthly fee of **₱700 / month** (current pricing).
+* **Free Trial:** **1 month FREE** for newly onboarded businesses.
+* **Auto-Lock & Portal Reminders:**
+  * Access automatically locks after the 1-month trial or paid cycle expires without renewal.
+  * Display **automatic renewal reminders inside the Business Owner / Staff Portal** ahead of the cutoff date.
+* **Platform Subscription Payment Channels:** Business owners pay the platform via **GCash**, **GoTyme**, or **MariBank** (same mobile number across all three digital banks):
+  * **Account Name:** Jude Alexes M. Ramas
+  * **Account Number:** `09224689057`
+* **Owner Screenshot Upload & Admin Approval:**
+  * Owners upload their subscription payment screenshot directly inside their portal.
+  * Super Admin reviews submitted screenshots in the **Admin Portal** and **approves/verifies** payments to extend access and prevent cutoff.
+  * Approved subscription payments are automatically reflected in **Admin Financial Reports**.
+* **Admin Client Directory / CRM Details:** Admin portal displays complete client/owner metadata for easy follow-up: **Day 1 / onboarding date**, **owner/staff cellphone number**, **business location**, **email**, subscription status, and payment history.
+
+### REQ-04 — SMS / Text Notification Services (Research & Integration)
+* **Cost Research Item:** Check online pricing for Philippine SMS providers (e.g., cost per 1,000 SMS credits across providers such as Semaphore, PhilSMS, Movider, etc.).
+* **Target SMS Use Cases:**
+  1. **Booking Confirmation SMS** when a reservation is confirmed.
+  2. **Automated Pre-Schedule Reminder SMS** sent **1 hour before** or **30 minutes before** the scheduled slot.
+
+### REQ-05 — Business Promos
+* Business owners can create and publish promotional offers displayed on their business page/listing (e.g., **"3+1 Hours"**, **"Free Water"**, seasonal discounts, etc.).
+
+### REQ-06 — Multi-Industry Applicability & "What Else We Have?" Showcase
+* The platform serves **any sport** and **literally any reservation-based business**: Pickleball, other sports courts, Coffee Shops, Pension Houses/Hotels, Study Hubs, Function Halls (e.g., EVSU-style halls), Salons, Clinics, Studios, and Rentals.
+* **Discovery Showcase:** Include a **"What else we have?"** section on the public site highlighting available business categories (Coffee Shops, Pension Houses, Study Hubs, etc.) to encourage cross-category discovery and B2B inquiries.
+
+### REQ-07 — Schedule Moving / Rescheduling Rules (1-Hour Cutoff + Weather Override)
+* **Customer Self-Reschedule Rule:** Customers can only move/reschedule a reservation **at least 1 hour before** their scheduled start time (prevents last-minute moves right before start time and gives other customers a fair chance to book the freed slot).
+* **Outdoor / Uncovered Court Rain Policy (Owner Override):** Many pickleball courts are uncovered/outdoor, making booked slots unplayable during rain. **Business owners/staff** must be able to manually move/reschedule affected bookings in their portal to a new date/time so they do not have to issue a refund—protecting guaranteed revenue for the owner.
+
+### REQ-08 — Customer Refund Requests (Owner-Handled)
+* Customers can submit a **refund request** for any reason by typing their **reason for refund**.
+* **Liability & Execution:** The **business owner/staff**—never the platform/admin—processes and fulfills customer refunds directly.
+* **Reporting Visibility:** All refund requests and completed refunds must be recorded and visible in the **Business Owner Reports**.
+
+### REQ-09 — Domain & Platform Branding
+* **Target Domain:** `myreservation.store` *(check and register immediately to secure the name)*.
+* **Platform Attribution:** Footer / branding badge reading **"Powered by KA-FE Electronics Software Systems"** with a link to the KA-FE Electronics website.
+
+### REQ-10 — Visual Space, Table, Room & Function Hall Selection + Self-Service Unit Setup
+* **Owner Self-Service Resource Management:** Inside their portal, owners can add and configure their own bookable units—courts, rooms, tables, or halls—including **custom unit names** (e.g., *Court A*, *Room 101*, *Table 4*, *EVSU Function Hall*).
+* **Visual Area / Layout Photos:** Support uploading photos of the physical area/floor plan (e.g., table layout photo for Study Hubs / Coffee Shops so customers can easily pick a specific table).
+* **Room Types & Capacity Details:** Support structured room/hall attributes for Pension Houses and Event Spaces (e.g., *Single*, *Good for 2*, *Family Room*, *Function Hall*).
+
+### REQ-11 — Business Owner & Staff Reports (KA-FE Electronics Style)
+* Business owners and staff can generate operational and income reports modeled on the **KA-FE Electronics** report format, filterable by **Day**, **Week**, **Month**, or custom range, showing:
+  * **Total Income**
+  * **Successful / Confirmed Reservations**
+  * **Moved / Rescheduled Reservations**
+  * **Cancelled & Refunded Reservations** (with reasons)
+  * **On-Site / Walk-In Bookings**
+
+### REQ-12 — Business Onboarding: Admin Creation, Self-Registration & Account Hold
+* **Dual Onboarding Paths:**
+  1. **Admin-Created:** Super Admin can manually add a business and its owner account.
+  2. **Self-Registration:** Business owners can self-register via a **short, simple signup form** (minimal fields so onboarding is fast), which enters a pending queue for **Super Admin Approval or Disapproval**.
+* **Account Hold / Suspension:** Super Admin can put any business **on hold / suspended** (e.g., for unpaid subscription fees or policy violations) and reactivate it once resolved.
+
+### REQ-13 — Concurrency Locking System & Live Viewer Presence ("Somebody Is Viewing Now")
+* **Atomic Slot Locking:** Hard database-level concurrency locking prevents two customers from double-booking the same unit/date/time simultaneously.
+* **Live Viewer Presence Indicator (Urgency Signal):** When browsing available times/dates, if another visitor has clicked or is currently filling out the booking form for that same slot/time, display an indicator (e.g., eye icon + legend **"Somebody is viewing now"**) so customers feel healthy urgency (*paunhanay*) to complete their reservation.
+
+### REQ-14 — Pickleball Open Play (Phase 1 Priority Feature)
+* **Stakeholder Directive:** Launch Pickleball Court Reservations **together with Pickleball Open Play** first.
+* **What Pickleball Open Play Means in Practice:**
+  * Drop-in community sessions scheduled on one or more courts (e.g., *6:00 PM – 9:00 PM Open Play*, flat per-player fee, capped max players such as 16 or 24).
+  * **Registration & Waitlist:** Players register individually (no full group needed); once the cap is reached, additional signups join an ordered waitlist.
+  * **Digital Paddle Stack / 4-Player Rotation Queue:** Replaces physical paddle racks or paper lists (*listahan*) with a live board showing:
+    * **Now Playing (4 players per active court)**
+    * **On Deck / Next Up (next 4 players)**
+    * **Waiting Queue (ordered by check-in / rotation)**
+  * **1-Tap Rotation:** When a game finishes (typically to 11 points), the court owner/host taps once to rotate the next 4 players onto the court and cycle finishing players back to the stack.
+
+---
+
+## 4. Alignment With Current Codebase (`court-booking` / RALLY)
+
+> Snapshot verified against `AGENTS.md`, `DEV_PLAN.md`, `app/Enums/BusinessCategory.php`, and `database/migrations/` as of **December 4, 2026**.
+
+| Req ID | Feature Area | Current Status | Notes on Existing Code vs. Work Needed |
+| :--- | :--- | :--- | :--- |
+| **REQ-01** | Simple Search + Category Filter + Date/Time Vacancy | **Partial** | Directory search by category, keyword, date & time window exists on `/`. Need to add `Pension House`, `Coffee Shop`, `Study Hub` categories/tags, room-detail previews on search results, and natural-language (`"2pm on Dec. 27, 2026"`) date/time parsing. |
+| **REQ-02** | No Signup Needed + Phone-Linked Customer Accounts | **Partial** | Guest booking (no signup) and phone normalization (`PhoneNormalizer`) exist. Optional customer account registration + history/report portal linked by cellphone number still needs to be built. |
+| **REQ-03** | ₱700/mo Fee, 1-Mo Free Trial, Auto-Lock, Owner Proof Upload & Admin Payment Reports | **Partial** | ₱700/mo, 30-day trial, auto-suspension (`subscriptions:check-expirations`), `/owner/billing-locked`, and 1-tap admin `+30 Days` / `Suspend` / `Reactivate` exist. Still needed: owner-facing renewal countdown alerts, owner subscription screenshot upload form (showing GCash/GoTyme/MariBank `09224689057 - Jude Alexes M. Ramas`), subscription payments table/queue in Admin Portal, Admin subscription revenue reports, and Day-1/email/phone/location owner CRM fields. |
+| **REQ-04** | SMS Confirmation & 30–60 Min Reminders | **Not Built** | Needs PH SMS gateway cost evaluation + queued SMS notification integration (confirmation + scheduled 30m/1h pre-slot reminder job). |
+| **REQ-05** | Business Promos (`3+1 hrs`, `Free water`, etc.) | **Not Built** | Needs `promos` (or business promo entries) table/fields, Owner Portal CRUD, and public display badges/banners on `/b/{slug}` and directory cards. |
+| **REQ-06** | Multi-Industry Support + "What Else We Have?" Section | **Partial** | Multi-industry schema (`businesses`, `bookable_units`, `unit_label`, `session_label`) exists. Expand `BusinessCategory` options (add Pension House / Hotel, Coffee Shop, Study Hub) and add a prominent **"What else we have?"** showcase section on `/`. |
+| **REQ-07** | Move Schedule (1-Hr Customer Cutoff + Owner Rain Override) | **Not Built** | Needs customer reschedule flow enforcing `>= 1 hour before start_time` and Owner Portal manual reschedule override (bypassing cutoff for rain/weather) with atomic slot lock transfer and audit logging. |
+| **REQ-08** | Customer Refund Request + Reason + Owner Tracking | **Not Built** | Needs refund request fields/status (`refund_requested_at`, `refund_reason`, `refund_status`, `refunded_at`) on `bookings`, customer request form on `/bookings/{code}`, owner mark-refunded control, and inclusion in Owner Reports. |
+| **REQ-09** | `myreservation.store` Domain & KA-FE Electronics Attribution | **Not Built** | Domain registration is an operational action item. Add **"Powered by KA-FE Electronics Software Systems"** footer branding & external link across layouts. |
+| **REQ-10** | Visual Area/Table Photos, Room Types & Owner Unit CRUD | **Partial** | `bookable_units` has `name`, `description`, `rate`, `capacity`, `metadata` (JSON), and owner settings can edit/toggle units. Still needed: owner "Add/Delete Unit" UI, unit/area layout photo upload, and room-type selector (*Single*, *Good for 2*, *Family*, *Function Hall*). |
+| **REQ-11** | KA-FE Electronics-Style Owner Income & Activity Reports | **Not Built** | Needs Owner Reports page (`/owner/reports`) with Day / Week / Month filters summarizing total income, successful bookings, moved schedules, cancelled/refunded bookings, and on-site walk-ins (plus export/print view). |
+| **REQ-12** | Admin Business Creation + Simple Self-Registration + Hold | **Partial** | Admin onboarding and manual hold/suspension exist in `/admin/businesses`. Still needed: public self-service business registration form (`/register-business`) with pending-approval status and Admin Approve / Disapprove workflow. |
+| **REQ-13** | Slot Locking System + Live "Somebody Is Viewing Now" Indicator | **Partial** | Atomic slot locking (`lockForUpdate()` + `active_lock_key`) is built and tested. Still needed: ephemeral cache-backed viewer presence tracking (`slot_viewers:{unit}:{date}:{time}`) + eye-icon UI legend (**"Somebody is viewing now"**) refreshed via Livewire polling. |
+| **REQ-14** | Pickleball Open Play (Capped Session + Paddle Stack) | **Partial** | Database tables (`group_sessions`, `group_session_registrations`) exist; Phase 3 Livewire `GroupSessionService`, public `/sessions/{session}` board, and `/owner/sessions/{session}` 4-player paddle stack rotation controls still need implementation. |
+
+---
+
+## 5. Recommended Phased Execution Roadmap
+
+### Phase 1 — Pickleball Launch MVP (Pitch-Ready for Court Owners)
+1. **Branding & Domain:** Secure `myreservation.store`, apply **"Powered by KA-FE Electronics Software Systems"** footer link, and add **"What else we have?"** showcase on `/`.
+2. **Pickleball Open Play (REQ-14):** Complete `GroupSessionService`, public Open Play registration/waitlist board, and owner 1-tap 4-player paddle stack rotation controls.
+3. **Reschedule & Rain Override (REQ-07):** Implement customer reschedule (locked within 1 hour of start) + owner manual reschedule override for rain/uncovered courts.
+4. **Refund Requests (REQ-08):** Add customer refund request form with reason + owner refund tracking.
+5. **Owner Self-Service Units & Promos (REQ-05, REQ-10):** Let owners add/edit courts with custom names and publish promos (`3+1 hrs`, `Free water`).
+6. **Owner Reports (REQ-11):** Build daily/weekly/monthly KA-FE Electronics-style report (income, confirmed, moved, cancelled/refunded, on-site).
+7. **Live "Somebody Is Viewing Now" Indicator (REQ-13):** Add cache-backed active slot viewer heartbeat + eye icon legend on slot matrix.
+8. **Subscription Billing & Proof Workflow (REQ-03):** Add pre-expiry owner portal reminders, owner payment screenshot submission (GCash/GoTyme/MariBank `09224689057 - Jude Alexes M. Ramas`), Admin approval queue, owner CRM contact columns (Day 1, cell, location, email), and Admin subscription payment reports.
+
+### Phase 2 — Multi-Industry Scale & Automation
+1. **Business Self-Registration + Admin Approval (REQ-12):** Fast self-signup page with Admin Approve / Disapprove / Hold controls.
+2. **Multi-Industry Categories & Visual Space Selection (REQ-01, REQ-06, REQ-10):** Add Pension House, Coffee Shop, Study Hub, and Function Hall categories; area/table layout photo uploads; room types (*Single*, *Good for 2*, *Family*, *Function Hall*) visible directly in availability search results.
+3. **Optional Customer Accounts Linked by Cellphone (REQ-02):** Guest-to-registered seamless history lookup using normalized cellphone number as reference ID.
+4. **Natural-Language Date/Time Search (REQ-01):** Parse freeform queries like `"2pm on Dec. 27, 2026"` directly in the main search box.
+5. **SMS Notifications & Reminders (REQ-04):** Finalize PH SMS provider cost benchmark (per 1,000 texts) and enable booking confirmation + 30-minute / 1-hour pre-schedule SMS reminders.
+
+---
+
+## 6. Appendix — Original Meeting Notes (Verbatim)
+
+> Preserved exactly as shared on **December 3, 2026** for full historical reference.
+
+```text
+Meeting online with Software Team
+Date: 12-3-2026
+Subject: Reservation app (for pickle, sports and any other business that needs reservations).
+
+During the meeting:
+We discussed the following:
+1. Site is plain simple and dali pagamit. Naa dayon search textbox. (makita tanan vacant sa search if magsearch by time ug date) naa option to select pickle ball court, pension house, coffee shop or all, default: all). For pension/hotel, if maigo sa ila time and date ang pagsearch nya free. mo appear dayon ang details like rooms etc. Naa ba free AI nga mo type raka sa search nga "2pm on Dec. 27, 2026" then siya na search ana sa tanan or particular?
+2. NO SIGNUP NEEDED. Pwede ra direct makapareserve ang players/clients with/without registering. Remind nga ang registered players/client kay naa option to view history/reports, etc. as discussed.
+3. Fixed monthly fee (700 / month as of now. We will give FREE 1 month free. locked automatic after 1 month, but will remind them sa ila portal. Send screenshot of payment thru my gcash/gotyme/maribank - same number sa 3 digital banks - 09224689057 - Jude Alexes M. Ramas. Makita nako sa admin portal ila payments and reflected in reports.
+4. Text services available. check online pila ang per 1000 text or etc. Use ani is for confirmed booking, or reminder ba kaha nga magtext at least 1 hr before or maybe 30mins. before.
+5. PROMO. - Business owners can publish their promos like 3+1 hrs, or free water, etc.
+6. The system is useful for any sports, not only pickleball. System is applicable to any businesses with reservations services like study hubs, coffeeshops , literally any businesses.
+7. MOVE SCHEDULE of reservations 1 hr. before schedule (to give chance sa uban nga makapareserve also). As discussed ganina, di pwede nga diha2x magmove. (take note naa pickleball court nga dili covered so inig ulan, way gamit ang gipareserve. Si owner/staff na magadjust ana sa iya system to manually set sa lain schedule para dili na magrefund. Sure income sa owner.
+8. REFUND. For whaever reasons magparefund si customer. naa itype reason or unsa ba, then si business owner/staff na magrefund. dili kita. (makita sa report also).
+9. Makita sa site nato (choose a name maybe myreservation.store - akoa na try wala pa na site.) Unaha ni kay bayaran dayon nako para makuha ang name. Make sure naa sa site like "what else we have..? we have coffeshop, pension house, study hubs, etc.
+10. If study hubs or pension house maka pili ug table or rooms, etc. Naa pud sa ila portal picture of area for tables location (sayon pagpili) or room with room types - good for 2, single, family , etc. function hall like EVSU)
+11. REPORTS. Business owner/staff can view reports like sa kafe electronics report on income for the day, week, etc. successful reserved, moved, cancelled/refund and on-site.
+12. Maka add ta as administrator sa business or business mag register sa ila self (simple lang para di dugay pagregister sa ila portal and admin mo approved/disapprove). Even put on hold sa business if later wa pa kabayad, etc.
+13. LOCKING SYSTEM.
+
+*** Additional info:
+1. Maka add sila details sa ila portal like add courts, add rooms (with name if naa name ang room or court)
+2. Save cellphone & name etc para nig mo register na siya makita iya previous transactions. so i think registered no. is known as reference id para even at first wala siya nagregister . naka save iya transactions by cell number.
+3. Auto remind sa owner/staff sa ila portal during magend na 1month / monthly fee nila. Sa admin portal makita ang details sa atoa client like day1 nila pirme, cell number of owner/staff, location, email etc para dali nato pagcontact incase need ta makig talk nila. Need to send payment sa atoa pud system ila screenshots, then kita na magapprove also if successful or ok ila payment para di ma cut-off.
+4. System nato. naa powered by KA-FE Electronics Software systems. link also sa atoa site.
+5. While browsing sa time/day makita sa nagbrowse nga naa pud nagkainterest ani or nagview ani nga time karon like naa mata ba kaha. butangi legend like "somebody is viewing now" like magkadungan sila click sa time ug date, while nagfill up pa sila. Para magdali/paunhanay na. d:)
+
+Note: Lastly, make the system one-time but flexible and independent, etc. dili needed magcgeg modify unless naa ta features puhon madiscover. dapat less intervention sa atoa as admin/owner. Mao pud sa atoa clients. Let's give them the freedom to check if legit nagsend or they will send auto approve (but subject to check anytime / ma disapprove or during on-site ma verify) Unahon nato ang pickle ball system reservations kay akoa suroyon or iinform and owners/staff nila puhon. other features isunod like pension house, etc. growing ta while working na ang systems. Thanks kaayo everyone.
+
+Domain link shared: http://myreservation.store
+
+Follow-up — Jude Alexes (Thu 6:48 PM):
+Pls. Ko una sa pickle ball reservation lang then maka add ra others like pension house, study hub.. same rana tanan once maka start one.. also add sa pickle ball kanang gitawag ug open play.. search pickleball open play para naa idea.. tnx kaayo
+```

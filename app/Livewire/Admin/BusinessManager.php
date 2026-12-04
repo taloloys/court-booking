@@ -260,7 +260,7 @@ class BusinessManager extends Component
             'categories' => BusinessCategory::cases(),
         ])->layoutData([
             'portal' => 'admin',
-            'title' => 'Partner Businesses & SaaS Cutoffs — Super Admin | RALLY',
+            'title' => 'Partner Businesses & SaaS Cutoffs — Super Admin | myreservation.store',
             'businessName' => 'All Partner Businesses',
         ]);
     }

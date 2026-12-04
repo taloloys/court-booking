@@ -3,12 +3,12 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Staff Sign In — RALLY</title>
+    <title>Staff Sign In — myreservation.store</title>
     @fonts
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-screen bg-rally-canvas text-rally-charcoal flex flex-col">
-    <div class="flex flex-1 flex-col lg:flex-row">
+    <div class="rally-page-enter flex flex-1 flex-col lg:flex-row">
         {{-- Left Midnight Slate Brand Panel --}}
         <div class="relative flex flex-col justify-between overflow-hidden bg-rally-ink px-6 py-8 text-rally-on-dark lg:w-[46%] lg:px-12 lg:py-12">
             <x-rally.court-backdrop variant="hero" class="absolute inset-0 h-full w-full opacity-75" />

@@ -88,7 +88,7 @@ class AdminDashboard extends Component
             'waitlistedCount' => $waitlistedCount,
         ])->layoutData([
             'portal' => 'admin',
-            'title' => 'Super Admin Operations Monitor | RALLY',
+            'title' => 'Super Admin Operations Monitor | myreservation.store',
             'businessName' => 'All Partner Businesses',
         ]);
     }

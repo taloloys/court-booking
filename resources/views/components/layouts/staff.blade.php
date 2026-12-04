@@ -1,5 +1,5 @@
 @props([
-    'title' => 'RALLY Staff Portal',
+    'title' => 'myreservation.store Staff Portal',
     'portal' => 'owner', // owner | admin
     'roleLabel' => null,
     'businessName' => null,
@@ -67,6 +67,19 @@
                                             <span>QR Check-In</span>
                                         </span>
                                         @if (request()->routeIs('owner.check-in'))
+                                            <span class="absolute top-2 right-0 bottom-2 w-1 rounded-l-full bg-rally-accent" aria-hidden="true"></span>
+                                        @endif
+                                    </a>
+                                </li>
+                                <li>
+                                    <a href="{{ route('owner.sessions') }}" class="relative flex min-h-11 items-center justify-between rounded-xl px-3 text-sm font-semibold transition {{ request()->routeIs('owner.sessions*') ? 'bg-rally-surface text-rally-ink font-bold shadow-xs ring-1 ring-rally-border' : 'text-rally-muted hover:bg-rally-canvas hover:text-rally-ink' }}">
+                                        <span class="inline-flex items-center gap-2.5">
+                                            <svg class="h-4 w-4 text-rally-accent" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                <path d="M17 10a7 7 0 1 1-2.05-4.95L17 7M17 3v4h-4"/>
+                                            </svg>
+                                            <span>{{ $resolvedBusiness?->session_label ?: 'Open Play' }}</span>
+                                        </span>
+                                        @if (request()->routeIs('owner.sessions*'))
                                             <span class="absolute top-2 right-0 bottom-2 w-1 rounded-l-full bg-rally-accent" aria-hidden="true"></span>
                                         @endif
                                     </a>
@@ -244,13 +257,13 @@
             <div
                 id="staff-mobile-nav"
                 data-staff-nav-backdrop
-                class="fixed inset-0 z-50 hidden bg-rally-ink-deep/75 backdrop-blur-[2px] lg:hidden"
+                class="rally-overlay fixed inset-0 z-50 hidden bg-rally-ink-deep/75 backdrop-blur-[2px] lg:hidden"
                 role="dialog"
                 aria-modal="true"
                 aria-label="Staff navigation drawer"
                 aria-hidden="true"
             >
-                <div class="flex h-full w-80 max-w-[85vw] flex-col justify-between bg-rally-ink-deep p-6 text-rally-on-dark shadow-[var(--shadow-rally-float)]">
+                <div class="rally-drawer-panel flex h-full w-80 max-w-[85vw] flex-col justify-between bg-rally-ink-deep p-6 text-rally-on-dark shadow-[var(--shadow-rally-float)]">
                     <div>
                         <div class="flex items-center justify-between border-b border-white/12 pb-4">
                             <x-rally.brand-logo theme="dark" />
@@ -281,6 +294,9 @@
                                 </a>
                                 <a href="{{ route('owner.check-in') }}" data-staff-nav-link class="flex min-h-12 items-center rounded-xl px-3.5 text-sm font-bold {{ request()->routeIs('owner.check-in') ? 'bg-rally-accent text-white' : 'text-rally-on-dark hover:bg-white/10' }}">
                                     QR &amp; Code Check-In
+                                </a>
+                                <a href="{{ route('owner.sessions') }}" data-staff-nav-link class="flex min-h-12 items-center rounded-xl px-3.5 text-sm font-bold {{ request()->routeIs('owner.sessions*') ? 'bg-rally-accent text-white' : 'text-rally-on-dark hover:bg-white/10' }}">
+                                    {{ $resolvedBusiness?->session_label ?: 'Open Play' }} Sessions
                                 </a>
                                 <a href="{{ route('owner.settings') }}" data-staff-nav-link class="flex min-h-12 items-center rounded-xl px-3.5 text-sm font-bold {{ request()->routeIs('owner.settings') ? 'bg-rally-accent text-white' : 'text-rally-on-dark hover:bg-white/10' }}">
                                     Settings &amp; Direct QR Payments
@@ -318,7 +334,7 @@
             <x-rally.toast />
 
             {{-- Workspace Content Canvas --}}
-            <main class="flex-1 pb-24 lg:pb-10">
+            <main class="rally-workspace-enter flex-1 pb-24 lg:pb-10">
                 {{ $slot }}
             </main>
 

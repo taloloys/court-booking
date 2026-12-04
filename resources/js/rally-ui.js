@@ -1,64 +1,84 @@
-function escapeHtml(str) {
-    return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-}
+const prefersReducedMotion = () =>
+    window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const OVERLAY_CLOSE_MS = 220;
 
 let toastTimer = null;
+let toastHideTimer = null;
+
 function showToast(message) {
     const toast = document.getElementById('rally-toast');
     const msg = document.getElementById('rally-toast-msg');
     if (!toast || !msg) return;
+
     msg.textContent = message;
-    toast.classList.remove('hidden');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toast.classList.add('hidden'), 3200);
+    clearTimeout(toastHideTimer);
+
+    toast.classList.remove('hidden');
+    requestAnimationFrame(() => {
+        toast.dataset.open = 'true';
+    });
+
+    toastTimer = setTimeout(() => {
+        toast.dataset.open = 'false';
+        toastHideTimer = setTimeout(() => {
+            if (toast.dataset.open !== 'true') {
+                toast.classList.add('hidden');
+            }
+        }, prefersReducedMotion() ? 60 : OVERLAY_CLOSE_MS);
+    }, 3200);
 }
 
-function openModal(modal) {
-    if (!modal) return;
-    modal.classList.remove('hidden');
-    modal.classList.add('flex');
-    modal.setAttribute('aria-hidden', 'false');
+function openOverlay(el) {
+    if (!el) return;
+    clearTimeout(el._rallyCloseTimer);
+    el.classList.remove('hidden');
+    el.classList.add('flex');
+    el.setAttribute('aria-hidden', 'false');
     document.body.classList.add('overflow-hidden');
+
+    requestAnimationFrame(() => {
+        el.dataset.open = 'true';
+    });
 }
 
-function closeModal(modal) {
-    if (!modal) return;
-    modal.classList.add('hidden');
-    modal.classList.remove('flex');
-    modal.setAttribute('aria-hidden', 'true');
+function closeOverlay(el) {
+    if (!el || el.classList.contains('hidden')) return;
+    el.dataset.open = 'false';
+    el.setAttribute('aria-hidden', 'true');
     document.body.classList.remove('overflow-hidden');
+
+    const delay = prefersReducedMotion() ? 40 : OVERLAY_CLOSE_MS;
+    clearTimeout(el._rallyCloseTimer);
+    el._rallyCloseTimer = setTimeout(() => {
+        if (el.dataset.open !== 'true') {
+            el.classList.add('hidden');
+            el.classList.remove('flex');
+        }
+    }, delay);
 }
 
 function closeMobileNav() {
     const btn = document.querySelector('[data-mobile-nav-toggle]');
     const nav = document.getElementById('public-mobile-nav');
     if (!nav) return;
-    nav.classList.add('hidden');
-    nav.classList.remove('flex');
-    nav.setAttribute('aria-hidden', 'true');
+    closeOverlay(nav);
     btn?.setAttribute('aria-expanded', 'false');
-    document.body.classList.remove('overflow-hidden');
 }
 
 function closeStaffNav() {
     const btn = document.querySelector('[data-staff-nav-toggle]');
     const nav = document.getElementById('staff-mobile-nav');
     if (!nav) return;
-    nav.classList.add('hidden');
-    nav.classList.remove('flex');
-    nav.setAttribute('aria-hidden', 'true');
+    closeOverlay(nav);
     btn?.setAttribute('aria-expanded', 'false');
-    document.body.classList.remove('overflow-hidden');
 }
 
 function initModalDismiss() {
     document.addEventListener('click', (e) => {
         if (e.target.matches('[data-modal-backdrop]')) {
-            closeModal(e.target);
+            closeOverlay(e.target);
         }
         if (e.target.matches('[data-staff-nav-backdrop]')) {
             closeStaffNav();
@@ -68,7 +88,7 @@ function initModalDismiss() {
     document.addEventListener('keydown', (e) => {
         if (e.key !== 'Escape') return;
         document.querySelectorAll('[data-modal-backdrop]:not(.hidden)').forEach((modal) => {
-            closeModal(modal);
+            closeOverlay(modal);
         });
         const publicNav = document.getElementById('public-mobile-nav');
         if (publicNav && !publicNav.classList.contains('hidden')) {
@@ -87,15 +107,12 @@ function initMobileNav() {
     const nav = document.getElementById('public-mobile-nav');
     if (btn && nav) {
         btn.addEventListener('click', () => {
-            const isOpen = !nav.classList.contains('hidden');
+            const isOpen = nav.dataset.open === 'true' && !nav.classList.contains('hidden');
             if (isOpen) {
                 closeMobileNav();
             } else {
-                nav.classList.remove('hidden');
-                nav.classList.add('flex');
-                nav.setAttribute('aria-hidden', 'false');
+                openOverlay(nav);
                 btn.setAttribute('aria-expanded', 'true');
-                document.body.classList.add('overflow-hidden');
             }
         });
 
@@ -110,15 +127,12 @@ function initMobileNav() {
     const staffNav = document.getElementById('staff-mobile-nav');
     if (staffBtn && staffNav) {
         staffBtn.addEventListener('click', () => {
-            const isOpen = !staffNav.classList.contains('hidden');
+            const isOpen = staffNav.dataset.open === 'true' && !staffNav.classList.contains('hidden');
             if (isOpen) {
                 closeStaffNav();
             } else {
-                staffNav.classList.remove('hidden');
-                staffNav.classList.add('flex');
-                staffNav.setAttribute('aria-hidden', 'false');
+                openOverlay(staffNav);
                 staffBtn.setAttribute('aria-expanded', 'true');
-                document.body.classList.add('overflow-hidden');
             }
         });
 
@@ -129,142 +143,457 @@ function initMobileNav() {
     }
 }
 
-function initGroupSessionPreview() {
-    const page = document.querySelector('[data-page="open-play"]');
-    if (!page) return;
-
-    const queue = [
-        { num: 1, name: 'Camille Mendoza', tier: 'Batch A' },
-        { num: 2, name: 'Rico Villanueva', tier: 'Batch A' },
-        { num: 3, name: 'Tricia Aquino', tier: 'Batch A' },
-        { num: 4, name: 'Miguel Tan', tier: 'Batch A' },
-        { num: 5, name: 'Jules Castillo', tier: 'Batch B' },
-        { num: 6, name: 'Nadine Ramos', tier: 'Batch B' },
-        { num: 7, name: 'Gelo Ocampo', tier: 'Batch B' },
-        { num: 8, name: 'Katrina Uy', tier: 'Batch B' },
-        { num: 9, name: 'Paolo Reyes', tier: 'Queue' },
-        { num: 10, name: 'Hannah Go', tier: 'Queue' },
-        { num: 11, name: 'Enzo Morales', tier: 'Queue' },
-        { num: 12, name: 'Clarisse Sy', tier: 'Queue' },
-    ];
-    let seconds = 11 * 60 + 24;
-    let waitlistCount = 3;
-
-    function participantCard(p, sideLabel) {
-        return `
-            <div class="flex items-center justify-between rounded-xl border border-white/15 bg-rally-ink/90 px-3.5 py-3">
-                <div class="flex items-center gap-3">
-                    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-rally-accent font-mono text-xs font-bold text-white tabular-nums">#${p.num}</span>
-                    <div>
-                        <div class="text-sm font-bold text-rally-on-dark">${escapeHtml(p.name)}</div>
-                        <div class="text-[11px] text-rally-on-dark-muted">${sideLabel} · ${escapeHtml(p.tier)}</div>
-                    </div>
-                </div>
-                <span class="rounded-full bg-rally-accent/25 px-2.5 py-0.5 text-[11px] font-bold text-rally-accent-light">Active</span>
-            </div>
-        `;
-    }
-
-    function render() {
-        const sideA = document.getElementById('openplay-side-a');
-        const sideB = document.getElementById('openplay-side-b');
-        const deckEl = document.getElementById('openplay-on-deck');
-        const queueEl = document.getElementById('openplay-queue-list');
-        if (!sideA || !sideB || !deckEl || !queueEl) return;
-
-        sideA.innerHTML = queue.slice(0, 2).map((p) => participantCard(p, 'Slot A')).join('');
-        sideB.innerHTML = queue.slice(2, 4).map((p) => participantCard(p, 'Slot B')).join('');
-
-        deckEl.innerHTML = queue.slice(4, 8).map((p) => `
-            <div class="flex items-center justify-between rounded-xl border border-rally-accent-light/35 bg-rally-ink-deep/80 px-4 py-3.5">
-                <div class="flex items-center gap-3">
-                    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-rally-accent font-mono text-xs font-bold text-white tabular-nums">#${p.num}</span>
-                    <div>
-                        <div class="text-sm font-bold text-rally-on-dark">${escapeHtml(p.name)}</div>
-                        <div class="text-xs text-rally-on-dark-muted">${escapeHtml(p.tier)}</div>
-                    </div>
-                </div>
-                <span class="font-mono text-xs font-bold text-rally-accent-light">Next Up</span>
-            </div>
-        `).join('');
-
-        queueEl.innerHTML = queue.slice(8).map((p, idx) => `
-            <li class="flex items-center justify-between py-2.5 text-sm">
-                <div class="flex items-center gap-3">
-                    <span class="font-mono text-xs font-bold text-rally-on-dark-muted tabular-nums">#${p.num}</span>
-                    <span class="font-medium text-rally-on-dark">${escapeHtml(p.name)}</span>
-                </div>
-                <span class="font-mono text-xs text-rally-on-dark-muted tabular-nums">Queue +${idx + 1}</span>
-            </li>
-        `).join('');
-    }
-
-    document.getElementById('openplay-rotate-btn')?.addEventListener('click', () => {
-        const finished = queue.splice(0, 4);
-        queue.push(...finished);
-        seconds = 0;
-        render();
-        showToast('Rotated! Next 4 participants moved into the active batch.');
-    });
-
-    const modal = document.getElementById('openplay-modal');
-    document.getElementById('openplay-join-btn')?.addEventListener('click', () => openModal(modal));
-    page.querySelectorAll('[data-close-openplay-modal]').forEach((b) => {
-        b.addEventListener('click', () => closeModal(modal));
-    });
-
-    document.getElementById('openplay-join-form')?.addEventListener('submit', (e) => {
-        e.preventDefault();
-        const form = e.currentTarget;
-        const name = document.getElementById('op-player-name')?.value.trim();
-        if (!name) return;
-        waitlistCount += 1;
-
-        const list = document.getElementById('openplay-waitlist-items');
-        const badge = document.getElementById('openplay-waitlist-badge');
-        const headerPill = document.getElementById('openplay-header-pill');
-        const capacitySub = document.getElementById('openplay-capacity-sub');
-
-        if (list) {
-            list.insertAdjacentHTML('beforeend', `
-                <li class="flex items-center justify-between rounded-xl border border-rally-accent-light/30 bg-rally-accent/25 px-3 py-2.5">
-                    <span class="font-semibold text-rally-accent-light">#${16 + waitlistCount} · ${escapeHtml(name)}</span>
-                    <span class="font-mono text-rally-accent-light">Waitlist #${waitlistCount}</span>
-                </li>
-            `);
-        }
-        if (badge) badge.textContent = `${waitlistCount} IN LINE`;
-        if (headerPill) headerPill.textContent = `16 / 16 FULL · ${waitlistCount} WAITLIST`;
-        if (capacitySub) capacitySub.textContent = `${waitlistCount} in overflow waitlist`;
-
-        form.reset();
-        closeModal(modal);
-        showToast(`${name} added to session waitlist (#${waitlistCount}).`);
-    });
-
-    setInterval(() => {
-        seconds += 1;
-        const clock = document.getElementById('openplay-clock');
-        if (clock) {
-            clock.textContent = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
-        }
-    }, 1000);
-
-    render();
-}
-
 function initLivewireToastBridge() {
     window.addEventListener('rally-toast', (event) => {
-        const message = event?.detail?.message ?? (Array.isArray(event?.detail) ? event.detail[0]?.message : null);
+        const message =
+            event?.detail?.message ?? (Array.isArray(event?.detail) ? event.detail[0]?.message : null);
         if (typeof message === 'string' && message.trim() !== '') {
             showToast(message);
         }
     });
 }
 
+/* =====================================================================
+   Topbar Smooth Scroll + Sliding Active Indicator + Scroll-Spy
+===================================================================== */
+function getStickyHeaderOffset() {
+    const header = document.querySelector('header.sticky');
+    return header ? header.getBoundingClientRect().height + 16 : 84;
+}
+
+function scrollToTargetElement(target, { pulse = false } = {}) {
+    if (!target) return;
+    const offset = getStickyHeaderOffset();
+    const targetTop = Math.max(0, window.scrollY + target.getBoundingClientRect().top - offset);
+
+    window.scrollTo({
+        top: targetTop,
+        behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+    });
+
+    if (pulse && !prefersReducedMotion()) {
+        const pulseSurface = target.querySelector('[data-anchor-surface]') || target;
+        pulseSurface.classList.remove('rally-anchor-arrived');
+        void pulseSurface.offsetWidth;
+        pulseSurface.classList.add('rally-anchor-arrived');
+    }
+}
+
+function initTopbarNavigation() {
+    const navTrack = document.querySelector('[data-nav-track]');
+    const indicator = navTrack?.querySelector('[data-nav-indicator]');
+    const navLinks = Array.from(document.querySelectorAll('[data-nav-section]'));
+    const mobileLinks = Array.from(document.querySelectorAll('[data-mobile-nav-section]'));
+
+    let manualLockUntil = 0;
+    let currentSection = null;
+
+    function moveIndicatorTo(link) {
+        if (!navTrack || !indicator || !link) return;
+        const trackRect = navTrack.getBoundingClientRect();
+        const linkRect = link.getBoundingClientRect();
+        if (linkRect.width === 0) return;
+
+        indicator.style.setProperty('--indicator-x', `${linkRect.left - trackRect.left}px`);
+        indicator.style.setProperty('--indicator-w', `${linkRect.width}px`);
+        indicator.dataset.ready = 'true';
+    }
+
+    function setActiveSection(sectionId) {
+        if (!sectionId || currentSection === sectionId) {
+            const existing = navLinks.find((el) => el.dataset.navSection === sectionId);
+            if (existing) moveIndicatorTo(existing);
+            return;
+        }
+        currentSection = sectionId;
+
+        navLinks.forEach((link) => {
+            const active = link.dataset.navSection === sectionId;
+            link.setAttribute('aria-current', active ? 'location' : 'false');
+            link.classList.toggle('text-white', active);
+            link.classList.toggle('font-bold', active);
+            link.classList.toggle('text-rally-on-dark-muted', !active);
+            link.classList.toggle('hover:text-rally-on-dark', !active);
+            if (active) {
+                moveIndicatorTo(link);
+            }
+        });
+
+        mobileLinks.forEach((link) => {
+            const active = link.dataset.mobileNavSection === sectionId;
+            link.classList.toggle('text-rally-accent-light', active);
+            link.classList.toggle('text-rally-on-dark', !active);
+        });
+    }
+
+    // Smooth-scroll handler for any same-page anchor links
+    document.addEventListener('click', (e) => {
+        const anchor = e.target.closest('a[href*="#"]');
+        if (!anchor) return;
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+
+        let url;
+        try {
+            url = new URL(anchor.href, window.location.origin);
+        } catch {
+            return;
+        }
+
+        const samePage =
+            url.origin === window.location.origin &&
+            url.pathname.replace(/\/+$/, '') === window.location.pathname.replace(/\/+$/, '');
+
+        if (!samePage) return;
+
+        const hash = url.hash;
+        if (!hash || hash === '#') {
+            e.preventDefault();
+            window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+            return;
+        }
+
+        const id = hash.slice(1);
+        const target = document.getElementById(id);
+        if (!target) return;
+
+        e.preventDefault();
+        closeMobileNav();
+
+        if (id === 'book-a-slot') {
+            window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+            setActiveSection('book-a-slot');
+        } else {
+            const isFromTopbar = anchor.hasAttribute('data-nav-section') || anchor.hasAttribute('data-mobile-nav-section');
+            scrollToTargetElement(target, { pulse: isFromTopbar });
+            const matchedSection =
+                id === 'booking-pass' || id === 'for-business-owners' || id === 'book-a-slot'
+                    ? id
+                    : 'book-a-slot';
+            setActiveSection(matchedSection);
+        }
+
+        manualLockUntil = Date.now() + 750;
+        if (window.history && typeof window.history.replaceState === 'function') {
+            window.history.replaceState(null, '', id === 'book-a-slot' ? window.location.pathname : `#${id}`);
+        }
+    });
+
+    // Determine initial active pill on load
+    const homeSections = ['book-a-slot', 'booking-pass', 'for-business-owners']
+        .map((id) => document.getElementById(id))
+        .filter(Boolean);
+
+    if (homeSections.length > 0) {
+        const initialHash = window.location.hash.replace('#', '');
+        if (initialHash && document.getElementById(initialHash)) {
+            const initialTarget = document.getElementById(initialHash);
+            const activeId =
+                initialHash === 'booking-pass' || initialHash === 'for-business-owners'
+                    ? initialHash
+                    : 'book-a-slot';
+            setActiveSection(activeId);
+            requestAnimationFrame(() => {
+                scrollToTargetElement(initialTarget, { pulse: false });
+            });
+        } else {
+            setActiveSection('book-a-slot');
+        }
+
+        // Scroll-spy for home landing page sections
+        let rafPending = false;
+        const evaluateScrollSpy = () => {
+            rafPending = false;
+            if (Date.now() < manualLockUntil) return;
+
+            const pivotY = getStickyHeaderOffset() + window.innerHeight * 0.28;
+            let activeId = 'book-a-slot';
+
+            for (const sec of homeSections) {
+                const rect = sec.getBoundingClientRect();
+                if (rect.top <= pivotY) {
+                    activeId = sec.id;
+                }
+            }
+
+            // If scrolled to the very bottom, activate the final section
+            if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 24) {
+                activeId = homeSections[homeSections.length - 1].id;
+            }
+
+            setActiveSection(activeId);
+        };
+
+        window.addEventListener(
+            'scroll',
+            () => {
+                if (!rafPending) {
+                    rafPending = true;
+                    requestAnimationFrame(evaluateScrollSpy);
+                }
+            },
+            { passive: true },
+        );
+    } else {
+        // Non-home public pages: position indicator on server-marked active link
+        const activeLink = navLinks.find((link) => link.dataset.navActive === 'true');
+        if (activeLink) {
+            moveIndicatorTo(activeLink);
+        }
+    }
+
+    // Re-measure sliding indicator on resize and font load
+    const remeasure = () => {
+        const active =
+            navLinks.find((l) => l.dataset.navSection === currentSection) ||
+            navLinks.find((l) => l.dataset.navActive === 'true');
+        if (active) moveIndicatorTo(active);
+    };
+
+    window.addEventListener('resize', remeasure, { passive: true });
+    if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(remeasure);
+    }
+}
+
+/* =====================================================================
+   Progressive Scroll Reveal (Content Visible by Default Without JS)
+===================================================================== */
+let revealObserver = null;
+
+function observeRevealElements(root = document) {
+    const targets = Array.from(root.querySelectorAll('[data-reveal]')).filter(
+        (el) => el.dataset.reveal !== 'visible',
+    );
+    if (targets.length === 0) return;
+
+    if (prefersReducedMotion() || typeof IntersectionObserver === 'undefined') {
+        targets.forEach((el) => {
+            el.dataset.reveal = 'visible';
+        });
+        return;
+    }
+
+    if (!revealObserver) {
+        revealObserver = new IntersectionObserver(
+            (entries) => {
+                entries.forEach((entry) => {
+                    if (entry.isIntersecting) {
+                        entry.target.dataset.reveal = 'visible';
+                        revealObserver.unobserve(entry.target);
+                    }
+                });
+            },
+            {
+                rootMargin: '0px 0px -8% 0px',
+                threshold: 0.04,
+            },
+        );
+    }
+
+    targets.forEach((el) => {
+        const rect = el.getBoundingClientRect();
+        if (rect.top < window.innerHeight * 0.96) {
+            el.dataset.reveal = 'visible';
+        } else {
+            revealObserver.observe(el);
+        }
+    });
+}
+
+function initScrollReveals() {
+    if (!prefersReducedMotion()) {
+        document.documentElement.classList.add('rally-js');
+    }
+    observeRevealElements(document);
+
+    // Ensure Livewire-morphed elements stay visible cleanly
+    document.addEventListener('livewire:navigated', () => observeRevealElements(document));
+    document.addEventListener('livewire:initialized', () => {
+        if (window.Livewire && typeof window.Livewire.hook === 'function') {
+            window.Livewire.hook('commit', ({ succeed }) => {
+                succeed(() => {
+                    requestAnimationFrame(() => observeRevealElements(document));
+                });
+            });
+        }
+    });
+}
+
+/* =====================================================================
+   Revenue Calculator — Live Range Track + Smooth Preset Number Morph
+===================================================================== */
+function syncRangeProgress(input) {
+    if (!input) return;
+    const min = Number(input.min || 0);
+    const max = Number(input.max || 100);
+    const val = Number(input.value || 0);
+    const pct = max > min ? ((val - min) / (max - min)) * 100 : 0;
+    input.style.setProperty('--range-progress', `${Math.max(0, Math.min(100, pct))}%`);
+}
+
+function animateCurrencyValue(el, targetValue, prefix = '₱', suffix = '') {
+    if (!el) return;
+    const prevValue = Number(el.dataset.numValue);
+
+    if (prefersReducedMotion() || Number.isNaN(prevValue) || prevValue === targetValue) {
+        el.dataset.numValue = String(targetValue);
+        el.textContent = `${prefix}${targetValue.toLocaleString()}${suffix}`;
+        return;
+    }
+
+    cancelAnimationFrame(el._rallyTween);
+    const start = performance.now();
+    const duration = 260;
+
+    const tick = (now) => {
+        const progress = Math.min(1, (now - start) / duration);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        const current = Math.round(prevValue + (targetValue - prevValue) * eased);
+        el.textContent = `${prefix}${current.toLocaleString()}${suffix}`;
+
+        if (progress < 1) {
+            el._rallyTween = requestAnimationFrame(tick);
+        } else {
+            el.dataset.numValue = String(targetValue);
+            el.textContent = `${prefix}${targetValue.toLocaleString()}${suffix}`;
+        }
+    };
+
+    el._rallyTween = requestAnimationFrame(tick);
+}
+
+function updateRevenueCalculator(calc, activePresetId = null, { animate = false } = {}) {
+    const rateInput = calc.querySelector('[data-calc-rate]');
+    const slotsInput = calc.querySelector('[data-calc-slots]');
+    if (!rateInput || !slotsInput) return;
+
+    syncRangeProgress(rateInput);
+    syncRangeProgress(slotsInput);
+
+    const rate = Math.max(1, Number(rateInput.value) || 0);
+    const slots = Math.max(1, Number(slotsInput.value) || 0);
+    const monthlyGross = rate * slots * 4;
+    const netProfit = Math.max(0, monthlyGross - 700);
+    const breakEven = Math.max(1, Math.ceil(700 / rate));
+
+    const rateOut = calc.querySelector('[data-calc-rate-output]');
+    const slotsOut = calc.querySelector('[data-calc-slots-output]');
+    const monthlyOut = calc.querySelector('[data-calc-monthly]');
+    const netOut = calc.querySelector('[data-calc-net]');
+    const breakEvenOut = calc.querySelector('[data-calc-breakeven]');
+
+    if (rateOut) rateOut.textContent = `₱${rate.toLocaleString()}`;
+    if (slotsOut) slotsOut.textContent = `${slots} ${slots === 1 ? 'booking' : 'bookings'} / wk`;
+
+    if (animate) {
+        animateCurrencyValue(monthlyOut, monthlyGross, '₱');
+        animateCurrencyValue(netOut, netProfit, '₱');
+    } else {
+        if (monthlyOut) {
+            monthlyOut.dataset.numValue = String(monthlyGross);
+            monthlyOut.textContent = `₱${monthlyGross.toLocaleString()}`;
+        }
+        if (netOut) {
+            netOut.dataset.numValue = String(netProfit);
+            netOut.textContent = `₱${netProfit.toLocaleString()}`;
+        }
+    }
+
+    if (breakEvenOut) {
+        breakEvenOut.textContent = `${breakEven} ${breakEven === 1 ? 'booking' : 'bookings'}`;
+    }
+
+    const activeClasses = ['bg-rally-accent', 'text-white', 'border-rally-accent', 'shadow-xs'];
+    const inactiveClasses = [
+        'border-rally-border',
+        'bg-rally-subtle',
+        'text-rally-charcoal',
+        'hover:border-rally-accent/40',
+        'hover:bg-rally-accent-soft/50',
+    ];
+
+    calc.querySelectorAll('[data-calc-preset]').forEach((btn) => {
+        const isSelected = activePresetId !== null && btn.dataset.calcPreset === activePresetId;
+        btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+        if (isSelected) {
+            btn.classList.remove(...inactiveClasses);
+            btn.classList.add(...activeClasses);
+        } else {
+            btn.classList.remove(...activeClasses);
+            btn.classList.add(...inactiveClasses);
+        }
+    });
+}
+
+function initRevenueCalculators() {
+    document.querySelectorAll('[data-revenue-calculator]').forEach((calc) => {
+        const activeBtn = calc.querySelector('[data-calc-preset][aria-pressed="true"]');
+        updateRevenueCalculator(calc, activeBtn?.dataset.calcPreset ?? null, { animate: false });
+    });
+
+    document.addEventListener('input', (e) => {
+        if (!e.target.matches('[data-calc-rate], [data-calc-slots]')) return;
+        const calc = e.target.closest('[data-revenue-calculator]');
+        if (!calc) return;
+        updateRevenueCalculator(calc, null, { animate: false });
+    });
+
+    document.addEventListener('click', (e) => {
+        const presetBtn = e.target.closest('[data-calc-preset]');
+        if (presetBtn) {
+            const calc = presetBtn.closest('[data-revenue-calculator]');
+            if (!calc) return;
+            const rateInput = calc.querySelector('[data-calc-rate]');
+            const slotsInput = calc.querySelector('[data-calc-slots]');
+            if (rateInput && presetBtn.dataset.rate) rateInput.value = presetBtn.dataset.rate;
+            if (slotsInput && presetBtn.dataset.slots) slotsInput.value = presetBtn.dataset.slots;
+            updateRevenueCalculator(calc, presetBtn.dataset.calcPreset, { animate: true });
+            return;
+        }
+
+        const openTrigger = e.target.closest('[data-trial-modal-open]');
+        if (openTrigger) {
+            const modal = document.getElementById(openTrigger.dataset.trialModalOpen);
+            openOverlay(modal);
+            return;
+        }
+
+        const closeTrigger = e.target.closest('[data-trial-modal-close]');
+        if (closeTrigger) {
+            const modal = document.getElementById(closeTrigger.dataset.trialModalClose);
+            closeOverlay(modal);
+            return;
+        }
+
+        const copyTrigger = e.target.closest('[data-copy-text]');
+        if (copyTrigger) {
+            const value = copyTrigger.dataset.copyText;
+            if (value && navigator.clipboard) {
+                navigator.clipboard.writeText(value).then(() => {
+                    const original = copyTrigger.textContent;
+                    copyTrigger.textContent = 'Copied!';
+                    showToast(`Copied ${value} to clipboard.`);
+                    setTimeout(() => {
+                        copyTrigger.textContent = original;
+                    }, 2200);
+                });
+            }
+        }
+    });
+}
+
+function initPageEntranceLock() {
+    window.setTimeout(() => {
+        document.documentElement.classList.add('rally-entered');
+    }, 750);
+}
+
 export function initRallyUi() {
+    initPageEntranceLock();
     initModalDismiss();
     initMobileNav();
     initLivewireToastBridge();
-    initGroupSessionPreview();
+    initTopbarNavigation();
+    initScrollReveals();
+    initRevenueCalculators();
 }

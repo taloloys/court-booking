@@ -5,16 +5,19 @@ use App\Livewire\Admin\AdminDashboard;
 use App\Livewire\Admin\BusinessManager;
 use App\Livewire\Owner\OwnerAgenda;
 use App\Livewire\Owner\OwnerCheckIn;
+use App\Livewire\Owner\OwnerSessionConsole;
+use App\Livewire\Owner\OwnerSessions;
 use App\Livewire\Owner\OwnerSettings;
-use App\Livewire\Public\BookingPassLookup;
 use App\Livewire\Public\BusinessDirectory;
 use App\Livewire\Public\BusinessSlotBooking;
 use App\Livewire\Public\DigitalBookingPass;
+use App\Livewire\Public\GroupSessionBoard;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 // Portal 1 — Public Multi-Industry Discovery & Slot Booking
 Route::livewire('/', BusinessDirectory::class)->name('businesses.index');
+Route::redirect('/for-business', '/#for-business-owners', 301)->name('for-business');
 Route::livewire('/b/{business:slug}', BusinessSlotBooking::class)->name('businesses.show');
 Route::get('/venues/{slug}', function (Request $request, string $slug) {
     $query = $request->getQueryString();
@@ -23,16 +26,12 @@ Route::get('/venues/{slug}', function (Request $request, string $slug) {
     return redirect($query ? "{$target}?{$query}" : $target, 301);
 })->name('venues.show.legacy');
 
-Route::livewire('/pass', BookingPassLookup::class)->name('bookings.lookup');
+Route::redirect('/pass', '/#booking-pass', 301)->name('bookings.lookup');
 Route::livewire('/bookings/{booking:booking_code}', DigitalBookingPass::class)->name('bookings.pass');
 
-// Group / Batch Queue Session Preview
-Route::get('/sessions/{session}', fn (string $session) => view('public.open-play.show', [
-    'sessionSlug' => $session,
-]))->name('sessions.show');
-Route::get('/open-play/{session}', fn (string $session) => view('public.open-play.show', [
-    'sessionSlug' => $session,
-]))->name('open-play.show');
+// Live Pickleball Open Play & Group Session Board
+Route::livewire('/sessions/{session:slug}', GroupSessionBoard::class)->name('sessions.show');
+Route::livewire('/open-play/{session:slug}', GroupSessionBoard::class)->name('open-play.show');
 
 // Staff Authentication
 Route::get('/login', [AuthenticatedSessionController::class, 'create'])->name('login');
@@ -51,6 +50,8 @@ Route::prefix('owner')
         Route::middleware(['business.subscription'])->group(function () {
             Route::livewire('/', OwnerAgenda::class)->name('agenda');
             Route::livewire('/check-in', OwnerCheckIn::class)->name('check-in');
+            Route::livewire('/sessions', OwnerSessions::class)->name('sessions');
+            Route::livewire('/sessions/{session}', OwnerSessionConsole::class)->name('sessions.show');
             Route::livewire('/settings', OwnerSettings::class)->name('settings');
         });
     });

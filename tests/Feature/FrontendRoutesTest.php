@@ -53,12 +53,32 @@ class FrontendRoutesTest extends TestCase
 
         $this->get('/')
             ->assertOk()
+            ->assertSee('myreservation')
+            ->assertSee('No signup needed')
             ->assertSee('Ormoc Pickleball Hub')
             ->assertSee('Atelier Glow Salon & Spa')
             ->assertSee('ClearView Dental & Wellness')
             ->assertSee('Pulse Sound & Photo Studio')
+            ->assertSee('Find My Booking Pass')
+            ->assertSee('What else we have')
             ->assertSee('For Business Owners')
-            ->assertSee('Empty Slot Revenue Calculator');
+            ->assertSee('Empty Slot Revenue Calculator')
+            ->assertSee('Pickleball Court')
+            ->assertSee('Pension Room')
+            ->assertSee('₱8,400')
+            ->assertSee('₱7,700')
+            ->assertSee('2 bookings')
+            ->assertSee('Pays for Itself In')
+            ->assertSee('Zero Double-Bookings')
+            ->assertSee('Start 30-Day Free Trial')
+            ->assertSee('09224689057')
+            ->assertSee('Jude Alexes M. Ramas')
+            ->assertSee('KA-FE Electronics Software Systems')
+            ->assertSee('https://kafeelectronics.store');
+
+        $this->get('/for-business')
+            ->assertStatus(301)
+            ->assertRedirect('/#for-business-owners');
 
         $this->get('/b/ormoc-pickleball-hub?date='.$date)
             ->assertOk()
@@ -74,8 +94,8 @@ class FrontendRoutesTest extends TestCase
             ->assertStatus(301);
 
         $this->get('/pass')
-            ->assertOk()
-            ->assertSee('Find My Booking Pass');
+            ->assertStatus(301)
+            ->assertRedirect('/#booking-pass');
 
         $this->get('/bookings/RL-20261203-X8F2')
             ->assertOk()
@@ -84,8 +104,15 @@ class FrontendRoutesTest extends TestCase
             ->assertSee('Court 1')
             ->assertSee('04:00 PM – 05:00 PM');
 
-        $this->get('/sessions/friday-night-pickleball')->assertOk();
-        $this->get('/open-play/friday-night-pickleball')->assertOk();
+        $this->get('/sessions/friday-night-pickleball')
+            ->assertOk()
+            ->assertSee('Friday Night Open Play Stack')
+            ->assertSee('Camille Mendoza')
+            ->assertSee('On Court Now');
+
+        $this->get('/open-play/friday-night-pickleball')
+            ->assertOk()
+            ->assertSee('Friday Night Open Play Stack');
     }
 
     public function test_staff_owner_and_admin_routes_render_cleanly_when_authenticated(): void

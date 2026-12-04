@@ -16,7 +16,7 @@
                 <x-rally.court-backdrop variant="dark" class="absolute inset-0 h-full w-full opacity-55" />
                 <div class="relative">
                     <h2 class="text-base font-bold">Digital QR Pass Check-In</h2>
-                    <p class="mt-1 text-xs text-rally-on-dark-muted">Scan the customer's QR pass URL or type the RALLY booking code on the right.</p>
+                    <p class="mt-1 text-xs text-rally-on-dark-muted">Scan the customer's QR pass URL or type their booking code on the right.</p>
                 </div>
 
                 <div class="relative my-6 flex aspect-square flex-col items-center justify-center rounded-2xl border-2 border-dashed border-rally-accent-light/55 bg-rally-ink-deep/85 p-6 text-center">

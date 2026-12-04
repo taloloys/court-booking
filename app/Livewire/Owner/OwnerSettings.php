@@ -144,7 +144,7 @@ class OwnerSettings extends Component
             'paymentMethods' => PaymentMethod::cases(),
         ])->layoutData([
             'portal' => 'owner',
-            'title' => "Settings & Payments — {$this->business->name} | RALLY",
+            'title' => "Settings & Payments — {$this->business->name} | myreservation.store",
             'businessName' => $this->business->name,
             'subscriptionBadge' => $this->business->subscriptionBadgeText(),
         ]);

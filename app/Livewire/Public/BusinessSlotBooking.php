@@ -3,7 +3,9 @@
 namespace App\Livewire\Public;
 
 use App\Enums\BusinessStatus;
+use App\Enums\GroupSessionStatus;
 use App\Enums\PaymentMethod;
+use App\Enums\RegistrationStatus;
 use App\Exceptions\AlreadyWaitlistedException;
 use App\Exceptions\DailyBookingLimitExceededException;
 use App\Exceptions\DuplicatePaymentReferenceException;
@@ -420,6 +422,28 @@ class BusinessSlotBooking extends Component
         $selectedMethod = PaymentMethod::tryFrom($this->paymentMethod) ?? PaymentMethod::OnSite;
         $requiresQrHold = ! $this->business->auto_confirm_bookings && $selectedMethod->requiresQrProof();
 
+        $upcomingSessions = $this->business->group_sessions_enabled
+            ? $this->business->groupSessions()
+                ->with(['bookableUnit'])
+                ->withCount([
+                    'registrations as active_roster_count' => fn ($q) => $q->whereIn('status', [
+                        RegistrationStatus::Registered->value,
+                        RegistrationStatus::CheckedIn->value,
+                        RegistrationStatus::Active->value,
+                    ]),
+                ])
+                ->whereDate('session_date', '>=', $today->toDateString())
+                ->whereIn('status', [
+                    GroupSessionStatus::Open->value,
+                    GroupSessionStatus::Full->value,
+                    GroupSessionStatus::InProgress->value,
+                ])
+                ->orderBy('session_date')
+                ->orderBy('start_time')
+                ->limit(4)
+                ->get()
+            : collect();
+
         return view('livewire.public.business-slot-booking', [
             'matrix' => $matrix,
             'visibleUnits' => $visibleUnits,
@@ -435,7 +459,8 @@ class BusinessSlotBooking extends Component
             'canGoPrevious' => $activeCarbon->greaterThan($today),
             'canGoNext' => $activeCarbon->lessThan($today->addDays(14)),
             'rulesLines' => $rulesLines,
-        ])->title("{$this->business->name} — Book {$this->business->unitLabelPlural()} | RALLY");
+            'upcomingSessions' => $upcomingSessions,
+        ])->title("{$this->business->name} — Book {$this->business->unitLabelPlural()} | myreservation.store");
     }
 
     /**

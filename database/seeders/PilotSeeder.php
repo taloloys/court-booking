@@ -2,15 +2,21 @@
 
 namespace Database\Seeders;
 
+use App\Enums\BookingStatus;
+use App\Enums\BookingType;
 use App\Enums\BusinessCategory;
 use App\Enums\BusinessStatus;
 use App\Enums\GroupSessionStatus;
 use App\Enums\PaymentMethod;
+use App\Enums\RegistrationStatus;
 use App\Enums\SubscriptionStatus;
 use App\Enums\UserRole;
 use App\Models\BookableUnit;
+use App\Models\Booking;
+use App\Models\BookingSlot;
 use App\Models\Business;
 use App\Models\GroupSession;
+use App\Models\GroupSessionRegistration;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use RuntimeException;
@@ -80,20 +86,76 @@ class PilotSeeder extends Seeder
         }
 
         if ($court1 !== null) {
-            GroupSession::query()->updateOrCreate(
+            $sessionDate = now('Asia/Manila')->addDay()->toDateString();
+
+            $blockBooking = Booking::query()->updateOrCreate(
+                ['booking_code' => 'OP-PILOT-FRIDAY'],
+                [
+                    'business_id' => $pickleHub->id,
+                    'customer_name' => 'Friday Night Open Play Stack',
+                    'phone' => 'OPEN-PLAY',
+                    'booking_type' => BookingType::GroupSession,
+                    'status' => BookingStatus::Confirmed,
+                    'payment_method' => PaymentMethod::OnSite,
+                    'total_amount' => 0,
+                ],
+            );
+
+            foreach (['18:00:00' => '19:00:00', '19:00:00' => '20:00:00', '20:00:00' => '21:00:00', '21:00:00' => '22:00:00'] as $slotStart => $slotEnd) {
+                $lockKey = BookingSlot::makeActiveLockKey($court1->id, $sessionDate, $slotStart);
+                BookingSlot::query()->updateOrCreate(
+                    ['booking_id' => $blockBooking->id, 'bookable_unit_id' => $court1->id, 'start_time' => $slotStart],
+                    [
+                        'date' => $sessionDate,
+                        'end_time' => $slotEnd,
+                        'unit_rate' => 0,
+                        'active_lock_key' => $lockKey,
+                    ],
+                );
+            }
+
+            $openPlay = GroupSession::query()->updateOrCreate(
                 ['slug' => 'friday-night-pickleball'],
                 [
                     'business_id' => $pickleHub->id,
                     'bookable_unit_id' => $court1->id,
+                    'block_booking_id' => $blockBooking->id,
                     'title' => 'Friday Night Open Play Stack',
-                    'session_date' => now('Asia/Manila')->addDay()->toDateString(),
+                    'session_date' => $sessionDate,
                     'start_time' => '18:00:00',
                     'end_time' => '22:00:00',
                     'max_participants' => 16,
+                    'batch_size' => 4,
                     'rate_per_participant' => 150.00,
-                    'status' => GroupSessionStatus::Open,
+                    'status' => GroupSessionStatus::InProgress,
+                    'current_round_started_at' => now()->subMinutes(8),
                 ],
             );
+
+            $demoPlayers = [
+                ['queue' => 1, 'name' => 'Camille Mendoza', 'phone' => '09171000001', 'status' => RegistrationStatus::Active, 'order' => 1, 'games' => 1, 'skill' => 'intermediate'],
+                ['queue' => 2, 'name' => 'Rico Villanueva', 'phone' => '09171000002', 'status' => RegistrationStatus::Active, 'order' => 2, 'games' => 1, 'skill' => 'intermediate'],
+                ['queue' => 3, 'name' => 'Tricia Aquino', 'phone' => '09171000003', 'status' => RegistrationStatus::Active, 'order' => 3, 'games' => 1, 'skill' => 'all_levels'],
+                ['queue' => 4, 'name' => 'Miguel Tan', 'phone' => '09171000004', 'status' => RegistrationStatus::Active, 'order' => 4, 'games' => 1, 'skill' => 'advanced'],
+                ['queue' => 5, 'name' => 'Jules Castillo', 'phone' => '09171000005', 'status' => RegistrationStatus::CheckedIn, 'order' => 5, 'games' => 0, 'skill' => 'intermediate'],
+                ['queue' => 6, 'name' => 'Nadine Ramos', 'phone' => '09171000006', 'status' => RegistrationStatus::CheckedIn, 'order' => 6, 'games' => 0, 'skill' => 'beginner'],
+                ['queue' => 7, 'name' => 'Gelo Ocampo', 'phone' => '09171000007', 'status' => RegistrationStatus::Registered, 'order' => null, 'games' => 0, 'skill' => 'all_levels'],
+                ['queue' => 8, 'name' => 'Katrina Uy', 'phone' => '09171000008', 'status' => RegistrationStatus::Registered, 'order' => null, 'games' => 0, 'skill' => 'beginner'],
+            ];
+
+            foreach ($demoPlayers as $player) {
+                GroupSessionRegistration::query()->updateOrCreate(
+                    ['group_session_id' => $openPlay->id, 'queue_number' => $player['queue']],
+                    [
+                        'participant_name' => $player['name'],
+                        'contact' => $player['phone'],
+                        'rotation_order' => $player['order'],
+                        'games_played' => $player['games'],
+                        'skill_level' => $player['skill'],
+                        'status' => $player['status'],
+                    ],
+                );
+            }
         }
 
         // 2. Salon & Spa Pilot (Manual GCash/Maya QR Verification Mode)

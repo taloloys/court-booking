@@ -15,6 +15,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'participant_name',
     'contact',
     'queue_number',
+    'rotation_order',
+    'games_played',
+    'skill_level',
     'status',
 ])]
 class GroupSessionRegistration extends Model
@@ -22,10 +25,19 @@ class GroupSessionRegistration extends Model
     /** @use HasFactory<GroupSessionRegistrationFactory> */
     use HasFactory;
 
+    public const SKILL_LEVELS = [
+        'all_levels' => 'All Levels',
+        'beginner' => 'Beginner',
+        'intermediate' => 'Intermediate',
+        'advanced' => 'Advanced',
+    ];
+
     protected function casts(): array
     {
         return [
             'queue_number' => 'integer',
+            'rotation_order' => 'integer',
+            'games_played' => 'integer',
             'status' => RegistrationStatus::class,
         ];
     }
@@ -38,5 +50,12 @@ class GroupSessionRegistration extends Model
     public function booking(): BelongsTo
     {
         return $this->belongsTo(Booking::class);
+    }
+
+    public function skillLabel(): string
+    {
+        $key = $this->skill_level ?? 'all_levels';
+
+        return self::SKILL_LEVELS[$key] ?? 'All Levels';
     }
 }

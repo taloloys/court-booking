@@ -107,7 +107,7 @@ class OwnerCheckIn extends Component
             'recentCheckIns' => $recentCheckIns,
         ])->layoutData([
             'portal' => 'owner',
-            'title' => "QR Check-In — {$this->business->name} | RALLY",
+            'title' => "QR Check-In — {$this->business->name} | myreservation.store",
             'businessName' => $this->business->name,
             'subscriptionBadge' => $this->business->subscriptionBadgeText(),
         ]);

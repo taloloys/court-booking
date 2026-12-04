@@ -13,7 +13,7 @@ use Livewire\Attributes\Url;
 use Livewire\Component;
 
 #[Layout('components.layouts.app')]
-#[Title('RALLY — Book Courts, Salons, Clinics & Studios')]
+#[Title('myreservation.store — Book Courts, Rooms, Cafes & Spaces')]
 class BusinessDirectory extends Component
 {
     #[Url(except: '')]

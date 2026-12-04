@@ -54,6 +54,48 @@
             </div>
         @endif
 
+        @if ($upcomingSessions->isNotEmpty())
+            <div class="mb-6 rounded-3xl border border-rally-accent/25 bg-rally-ink p-5 text-rally-on-dark shadow-[var(--shadow-rally-card)] sm:p-6">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <span class="font-mono text-[11px] font-bold tracking-wider text-rally-accent-light uppercase">
+                            Drop-In {{ $business->session_label ?: 'Open Play' }}
+                        </span>
+                        <h2 class="mt-1 text-lg font-bold text-rally-on-dark">
+                            Upcoming {{ $business->session_label ?: 'Open Play' }} Sessions
+                        </h2>
+                    </div>
+                    <span class="text-xs text-rally-on-dark-muted">Join solo or with friends · Live 4-player paddle queue</span>
+                </div>
+
+                <div class="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
+                    @foreach ($upcomingSessions as $upcoming)
+                        <div class="flex flex-col justify-between gap-3 rounded-2xl border border-white/12 bg-rally-ink-deep/80 p-4 sm:flex-row sm:items-center">
+                            <div>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="text-sm font-bold text-rally-on-dark">{{ $upcoming->title }}</span>
+                                    <span class="rounded-full bg-rally-accent/25 px-2 py-0.5 font-mono text-[11px] font-bold text-rally-accent-light tabular-nums">
+                                        {{ $upcoming->active_roster_count }}/{{ $upcoming->max_participants }} joined
+                                    </span>
+                                </div>
+                                <div class="mt-1 text-xs text-rally-on-dark-muted">
+                                    {{ $upcoming->bookableUnit?->name }} · {{ $upcoming->formattedDate() }} · <span class="font-mono">{{ $upcoming->formattedTimeWindow() }}</span> · <strong class="text-rally-on-dark">{{ $upcoming->formattedRate() }}</strong>
+                                </div>
+                            </div>
+                            <x-rally.button
+                                :href="route('sessions.show', ['session' => $upcoming->slug])"
+                                variant="primary"
+                                :arrow="true"
+                                class="shrink-0"
+                            >
+                                {{ $upcoming->active_roster_count >= $upcoming->max_participants ? 'Join Waitlist' : 'Join Open Play' }}
+                            </x-rally.button>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+        @endif
+
         {{-- Date Stepper, Resource & Period Filters, and Legend --}}
         <div class="rounded-2xl border border-rally-border bg-rally-surface p-4 shadow-[var(--shadow-rally-card)] sm:p-5">
             <div class="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
@@ -239,6 +281,25 @@
                                                                 @endif
                                                             </div>
                                                         </button>
+                                                    @elseif ($slot['status'] === 'group_session')
+                                                        @php $sessionSlug = $slot['active_booking']['group_session_slug'] ?? null; @endphp
+                                                        @if ($sessionSlug)
+                                                            <a
+                                                                href="{{ route('sessions.show', ['session' => $sessionSlug]) }}"
+                                                                class="flex min-h-16 flex-col justify-between rounded-xl border border-rally-accent/35 bg-rally-accent-soft px-3.5 py-2.5 text-left transition duration-200 hover:border-rally-accent hover:bg-rally-accent-soft/80"
+                                                            >
+                                                                <div class="flex items-center justify-between gap-2">
+                                                                    <span class="text-xs font-bold text-rally-accent">{{ $business->session_label ?: 'Open Play' }}</span>
+                                                                    <span class="font-mono text-[10px] font-bold text-rally-accent">JOIN →</span>
+                                                                </div>
+                                                                <span class="truncate text-[11px] text-rally-charcoal">{{ $slot['active_booking']['customer_name'] ?? 'Drop-In Session' }}</span>
+                                                            </a>
+                                                        @else
+                                                            <div class="flex min-h-16 flex-col justify-between rounded-xl border border-rally-accent/30 bg-rally-accent-soft px-3.5 py-2.5">
+                                                                <span class="text-xs font-bold text-rally-accent">{{ $business->session_label ?: 'Open Play' }}</span>
+                                                                <span class="truncate text-[11px] text-rally-charcoal">{{ $slot['active_booking']['customer_name'] ?? 'Drop-In Session' }}</span>
+                                                            </div>
+                                                        @endif
                                                     @elseif ($slot['status'] === 'pending_verification')
                                                         <div class="flex min-h-16 flex-col justify-between rounded-xl border border-slot-waitlist-border/60 bg-slot-waitlist-bg/65 px-3.5 py-2.5" aria-disabled="true">
                                                             <div class="flex items-center justify-between gap-2">
@@ -335,6 +396,29 @@
                                                         </div>
                                                     </div>
                                                 </button>
+                                            @elseif ($slot['status'] === 'group_session')
+                                                @php $sessionSlug = $slot['active_booking']['group_session_slug'] ?? null; @endphp
+                                                @if ($sessionSlug)
+                                                    <a
+                                                        wire:key="m-slot-{{ $slot['key'] }}"
+                                                        href="{{ route('sessions.show', ['session' => $sessionSlug]) }}"
+                                                        class="flex min-h-[84px] flex-col justify-between rounded-2xl border border-rally-accent/35 bg-rally-accent-soft p-3 text-left transition hover:border-rally-accent"
+                                                    >
+                                                        <span class="font-mono text-xs font-bold text-rally-accent tabular-nums">{{ $slot['start_label'] }}</span>
+                                                        <div>
+                                                            <div class="text-xs font-bold text-rally-accent">{{ $business->session_label ?: 'Open Play' }}</div>
+                                                            <div class="text-[11px] text-rally-charcoal">Join drop-in →</div>
+                                                        </div>
+                                                    </a>
+                                                @else
+                                                    <div wire:key="m-slot-{{ $slot['key'] }}" class="flex min-h-[84px] flex-col justify-between rounded-2xl border border-rally-accent/30 bg-rally-accent-soft p-3">
+                                                        <span class="font-mono text-xs font-bold text-rally-accent tabular-nums">{{ $slot['start_label'] }}</span>
+                                                        <div>
+                                                            <div class="text-xs font-bold text-rally-accent">{{ $business->session_label ?: 'Open Play' }}</div>
+                                                            <div class="text-[11px] text-rally-charcoal">Group session</div>
+                                                        </div>
+                                                    </div>
+                                                @endif
                                             @elseif ($slot['status'] === 'pending_verification')
                                                 <div wire:key="m-slot-{{ $slot['key'] }}" class="flex min-h-[84px] flex-col justify-between rounded-2xl border border-slot-waitlist-border/60 bg-slot-waitlist-bg/65 p-3" aria-disabled="true">
                                                     <span class="font-mono text-xs font-bold text-slot-waitlist-fg tabular-nums">{{ $slot['start_label'] }}</span>

@@ -124,6 +124,6 @@ class DigitalBookingPass extends Component
                 BookingStatus::Confirmed,
                 BookingStatus::Waitlisted,
             ], true),
-        ])->title("Booking Pass {$this->booking->booking_code} | RALLY");
+        ])->title("Booking Pass {$this->booking->booking_code} | myreservation.store");
     }
 }

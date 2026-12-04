@@ -2,7 +2,7 @@
     $business = auth()->user()?->business;
 @endphp
 
-<x-layouts.app title="Subscription Paused — Owner Portal Locked | RALLY">
+<x-layouts.app title="Subscription Paused — Owner Portal Locked | myreservation.store">
     <section class="mx-auto max-w-2xl px-4 py-14 sm:px-6 lg:px-8">
         <div class="overflow-hidden rounded-3xl border border-slot-danger-fg/30 bg-rally-surface shadow-[var(--shadow-rally-float)]">
             <div class="bg-slot-danger-bg px-6 py-6 text-slot-danger-fg sm:px-8">
@@ -33,8 +33,8 @@
                 <div class="rounded-2xl border border-rally-border bg-rally-subtle p-5">
                     <h3 class="text-xs font-bold tracking-wider text-rally-ink uppercase">How to Renew (₱700 / Month)</h3>
                     <ol class="mt-2.5 list-decimal space-y-1.5 pl-4 text-xs text-rally-charcoal">
-                        <li>Send <strong>₱700.00</strong> via GCash or Maya to RALLY Billing Support (<span class="font-mono font-bold">0917 800 0700</span>).</li>
-                        <li>Message your business name (<span class="font-semibold">{{ $business?->name }}</span>) and transaction reference to RALLY Support.</li>
+                        <li>Send <strong>₱700.00</strong> via GCash, GoTyme, or MariBank to <strong>Jude Alexes M. Ramas</strong> (<span class="font-mono font-bold">09224689057</span>).</li>
+                        <li>Send your business name (<span class="font-semibold">{{ $business?->name }}</span>) and payment screenshot/reference to myreservation.store Billing Support.</li>
                         <li>Once verified by Super Admin, your portal and public booking matrix reactivate immediately for +30 days.</li>
                     </ol>
                 </div>

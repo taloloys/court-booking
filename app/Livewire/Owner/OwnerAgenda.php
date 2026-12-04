@@ -224,7 +224,7 @@ class OwnerAgenda extends Component
             'walkInCount' => $walkInCount,
         ])->layoutData([
             'portal' => 'owner',
-            'title' => "Today's Agenda — {$this->business->name} | RALLY",
+            'title' => "Today's Agenda — {$this->business->name} | myreservation.store",
             'businessName' => $this->business->name,
             'subscriptionBadge' => $this->business->subscriptionBadgeText(),
         ]);

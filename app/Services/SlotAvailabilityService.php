@@ -7,6 +7,7 @@ use App\Enums\BookingType;
 use App\Models\BookableUnit;
 use App\Models\BookingSlot;
 use App\Models\Business;
+use App\Models\GroupSession;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
@@ -137,6 +138,13 @@ class SlotAvailabilityService
         }
         unset($entries);
 
+        $groupSessionsByBlockId = GroupSession::query()
+            ->where('business_id', $business->id)
+            ->whereNotNull('block_booking_id')
+            ->whereDate('session_date', $normalizedDate)
+            ->get()
+            ->keyBy('block_booking_id');
+
         $unitMatrices = [];
 
         foreach ($units as $unit) {
@@ -157,6 +165,8 @@ class SlotAvailabilityService
                     if (! $isPast) {
                         $openCount++;
                     }
+                } elseif ($activeBooking->booking_type === BookingType::GroupSession) {
+                    $status = 'group_session';
                 } elseif ($activeBooking->booking_type === BookingType::WalkIn) {
                     $status = 'walk_in_blocked';
                 } elseif ($activeBooking->status === BookingStatus::PendingVerification) {
@@ -164,6 +174,8 @@ class SlotAvailabilityService
                 } else {
                     $status = 'booked';
                 }
+
+                $linkedSession = $activeBooking ? ($groupSessionsByBlockId[$activeBooking->id] ?? null) : null;
 
                 $unitSlots[$timeDef['start_time']] = [
                     'key' => $unit->id.'|'.$normalizedDate.'|'.$timeDef['start_time'],
@@ -193,6 +205,8 @@ class SlotAvailabilityService
                         'payment_reference_number' => $activeBooking->payment_reference_number,
                         'hold_expires_at' => $activeBooking->hold_expires_at?->toIso8601String(),
                         'external_bridge_url' => $activeBooking->external_bridge_url,
+                        'group_session_id' => $linkedSession?->id,
+                        'group_session_slug' => $linkedSession?->slug,
                     ] : null,
                 ];
             }
