@@ -582,6 +582,54 @@ function initRevenueCalculators() {
     });
 }
 
+function syncThemeToggleButtons() {
+    const isDark = document.documentElement.classList.contains('dark');
+    document.querySelectorAll('[data-theme-toggle]').forEach((btn) => {
+        btn.setAttribute('aria-pressed', isDark ? 'true' : 'false');
+        btn.setAttribute('aria-label', isDark ? 'Switch to light mode' : 'Switch to dark mode');
+        btn.setAttribute('title', isDark ? 'Switch to light mode' : 'Switch to dark mode');
+    });
+}
+
+function applyTheme(theme, { persist = true } = {}) {
+    const isDark = theme === 'dark';
+    document.documentElement.classList.toggle('dark', isDark);
+
+    if (persist) {
+        try {
+            localStorage.setItem('rally-theme', isDark ? 'dark' : 'light');
+        } catch {
+            // Ignore storage errors in restricted browsing modes
+        }
+    }
+
+    syncThemeToggleButtons();
+}
+
+function initThemeToggle() {
+    syncThemeToggleButtons();
+
+    document.addEventListener('click', (e) => {
+        const trigger = e.target.closest('[data-theme-toggle]');
+        if (!trigger) return;
+
+        const nextTheme = document.documentElement.classList.contains('dark') ? 'light' : 'dark';
+        applyTheme(nextTheme, { persist: true });
+    });
+
+    const mediaQuery = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+    if (mediaQuery && typeof mediaQuery.addEventListener === 'function') {
+        mediaQuery.addEventListener('change', (e) => {
+            try {
+                if (localStorage.getItem('rally-theme')) return;
+            } catch {
+                return;
+            }
+            applyTheme(e.matches ? 'dark' : 'light', { persist: false });
+        });
+    }
+}
+
 function initPageEntranceLock() {
     window.setTimeout(() => {
         document.documentElement.classList.add('rally-entered');
@@ -589,6 +637,7 @@ function initPageEntranceLock() {
 }
 
 export function initRallyUi() {
+    initThemeToggle();
     initPageEntranceLock();
     initModalDismiss();
     initMobileNav();

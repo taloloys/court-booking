@@ -9,6 +9,7 @@ use App\Enums\BusinessStatus;
 use App\Enums\GroupSessionStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\RegistrationStatus;
+use App\Enums\SubscriptionPaymentStatus;
 use App\Enums\SubscriptionStatus;
 use App\Enums\UserRole;
 use App\Models\BookableUnit;
@@ -17,6 +18,7 @@ use App\Models\BookingSlot;
 use App\Models\Business;
 use App\Models\GroupSession;
 use App\Models\GroupSessionRegistration;
+use App\Models\SubscriptionPayment;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use RuntimeException;
@@ -304,7 +306,7 @@ class PilotSeeder extends Seeder
         }
 
         // Staff Accounts
-        User::query()->updateOrCreate(
+        $superAdmin = User::query()->updateOrCreate(
             ['email' => (string) config('rally.seed.super_admin_email', 'admin@rally.ph')],
             [
                 'name' => 'RALLY Super Admin',
@@ -332,5 +334,54 @@ class PilotSeeder extends Seeder
                 ],
             );
         }
+
+        // Sample SaaS Subscription Payment Ledger (Idempotent by reference_number)
+        SubscriptionPayment::query()->updateOrCreate(
+            ['reference_number' => 'GCASH-PILOT-OPH01'],
+            [
+                'business_id' => $pickleHub->id,
+                'submitted_by_user_id' => $superAdmin->id,
+                'reviewed_by_user_id' => $superAdmin->id,
+                'amount' => 700.00,
+                'days_extended' => 30,
+                'payment_channel' => 'GCash',
+                'status' => SubscriptionPaymentStatus::Approved,
+                'notes' => 'Monthly ₱700 SaaS renewal',
+                'paid_at' => now()->subDays(5),
+                'reviewed_at' => now()->subDays(5),
+            ],
+        );
+
+        SubscriptionPayment::query()->updateOrCreate(
+            ['reference_number' => 'GOTYME-PILOT-CVD01'],
+            [
+                'business_id' => $clearViewClinic->id,
+                'submitted_by_user_id' => $superAdmin->id,
+                'reviewed_by_user_id' => $superAdmin->id,
+                'amount' => 700.00,
+                'days_extended' => 30,
+                'payment_channel' => 'GoTyme',
+                'status' => SubscriptionPaymentStatus::Approved,
+                'notes' => 'Monthly ₱700 SaaS renewal',
+                'paid_at' => now()->subDays(2),
+                'reviewed_at' => now()->subDays(2),
+            ],
+        );
+
+        SubscriptionPayment::query()->updateOrCreate(
+            ['reference_number' => 'MARIBANK-PILOT-PLS01'],
+            [
+                'business_id' => $pulseStudio->id,
+                'submitted_by_user_id' => null,
+                'reviewed_by_user_id' => null,
+                'amount' => 700.00,
+                'days_extended' => 30,
+                'payment_channel' => 'MariBank',
+                'status' => SubscriptionPaymentStatus::Pending,
+                'notes' => 'Early conversion from 30-day trial',
+                'paid_at' => now()->subHours(3),
+                'reviewed_at' => null,
+            ],
+        );
     }
 }

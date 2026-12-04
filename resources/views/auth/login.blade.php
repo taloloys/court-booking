@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Staff Sign In — myreservation.store</title>
+    <x-rally.theme-boot />
     @fonts
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
@@ -52,7 +53,10 @@
         </div>
 
         {{-- Right Cool Porcelain Login Card --}}
-        <div class="flex flex-1 items-center justify-center px-4 py-10 sm:px-8">
+        <div class="relative flex flex-1 items-center justify-center px-4 py-10 sm:px-8">
+            <div class="absolute top-4 right-4 sm:top-6 sm:right-6">
+                <x-rally.theme-toggle tone="surface" />
+            </div>
             <div class="w-full max-w-md rounded-3xl border border-rally-border bg-rally-surface p-7 shadow-[var(--shadow-rally-card)] sm:p-9">
                 <h2 class="text-2xl font-bold tracking-tight text-rally-ink">Staff Sign In</h2>
                 <p class="mt-1.5 text-sm text-rally-muted">

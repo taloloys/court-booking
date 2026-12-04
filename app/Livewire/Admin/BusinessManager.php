@@ -4,25 +4,25 @@ namespace App\Livewire\Admin;
 
 use App\Enums\BusinessCategory;
 use App\Enums\BusinessStatus;
-use App\Enums\PaymentMethod;
-use App\Enums\SubscriptionStatus;
-use App\Enums\UserRole;
+use App\Enums\SubscriptionPaymentStatus;
 use App\Models\BookableUnit;
 use App\Models\Business;
 use App\Models\User;
-use App\Services\AuditLogger;
+use App\Services\BusinessAdminService;
 use App\Services\SubscriptionService;
 use Illuminate\Contracts\View\View;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 
 #[Layout('components.layouts.staff')]
 class BusinessManager extends Component
 {
+    public string $search = '';
+
     public string $categoryFilter = 'all';
 
+    #[Url(except: 'all')]
     public string $subscriptionFilter = 'all';
 
     // Onboard New Business Modal
@@ -38,17 +38,105 @@ class BusinessManager extends Component
 
     public string $newContactPhone = '';
 
+    public string $newOperatingOpen = '06:00';
+
+    public string $newOperatingClose = '22:00';
+
     public int $newMaxDailyHours = 2;
 
-    public string $newUnitName = 'Unit 1';
+    public bool $newGroupSessionsEnabled = false;
+
+    public string $newUnitName = 'Court 1';
 
     public float $newUnitRate = 350.0;
+
+    public int $newSlotDuration = 60;
 
     public string $newOwnerName = '';
 
     public string $newOwnerEmail = '';
 
     public string $newOwnerPassword = '';
+
+    // Edit Business Modal
+    public bool $showEditModal = false;
+
+    public ?int $editBusinessId = null;
+
+    public string $editName = '';
+
+    public string $editCategory = 'sports_court';
+
+    public string $editStatus = 'active';
+
+    public string $editUnitLabel = 'Court';
+
+    public string $editSessionLabel = 'Open Play';
+
+    public bool $editGroupSessionsEnabled = false;
+
+    public string $editAddress = '';
+
+    public string $editContactPhone = '';
+
+    public string $editOperatingOpen = '06:00';
+
+    public string $editOperatingClose = '22:00';
+
+    public int $editMaxDailyHours = 2;
+
+    // Add / Edit Bookable Unit Modal
+    public bool $showUnitModal = false;
+
+    public ?int $unitBusinessId = null;
+
+    public string $unitBusinessName = '';
+
+    public ?int $editingUnitId = null;
+
+    public string $unitName = '';
+
+    public string $unitDescription = '';
+
+    public float $unitRate = 350.0;
+
+    public int $unitSlotDuration = 60;
+
+    public int $unitCapacity = 1;
+
+    public bool $unitIsActive = true;
+
+    // Manage Owner Accounts Modal
+    public bool $showOwnerModal = false;
+
+    public ?int $ownerBusinessId = null;
+
+    public string $ownerBusinessName = '';
+
+    public string $assignOwnerName = '';
+
+    public string $assignOwnerEmail = '';
+
+    public string $assignOwnerPassword = '';
+
+    public ?int $resetOwnerId = null;
+
+    public string $resetOwnerPassword = '';
+
+    // Billing & Renewal Options Modal
+    public bool $showBillingModal = false;
+
+    public ?int $billingBusinessId = null;
+
+    public string $billingBusinessName = '';
+
+    public int $billingDays = 30;
+
+    public string $billingChannel = 'GCash';
+
+    public string $billingReference = '';
+
+    public int $trialExtendDays = 14;
 
     // Manual Suspend Modal
     public bool $showSuspendModal = false;
@@ -64,6 +152,40 @@ class BusinessManager extends Component
         abort_unless(auth()->user()?->isSuperAdmin(), 403);
     }
 
+    public function closeAllModals(): void
+    {
+        $this->showOnboardModal = false;
+        $this->showEditModal = false;
+        $this->showUnitModal = false;
+        $this->showOwnerModal = false;
+        $this->showBillingModal = false;
+        $this->showSuspendModal = false;
+        $this->resetOwnerId = null;
+        $this->resetOwnerPassword = '';
+    }
+
+    public function resetFilters(): void
+    {
+        $this->search = '';
+        $this->categoryFilter = 'all';
+        $this->subscriptionFilter = 'all';
+    }
+
+    public function runExpirationCheck(SubscriptionService $subscriptionService): void
+    {
+        abort_unless(auth()->user()?->isSuperAdmin(), 403);
+
+        $count = $subscriptionService->expireOverdueSubscriptions();
+        $message = $count > 0
+            ? "Auto-suspended {$count} expired ".($count === 1 ? 'business subscription.' : 'business subscriptions.')
+            : 'All partner trials and subscriptions are up to date.';
+
+        $this->dispatch('rally-toast', message: $message);
+    }
+
+    /* =====================================================================
+       Onboard New Business
+    ===================================================================== */
     public function openOnboardModal(): void
     {
         abort_unless(auth()->user()?->isSuperAdmin(), 403);
@@ -82,10 +204,11 @@ class BusinessManager extends Component
         if ($cat !== null) {
             $this->newUnitLabel = $cat->defaultUnitLabel();
             $this->newUnitName = $cat->defaultUnitLabel().' 1';
+            $this->newGroupSessionsEnabled = $cat === BusinessCategory::SportsCourt;
         }
     }
 
-    public function createBusiness(AuditLogger $auditLogger): void
+    public function createBusiness(BusinessAdminService $adminService): void
     {
         /** @var User $actor */
         $actor = auth()->user();
@@ -97,75 +220,34 @@ class BusinessManager extends Component
             'newUnitLabel' => ['required', 'string', 'min:2', 'max:40'],
             'newAddress' => ['required', 'string', 'min:4', 'max:255'],
             'newContactPhone' => ['required', 'string', 'min:7', 'max:32'],
+            'newOperatingOpen' => ['required', 'date_format:H:i'],
+            'newOperatingClose' => ['required', 'date_format:H:i', 'after:newOperatingOpen'],
             'newMaxDailyHours' => ['required', 'integer', 'min:1', 'max:12'],
             'newUnitName' => ['required', 'string', 'min:1', 'max:100'],
             'newUnitRate' => ['required', 'numeric', 'min:0', 'max:100000'],
+            'newSlotDuration' => ['required', 'integer', 'in:30,45,60,90,120'],
+            'newOwnerName' => ['nullable', 'string', 'max:120'],
             'newOwnerEmail' => ['nullable', 'email', 'unique:users,email'],
             'newOwnerPassword' => ['nullable', 'required_with:newOwnerEmail', 'string', 'min:8'],
         ]);
 
-        $category = BusinessCategory::tryFrom($this->newCategory) ?? BusinessCategory::Other;
-        $baseSlug = Str::slug($this->newName) ?: 'business';
-        $slug = $baseSlug;
-        $suffix = 1;
-        while (Business::query()->where('slug', $slug)->exists()) {
-            $slug = "{$baseSlug}-{$suffix}";
-            $suffix++;
-        }
-
-        $business = DB::transaction(function () use ($actor, $category, $slug, $auditLogger): Business {
-            $business = Business::query()->create([
-                'name' => trim($this->newName),
-                'slug' => $slug,
-                'category' => $category,
-                'unit_label' => trim($this->newUnitLabel),
-                'session_label' => $category->defaultSessionLabel(),
-                'group_sessions_enabled' => false,
-                'address' => trim($this->newAddress),
-                'contact_phone' => trim($this->newContactPhone),
-                'max_daily_hours_per_customer' => $this->newMaxDailyHours,
-                'status' => BusinessStatus::Active,
-                'subscription_status' => SubscriptionStatus::Trial,
-                'trial_ends_at' => now()->addDays(30),
-                'is_manually_suspended' => false,
-                'accepted_payment_methods' => [PaymentMethod::GCash->value, PaymentMethod::OnSite->value],
-                'auto_confirm_bookings' => true,
-                'payment_hold_minutes' => 15,
-            ]);
-
-            BookableUnit::query()->create([
-                'business_id' => $business->id,
-                'name' => trim($this->newUnitName),
-                'rate' => (float) $this->newUnitRate,
-                'slot_duration_minutes' => 60,
-                'capacity' => 1,
-                'is_active' => true,
-            ]);
-
-            if (trim($this->newOwnerEmail) !== '') {
-                User::query()->create([
-                    'name' => trim($this->newOwnerName) !== '' ? trim($this->newOwnerName) : "{$business->name} Owner",
-                    'email' => trim($this->newOwnerEmail),
-                    'password' => $this->newOwnerPassword,
-                    'role' => UserRole::BusinessOwner,
-                    'business_id' => $business->id,
-                    'email_verified_at' => now(),
-                ]);
-            }
-
-            $auditLogger->log(
-                user: $actor,
-                business: $business,
-                action: 'business.onboarded',
-                subject: $business->name,
-                newValues: [
-                    'category' => $category->value,
-                    'subscription_status' => SubscriptionStatus::Trial->value,
-                ],
-            );
-
-            return $business;
-        });
+        $business = $adminService->onboardBusiness($actor, [
+            'name' => $this->newName,
+            'category' => $this->newCategory,
+            'unit_label' => $this->newUnitLabel,
+            'address' => $this->newAddress,
+            'contact_phone' => $this->newContactPhone,
+            'operating_open_time' => $this->newOperatingOpen,
+            'operating_close_time' => $this->newOperatingClose,
+            'max_daily_hours_per_customer' => $this->newMaxDailyHours,
+            'group_sessions_enabled' => $this->newGroupSessionsEnabled,
+            'unit_name' => $this->newUnitName,
+            'unit_rate' => $this->newUnitRate,
+            'slot_duration_minutes' => $this->newSlotDuration,
+            'owner_name' => $this->newOwnerName,
+            'owner_email' => $this->newOwnerEmail,
+            'owner_password' => $this->newOwnerPassword,
+        ]);
 
         $this->reset([
             'newName', 'newAddress', 'newContactPhone', 'newOwnerName', 'newOwnerEmail', 'newOwnerPassword',
@@ -174,6 +256,276 @@ class BusinessManager extends Component
         $this->dispatch('rally-toast', message: "Onboarded {$business->name} with 30-day free trial.");
     }
 
+    /* =====================================================================
+       Edit Existing Business
+    ===================================================================== */
+    public function openEditModal(int $businessId): void
+    {
+        abort_unless(auth()->user()?->isSuperAdmin(), 403);
+        $this->resetValidation();
+
+        $business = Business::query()->findOrFail($businessId);
+
+        $this->editBusinessId = $business->id;
+        $this->editName = $business->name;
+        $this->editCategory = $business->category->value;
+        $this->editStatus = $business->status->value;
+        $this->editUnitLabel = $business->unit_label;
+        $this->editSessionLabel = $business->session_label;
+        $this->editGroupSessionsEnabled = $business->group_sessions_enabled;
+        $this->editAddress = $business->address;
+        $this->editContactPhone = $business->contact_phone;
+        $this->editOperatingOpen = substr((string) $business->operating_open_time, 0, 5);
+        $this->editOperatingClose = substr((string) $business->operating_close_time, 0, 5);
+        $this->editMaxDailyHours = $business->max_daily_hours_per_customer;
+        $this->showEditModal = true;
+    }
+
+    public function closeEditModal(): void
+    {
+        $this->showEditModal = false;
+        $this->editBusinessId = null;
+    }
+
+    public function saveBusiness(BusinessAdminService $adminService): void
+    {
+        /** @var User $actor */
+        $actor = auth()->user();
+        abort_unless($actor?->isSuperAdmin(), 403);
+
+        if ($this->editBusinessId === null) {
+            return;
+        }
+
+        $this->validate([
+            'editName' => ['required', 'string', 'min:2', 'max:120'],
+            'editCategory' => ['required', 'string'],
+            'editStatus' => ['required', 'in:active,inactive'],
+            'editUnitLabel' => ['required', 'string', 'min:2', 'max:40'],
+            'editSessionLabel' => ['required', 'string', 'min:2', 'max:50'],
+            'editAddress' => ['required', 'string', 'min:4', 'max:255'],
+            'editContactPhone' => ['required', 'string', 'min:7', 'max:32'],
+            'editOperatingOpen' => ['required', 'date_format:H:i'],
+            'editOperatingClose' => ['required', 'date_format:H:i', 'after:editOperatingOpen'],
+            'editMaxDailyHours' => ['required', 'integer', 'min:1', 'max:12'],
+        ]);
+
+        $business = Business::query()->findOrFail($this->editBusinessId);
+        $updated = $adminService->updateBusiness($actor, $business, [
+            'name' => $this->editName,
+            'category' => $this->editCategory,
+            'status' => $this->editStatus,
+            'unit_label' => $this->editUnitLabel,
+            'session_label' => $this->editSessionLabel,
+            'group_sessions_enabled' => $this->editGroupSessionsEnabled,
+            'address' => $this->editAddress,
+            'contact_phone' => $this->editContactPhone,
+            'operating_open_time' => $this->editOperatingOpen,
+            'operating_close_time' => $this->editOperatingClose,
+            'max_daily_hours_per_customer' => $this->editMaxDailyHours,
+        ]);
+
+        $this->closeEditModal();
+        $this->dispatch('rally-toast', message: "Updated {$updated->name}.");
+    }
+
+    /* =====================================================================
+       Manage Bookable Units (Add / Edit / Toggle Active)
+    ===================================================================== */
+    public function openUnitModal(int $businessId, ?int $unitId = null): void
+    {
+        abort_unless(auth()->user()?->isSuperAdmin(), 403);
+        $this->resetValidation();
+
+        $business = Business::query()->withCount('bookableUnits')->findOrFail($businessId);
+        $this->unitBusinessId = $business->id;
+        $this->unitBusinessName = $business->name;
+
+        if ($unitId !== null) {
+            $unit = BookableUnit::query()
+                ->where('business_id', $business->id)
+                ->findOrFail($unitId);
+
+            $this->editingUnitId = $unit->id;
+            $this->unitName = $unit->name;
+            $this->unitDescription = (string) ($unit->description ?? '');
+            $this->unitRate = (float) $unit->rate;
+            $this->unitSlotDuration = $unit->slot_duration_minutes;
+            $this->unitCapacity = $unit->capacity;
+            $this->unitIsActive = $unit->is_active;
+        } else {
+            $nextNumber = $business->bookable_units_count + 1;
+            $this->editingUnitId = null;
+            $this->unitName = "{$business->unit_label} {$nextNumber}";
+            $this->unitDescription = '';
+            $this->unitRate = max(0.0, $business->startingRate() ?: 350.0);
+            $this->unitSlotDuration = 60;
+            $this->unitCapacity = 1;
+            $this->unitIsActive = true;
+        }
+
+        $this->showUnitModal = true;
+    }
+
+    public function closeUnitModal(): void
+    {
+        $this->showUnitModal = false;
+        $this->unitBusinessId = null;
+        $this->editingUnitId = null;
+    }
+
+    public function saveUnit(BusinessAdminService $adminService): void
+    {
+        /** @var User $actor */
+        $actor = auth()->user();
+        abort_unless($actor?->isSuperAdmin(), 403);
+
+        if ($this->unitBusinessId === null) {
+            return;
+        }
+
+        $this->validate([
+            'unitName' => ['required', 'string', 'min:1', 'max:100'],
+            'unitDescription' => ['nullable', 'string', 'max:255'],
+            'unitRate' => ['required', 'numeric', 'min:0', 'max:100000'],
+            'unitSlotDuration' => ['required', 'integer', 'in:30,45,60,90,120'],
+            'unitCapacity' => ['required', 'integer', 'min:1', 'max:100'],
+        ]);
+
+        $business = Business::query()->findOrFail($this->unitBusinessId);
+        $payload = [
+            'name' => $this->unitName,
+            'description' => $this->unitDescription,
+            'rate' => $this->unitRate,
+            'slot_duration_minutes' => $this->unitSlotDuration,
+            'capacity' => $this->unitCapacity,
+            'is_active' => $this->unitIsActive,
+        ];
+
+        if ($this->editingUnitId !== null) {
+            $unit = BookableUnit::query()->where('business_id', $business->id)->findOrFail($this->editingUnitId);
+            $saved = $adminService->updateUnit($actor, $unit, $payload);
+            $message = "Updated {$saved->name} for {$business->name}.";
+        } else {
+            $saved = $adminService->addUnit($actor, $business, $payload);
+            $message = "Added {$saved->name} to {$business->name}.";
+        }
+
+        $this->closeUnitModal();
+        $this->dispatch('rally-toast', message: $message);
+    }
+
+    public function toggleUnitActive(int $unitId, BusinessAdminService $adminService): void
+    {
+        /** @var User $actor */
+        $actor = auth()->user();
+        abort_unless($actor?->isSuperAdmin(), 403);
+
+        $unit = BookableUnit::query()->findOrFail($unitId);
+        $toggled = $adminService->toggleUnitActive($actor, $unit);
+
+        $stateLabel = $toggled->is_active ? 'activated' : 'paused';
+        $this->dispatch('rally-toast', message: "{$toggled->name} {$stateLabel}.");
+    }
+
+    /* =====================================================================
+       Manage Owner Accounts (Assign & Reset Password)
+    ===================================================================== */
+    public function openOwnerModal(int $businessId): void
+    {
+        abort_unless(auth()->user()?->isSuperAdmin(), 403);
+        $this->resetValidation();
+
+        $business = Business::query()->findOrFail($businessId);
+        $this->ownerBusinessId = $business->id;
+        $this->ownerBusinessName = $business->name;
+        $this->assignOwnerName = '';
+        $this->assignOwnerEmail = '';
+        $this->assignOwnerPassword = '';
+        $this->resetOwnerId = null;
+        $this->resetOwnerPassword = '';
+        $this->showOwnerModal = true;
+    }
+
+    public function closeOwnerModal(): void
+    {
+        $this->showOwnerModal = false;
+        $this->ownerBusinessId = null;
+        $this->resetOwnerId = null;
+        $this->resetOwnerPassword = '';
+    }
+
+    public function assignOwner(BusinessAdminService $adminService): void
+    {
+        /** @var User $actor */
+        $actor = auth()->user();
+        abort_unless($actor?->isSuperAdmin(), 403);
+
+        if ($this->ownerBusinessId === null) {
+            return;
+        }
+
+        $this->validate([
+            'assignOwnerName' => ['required', 'string', 'min:2', 'max:120'],
+            'assignOwnerEmail' => ['required', 'email', 'unique:users,email'],
+            'assignOwnerPassword' => ['required', 'string', 'min:8'],
+        ]);
+
+        $business = Business::query()->findOrFail($this->ownerBusinessId);
+        $owner = $adminService->assignOwner(
+            actor: $actor,
+            business: $business,
+            name: $this->assignOwnerName,
+            email: $this->assignOwnerEmail,
+            password: $this->assignOwnerPassword,
+        );
+
+        $this->reset(['assignOwnerName', 'assignOwnerEmail', 'assignOwnerPassword']);
+        $this->dispatch('rally-toast', message: "Assigned {$owner->email} as owner of {$business->name}.");
+    }
+
+    public function startPasswordReset(int $ownerUserId): void
+    {
+        abort_unless(auth()->user()?->isSuperAdmin(), 403);
+        $this->resetValidation('resetOwnerPassword');
+        $this->resetOwnerId = $ownerUserId;
+        $this->resetOwnerPassword = '';
+    }
+
+    public function cancelPasswordReset(): void
+    {
+        $this->resetOwnerId = null;
+        $this->resetOwnerPassword = '';
+    }
+
+    public function confirmPasswordReset(BusinessAdminService $adminService): void
+    {
+        /** @var User $actor */
+        $actor = auth()->user();
+        abort_unless($actor?->isSuperAdmin(), 403);
+
+        if ($this->resetOwnerId === null || $this->ownerBusinessId === null) {
+            return;
+        }
+
+        $this->validate([
+            'resetOwnerPassword' => ['required', 'string', 'min:8'],
+        ]);
+
+        $owner = User::query()
+            ->where('business_id', $this->ownerBusinessId)
+            ->findOrFail($this->resetOwnerId);
+
+        $adminService->resetOwnerPassword($actor, $owner, $this->resetOwnerPassword);
+
+        $this->resetOwnerId = null;
+        $this->resetOwnerPassword = '';
+        $this->dispatch('rally-toast', message: "Updated password for {$owner->email}.");
+    }
+
+    /* =====================================================================
+       SaaS Billing, Renewals, Trial Extension & Cutoffs
+    ===================================================================== */
     public function recordPayment(int $businessId, SubscriptionService $subscriptionService): void
     {
         /** @var User $actor */
@@ -184,6 +536,78 @@ class BusinessManager extends Component
         $subscriptionService->recordPaymentAndExtend($actor, $business, 30);
 
         $this->dispatch('rally-toast', message: "Recorded ₱700 payment for {$business->name} (+30 days).");
+    }
+
+    public function openBillingModal(int $businessId): void
+    {
+        abort_unless(auth()->user()?->isSuperAdmin(), 403);
+        $this->resetValidation();
+
+        $business = Business::query()->findOrFail($businessId);
+        $this->billingBusinessId = $business->id;
+        $this->billingBusinessName = $business->name;
+        $this->billingDays = 30;
+        $this->billingChannel = 'GCash';
+        $this->billingReference = '';
+        $this->trialExtendDays = 14;
+        $this->showBillingModal = true;
+    }
+
+    public function closeBillingModal(): void
+    {
+        $this->showBillingModal = false;
+        $this->billingBusinessId = null;
+        $this->billingReference = '';
+    }
+
+    public function recordCustomPayment(SubscriptionService $subscriptionService): void
+    {
+        /** @var User $actor */
+        $actor = auth()->user();
+        abort_unless($actor?->isSuperAdmin(), 403);
+
+        if ($this->billingBusinessId === null) {
+            return;
+        }
+
+        $this->validate([
+            'billingDays' => ['required', 'integer', 'in:30,60,90,180,365'],
+            'billingChannel' => ['required', 'string', 'in:GCash,GoTyme,MariBank,Cash'],
+            'billingReference' => ['nullable', 'string', 'max:80'],
+        ]);
+
+        $business = Business::query()->findOrFail($this->billingBusinessId);
+        $subscriptionService->recordPaymentAndExtend(
+            actor: $actor,
+            business: $business,
+            days: $this->billingDays,
+            paymentReference: $this->billingReference,
+            paymentChannel: $this->billingChannel,
+        );
+
+        $this->closeBillingModal();
+        $this->dispatch('rally-toast', message: "Recorded {$this->billingChannel} renewal for {$business->name} (+{$this->billingDays} days).");
+    }
+
+    public function extendBusinessTrial(SubscriptionService $subscriptionService): void
+    {
+        /** @var User $actor */
+        $actor = auth()->user();
+        abort_unless($actor?->isSuperAdmin(), 403);
+
+        if ($this->billingBusinessId === null) {
+            return;
+        }
+
+        $this->validate([
+            'trialExtendDays' => ['required', 'integer', 'in:7,14,30'],
+        ]);
+
+        $business = Business::query()->findOrFail($this->billingBusinessId);
+        $subscriptionService->extendTrial($actor, $business, $this->trialExtendDays);
+
+        $this->closeBillingModal();
+        $this->dispatch('rally-toast', message: "Extended {$business->name} trial by +{$this->trialExtendDays} days.");
     }
 
     public function openSuspendModal(int $businessId): void
@@ -238,26 +662,52 @@ class BusinessManager extends Component
         abort_unless(auth()->user()?->isSuperAdmin(), 403);
 
         $query = Business::query()
-            ->with(['bookableUnits', 'owners'])
+            ->with(['bookableUnits' => fn ($q) => $q->orderBy('name'), 'owners' => fn ($q) => $q->orderBy('name')])
+            ->withSum(
+                ['subscriptionPayments as lifetime_saas_paid' => fn ($q) => $q->where('status', SubscriptionPaymentStatus::Approved->value)],
+                'amount',
+            )
             ->orderBy('name');
 
         if ($this->categoryFilter !== 'all' && BusinessCategory::tryFrom($this->categoryFilter) !== null) {
             $query->category($this->categoryFilter);
         }
 
-        $businesses = $query->get();
+        $trimmedSearch = trim($this->search);
+        if ($trimmedSearch !== '') {
+            $like = '%'.mb_strtolower($trimmedSearch).'%';
+            $query->where(function ($q) use ($like): void {
+                $q->whereRaw('LOWER(name) LIKE ?', [$like])
+                    ->orWhereRaw('LOWER(address) LIKE ?', [$like])
+                    ->orWhereRaw('LOWER(contact_phone) LIKE ?', [$like])
+                    ->orWhereHas('owners', fn ($oq) => $oq->whereRaw('LOWER(email) LIKE ?', [$like])->orWhereRaw('LOWER(name) LIKE ?', [$like]));
+            });
+        }
+
+        $allMatching = $query->get();
 
         if ($this->subscriptionFilter === 'suspended') {
-            $businesses = $businesses->filter(fn (Business $b) => $b->isSubscriptionSuspended())->values();
+            $businesses = $allMatching->filter(fn (Business $b) => $b->isSubscriptionSuspended())->values();
+        } elseif ($this->subscriptionFilter === 'expiring') {
+            $businesses = $allMatching->filter(fn (Business $b) => $b->isExpiringSoon(7))->values();
         } elseif ($this->subscriptionFilter !== 'all') {
-            $businesses = $businesses->filter(
+            $businesses = $allMatching->filter(
                 fn (Business $b) => ! $b->isSubscriptionSuspended() && $b->subscription_status->value === $this->subscriptionFilter
             )->values();
+        } else {
+            $businesses = $allMatching;
         }
+
+        $managedOwnerBusiness = $this->ownerBusinessId !== null
+            ? Business::query()->with(['owners' => fn ($q) => $q->orderBy('name')])->find($this->ownerBusinessId)
+            : null;
 
         return view('livewire.admin.business-manager', [
             'businesses' => $businesses,
             'categories' => BusinessCategory::cases(),
+            'statuses' => BusinessStatus::cases(),
+            'managedOwners' => $managedOwnerBusiness?->owners ?? collect(),
+            'hasActiveFilters' => $trimmedSearch !== '' || $this->categoryFilter !== 'all' || $this->subscriptionFilter !== 'all',
         ])->layoutData([
             'portal' => 'admin',
             'title' => 'Partner Businesses & SaaS Cutoffs — Super Admin | myreservation.store',

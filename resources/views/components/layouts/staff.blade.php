@@ -12,6 +12,14 @@
     $resolvedBusiness = $authUser?->business;
     $resolvedBusinessName = $businessName ?? ($resolvedBusiness?->name ?? ($portal === 'admin' ? 'All Partner Businesses' : 'Partner Business'));
     $resolvedSubBadge = $subscriptionBadge ?? ($portal === 'owner' && $resolvedBusiness ? $resolvedBusiness->subscriptionBadgeText() : null);
+    $pendingSubPaymentsCount = $portal === 'admin'
+        ? \App\Models\SubscriptionPayment::query()->where('status', \App\Enums\SubscriptionPaymentStatus::Pending->value)->count()
+        : 0;
+    $adminPageCrumb = match (true) {
+        request()->routeIs('admin.businesses') => 'Businesses & SaaS Cutoffs',
+        request()->routeIs('admin.reports') => 'Reports & Billing',
+        default => 'Operations Monitor',
+    };
 @endphp
 
 <!DOCTYPE html>
@@ -20,24 +28,34 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ $title }}</title>
+    <x-rally.theme-boot />
     @fonts
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-screen bg-rally-canvas text-rally-charcoal">
     <div class="flex min-h-screen flex-col lg:flex-row">
-        {{-- Desktop Left Productivity Sidebar --}}
-        <aside class="hidden w-64 shrink-0 flex-col justify-between border-r border-rally-border bg-rally-subtle lg:flex">
-            <div>
-                <div class="flex items-center justify-between border-b border-rally-border px-5 py-4">
-                    <a href="{{ $portal === 'admin' ? route('admin.dashboard') : route('owner.agenda') }}" class="rounded-lg">
-                        <x-rally.brand-logo theme="light" :showSubtitle="false" />
+        {{-- Desktop Left Productivity Sidebar (Pinned to Viewport Height) --}}
+        <aside class="hidden w-64 shrink-0 border-r border-rally-border bg-rally-subtle lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col">
+            <div class="shrink-0 border-b border-rally-border px-4 py-4">
+                    <a href="{{ $portal === 'admin' ? route('admin.dashboard') : route('owner.agenda') }}" class="flex items-center gap-2.5 rounded-lg">
+                        <svg class="h-8 w-8 shrink-0" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                            <rect width="36" height="36" rx="10" class="fill-rally-ink dark:fill-rally-accent"/>
+                            <rect x="9" y="9" width="18" height="18" rx="5" class="stroke-rally-accent-light dark:stroke-white" stroke-width="2.5"/>
+                            <path d="M13 18h10M18 13v10" class="stroke-rally-accent-light dark:stroke-white" stroke-width="2.4" stroke-linecap="round"/>
+                        </svg>
+                        <div class="min-w-0">
+                            <div class="truncate text-sm font-bold tracking-[-0.02em] leading-none text-rally-ink">
+                                myreservation<span class="text-rally-accent">.store</span>
+                            </div>
+                            <div class="mt-1 inline-flex items-center gap-1.5 text-[11px] font-semibold text-rally-muted leading-none">
+                                <span class="h-1.5 w-1.5 rounded-full bg-rally-accent" aria-hidden="true"></span>
+                                <span>{{ $portal === 'admin' ? 'Super Admin Console' : 'Owner Companion' }}</span>
+                            </div>
+                        </div>
                     </a>
-                    <span class="rounded-full bg-rally-accent px-2.5 py-0.5 text-[10px] font-bold tracking-wide text-white uppercase">
-                        {{ $portal === 'admin' ? 'Admin' : 'Owner' }}
-                    </span>
                 </div>
 
-                <nav class="space-y-6 px-3 py-5" aria-label="Staff sidebar navigation">
+                <nav class="flex-1 space-y-6 overflow-y-auto px-3 py-5" aria-label="Staff sidebar navigation">
                     @if ($portal === 'owner')
                         <div>
                             <div class="px-3 font-mono text-[10px] font-bold tracking-widest text-rally-muted uppercase">
@@ -152,14 +170,29 @@
                                         @endif
                                     </a>
                                 </li>
+                                <li>
+                                    <a href="{{ route('admin.reports') }}" class="relative flex min-h-11 items-center justify-between rounded-xl px-3 text-sm font-semibold transition {{ request()->routeIs('admin.reports') ? 'bg-rally-surface text-rally-ink font-bold shadow-xs ring-1 ring-rally-border' : 'text-rally-muted hover:bg-rally-canvas hover:text-rally-ink' }}">
+                                        <span class="inline-flex items-center gap-2.5">
+                                            <svg class="h-4 w-4 text-rally-accent" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                <path d="M3 3v14h14"/><path d="M7 13v2M11 9v6M15 6v9"/>
+                                            </svg>
+                                            <span>Reports &amp; Billing</span>
+                                        </span>
+                                        @if ($pendingSubPaymentsCount > 0)
+                                            <span class="rounded-full bg-slot-waitlist-bg px-2 py-0.5 font-mono text-[11px] font-bold text-slot-waitlist-fg tabular-nums">{{ $pendingSubPaymentsCount }}</span>
+                                        @endif
+                                        @if (request()->routeIs('admin.reports'))
+                                            <span class="absolute top-2 right-0 bottom-2 w-1 rounded-l-full bg-rally-accent" aria-hidden="true"></span>
+                                        @endif
+                                    </a>
+                                </li>
                             </ul>
                         </div>
                     @endif
                 </nav>
-            </div>
 
-            {{-- Bottom Business / Role Card --}}
-            <div class="border-t border-rally-border p-3.5">
+            {{-- Bottom Business / Role Card (Always Visible at Viewport Bottom) --}}
+            <div class="shrink-0 border-t border-rally-border p-3.5">
                 <div class="rounded-2xl border border-rally-border bg-rally-surface p-3.5">
                     <div class="flex items-center gap-2.5">
                         <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rally-ink font-mono text-xs font-bold text-rally-accent-light">
@@ -177,14 +210,14 @@
                             </span>
                         </div>
                     @endif
-                    <div class="mt-3 grid grid-cols-2 gap-1.5 border-t border-rally-border pt-2.5">
-                        <a href="{{ route('businesses.index') }}" class="flex min-h-9 items-center justify-center rounded-lg border border-rally-border bg-rally-subtle text-[11px] font-semibold text-rally-charcoal transition hover:border-rally-accent">
-                            Directory ↗
-                        </a>
+                    <div class="mt-3 border-t border-rally-border pt-2.5">
                         <form method="POST" action="{{ route('logout') }}">
                             @csrf
-                            <button type="submit" class="flex min-h-9 w-full cursor-pointer items-center justify-center rounded-lg border border-rally-border bg-rally-subtle text-[11px] font-semibold text-rally-muted transition hover:text-rally-ink">
-                                Sign Out
+                            <button type="submit" class="flex min-h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-rally-border bg-rally-subtle text-xs font-semibold text-rally-charcoal transition duration-200 hover:border-rally-ink/30 hover:bg-rally-canvas hover:text-rally-ink">
+                                <svg class="h-3.5 w-3.5 text-rally-muted" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M13 15l4-5-4-5M17 10H8M8 3H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h3"/>
+                                </svg>
+                                <span>Sign Out</span>
                             </button>
                         </form>
                     </div>
@@ -214,14 +247,22 @@
                             <x-rally.brand-logo theme="dark" :showSubtitle="false" />
                         </a>
                         <div class="hidden min-w-0 sm:block">
-                            <div class="flex items-center gap-2">
-                                <span class="rounded-full bg-rally-accent px-2.5 py-0.5 text-[10px] font-bold text-white uppercase">
-                                    {{ $resolvedRoleLabel }}
-                                </span>
-                                <span class="truncate text-xs font-bold text-rally-on-dark lg:text-sm lg:text-rally-ink">
-                                    {{ $resolvedBusinessName }}
-                                </span>
-                            </div>
+                            @if ($portal === 'admin')
+                                <div class="flex items-center gap-2 text-xs">
+                                    <span class="font-semibold text-rally-on-dark-muted lg:text-rally-muted">Super Admin</span>
+                                    <span class="text-rally-on-dark-muted/50 lg:text-rally-border" aria-hidden="true">/</span>
+                                    <span class="truncate font-bold text-rally-on-dark lg:text-sm lg:text-rally-ink">{{ $adminPageCrumb }}</span>
+                                </div>
+                            @else
+                                <div class="flex items-center gap-2">
+                                    <span class="rounded-full bg-rally-accent px-2.5 py-0.5 text-[10px] font-bold text-white uppercase">
+                                        {{ $resolvedRoleLabel }}
+                                    </span>
+                                    <span class="truncate text-xs font-bold text-rally-on-dark lg:text-sm lg:text-rally-ink">
+                                        {{ $resolvedBusinessName }}
+                                    </span>
+                                </div>
+                            @endif
                         </div>
                     </div>
 
@@ -235,6 +276,7 @@
                             <span class="h-1.5 w-1.5 rounded-full bg-slot-available-border"></span>
                             GMT+8 · Asia/Manila
                         </span>
+                        <x-rally.theme-toggle tone="auto" />
                         @if ($portal === 'owner')
                             <a href="{{ route('owner.check-in') }}" class="hidden min-h-11 items-center gap-1.5 rounded-xl border border-rally-border bg-rally-surface px-3.5 text-xs font-bold text-rally-ink transition hover:border-rally-accent lg:inline-flex">
                                 <svg class="h-4 w-4 text-rally-accent" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -314,9 +356,11 @@
                                 <a href="{{ route('admin.businesses') }}" data-staff-nav-link class="flex min-h-12 items-center rounded-xl px-3.5 text-sm font-bold {{ request()->routeIs('admin.businesses') ? 'bg-rally-accent text-white' : 'text-rally-on-dark hover:bg-white/10' }}">
                                     Businesses &amp; SaaS Cutoffs
                                 </a>
-                                <a href="{{ route('businesses.index') }}" data-staff-nav-link class="flex min-h-12 items-center justify-between rounded-xl px-3.5 text-sm font-semibold text-rally-on-dark-muted hover:bg-white/10">
-                                    <span>Public Directory</span>
-                                    <span>↗</span>
+                                <a href="{{ route('admin.reports') }}" data-staff-nav-link class="flex min-h-12 items-center justify-between rounded-xl px-3.5 text-sm font-bold {{ request()->routeIs('admin.reports') ? 'bg-rally-accent text-white' : 'text-rally-on-dark hover:bg-white/10' }}">
+                                    <span>Reports &amp; Billing</span>
+                                    @if ($pendingSubPaymentsCount > 0)
+                                        <span class="rounded-full bg-slot-waitlist-bg px-2 py-0.5 font-mono text-[11px] font-bold text-slot-waitlist-fg tabular-nums">{{ $pendingSubPaymentsCount }}</span>
+                                    @endif
                                 </a>
                             @endif
                         </nav>
@@ -367,9 +411,9 @@
                             <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17V5l7-2 7 2v12M3 17h14"/></svg>
                             <span>Businesses</span>
                         </a>
-                        <a href="{{ route('businesses.index') }}" class="flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold text-rally-muted">
-                            <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4h5v5M16 4l-7 7M15 11v4a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h4"/></svg>
-                            <span>Public</span>
+                        <a href="{{ route('admin.reports') }}" class="flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-bold transition {{ request()->routeIs('admin.reports') ? 'bg-rally-accent text-white' : 'text-rally-muted' }}">
+                            <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v14h14"/><path d="M7 13v2M11 9v6M15 6v9"/></svg>
+                            <span>Reports</span>
                         </a>
                     @endif
                 </div>

@@ -9,7 +9,7 @@
     $base = 'group inline-flex min-h-12 items-center justify-center gap-3 rounded-xl px-5 py-2.5 text-sm font-bold transition duration-300 ease-[var(--ease-onda)] active:scale-[0.98] cursor-pointer disabled:cursor-not-allowed disabled:opacity-50';
     $styles = match ($variant) {
         'primary' => 'bg-rally-accent text-white hover:bg-rally-accent-hover shadow-xs',
-        'secondary' => 'bg-rally-ink text-rally-on-dark hover:bg-rally-ink-deep',
+        'secondary' => 'bg-rally-ink text-rally-on-dark hover:bg-rally-ink-deep dark:border dark:border-white/15 dark:hover:bg-white/10',
         'outline' => 'border border-rally-accent bg-rally-surface text-rally-accent hover:bg-rally-accent-soft',
         'danger' => 'border border-slot-danger-fg/30 bg-slot-danger-bg text-slot-danger-fg hover:bg-slot-danger-fg hover:text-white',
         'ghost' => 'border border-rally-border bg-rally-surface text-rally-charcoal hover:bg-rally-subtle',

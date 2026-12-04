@@ -2,11 +2,14 @@
 
 namespace App\Services;
 
+use App\Enums\SubscriptionPaymentStatus;
 use App\Enums\SubscriptionStatus;
 use App\Models\Business;
+use App\Models\SubscriptionPayment;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 
 class SubscriptionService
 {
@@ -17,13 +20,21 @@ class SubscriptionService
     /**
      * Record a ₱700/month SaaS payment and extend subscription access by $days (default 30).
      */
-    public function recordPaymentAndExtend(User $actor, Business $business, int $days = 30): Business
-    {
+    public function recordPaymentAndExtend(
+        User $actor,
+        Business $business,
+        int $days = 30,
+        ?string $paymentReference = null,
+        ?string $paymentChannel = null,
+    ): Business {
         if (! $actor->isSuperAdmin()) {
             throw new AuthorizationException('Only Super Admins can record SaaS subscription payments.');
         }
 
-        return DB::transaction(function () use ($actor, $business, $days): Business {
+        $cleanReference = $paymentReference !== null && trim($paymentReference) !== '' ? trim($paymentReference) : null;
+        $cleanChannel = $paymentChannel !== null && trim($paymentChannel) !== '' ? trim($paymentChannel) : null;
+
+        return DB::transaction(function () use ($actor, $business, $days, $cleanReference, $cleanChannel): Business {
             $locked = Business::query()->whereKey($business->id)->lockForUpdate()->firstOrFail();
 
             $oldValues = [
@@ -45,15 +56,200 @@ class SubscriptionService
                 'suspension_reason' => null,
             ]);
 
+            $computedAmount = round(($days / 30) * 700, 2);
+            SubscriptionPayment::query()->create([
+                'business_id' => $locked->id,
+                'submitted_by_user_id' => $actor->id,
+                'reviewed_by_user_id' => $actor->id,
+                'amount' => $computedAmount,
+                'days_extended' => $days,
+                'payment_channel' => $cleanChannel ?? 'GCash',
+                'reference_number' => $cleanReference,
+                'status' => SubscriptionPaymentStatus::Approved,
+                'notes' => 'Recorded directly by Super Admin',
+                'paid_at' => now(),
+                'reviewed_at' => now(),
+            ]);
+
+            $subjectSuffix = array_filter([
+                "+{$days} days",
+                $cleanChannel,
+                $cleanReference ? "Ref {$cleanReference}" : null,
+            ]);
+
             $this->auditLogger->log(
                 user: $actor,
                 business: $locked,
                 action: 'subscription.payment_recorded',
-                subject: "{$locked->name} (+{$days} days)",
+                subject: "{$locked->name} (".implode(' · ', $subjectSuffix).')',
                 oldValues: $oldValues,
-                newValues: [
+                newValues: array_filter([
                     'subscription_status' => SubscriptionStatus::Active->value,
                     'subscription_ends_at' => $newEnd->toIso8601String(),
+                    'is_manually_suspended' => false,
+                    'amount' => $computedAmount,
+                    'days_added' => $days,
+                    'payment_channel' => $cleanChannel,
+                    'payment_reference' => $cleanReference,
+                ], static fn ($value): bool => $value !== null),
+            );
+
+            return $locked->fresh();
+        });
+    }
+
+    /**
+     * Approve a pending owner-submitted SaaS subscription payment and extend business access.
+     */
+    public function approveSubscriptionPayment(User $actor, SubscriptionPayment $payment): SubscriptionPayment
+    {
+        if (! $actor->isSuperAdmin()) {
+            throw new AuthorizationException('Only Super Admins can approve SaaS subscription payments.');
+        }
+
+        return DB::transaction(function () use ($actor, $payment): SubscriptionPayment {
+            $lockedPayment = SubscriptionPayment::query()
+                ->with('business')
+                ->whereKey($payment->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($lockedPayment->status !== SubscriptionPaymentStatus::Pending) {
+                throw new InvalidArgumentException('Only pending subscription payments can be approved.');
+            }
+
+            $lockedBusiness = Business::query()
+                ->whereKey($lockedPayment->business_id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $baseDate = ($lockedBusiness->subscription_ends_at !== null && $lockedBusiness->subscription_ends_at->isFuture())
+                ? $lockedBusiness->subscription_ends_at
+                : now();
+
+            $newEnd = $baseDate->copy()->addDays($lockedPayment->days_extended);
+
+            $lockedBusiness->update([
+                'subscription_status' => SubscriptionStatus::Active,
+                'subscription_ends_at' => $newEnd,
+                'is_manually_suspended' => false,
+                'suspension_reason' => null,
+            ]);
+
+            $lockedPayment->update([
+                'status' => SubscriptionPaymentStatus::Approved,
+                'reviewed_by_user_id' => $actor->id,
+                'reviewed_at' => now(),
+                'paid_at' => $lockedPayment->paid_at ?? now(),
+                'rejection_reason' => null,
+            ]);
+
+            $this->auditLogger->log(
+                user: $actor,
+                business: $lockedBusiness,
+                action: 'subscription.payment_approved',
+                subject: "{$lockedBusiness->name} ({$lockedPayment->formattedAmount()} · {$lockedPayment->payment_channel})",
+                oldValues: ['payment_status' => SubscriptionPaymentStatus::Pending->value],
+                newValues: [
+                    'payment_id' => $lockedPayment->id,
+                    'payment_status' => SubscriptionPaymentStatus::Approved->value,
+                    'amount' => $lockedPayment->amount,
+                    'days_extended' => $lockedPayment->days_extended,
+                    'reference_number' => $lockedPayment->reference_number,
+                    'subscription_ends_at' => $newEnd->toIso8601String(),
+                ],
+            );
+
+            return $lockedPayment->fresh(['business', 'reviewedBy']);
+        });
+    }
+
+    /**
+     * Reject a pending owner-submitted SaaS subscription payment with a reason.
+     */
+    public function rejectSubscriptionPayment(User $actor, SubscriptionPayment $payment, string $reason): SubscriptionPayment
+    {
+        if (! $actor->isSuperAdmin()) {
+            throw new AuthorizationException('Only Super Admins can reject SaaS subscription payments.');
+        }
+
+        $cleanReason = trim($reason) !== '' ? trim($reason) : 'Payment reference could not be verified.';
+
+        return DB::transaction(function () use ($actor, $payment, $cleanReason): SubscriptionPayment {
+            $lockedPayment = SubscriptionPayment::query()
+                ->with('business')
+                ->whereKey($payment->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($lockedPayment->status !== SubscriptionPaymentStatus::Pending) {
+                throw new InvalidArgumentException('Only pending subscription payments can be rejected.');
+            }
+
+            $lockedPayment->update([
+                'status' => SubscriptionPaymentStatus::Rejected,
+                'reviewed_by_user_id' => $actor->id,
+                'reviewed_at' => now(),
+                'rejection_reason' => $cleanReason,
+            ]);
+
+            $this->auditLogger->log(
+                user: $actor,
+                business: $lockedPayment->business,
+                action: 'subscription.payment_rejected',
+                subject: "{$lockedPayment->business?->name} ({$lockedPayment->formattedAmount()} · {$lockedPayment->payment_channel})",
+                oldValues: ['payment_status' => SubscriptionPaymentStatus::Pending->value],
+                newValues: [
+                    'payment_id' => $lockedPayment->id,
+                    'payment_status' => SubscriptionPaymentStatus::Rejected->value,
+                    'rejection_reason' => $cleanReason,
+                ],
+            );
+
+            return $lockedPayment->fresh(['business', 'reviewedBy']);
+        });
+    }
+
+    /**
+     * Extend a business's free trial window by the given number of days.
+     */
+    public function extendTrial(User $actor, Business $business, int $days = 14): Business
+    {
+        if (! $actor->isSuperAdmin()) {
+            throw new AuthorizationException('Only Super Admins can extend trial access.');
+        }
+
+        return DB::transaction(function () use ($actor, $business, $days): Business {
+            $locked = Business::query()->whereKey($business->id)->lockForUpdate()->firstOrFail();
+
+            $oldValues = [
+                'subscription_status' => $locked->subscription_status->value,
+                'trial_ends_at' => $locked->trial_ends_at?->toIso8601String(),
+                'is_manually_suspended' => $locked->is_manually_suspended,
+            ];
+
+            $baseDate = ($locked->trial_ends_at !== null && $locked->trial_ends_at->isFuture())
+                ? $locked->trial_ends_at
+                : now();
+
+            $newTrialEnd = $baseDate->copy()->addDays($days);
+
+            $locked->update([
+                'subscription_status' => SubscriptionStatus::Trial,
+                'trial_ends_at' => $newTrialEnd,
+                'is_manually_suspended' => false,
+                'suspension_reason' => null,
+            ]);
+
+            $this->auditLogger->log(
+                user: $actor,
+                business: $locked,
+                action: 'subscription.trial_extended',
+                subject: "{$locked->name} (+{$days}d trial)",
+                oldValues: $oldValues,
+                newValues: [
+                    'subscription_status' => SubscriptionStatus::Trial->value,
+                    'trial_ends_at' => $newTrialEnd->toIso8601String(),
                     'is_manually_suspended' => false,
                 ],
             );

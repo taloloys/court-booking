@@ -17,6 +17,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ $title }}</title>
+    <x-rally.theme-boot />
     @fonts
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
@@ -62,6 +63,7 @@
             </nav>
 
             <div class="flex items-center gap-2">
+                <x-rally.theme-toggle tone="dark" />
                 <a
                     href="{{ route('login') }}"
                     class="group hidden min-h-11 items-center gap-2 rounded-xl border border-white/18 bg-rally-ink-deep/75 px-4 text-xs font-bold text-rally-on-dark transition duration-200 ease-[var(--ease-onda)] hover:border-white/30 hover:bg-rally-ink-deep sm:inline-flex"

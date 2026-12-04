@@ -1,127 +1,282 @@
-<div x-on:keydown.escape.window="$wire.closeOnboardModal(); $wire.closeSuspendModal();">
-    <section class="mx-auto max-w-7xl px-4 py-7 pb-24 sm:px-6 lg:px-8">
+<div x-on:keydown.escape.window="$wire.closeAllModals()">
+    <section class="mx-auto max-w-[1440px] px-4 py-6 pb-16 sm:px-6 lg:px-8">
         <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
                 <h1 class="text-2xl font-bold tracking-tight text-rally-ink sm:text-3xl">Partner Businesses &amp; SaaS Cutoffs</h1>
-                <p class="mt-1 text-sm text-rally-muted">Onboard multi-industry businesses (30-day free trial, ₱700/mo), record renewals, or suspend/reactivate access.</p>
+                <p class="mt-1 text-sm text-rally-muted">Onboard venues, configure bookable units and owner accounts, record ₱700 renewals, or suspend/reactivate access.</p>
             </div>
-            <x-rally.button type="button" wire:click="openOnboardModal" variant="primary" :arrow="true" class="shrink-0">
-                + Onboard Business
-            </x-rally.button>
+            <div class="flex flex-wrap items-center gap-2.5">
+                <button
+                    type="button"
+                    wire:click="runExpirationCheck"
+                    wire:loading.attr="disabled"
+                    wire:target="runExpirationCheck"
+                    class="inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-xl border border-rally-border bg-rally-surface px-4 text-xs font-bold text-rally-ink transition duration-200 hover:border-rally-accent hover:text-rally-accent disabled:opacity-50"
+                >
+                    <span wire:loading.remove wire:target="runExpirationCheck">Check Expired Now</span>
+                    <span wire:loading wire:target="runExpirationCheck">Checking…</span>
+                </button>
+                <x-rally.button type="button" wire:click="openOnboardModal" variant="primary" :arrow="true" class="shrink-0">
+                    + Onboard Business
+                </x-rally.button>
+            </div>
         </div>
 
-        {{-- Filters --}}
-        <div class="mt-5 flex flex-wrap items-center gap-3 rounded-2xl border border-rally-border bg-rally-surface p-3.5">
-            <select wire:model.live="categoryFilter" aria-label="Filter by category" class="min-h-11 rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs font-semibold text-rally-charcoal">
-                <option value="all">All Categories</option>
-                @foreach ($categories as $cat)
-                    <option value="{{ $cat->value }}">{{ $cat->label() }}</option>
-                @endforeach
-            </select>
+        {{-- Search & Filter Toolbar --}}
+        <div class="mt-5 flex flex-col gap-3 rounded-2xl border border-rally-border bg-rally-surface p-3.5 shadow-[var(--shadow-rally-card)] sm:flex-row sm:items-center">
+            <div class="relative flex-1">
+                <svg class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-rally-muted" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="9" cy="9" r="6"/><path d="M17 17l-3.5-3.5"/>
+                </svg>
+                <input
+                    type="search"
+                    wire:model.live.debounce.250ms="search"
+                    placeholder="Search venue name, address, phone, or owner email…"
+                    aria-label="Search partner businesses"
+                    class="min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle pl-9 pr-3 text-xs text-rally-charcoal placeholder:text-rally-muted focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                >
+            </div>
 
-            <select wire:model.live="subscriptionFilter" aria-label="Filter by subscription" class="min-h-11 rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs font-semibold text-rally-charcoal">
-                <option value="all">All Subscriptions</option>
-                <option value="active">Active (₱700/mo)</option>
-                <option value="trial">30-Day Trial</option>
-                <option value="suspended">Suspended / Expired</option>
-            </select>
+            <div class="flex flex-wrap items-center gap-2.5">
+                <select wire:model.live="categoryFilter" aria-label="Filter by category" class="min-h-11 rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs font-semibold text-rally-charcoal focus:border-rally-accent focus:outline-none">
+                    <option value="all">All Categories</option>
+                    @foreach ($categories as $cat)
+                        <option value="{{ $cat->value }}">{{ $cat->label() }}</option>
+                    @endforeach
+                </select>
+
+                <select wire:model.live="subscriptionFilter" aria-label="Filter by subscription" class="min-h-11 rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs font-semibold text-rally-charcoal focus:border-rally-accent focus:outline-none">
+                    <option value="all">All Subscriptions</option>
+                    <option value="active">Active (₱700/mo)</option>
+                    <option value="trial">30-Day Trial</option>
+                    <option value="expiring">Expiring Within 7 Days</option>
+                    <option value="suspended">Suspended / Expired</option>
+                </select>
+
+                @if ($hasActiveFilters)
+                    <button
+                        type="button"
+                        wire:click="resetFilters"
+                        class="min-h-11 cursor-pointer rounded-xl px-3 text-xs font-bold text-rally-accent hover:underline"
+                    >
+                        Reset
+                    </button>
+                @endif
+            </div>
         </div>
 
-        {{-- Businesses Grid --}}
-        <div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
-            @foreach ($businesses as $business)
-                @php
-                    $isSuspended = $business->isSubscriptionSuspended();
-                    $ownerEmail = $business->owners->first()?->email ?? 'Unassigned';
-                @endphp
-                <article wire:key="admin-biz-{{ $business->id }}" class="rounded-3xl border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-card)]">
-                    <div class="flex items-start justify-between gap-4">
-                        <div>
-                            <div class="flex flex-wrap items-center gap-2">
-                                <h2 class="text-xl font-bold tracking-tight text-rally-ink">{{ $business->name }}</h2>
-                                <x-rally.status-pill :variant="$isSuspended ? 'suspended' : $business->subscription_status->badgeVariant()">
-                                    {{ $business->subscriptionBadgeText() }}
-                                </x-rally.status-pill>
-                            </div>
-                            <p class="mt-1 text-xs text-rally-muted">
-                                {{ $business->category->label() }} · {{ $business->address }} · {{ $business->contact_phone }}
-                            </p>
-                        </div>
-                        <a href="{{ route('businesses.show', ['business' => $business->slug]) }}" class="inline-flex min-h-11 shrink-0 items-center text-xs font-semibold text-rally-accent hover:underline">
-                            Public Page ↗
-                        </a>
-                    </div>
-
-                    <div class="mt-4 grid grid-cols-1 gap-3 rounded-2xl border border-rally-border bg-rally-subtle p-4 text-xs sm:grid-cols-3">
-                        <div>
-                            <div class="text-rally-muted">Hours &amp; Cap</div>
-                            <div class="mt-0.5 font-mono font-bold text-rally-charcoal">{{ $business->max_daily_hours_per_customer }} slots/day</div>
-                        </div>
-                        <div>
-                            <div class="text-rally-muted">Approval Mode</div>
-                            <div class="mt-0.5 font-bold text-rally-ink">{{ $business->auto_confirm_bookings ? 'Auto-Confirm' : 'Manual QR Hold' }}</div>
-                        </div>
-                        <div>
-                            <div class="text-rally-muted">Owner</div>
-                            <div class="mt-0.5 truncate font-semibold text-rally-charcoal">{{ $ownerEmail }}</div>
-                        </div>
-                    </div>
-
-                    @if ($isSuspended && $business->suspension_reason)
-                        <div class="mt-3 rounded-xl border border-slot-danger-fg/25 bg-slot-danger-bg px-3.5 py-2 text-xs text-slot-danger-fg">
-                            <strong>Suspended:</strong> {{ $business->suspension_reason }}
-                        </div>
-                    @endif
-
-                    <x-rally.section-divider class="my-4" />
-
-                    <div>
-                        <h3 class="text-xs font-bold text-rally-ink">Configured {{ $business->unitLabelPlural() }} ({{ $business->bookableUnits->count() }})</h3>
-                        <ul class="mt-2 divide-y divide-rally-border rounded-2xl border border-rally-border">
-                            @foreach ($business->bookableUnits as $unit)
-                                <li wire:key="admin-unit-{{ $unit->id }}" class="flex items-center justify-between px-4 py-2.5 text-xs">
-                                    <div>
-                                        <span class="font-bold text-rally-charcoal">{{ $unit->name }}</span>
-                                        <span class="ml-2 font-mono text-rally-muted">{{ $unit->formattedRate() }} · {{ $unit->durationLabel() }}</span>
+        {{-- Partner Businesses Grid --}}
+        <div
+            wire:loading.class="opacity-65"
+            wire:target="search,categoryFilter,subscriptionFilter,resetFilters"
+            class="mt-6 transition-opacity duration-200"
+        >
+            @if ($businesses->isNotEmpty())
+                <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                    @foreach ($businesses as $business)
+                        @php
+                            $isSuspended = $business->isSubscriptionSuspended();
+                            $isExpiring = $business->isExpiringSoon(7);
+                            $ownerCount = $business->owners->count();
+                            $primaryOwnerEmail = $business->owners->first()?->email ?? 'No owner assigned';
+                        @endphp
+                        <article
+                            wire:key="admin-biz-{{ $business->id }}"
+                            class="flex flex-col justify-between rounded-3xl border {{ $isExpiring ? 'border-slot-waitlist-border/60' : 'border-rally-border' }} bg-rally-surface p-6 shadow-[var(--shadow-rally-card)]"
+                        >
+                            <div>
+                                {{-- Header Row --}}
+                                <div class="flex items-start justify-between gap-3">
+                                    <div class="min-w-0">
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <h2 class="text-xl font-bold tracking-tight text-rally-ink">{{ $business->name }}</h2>
+                                            <x-rally.status-pill :variant="$isSuspended ? 'suspended' : $business->subscription_status->badgeVariant()">
+                                                {{ $business->subscriptionBadgeText() }}
+                                            </x-rally.status-pill>
+                                            @if ($business->status->value === 'inactive')
+                                                <x-rally.status-pill variant="walk_in">Hidden</x-rally.status-pill>
+                                            @endif
+                                        </div>
+                                        <p class="mt-1 text-xs text-rally-muted">
+                                            {{ $business->category->label() }} · {{ $business->address }} · <span class="font-mono tabular-nums">{{ $business->contact_phone }}</span>
+                                        </p>
+                                        <p class="mt-0.5 text-[11px] text-rally-muted">
+                                            Day 1: <span class="font-mono font-semibold text-rally-charcoal tabular-nums">{{ $business->created_at?->timezone('Asia/Manila')->format('M j, Y') }}</span>
+                                            · Lifetime SaaS Paid: <span class="font-mono font-semibold text-rally-accent tabular-nums">₱{{ number_format((float) ($business->lifetime_saas_paid ?? 0), 0) }}</span>
+                                        </p>
                                     </div>
-                                    <x-rally.status-pill :variant="$unit->is_active ? 'confirmed' : 'walk_in'">
-                                        {{ $unit->is_active ? 'Active' : 'Paused' }}
-                                    </x-rally.status-pill>
-                                </li>
-                            @endforeach
-                        </ul>
-                    </div>
+                                    <a href="{{ route('businesses.show', ['business' => $business->slug]) }}" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-11 shrink-0 items-center text-xs font-semibold text-rally-accent hover:underline">
+                                        Storefront ↗
+                                    </a>
+                                </div>
 
-                    {{-- 1-Tap SaaS Subscription & Cutoff Actions --}}
-                    <div class="mt-5 flex flex-wrap gap-2.5">
-                        <button type="button" wire:click="recordPayment({{ $business->id }})" class="min-h-11 flex-1 cursor-pointer rounded-xl bg-rally-accent px-4 text-xs font-bold text-white transition hover:bg-rally-accent-hover">
-                            Record ₱700 (+30 Days)
-                        </button>
-                        @if ($isSuspended)
-                            <button type="button" wire:click="reactivateBusiness({{ $business->id }})" class="min-h-11 flex-1 cursor-pointer rounded-xl bg-rally-ink px-4 text-xs font-bold text-rally-on-dark transition hover:bg-rally-ink-deep">
-                                Reactivate Access
-                            </button>
-                        @else
-                            <button type="button" wire:click="openSuspendModal({{ $business->id }})" class="min-h-11 flex-1 cursor-pointer rounded-xl border border-slot-danger-fg/30 bg-slot-danger-bg px-4 text-xs font-bold text-slot-danger-fg transition hover:bg-slot-danger-fg hover:text-white">
-                                Suspend Access
-                            </button>
-                        @endif
+                                {{-- Operational Summary Hairline Strip --}}
+                                <dl class="mt-4 grid grid-cols-2 gap-3 rounded-2xl border border-rally-border bg-rally-subtle p-3.5 text-xs sm:grid-cols-4">
+                                    <div>
+                                        <dt class="text-rally-muted">Hours</dt>
+                                        <dd class="mt-0.5 font-mono font-bold text-rally-charcoal tabular-nums">{{ substr((string) $business->operating_open_time, 0, 5) }}–{{ substr((string) $business->operating_close_time, 0, 5) }}</dd>
+                                    </div>
+                                    <div>
+                                        <dt class="text-rally-muted">Daily Cap</dt>
+                                        <dd class="mt-0.5 font-mono font-bold text-rally-charcoal tabular-nums">{{ $business->max_daily_hours_per_customer }} slots/day</dd>
+                                    </div>
+                                    <div>
+                                        <dt class="text-rally-muted">Approval</dt>
+                                        <dd class="mt-0.5 font-bold text-rally-ink">{{ $business->auto_confirm_bookings ? 'Auto-Confirm' : 'Manual QR' }}</dd>
+                                    </div>
+                                    <div>
+                                        <dt class="text-rally-muted">Group Sessions</dt>
+                                        <dd class="mt-0.5 font-bold {{ $business->group_sessions_enabled ? 'text-slot-available-fg' : 'text-rally-muted' }}">
+                                            {{ $business->group_sessions_enabled ? $business->session_label : 'Off' }}
+                                        </dd>
+                                    </div>
+                                </dl>
+
+                                {{-- Owner & Quick Profile Action Strip --}}
+                                <div class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rally-border px-3.5 py-2.5 text-xs">
+                                    <div class="min-w-0 truncate">
+                                        <span class="text-rally-muted">Owner{{ $ownerCount > 1 ? 's' : '' }}:</span>
+                                        <strong class="ml-1 font-semibold text-rally-charcoal">{{ $primaryOwnerEmail }}</strong>
+                                        @if ($ownerCount > 1)
+                                            <span class="ml-1 font-mono text-[11px] text-rally-muted">+{{ $ownerCount - 1 }}</span>
+                                        @endif
+                                    </div>
+                                    <div class="flex items-center gap-1.5">
+                                        <button
+                                            type="button"
+                                            wire:click="openOwnerModal({{ $business->id }})"
+                                            class="min-h-9 cursor-pointer rounded-lg border border-rally-border bg-rally-subtle px-2.5 text-[11px] font-bold text-rally-charcoal transition hover:border-rally-accent hover:text-rally-accent"
+                                        >
+                                            Owners ({{ $ownerCount }})
+                                        </button>
+                                        <button
+                                            type="button"
+                                            wire:click="openEditModal({{ $business->id }})"
+                                            class="min-h-9 cursor-pointer rounded-lg border border-rally-border bg-rally-subtle px-2.5 text-[11px] font-bold text-rally-charcoal transition hover:border-rally-accent hover:text-rally-accent"
+                                        >
+                                            Edit Venue
+                                        </button>
+                                    </div>
+                                </div>
+
+                                @if ($isSuspended && $business->suspension_reason)
+                                    <div class="mt-3 rounded-xl border border-slot-danger-fg/25 bg-slot-danger-bg px-3.5 py-2 text-xs text-slot-danger-fg">
+                                        <strong>Suspended:</strong> {{ $business->suspension_reason }}
+                                    </div>
+                                @endif
+
+                                <x-rally.section-divider class="my-4" />
+
+                                {{-- Bookable Units Management List --}}
+                                <div>
+                                    <div class="flex items-center justify-between gap-2">
+                                        <h3 class="text-xs font-bold text-rally-ink">
+                                            Configured {{ $business->unitLabelPlural() }} ({{ $business->bookableUnits->count() }})
+                                        </h3>
+                                        <button
+                                            type="button"
+                                            wire:click="openUnitModal({{ $business->id }})"
+                                            class="min-h-9 cursor-pointer rounded-lg px-2.5 text-xs font-bold text-rally-accent transition hover:bg-rally-accent-soft"
+                                        >
+                                            + Add {{ $business->unit_label }}
+                                        </button>
+                                    </div>
+
+                                    <ul class="mt-2 divide-y divide-rally-border rounded-2xl border border-rally-border">
+                                        @forelse ($business->bookableUnits as $unit)
+                                            <li wire:key="admin-unit-{{ $unit->id }}" class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs">
+                                                <div class="min-w-0">
+                                                    <span class="font-bold text-rally-charcoal">{{ $unit->name }}</span>
+                                                    <span class="ml-2 font-mono text-rally-muted tabular-nums">{{ $unit->formattedRate() }} · {{ $unit->durationLabel() }}</span>
+                                                </div>
+                                                <div class="flex items-center gap-1.5">
+                                                    <button
+                                                        type="button"
+                                                        wire:click="openUnitModal({{ $business->id }}, {{ $unit->id }})"
+                                                        class="min-h-8 cursor-pointer rounded-lg px-2 text-[11px] font-semibold text-rally-muted transition hover:bg-rally-subtle hover:text-rally-ink"
+                                                    >
+                                                        Edit
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        wire:click="toggleUnitActive({{ $unit->id }})"
+                                                        class="min-h-8 cursor-pointer rounded-full px-2.5 text-[11px] font-semibold transition {{ $unit->is_active ? 'bg-slot-available-bg text-slot-available-fg hover:opacity-80' : 'bg-slot-blocked-bg text-slot-blocked-fg hover:opacity-80' }}"
+                                                        title="Click to toggle active status"
+                                                    >
+                                                        {{ $unit->is_active ? 'Active' : 'Paused' }}
+                                                    </button>
+                                                </div>
+                                            </li>
+                                        @empty
+                                            <li class="px-4 py-3 text-center text-xs text-rally-muted">
+                                                No units configured yet.
+                                            </li>
+                                        @endforelse
+                                    </ul>
+                                </div>
+                            </div>
+
+                            {{-- SaaS Subscription & Cutoff Actions --}}
+                            <div class="mt-5 flex flex-wrap gap-2">
+                                <button
+                                    type="button"
+                                    wire:click="recordPayment({{ $business->id }})"
+                                    class="min-h-11 flex-1 cursor-pointer rounded-xl bg-rally-accent px-3.5 text-xs font-bold text-white transition duration-200 hover:bg-rally-accent-hover"
+                                >
+                                    Record ₱700 (+30 Days)
+                                </button>
+                                <button
+                                    type="button"
+                                    wire:click="openBillingModal({{ $business->id }})"
+                                    class="min-h-11 cursor-pointer rounded-xl border border-rally-border bg-rally-subtle px-3.5 text-xs font-bold text-rally-charcoal transition duration-200 hover:border-rally-accent hover:text-rally-accent"
+                                >
+                                    Billing Options
+                                </button>
+                                @if ($isSuspended)
+                                    <button
+                                        type="button"
+                                        wire:click="reactivateBusiness({{ $business->id }})"
+                                        class="min-h-11 cursor-pointer rounded-xl bg-rally-ink px-4 text-xs font-bold text-rally-on-dark transition duration-200 hover:bg-rally-ink-deep"
+                                    >
+                                        Reactivate Access
+                                    </button>
+                                @else
+                                    <button
+                                        type="button"
+                                        wire:click="openSuspendModal({{ $business->id }})"
+                                        class="min-h-11 cursor-pointer rounded-xl border border-slot-danger-fg/30 bg-slot-danger-bg px-4 text-xs font-bold text-slot-danger-fg transition duration-200 hover:bg-slot-danger-fg hover:text-white"
+                                    >
+                                        Suspend Access
+                                    </button>
+                                @endif
+                            </div>
+                        </article>
+                    @endforeach
+                </div>
+            @else
+                <div class="rounded-3xl border border-dashed border-rally-border bg-rally-surface p-10 text-center">
+                    <p class="text-base font-bold text-rally-ink">No partner businesses match these filters</p>
+                    <p class="mt-1 text-xs text-rally-muted">Try clearing your search or switching subscription status.</p>
+                    <div class="mt-4">
+                        <x-rally.button type="button" variant="outline" wire:click="resetFilters">Reset Filters</x-rally.button>
                     </div>
-                </article>
-            @endforeach
+                </div>
+            @endif
         </div>
 
-        {{-- Onboard New Business Modal --}}
+        {{-- =================================================================
+             MODAL 1: ONBOARD NEW PARTNER BUSINESS
+        ================================================================== --}}
         @if ($showOnboardModal)
             <div class="fixed inset-0 z-50 flex items-end justify-center bg-rally-ink-deep/75 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" wire:click.self="closeOnboardModal">
-                <div class="rally-sheet-enter w-full max-w-lg rounded-t-3xl border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-float)] sm:rounded-3xl" role="dialog" aria-modal="true" aria-labelledby="onboard-modal-title">
+                <div class="rally-sheet-enter max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-t-3xl border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-float)] sm:rounded-3xl" role="dialog" aria-modal="true" aria-labelledby="onboard-modal-title">
                     <div class="mx-auto mb-4 h-1.5 w-12 rounded-full bg-rally-border sm:hidden" aria-hidden="true"></div>
-                    <div class="flex items-start justify-between">
+                    <div class="flex items-start justify-between gap-3">
                         <div>
                             <h3 id="onboard-modal-title" class="text-xl font-bold tracking-tight text-rally-ink">Onboard Partner Business</h3>
                             <p class="mt-1 text-xs text-rally-muted">Starts with a 30-day free trial (₱700/mo flat thereafter, 0% commission).</p>
                         </div>
-                        <button type="button" wire:click="closeOnboardModal" class="flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-rally-border text-rally-charcoal hover:bg-rally-subtle" aria-label="Close onboard modal">
+                        <button type="button" wire:click="closeOnboardModal" class="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-rally-border text-rally-charcoal hover:bg-rally-subtle" aria-label="Close onboard modal">
                             <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15"/></svg>
                         </button>
                     </div>
@@ -147,38 +302,78 @@
                             <div>
                                 <label for="new-biz-address" class="block text-xs font-semibold text-rally-charcoal">Address</label>
                                 <input id="new-biz-address" type="text" wire:model="newAddress" required placeholder="Ormoc City, Leyte" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 text-sm">
+                                @error('newAddress') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                             </div>
                             <div>
                                 <label for="new-biz-phone" class="block text-xs font-semibold text-rally-charcoal">Contact Phone</label>
                                 <input id="new-biz-phone" type="text" wire:model="newContactPhone" required placeholder="0917 800 1234" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 font-mono text-sm">
+                                @error('newContactPhone') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                             </div>
                         </div>
 
                         <div class="grid grid-cols-3 gap-2.5">
                             <div>
+                                <label for="new-open-time" class="block text-xs font-semibold text-rally-charcoal">Opens</label>
+                                <input id="new-open-time" type="time" wire:model="newOperatingOpen" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-sm">
+                            </div>
+                            <div>
+                                <label for="new-close-time" class="block text-xs font-semibold text-rally-charcoal">Closes</label>
+                                <input id="new-close-time" type="time" wire:model="newOperatingClose" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-sm">
+                                @error('newOperatingClose') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
+                            </div>
+                            <div>
+                                <label for="new-daily-cap" class="block text-xs font-semibold text-rally-charcoal">Daily Cap</label>
+                                <input id="new-daily-cap" type="number" min="1" max="12" wire:model="newMaxDailyHours" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-sm">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                            <div>
                                 <label for="new-unit-label" class="block text-xs font-semibold text-rally-charcoal">Unit Label</label>
                                 <input id="new-unit-label" type="text" wire:model="newUnitLabel" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-sm">
                             </div>
                             <div>
-                                <label for="new-unit-name" class="block text-xs font-semibold text-rally-charcoal">First Unit Name</label>
+                                <label for="new-unit-name" class="block text-xs font-semibold text-rally-charcoal">First Unit</label>
                                 <input id="new-unit-name" type="text" wire:model="newUnitName" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-sm">
                             </div>
                             <div>
                                 <label for="new-unit-rate" class="block text-xs font-semibold text-rally-charcoal">Rate (₱)</label>
                                 <input id="new-unit-rate" type="number" min="0" wire:model="newUnitRate" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-sm">
                             </div>
+                            <div>
+                                <label for="new-slot-duration" class="block text-xs font-semibold text-rally-charcoal">Duration</label>
+                                <select id="new-slot-duration" wire:model="newSlotDuration" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-2.5 font-mono text-sm">
+                                    <option value="30">30m</option>
+                                    <option value="45">45m</option>
+                                    <option value="60">60m</option>
+                                    <option value="90">90m</option>
+                                    <option value="120">120m</option>
+                                </select>
+                            </div>
                         </div>
 
-                        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            <div>
-                                <label for="new-owner-email" class="block text-xs font-semibold text-rally-charcoal">Owner Email (Optional)</label>
-                                <input id="new-owner-email" type="email" wire:model="newOwnerEmail" placeholder="owner@business.ph" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 text-sm">
-                                @error('newOwnerEmail') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
-                            </div>
-                            <div>
-                                <label for="new-owner-pass" class="block text-xs font-semibold text-rally-charcoal">Owner Password</label>
-                                <input id="new-owner-pass" type="password" wire:model="newOwnerPassword" placeholder="Min 8 chars" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 text-sm">
-                                @error('newOwnerPassword') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
+                        <label class="flex cursor-pointer items-center gap-2.5 rounded-xl border border-rally-border bg-rally-subtle px-3.5 py-2.5 text-xs font-semibold text-rally-charcoal">
+                            <input type="checkbox" wire:model="newGroupSessionsEnabled" class="h-4 w-4 rounded accent-rally-accent">
+                            <span>Enable Open Play / Group Sessions board for this venue</span>
+                        </label>
+
+                        <div class="rounded-2xl border border-rally-border bg-rally-subtle/60 p-3.5">
+                            <div class="text-xs font-bold text-rally-ink">Initial Owner Account (Optional)</div>
+                            <div class="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                                <div>
+                                    <label for="new-owner-name" class="block text-[11px] font-semibold text-rally-charcoal">Owner Name</label>
+                                    <input id="new-owner-name" type="text" wire:model="newOwnerName" placeholder="Full Name" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-surface px-3 text-xs">
+                                </div>
+                                <div>
+                                    <label for="new-owner-email" class="block text-[11px] font-semibold text-rally-charcoal">Owner Email</label>
+                                    <input id="new-owner-email" type="email" wire:model="newOwnerEmail" placeholder="owner@venue.ph" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-surface px-3 text-xs">
+                                    @error('newOwnerEmail') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
+                                </div>
+                                <div>
+                                    <label for="new-owner-pass" class="block text-[11px] font-semibold text-rally-charcoal">Password</label>
+                                    <input id="new-owner-pass" type="password" wire:model="newOwnerPassword" placeholder="Min 8 chars" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-surface px-3 text-xs">
+                                    @error('newOwnerPassword') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
+                                </div>
                             </div>
                         </div>
 
@@ -191,7 +386,333 @@
             </div>
         @endif
 
-        {{-- Manual Suspend Confirmation Modal --}}
+        {{-- =================================================================
+             MODAL 2: EDIT PARTNER BUSINESS
+        ================================================================== --}}
+        @if ($showEditModal)
+            <div class="fixed inset-0 z-50 flex items-end justify-center bg-rally-ink-deep/75 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" wire:click.self="closeEditModal">
+                <div class="rally-sheet-enter max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-t-3xl border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-float)] sm:rounded-3xl" role="dialog" aria-modal="true" aria-labelledby="edit-biz-modal-title">
+                    <div class="flex items-start justify-between gap-3">
+                        <div>
+                            <h3 id="edit-biz-modal-title" class="text-xl font-bold tracking-tight text-rally-ink">Edit Partner Venue</h3>
+                            <p class="mt-1 text-xs text-rally-muted">Changes are logged immediately to the immutable audit trail.</p>
+                        </div>
+                        <button type="button" wire:click="closeEditModal" class="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-rally-border text-rally-charcoal hover:bg-rally-subtle" aria-label="Close edit modal">
+                            <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15"/></svg>
+                        </button>
+                    </div>
+
+                    <form wire:submit="saveBusiness" class="mt-4 space-y-3.5">
+                        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <div>
+                                <label for="edit-biz-name" class="block text-xs font-semibold text-rally-charcoal">Business Name</label>
+                                <input id="edit-biz-name" type="text" wire:model="editName" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 text-sm">
+                                @error('editName') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
+                            </div>
+                            <div>
+                                <label for="edit-biz-cat" class="block text-xs font-semibold text-rally-charcoal">Industry Category</label>
+                                <select id="edit-biz-cat" wire:model="editCategory" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 text-sm">
+                                    @foreach ($categories as $cat)
+                                        <option value="{{ $cat->value }}">{{ $cat->label() }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <div>
+                                <label for="edit-biz-address" class="block text-xs font-semibold text-rally-charcoal">Address</label>
+                                <input id="edit-biz-address" type="text" wire:model="editAddress" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 text-sm">
+                            </div>
+                            <div>
+                                <label for="edit-biz-phone" class="block text-xs font-semibold text-rally-charcoal">Contact Phone</label>
+                                <input id="edit-biz-phone" type="text" wire:model="editContactPhone" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 font-mono text-sm">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                            <div>
+                                <label for="edit-unit-label" class="block text-xs font-semibold text-rally-charcoal">Unit Label</label>
+                                <input id="edit-unit-label" type="text" wire:model="editUnitLabel" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-sm">
+                            </div>
+                            <div>
+                                <label for="edit-session-label" class="block text-xs font-semibold text-rally-charcoal">Session Label</label>
+                                <input id="edit-session-label" type="text" wire:model="editSessionLabel" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-sm">
+                            </div>
+                            <div class="col-span-2 sm:col-span-1">
+                                <label for="edit-biz-status" class="block text-xs font-semibold text-rally-charcoal">Directory Status</label>
+                                <select id="edit-biz-status" wire:model="editStatus" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-sm">
+                                    @foreach ($statuses as $st)
+                                        <option value="{{ $st->value }}">{{ ucfirst($st->value) }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-3 gap-2.5">
+                            <div>
+                                <label for="edit-open-time" class="block text-xs font-semibold text-rally-charcoal">Opens</label>
+                                <input id="edit-open-time" type="time" wire:model="editOperatingOpen" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-sm">
+                            </div>
+                            <div>
+                                <label for="edit-close-time" class="block text-xs font-semibold text-rally-charcoal">Closes</label>
+                                <input id="edit-close-time" type="time" wire:model="editOperatingClose" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-sm">
+                                @error('editOperatingClose') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
+                            </div>
+                            <div>
+                                <label for="edit-daily-cap" class="block text-xs font-semibold text-rally-charcoal">Daily Cap</label>
+                                <input id="edit-daily-cap" type="number" min="1" max="12" wire:model="editMaxDailyHours" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-sm">
+                            </div>
+                        </div>
+
+                        <label class="flex cursor-pointer items-center gap-2.5 rounded-xl border border-rally-border bg-rally-subtle px-3.5 py-2.5 text-xs font-semibold text-rally-charcoal">
+                            <input type="checkbox" wire:model="editGroupSessionsEnabled" class="h-4 w-4 rounded accent-rally-accent">
+                            <span>Enable Open Play / Group Sessions board</span>
+                        </label>
+
+                        <div class="flex gap-3 pt-2">
+                            <x-rally.button type="button" variant="ghost" wire:click="closeEditModal" class="flex-1">Cancel</x-rally.button>
+                            <x-rally.button type="submit" variant="primary" :arrow="true" class="flex-1">Save Changes</x-rally.button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        @endif
+
+        {{-- =================================================================
+             MODAL 3: ADD / EDIT BOOKABLE UNIT
+        ================================================================== --}}
+        @if ($showUnitModal)
+            <div class="fixed inset-0 z-50 flex items-end justify-center bg-rally-ink-deep/75 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" wire:click.self="closeUnitModal">
+                <div class="rally-sheet-enter w-full max-w-md rounded-t-3xl border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-float)] sm:rounded-3xl" role="dialog" aria-modal="true" aria-labelledby="unit-modal-title">
+                    <div class="flex items-start justify-between gap-3">
+                        <div>
+                            <h3 id="unit-modal-title" class="text-xl font-bold tracking-tight text-rally-ink">
+                                {{ $editingUnitId ? 'Edit Bookable Unit' : 'Add Bookable Unit' }}
+                            </h3>
+                            <p class="mt-1 text-xs text-rally-muted">{{ $unitBusinessName }}</p>
+                        </div>
+                        <button type="button" wire:click="closeUnitModal" class="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-rally-border text-rally-charcoal hover:bg-rally-subtle" aria-label="Close unit modal">
+                            <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15"/></svg>
+                        </button>
+                    </div>
+
+                    <form wire:submit="saveUnit" class="mt-4 space-y-3.5">
+                        <div>
+                            <label for="unit-name-input" class="block text-xs font-semibold text-rally-charcoal">Unit Name</label>
+                            <input id="unit-name-input" type="text" wire:model="unitName" required placeholder="e.g. Court 3 or Suite B" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 text-sm">
+                            @error('unitName') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
+                        </div>
+
+                        <div>
+                            <label for="unit-desc-input" class="block text-xs font-semibold text-rally-charcoal">Short Note (Optional)</label>
+                            <input id="unit-desc-input" type="text" wire:model="unitDescription" placeholder="e.g. Covered tournament court with LED lighting" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 text-sm">
+                        </div>
+
+                        <div class="grid grid-cols-3 gap-2.5">
+                            <div>
+                                <label for="unit-rate-input" class="block text-xs font-semibold text-rally-charcoal">Rate (₱)</label>
+                                <input id="unit-rate-input" type="number" min="0" step="10" wire:model="unitRate" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-sm">
+                            </div>
+                            <div>
+                                <label for="unit-duration-input" class="block text-xs font-semibold text-rally-charcoal">Duration</label>
+                                <select id="unit-duration-input" wire:model="unitSlotDuration" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-2.5 font-mono text-sm">
+                                    <option value="30">30 min</option>
+                                    <option value="45">45 min</option>
+                                    <option value="60">60 min</option>
+                                    <option value="90">90 min</option>
+                                    <option value="120">120 min</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="unit-cap-input" class="block text-xs font-semibold text-rally-charcoal">Capacity</label>
+                                <input id="unit-cap-input" type="number" min="1" max="100" wire:model="unitCapacity" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-sm">
+                            </div>
+                        </div>
+
+                        <label class="flex cursor-pointer items-center gap-2.5 rounded-xl border border-rally-border bg-rally-subtle px-3.5 py-2.5 text-xs font-semibold text-rally-charcoal">
+                            <input type="checkbox" wire:model="unitIsActive" class="h-4 w-4 rounded accent-rally-accent">
+                            <span>Active and open for public slot booking</span>
+                        </label>
+
+                        <div class="flex gap-3 pt-2">
+                            <x-rally.button type="button" variant="ghost" wire:click="closeUnitModal" class="flex-1">Cancel</x-rally.button>
+                            <x-rally.button type="submit" variant="primary" :arrow="true" class="flex-1">
+                                {{ $editingUnitId ? 'Save Unit' : 'Add Unit' }}
+                            </x-rally.button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        @endif
+
+        {{-- =================================================================
+             MODAL 4: MANAGE OWNER ACCOUNTS (ASSIGN + RESET PASSWORD)
+        ================================================================== --}}
+        @if ($showOwnerModal)
+            <div class="fixed inset-0 z-50 flex items-end justify-center bg-rally-ink-deep/75 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" wire:click.self="closeOwnerModal">
+                <div class="rally-sheet-enter max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-float)] sm:rounded-3xl" role="dialog" aria-modal="true" aria-labelledby="owner-modal-title">
+                    <div class="flex items-start justify-between gap-3">
+                        <div>
+                            <h3 id="owner-modal-title" class="text-xl font-bold tracking-tight text-rally-ink">Owner Accounts</h3>
+                            <p class="mt-1 text-xs text-rally-muted">{{ $ownerBusinessName }} — tenant-scoped portal access</p>
+                        </div>
+                        <button type="button" wire:click="closeOwnerModal" class="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-rally-border text-rally-charcoal hover:bg-rally-subtle" aria-label="Close owner modal">
+                            <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15"/></svg>
+                        </button>
+                    </div>
+
+                    {{-- Existing Owners List --}}
+                    <div class="mt-4">
+                        <div class="text-xs font-bold text-rally-ink">Assigned Owners ({{ $managedOwners->count() }})</div>
+                        <ul class="mt-2 divide-y divide-rally-border rounded-2xl border border-rally-border">
+                            @forelse ($managedOwners as $owner)
+                                <li wire:key="managed-owner-{{ $owner->id }}" class="p-3.5 text-xs">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <div class="min-w-0">
+                                            <div class="font-bold text-rally-ink">{{ $owner->name }}</div>
+                                            <div class="truncate font-mono text-[11px] text-rally-muted">{{ $owner->email }}</div>
+                                        </div>
+                                        @if ($resetOwnerId !== $owner->id)
+                                            <button
+                                                type="button"
+                                                wire:click="startPasswordReset({{ $owner->id }})"
+                                                class="min-h-9 shrink-0 cursor-pointer rounded-lg border border-rally-border bg-rally-subtle px-2.5 text-[11px] font-bold text-rally-charcoal hover:border-rally-accent hover:text-rally-accent"
+                                            >
+                                                Reset Password
+                                            </button>
+                                        @endif
+                                    </div>
+
+                                    @if ($resetOwnerId === $owner->id)
+                                        <form wire:submit="confirmPasswordReset" class="mt-3 flex flex-col gap-2 sm:flex-row">
+                                            <input
+                                                type="password"
+                                                wire:model="resetOwnerPassword"
+                                                required
+                                                placeholder="New password (min 8 chars)"
+                                                aria-label="New owner password"
+                                                class="min-h-10 flex-1 rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs"
+                                            >
+                                            <div class="flex gap-1.5">
+                                                <button type="submit" class="min-h-10 cursor-pointer rounded-xl bg-rally-accent px-3 text-xs font-bold text-white hover:bg-rally-accent-hover">
+                                                    Save
+                                                </button>
+                                                <button type="button" wire:click="cancelPasswordReset" class="min-h-10 cursor-pointer rounded-xl border border-rally-border px-2.5 text-xs font-semibold text-rally-muted hover:text-rally-ink">
+                                                    Cancel
+                                                </button>
+                                            </div>
+                                        </form>
+                                        @error('resetOwnerPassword') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
+                                    @endif
+                                </li>
+                            @empty
+                                <li class="p-4 text-center text-xs text-rally-muted">No owner login assigned to this venue yet.</li>
+                            @endforelse
+                        </ul>
+                    </div>
+
+                    <x-rally.section-divider class="my-5" />
+
+                    {{-- Assign New Owner Form --}}
+                    <form wire:submit="assignOwner" class="space-y-3">
+                        <div class="text-xs font-bold text-rally-ink">Add Owner Account</div>
+                        <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                            <div>
+                                <label for="assign-owner-name" class="block text-[11px] font-semibold text-rally-charcoal">Full Name</label>
+                                <input id="assign-owner-name" type="text" wire:model="assignOwnerName" required placeholder="Owner Name" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs">
+                                @error('assignOwnerName') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
+                            </div>
+                            <div>
+                                <label for="assign-owner-email" class="block text-[11px] font-semibold text-rally-charcoal">Work Email</label>
+                                <input id="assign-owner-email" type="email" wire:model="assignOwnerEmail" required placeholder="owner@venue.ph" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs">
+                                @error('assignOwnerEmail') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
+                            </div>
+                        </div>
+                        <div>
+                            <label for="assign-owner-pass" class="block text-[11px] font-semibold text-rally-charcoal">Temporary Password</label>
+                            <input id="assign-owner-pass" type="password" wire:model="assignOwnerPassword" required placeholder="Minimum 8 characters" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs">
+                            @error('assignOwnerPassword') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
+                        </div>
+                        <div class="flex justify-end pt-1">
+                            <x-rally.button type="submit" variant="primary" :arrow="true">Assign Owner Account</x-rally.button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        @endif
+
+        {{-- =================================================================
+             MODAL 5: BILLING & RENEWAL OPTIONS (CHANNEL, REF # & TRIAL EXTEND)
+        ================================================================== --}}
+        @if ($showBillingModal)
+            <div class="fixed inset-0 z-50 flex items-end justify-center bg-rally-ink-deep/75 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" wire:click.self="closeBillingModal">
+                <div class="rally-sheet-enter w-full max-w-md rounded-t-3xl border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-float)] sm:rounded-3xl" role="dialog" aria-modal="true" aria-labelledby="billing-modal-title">
+                    <div class="flex items-start justify-between gap-3">
+                        <div>
+                            <h3 id="billing-modal-title" class="text-xl font-bold tracking-tight text-rally-ink">Billing &amp; Renewal</h3>
+                            <p class="mt-1 text-xs text-rally-muted">{{ $billingBusinessName }} · ₱700/month flat</p>
+                        </div>
+                        <button type="button" wire:click="closeBillingModal" class="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-rally-border text-rally-charcoal hover:bg-rally-subtle" aria-label="Close billing modal">
+                            <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15"/></svg>
+                        </button>
+                    </div>
+
+                    <form wire:submit="recordCustomPayment" class="mt-4 space-y-3.5">
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <div>
+                                <label for="billing-days" class="block text-xs font-semibold text-rally-charcoal">Duration</label>
+                                <select id="billing-days" wire:model="billingDays" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs font-semibold">
+                                    <option value="30">+30 Days (₱700)</option>
+                                    <option value="60">+60 Days (₱1,400)</option>
+                                    <option value="90">+90 Days (₱2,100)</option>
+                                    <option value="180">+180 Days (₱4,200)</option>
+                                    <option value="365">+365 Days (₱8,400)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="billing-channel" class="block text-xs font-semibold text-rally-charcoal">Payment Channel</label>
+                                <select id="billing-channel" wire:model="billingChannel" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs font-semibold">
+                                    <option value="GCash">GCash</option>
+                                    <option value="GoTyme">GoTyme</option>
+                                    <option value="MariBank">MariBank</option>
+                                    <option value="Cash">Cash</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="billing-ref" class="block text-xs font-semibold text-rally-charcoal">Payment Reference # (Optional)</label>
+                            <input id="billing-ref" type="text" wire:model="billingReference" placeholder="e.g. GCASH-90812412" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 font-mono text-xs uppercase">
+                        </div>
+
+                        <x-rally.button type="submit" variant="primary" :arrow="true" class="w-full justify-between">
+                            Record Paid Renewal
+                        </x-rally.button>
+                    </form>
+
+                    <x-rally.section-divider class="my-5" />
+
+                    <form wire:submit="extendBusinessTrial" class="flex items-end gap-2.5">
+                        <div class="flex-1">
+                            <label for="trial-extend-days" class="block text-xs font-semibold text-rally-charcoal">Or Extend Free Trial</label>
+                            <select id="trial-extend-days" wire:model="trialExtendDays" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs font-semibold">
+                                <option value="7">+7 Days Trial</option>
+                                <option value="14">+14 Days Trial</option>
+                                <option value="30">+30 Days Trial</option>
+                            </select>
+                        </div>
+                        <x-rally.button type="submit" variant="outline" class="shrink-0">
+                            Extend Trial
+                        </x-rally.button>
+                    </form>
+                </div>
+            </div>
+        @endif
+
+        {{-- =================================================================
+             MODAL 6: MANUAL SUSPEND CONFIRMATION
+        ================================================================== --}}
         @if ($showSuspendModal)
             <div class="fixed inset-0 z-50 flex items-end justify-center bg-rally-ink-deep/75 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" wire:click.self="closeSuspendModal">
                 <div class="rally-sheet-enter w-full max-w-md rounded-t-3xl border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-float)] sm:rounded-3xl" role="dialog" aria-modal="true" aria-labelledby="suspend-modal-title">

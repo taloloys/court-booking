@@ -1,5 +1,7 @@
 @import 'tailwindcss';
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
 @source '../views/**/*.blade.php';
@@ -53,6 +55,95 @@
     --duration-slow: 460ms;
 }
 
+/* =====================================================================
+   System-Wide Dark Mode Token Remap (Midnight Slate & Royal Indigo)
+   Keeps dark brand bands (rally-ink / rally-ink-deep) rich dark while
+   adapting all canvas, card, border, semantic slot, and text tokens.
+===================================================================== */
+html.dark {
+    color-scheme: dark;
+
+    --color-rally-canvas: #0B0F19;
+    --color-rally-surface: #111827;
+    --color-rally-subtle: #161F32;
+    --color-rally-border: #243047;
+    --color-rally-charcoal: #E2E8F0;
+    --color-rally-muted: #94A3B8;
+
+    /* Elevated dark brand bands remain clearly distinct from #0B0F19 canvas */
+    --color-rally-ink: #162033;
+    --color-rally-ink-deep: #090D16;
+
+    /* Luminous Indigo accents tuned for WCAG AA/AAA on dark surfaces */
+    --color-rally-accent: #4F46E5;
+    --color-rally-accent-hover: #4338CA;
+    --color-rally-accent-soft: rgb(99 102 241 / 0.16);
+    --color-rally-accent-light: #A5B4FC;
+
+    /* Semantic Booking Matrix & Status Tokens (Dark Contrast Verified) */
+    --color-slot-available-bg: rgb(16 185 129 / 0.14);
+    --color-slot-available-border: #10B981;
+    --color-slot-available-fg: #6EE7B7;
+    --color-slot-waitlist-bg: rgb(245 158 11 / 0.15);
+    --color-slot-waitlist-fg: #FCD34D;
+    --color-slot-waitlist-border: #F59E0B;
+    --color-slot-blocked-bg: #1E293B;
+    --color-slot-blocked-fg: #94A3B8;
+    --color-slot-checked-bg: rgb(59 130 246 / 0.16);
+    --color-slot-checked-fg: #93C5FD;
+    --color-slot-danger-bg: rgb(239 68 68 / 0.16);
+    --color-slot-danger-fg: #FCA5A5;
+
+    --shadow-rally-card: 0 2px 12px -3px rgb(0 0 0 / 0.45), 0 0 0 1px rgb(255 255 255 / 0.03);
+    --shadow-rally-card-hover: 0 14px 32px -12px rgb(0 0 0 / 0.65), 0 4px 12px -4px rgb(0 0 0 / 0.4);
+    --shadow-rally-float: 0 20px 44px -12px rgb(0 0 0 / 0.72), 0 0 0 1px rgb(255 255 255 / 0.06);
+}
+
+/* Preserve readable light headings & indigo links in dark mode without turning bg-rally-ink white */
+html.dark .text-rally-ink,
+html.dark .hover\:text-rally-ink:hover {
+    color: #F8FAFC;
+}
+
+html.dark .text-rally-accent {
+    color: #A5B4FC;
+}
+
+html.dark .hover\:text-rally-accent:hover,
+html.dark .hover\:text-rally-accent-hover:hover {
+    color: #C7D2FE;
+}
+
+html.dark .rally-divider::before,
+html.dark .rally-divider::after {
+    background-color: #334155;
+}
+
+html.dark ::-webkit-scrollbar-thumb {
+    background: #334155;
+}
+
+html.dark ::-webkit-scrollbar-thumb:hover {
+    background: var(--color-rally-accent-light);
+}
+
+/* Theme toggle icon swap */
+.rally-theme-icon-sun {
+    display: none;
+}
+
+.rally-theme-icon-moon {
+    display: block;
+}
+
+html.dark .rally-theme-icon-sun {
+    display: block;
+}
+
+html.dark .rally-theme-icon-moon {
+    display: none;
+}
+
 @view-transition {
     navigation: auto;
 }
@@ -61,6 +152,7 @@
     html {
         background-color: var(--color-rally-canvas);
         color: var(--color-rally-charcoal);
+        color-scheme: light;
         scroll-behavior: smooth;
         scroll-padding-top: 5.5rem;
     }
@@ -70,6 +162,7 @@
         caret-color: var(--color-rally-accent);
         -webkit-font-smoothing: antialiased;
         -moz-osx-font-smoothing: grayscale;
+        transition: background-color 200ms ease-out, color 200ms ease-out;
     }
 
     h1, h2, h3 {
@@ -483,19 +576,37 @@ html.rally-entered .rally-hero-beat-3 {
     }
 }
 
-/* Clean print formatting for Digital QR Booking Pass */
+/* Clean print formatting for Digital QR Booking Pass & Admin Reports */
 @media print {
     header,
     footer,
     nav,
+    aside,
     .no-print,
     #rally-toast {
         display: none !important;
     }
 
+    html,
+    html.dark,
     body {
         background: #FFFFFF !important;
         color: #111827 !important;
+        color-scheme: light !important;
+        --color-rally-canvas: #FFFFFF;
+        --color-rally-surface: #FFFFFF;
+        --color-rally-subtle: #F9FAFB;
+        --color-rally-border: #CBD5E1;
+        --color-rally-charcoal: #1F2937;
+        --color-rally-muted: #475569;
+    }
+
+    html.dark .text-rally-ink {
+        color: #111827 !important;
+    }
+
+    html.dark .text-rally-accent {
+        color: #4338CA !important;
     }
 
     #digital-pass-card {

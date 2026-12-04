@@ -153,6 +153,13 @@ class FrontendRoutesTest extends TestCase
             ->assertSee('Record ₱700 (+30 Days)');
 
         $this->actingAs($admin)
+            ->get('/admin/reports')
+            ->assertOk()
+            ->assertSee('Reports & SaaS Billing')
+            ->assertSee('SaaS Collections by Channel')
+            ->assertSee('Client Directory & Venue Performance Report');
+
+        $this->actingAs($admin)
             ->get('/admin/venues')
             ->assertStatus(301);
     }

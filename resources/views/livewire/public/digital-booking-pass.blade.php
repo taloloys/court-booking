@@ -93,7 +93,7 @@
                             <span class="font-mono text-sm font-bold text-rally-ink tabular-nums">{{ $booking->formattedTotalAmount() }}</span>
                         </div>
 
-                        <div class="mt-3 rounded-xl border border-rally-border bg-white p-3.5 text-xs">
+                        <div class="mt-3 rounded-xl border border-rally-border bg-rally-surface p-3.5 text-xs">
                             <div class="font-semibold text-rally-charcoal">
                                 Method: <strong class="text-rally-ink">{{ $booking->payment_method->label() }}</strong>
                             </div>
@@ -124,7 +124,7 @@
                                     wire:model="paymentReferenceNumber"
                                     required
                                     placeholder="e.g. 901248812345"
-                                    class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-white px-3.5 font-mono text-sm uppercase text-rally-charcoal focus:border-rally-accent focus:outline-none"
+                                    class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-surface px-3.5 font-mono text-sm uppercase text-rally-charcoal focus:border-rally-accent focus:outline-none"
                                 >
                                 @error('paymentReferenceNumber')
                                     <p class="mt-1 text-xs font-semibold text-slot-danger-fg">{{ $message }}</p>
@@ -254,7 +254,7 @@
                                 : 'Cancelling releases your reservation lock immediately.' }}
                         </p>
                         <div class="mt-3 flex gap-2.5">
-                            <button type="button" wire:click="abortCancel" class="min-h-11 flex-1 cursor-pointer rounded-xl border border-rally-border bg-white px-3 text-xs font-semibold text-rally-charcoal">
+                            <button type="button" wire:click="abortCancel" class="min-h-11 flex-1 cursor-pointer rounded-xl border border-rally-border bg-rally-surface px-3 text-xs font-semibold text-rally-charcoal">
                                 Keep Pass
                             </button>
                             <button

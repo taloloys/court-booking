@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Livewire\Admin\AdminDashboard;
+use App\Livewire\Admin\AdminReports;
 use App\Livewire\Admin\BusinessManager;
 use App\Livewire\Owner\OwnerAgenda;
 use App\Livewire\Owner\OwnerCheckIn;
@@ -63,5 +64,6 @@ Route::prefix('admin')
     ->group(function () {
         Route::livewire('/', AdminDashboard::class)->name('dashboard');
         Route::livewire('/businesses', BusinessManager::class)->name('businesses');
+        Route::livewire('/reports', AdminReports::class)->name('reports');
         Route::redirect('/venues', '/admin/businesses', 301)->name('venues.legacy');
     });

@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
 #[Fillable([
@@ -150,6 +151,11 @@ class Business extends Model
         return $this->hasMany(AuditLog::class);
     }
 
+    public function subscriptionPayments(): HasMany
+    {
+        return $this->hasMany(SubscriptionPayment::class);
+    }
+
     public function isSubscriptionSuspended(): bool
     {
         if ($this->is_manually_suspended || $this->subscription_status === SubscriptionStatus::Suspended) {
@@ -171,6 +177,39 @@ class Business extends Model
         }
 
         return false;
+    }
+
+    public function isExpiringSoon(int $withinDays = 7): bool
+    {
+        if ($this->isSubscriptionSuspended()) {
+            return false;
+        }
+
+        $now = now();
+        $threshold = $now->copy()->addDays($withinDays);
+
+        if ($this->subscription_status === SubscriptionStatus::Trial && $this->trial_ends_at !== null) {
+            return $this->trial_ends_at->greaterThan($now) && $this->trial_ends_at->lessThanOrEqualTo($threshold);
+        }
+
+        if ($this->subscription_status === SubscriptionStatus::Active && $this->subscription_ends_at !== null) {
+            return $this->subscription_ends_at->greaterThan($now) && $this->subscription_ends_at->lessThanOrEqualTo($threshold);
+        }
+
+        return false;
+    }
+
+    public function renewalExpiryDate(): ?Carbon
+    {
+        if ($this->subscription_status === SubscriptionStatus::Trial) {
+            return $this->trial_ends_at;
+        }
+
+        if ($this->subscription_status === SubscriptionStatus::Active) {
+            return $this->subscription_ends_at;
+        }
+
+        return $this->subscription_ends_at ?? $this->trial_ends_at;
     }
 
     public function hasActiveSubscription(): bool
