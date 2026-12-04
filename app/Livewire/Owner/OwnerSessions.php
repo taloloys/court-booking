@@ -106,6 +106,7 @@ class OwnerSessions extends Component
 
     public function render(SlotAvailabilityService $availabilityService): View
     {
+        $this->authorizeBusinessAction();
         $this->business->refresh();
 
         $units = $this->business->activeUnits()->get();

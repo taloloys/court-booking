@@ -146,6 +146,7 @@ class OwnerAgenda extends Component
 
     public function render(SlotAvailabilityService $availabilityService): View
     {
+        $this->authorizeBusinessAction();
         $this->business->refresh();
         $this->date = $this->resolveValidDate($this->date);
         $matrix = $availabilityService->getDailyMatrix($this->business, $this->date);

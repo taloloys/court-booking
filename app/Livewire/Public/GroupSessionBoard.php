@@ -8,6 +8,7 @@ use App\Models\GroupSession;
 use App\Models\GroupSessionRegistration;
 use App\Services\GroupSessionService;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 
@@ -49,6 +50,15 @@ class GroupSessionBoard extends Component
     {
         $this->formError = null;
         $this->statusNotice = null;
+
+        $throttleKey = 'public:session-join:'.request()->ip();
+        if (RateLimiter::tooManyAttempts($throttleKey, 10)) {
+            $seconds = RateLimiter::availableIn($throttleKey);
+            $this->formError = "Too many registration attempts. Please wait {$seconds} seconds and try again.";
+
+            return;
+        }
+        RateLimiter::hit($throttleKey, 60);
 
         $this->validate([
             'participantName' => ['required', 'string', 'min:2', 'max:120'],

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
+use App\Http\Controllers\Owner\BookingPaymentProofController;
 use App\Livewire\Admin\AdminDashboard;
 use App\Livewire\Admin\AdminReports;
 use App\Livewire\Admin\BusinessManager;
@@ -28,7 +29,9 @@ Route::get('/venues/{slug}', function (Request $request, string $slug) {
 })->name('venues.show.legacy');
 
 Route::redirect('/pass', '/#booking-pass', 301)->name('bookings.lookup');
-Route::livewire('/bookings/{booking:booking_code}', DigitalBookingPass::class)->name('bookings.pass');
+Route::livewire('/bookings/{booking:booking_code}', DigitalBookingPass::class)
+    ->middleware('throttle:40,1')
+    ->name('bookings.pass');
 
 // Live Pickleball Open Play & Group Session Board
 Route::livewire('/sessions/{session:slug}', GroupSessionBoard::class)->name('sessions.show');
@@ -54,6 +57,8 @@ Route::prefix('owner')
             Route::livewire('/sessions', OwnerSessions::class)->name('sessions');
             Route::livewire('/sessions/{session}', OwnerSessionConsole::class)->name('sessions.show');
             Route::livewire('/settings', OwnerSettings::class)->name('settings');
+            Route::get('/bookings/{booking}/payment-proof', [BookingPaymentProofController::class, 'show'])
+                ->name('bookings.payment-proof');
         });
     });
 

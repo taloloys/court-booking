@@ -20,7 +20,9 @@ use App\Services\SlotBookingService;
 use App\Support\PhoneNormalizer;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
@@ -37,6 +39,7 @@ class BusinessSlotBooking extends Component
     public string $periodFilter = 'all';
 
     /** @var array<int, string> */
+    #[Locked]
     public array $selectedSlots = [];
 
     public string $customerName = '';
@@ -55,10 +58,12 @@ class BusinessSlotBooking extends Component
     // Waitlist Bottom Sheet State
     public bool $showWaitlistSheet = false;
 
+    #[Locked]
     public ?int $waitlistUnitId = null;
 
     public string $waitlistUnitName = '';
 
+    #[Locked]
     public string $waitlistStartTime = '';
 
     public string $waitlistTimeLabel = '';
@@ -197,6 +202,15 @@ class BusinessSlotBooking extends Component
             return null;
         }
 
+        $throttleKey = 'public:book-slots:'.request()->ip();
+        if (RateLimiter::tooManyAttempts($throttleKey, 10)) {
+            $seconds = RateLimiter::availableIn($throttleKey);
+            $this->bookingError = "Too many booking requests. Please wait {$seconds} seconds and try again.";
+
+            return null;
+        }
+        RateLimiter::hit($throttleKey, 60);
+
         if ($this->selectedSlots === []) {
             $this->bookingError = 'Select at least one available time slot first.';
 
@@ -220,12 +234,22 @@ class BusinessSlotBooking extends Component
 
         $requestedSlots = [];
         foreach ($this->selectedSlots as $slotKey) {
-            [$unitId, $slotDate, $startTime] = explode('|', $slotKey);
+            $parts = explode('|', $slotKey);
+            if (count($parts) !== 3) {
+                continue;
+            }
+            [$unitId, $slotDate, $startTime] = $parts;
             $requestedSlots[] = [
                 'bookable_unit_id' => (int) $unitId,
                 'date' => $slotDate,
                 'start_time' => $startTime,
             ];
+        }
+
+        if ($requestedSlots === []) {
+            $this->bookingError = 'Select at least one available time slot first.';
+
+            return null;
         }
 
         try {
@@ -317,6 +341,15 @@ class BusinessSlotBooking extends Component
 
             return null;
         }
+
+        $throttleKey = 'public:join-waitlist:'.request()->ip();
+        if (RateLimiter::tooManyAttempts($throttleKey, 10)) {
+            $seconds = RateLimiter::availableIn($throttleKey);
+            $this->waitlistError = "Too many waitlist requests. Please wait {$seconds} seconds and try again.";
+
+            return null;
+        }
+        RateLimiter::hit($throttleKey, 60);
 
         $this->validate([
             'waitlistName' => ['required', 'string', 'min:2', 'max:100'],

@@ -154,6 +154,7 @@ class OwnerSessionConsole extends Component
 
     public function render(GroupSessionService $sessionService): View
     {
+        $this->authorizeAction();
         $this->session->refresh()->load(['business', 'bookableUnit']);
         $board = $sessionService->getBoardState($this->session);
 

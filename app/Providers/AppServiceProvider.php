@@ -2,7 +2,11 @@
 
 namespace App\Providers;
 
+use App\Http\Middleware\EnsureBusinessSubscriptionActive;
+use App\Http\Middleware\EnsureOwnerHasBusinessAccess;
+use App\Http\Middleware\EnsureUserHasRole;
 use Illuminate\Support\ServiceProvider;
+use Livewire\Livewire;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -19,6 +23,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        Livewire::addPersistentMiddleware([
+            EnsureUserHasRole::class,
+            EnsureOwnerHasBusinessAccess::class,
+            EnsureBusinessSubscriptionActive::class,
+        ]);
     }
 }

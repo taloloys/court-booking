@@ -251,25 +251,44 @@ class AdminReportService
         ]];
 
         foreach ($report['business_rows'] as $row) {
-            $rows[] = [
-                $row['name'],
-                $row['category'],
-                $row['onboarded_at'],
-                $row['address'],
-                $row['contact_phone'],
-                $row['owner_email'],
-                $row['subscription_badge'],
-                number_format((float) $row['period_saas_paid'], 2, '.', ''),
-                number_format((float) $row['lifetime_saas_paid'], 2, '.', ''),
-                $row['total_bookings'],
-                $row['successful_bookings'],
-                $row['walk_in_bookings'],
-                $row['cancelled_or_lost'],
-                number_format((float) $row['customer_volume'], 2, '.', ''),
-            ];
+            $rows[] = array_map(
+                $this->sanitizeCsvCell(...),
+                [
+                    $row['name'],
+                    $row['category'],
+                    $row['onboarded_at'],
+                    $row['address'],
+                    $row['contact_phone'],
+                    $row['owner_email'],
+                    $row['subscription_badge'],
+                    number_format((float) $row['period_saas_paid'], 2, '.', ''),
+                    number_format((float) $row['lifetime_saas_paid'], 2, '.', ''),
+                    $row['total_bookings'],
+                    $row['successful_bookings'],
+                    $row['walk_in_bookings'],
+                    $row['cancelled_or_lost'],
+                    number_format((float) $row['customer_volume'], 2, '.', ''),
+                ],
+            );
         }
 
         return $rows;
+    }
+
+    /**
+     * Neutralize spreadsheet formula prefixes (=, +, -, @, tab, CR) to prevent CSV formula injection.
+     */
+    private function sanitizeCsvCell(string|int|float $value): string|int|float
+    {
+        if (! is_string($value) || $value === '') {
+            return $value;
+        }
+
+        if (preg_match('/^[=+\-@\t\r]/', $value) === 1) {
+            return "'".$value;
+        }
+
+        return $value;
     }
 
     /**

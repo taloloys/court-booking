@@ -140,6 +140,13 @@ class OwnerSettings extends Component
 
     public function render(): View
     {
+        /** @var User $actor */
+        $actor = auth()->user();
+        EnsureOwnerHasBusinessAccess::assertCanAccessBusiness($actor, $this->business->id);
+        if (! $actor->isSuperAdmin() && $this->business->fresh()->isSubscriptionSuspended()) {
+            abort(403, 'Subscription suspended.');
+        }
+
         return view('livewire.owner.owner-settings', [
             'paymentMethods' => PaymentMethod::cases(),
         ])->layoutData([

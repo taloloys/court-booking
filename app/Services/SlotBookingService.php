@@ -617,6 +617,10 @@ class SlotBookingService
                 throw new InvalidBookingStateException('This booking is already inactive.');
             }
 
+            if ($actor === null && $lockedBooking->booking_type !== BookingType::Standard) {
+                throw new InvalidBookingStateException('Only standard customer reservations can be self-cancelled.');
+            }
+
             if ($actor === null && ! in_array($oldStatus, [BookingStatus::PendingVerification, BookingStatus::Confirmed, BookingStatus::Waitlisted], true)) {
                 throw new InvalidBookingStateException('Checked-in bookings cannot be self-cancelled.');
             }
@@ -761,16 +765,6 @@ class SlotBookingService
 
                 return $promotedBooking->fresh(['business', 'slots.bookableUnit']);
             });
-        } catch (DuplicatePaymentReferenceException $e) {
-            $this->auditLogger->log(
-                user: null,
-                business: $business,
-                action: 'payment.duplicate_reference_blocked',
-                subject: 'Ref '.($e->referenceNumber ?? 'UNKNOWN'),
-                newValues: ['phone' => $normalizedPhone, 'reference_number' => $e->referenceNumber],
-            );
-
-            throw $e;
         } catch (QueryException $e) {
             if ($this->isUniqueConstraintViolation($e)) {
                 throw new SlotAlreadyTakenException(
@@ -852,6 +846,8 @@ class SlotBookingService
     {
         $open = CarbonImmutable::parse($business->operating_open_time);
         $close = CarbonImmutable::parse($business->operating_close_time);
+        $nowManila = CarbonImmutable::now('Asia/Manila');
+        $maxBookableDate = $nowManila->startOfDay()->addDays(14);
 
         $seen = [];
         $normalized = [];
@@ -869,8 +865,14 @@ class SlotBookingService
             $unit = $unitsMap->get($unitId);
             $duration = $unit ? max(15, $unit->slot_duration_minutes) : 60;
 
-            $date = CarbonImmutable::parse($rawDate, 'Asia/Manila')->toDateString();
-            $start = CarbonImmutable::parse($rawStart);
+            try {
+                $parsedDate = CarbonImmutable::parse($rawDate, 'Asia/Manila')->startOfDay();
+                $start = CarbonImmutable::parse($rawStart);
+            } catch (\Throwable) {
+                throw new InvalidSlotRequestException('Invalid date or time format provided.');
+            }
+
+            $date = $parsedDate->toDateString();
             $end = $start->addMinutes($duration);
 
             if ($start->second !== 0 || ($duration === 60 && $start->minute !== 0)) {
@@ -882,6 +884,15 @@ class SlotBookingService
 
             if ($startTime < $open->format('H:i:s') || $endTime > $close->format('H:i:s')) {
                 throw new InvalidSlotRequestException('Selected time slot is outside business operating hours.');
+            }
+
+            if ($parsedDate->greaterThan($maxBookableDate)) {
+                throw new InvalidSlotRequestException('Reservations can only be made up to 14 days in advance.');
+            }
+
+            $slotStartManila = CarbonImmutable::parse("{$date} {$startTime}", 'Asia/Manila');
+            if ($slotStartManila->lessThan($nowManila)) {
+                throw new InvalidSlotRequestException('Cannot reserve or waitlist a time slot that has already started.');
             }
 
             $coordKey = "{$unitId}|{$date}|{$startTime}";
@@ -931,7 +942,7 @@ class SlotBookingService
 
         for ($attempt = 0; $attempt < 15; $attempt++) {
             $suffix = '';
-            for ($i = 0; $i < 6; $i++) {
+            for ($i = 0; $i < 8; $i++) {
                 $suffix .= $alphabet[random_int(0, $maxIndex)];
             }
 
