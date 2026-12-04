@@ -46,7 +46,7 @@
 * **Free Trial:** **1 month FREE** for newly onboarded businesses.
 * **Auto-Lock & Portal Reminders:**
   * Access automatically locks after the 1-month trial or paid cycle expires without renewal.
-  * Display **automatic renewal reminders inside the Business Owner / Staff Portal** ahead of the cutoff date.
+  * Display **automatic renewal reminders inside the Business Owner Portal** ahead of the cutoff date *(billing/money matters restricted to Owners per REQ-16)*.
 * **Platform Subscription Payment Channels:** Business owners pay the platform via **GCash**, **GoTyme**, or **MariBank** (same mobile number across all three digital banks):
   * **Account Name:** Jude Alexes M. Ramas
   * **Account Number:** `09224689057`
@@ -75,7 +75,7 @@
 
 ### REQ-08 — Customer Refund Requests (Owner-Handled)
 * Customers can submit a **refund request** for any reason by typing their **reason for refund**.
-* **Liability & Execution:** The **business owner/staff**—never the platform/admin—processes and fulfills customer refunds directly.
+* **Liability & Execution:** The **business owner** (never `business_staff` and never the platform/admin) approves and fulfills customer refunds directly *(per REQ-16 money-matters restriction)*.
 * **Reporting Visibility:** All refund requests and completed refunds must be recorded and visible in the **Business Owner Reports**.
 
 ### REQ-09 — Domain & Platform Branding
@@ -87,8 +87,8 @@
 * **Visual Area / Layout Photos:** Support uploading photos of the physical area/floor plan (e.g., table layout photo for Study Hubs / Coffee Shops so customers can easily pick a specific table).
 * **Room Types & Capacity Details:** Support structured room/hall attributes for Pension Houses and Event Spaces (e.g., *Single*, *Good for 2*, *Family Room*, *Function Hall*).
 
-### REQ-11 — Business Owner & Staff Reports (KA-FE Electronics Style)
-* Business owners and staff can generate operational and income reports modeled on the **KA-FE Electronics** report format, filterable by **Day**, **Week**, **Month**, or custom range, showing:
+### REQ-11 — Business Owner Financial & Activity Reports (KA-FE Electronics Style)
+* **Business Owners only** *(strictly hidden from `business_staff` per REQ-16)* can generate operational and income reports modeled on the **KA-FE Electronics** report format, filterable by **Day**, **Week**, **Month**, or custom range, showing:
   * **Total Income**
   * **Successful / Confirmed Reservations**
   * **Moved / Rescheduled Reservations**
@@ -116,6 +116,39 @@
     * **Waiting Queue (ordered by check-in / rotation)**
   * **1-Tap Rotation:** When a game finishes (typically to 11 points), the court owner/host taps once to rotate the next 4 players onto the court and cycle finishing players back to the stack.
 
+### REQ-15 — Half-Hour (30-Minute) Upsell Pricing & Full-Hour Billing Cap
+* **Standard 1-Hour Baseline:** Standard court bookings remain **1-hour blocks** (e.g., `1:00–2:00 PM`, `3:00–5:00 PM`).
+* **Strategic Half-Hour Option (Conversion & Margin Nudge):** Businesses may optionally enable **30-minute (half-hour)** reservations priced proportionally higher than half the hourly rate to attract hesitant players and encourage upgrading to a full hour.
+  * **Reference Pricing Example:**
+    * Standard 1-hour rate: **₱300 / hr**
+    * Half-hour (30-min) rate: **₱180 / 30 mins**
+    * **Full-Hour Continuation Cap:** If a customer books 30 minutes (**₱180**) and chooses to continue/extend to complete the full 1 hour, their **total billing is capped at ₱300** (paying only the **₱120** balance instead of ₱360).
+* **Behavioral Goal:** Players see clear savings in choosing or upgrading to 1 full hour instead of paying ₱180 for 30 minutes, driving full-hour bookings while capturing higher margin on genuine 30-minute sessions.
+* **Slot Locking & Configurability:**
+  * Configurable per `BookableUnit` (`allow_half_hour` toggle + `half_hour_rate`) so owners opt in per court/unit.
+  * Atomic locking must prevent any overlap between a 30-minute reservation and a 1-hour reservation on the same unit.
+
+### REQ-16 — Two-Tier Business Accounts (Owner vs. Staff) & Admin Profile Management `[Needs Confirmation]`
+* **Rollout Priority:** Implement first for **Pickleball** courts while keeping the exact same account architecture reusable across all industries.
+* **Super Admin User Profile Management:** Super Admins can create, edit, reset credentials for, and deactivate multiple user profiles under each business—assigning either **Business Owner** or **Business Staff** roles.
+* **Account Tier 1 — Business Staff (`business_staff`) — Operations Only (Zero Money Matters):**
+  * **Allowed:** Viewing daily agenda/reservations/timeline, reservation & QR check-in verification, locking/unlocking courts (1-tap walk-in block/unblock), manual walk-in bookings, rescheduling / rain-override moves, waitlist promotion, and Open Play paddle-stack rotation.
+  * **Strictly Restricted (No Money Matters):** No access to income/financial reports (`/owner/reports`), revenue totals/KPIs, SaaS subscription billing/renewal uploads, unit pricing/payment QR/payout settings, or refund approvals/financial settlements.
+* **Account Tier 2 — Business Owner (`business_owner`) — Full Operational + Administrative & Financial Access:**
+  * **Allowed:** Everything `business_staff` can do **plus** all administrative and money-related capabilities—financial & income reports (`/owner/reports`), business & payment QR configuration (`/owner/settings`), hourly & half-hour rate management, promos, SaaS subscription renewals, and refund/money approvals.
+* **`[Needs Confirmation]`:** Confirm whether `business_staff` should be allowed to approve/reject customer GCash/Maya booking payment proof screenshots (as part of operational reservation verification) or if payment proof approval stays `business_owner`-only.
+
+### REQ-17 — In-App Customer-to-Store Chat ("Lazada-Style") & Future Paid Bot Auto-Reply Add-On *(Future Roadmap)* `[Needs Confirmation]`
+* **Zero Per-Message Cost Advantage:** Unlike SMS (`REQ-04`) or external email volume quotas, native in-app chat stored in the platform database (powered by Livewire polling, with optional WebSocket/Laravel Reverb upgrade later) is **free per message** to operate.
+* **Lazada-Style Direct Store Chat (Registered Users Only):**
+  * Restricted strictly to **registered/logged-in customers** *(depends on `REQ-02` Customer Accounts)* so customers have an extra incentive to register while preventing anonymous spam.
+  * Logged-in customers can click **"Chat with Store"** on a business page (`/b/{slug}`) to message the store directly in a persistent thread; unregistered guests see a clean sign-in / free-signup prompt.
+  * Business portal includes a dedicated **Messages / Inbox** with unread badges and thread history scoped strictly to that business.
+* **Future Paid Add-On — Automated Bot Replies (`[Future Monetization]`):**
+  * Planned as an **optional small monthly add-on** on top of the base ₱700/month SaaS subscription for business owners who want automated bot replies (e.g., instant greeting, FAQ/keyword auto-responses, and after-hours auto-replies).
+  * Managed as a modular per-business entitlement so standard owner-to-customer chat remains free while bot automation is billed separately when enabled in the future.
+* **`[Needs Confirmation]`:** Confirm (1) whether `business_staff` can also reply to customer chat inquiries or if store chat is `business_owner`-only, and (2) the exact monthly add-on price for Automated Bot Replies.
+
 ---
 
 ## 4. Alignment With Current Codebase (`court-booking` / RALLY)
@@ -134,10 +167,13 @@
 | **REQ-08** | Customer Refund Request + Reason + Owner Tracking | **Not Built** | Needs refund request fields/status (`refund_requested_at`, `refund_reason`, `refund_status`, `refunded_at`) on `bookings`, customer request form on `/bookings/{code}`, owner mark-refunded control, and inclusion in Owner Reports. |
 | **REQ-09** | `myreservation.store` Domain & KA-FE Electronics Attribution | **Done (App Branding)** | **Done:** `myreservation.store` branding across all portals and clickable **"Powered by KA-FE Electronics Software Systems"** footer attribution (`https://kafeelectronics.store`). *Operational action remaining:* domain registration & DNS wiring to Laravel Cloud. |
 | **REQ-10** | Visual Area/Table Photos, Room Types & Owner Unit CRUD | **Partial (Admin Unit CRUD Done)** | **Done:** `bookable_units` schema (`name`, `description`, `rate`, `capacity`, `metadata`), Super Admin full Add/Edit/Pause unit CRUD, and Owner Settings edit/toggle for existing units. **Still needed:** Owner "Add/Delete Unit" UI, area/table layout photo upload, and room-type selector (*Single*, *Good for 2*, *Family*, *Function Hall*). |
-| **REQ-11** | KA-FE Electronics-Style Owner Income & Activity Reports | **Not Built (Admin Reports Done)** | Super Admin financial/activity reports (`/admin/reports`) are done. Still needed: Owner-scoped Reports page (`/owner/reports`) with Day / Week / Month filters summarizing total income, successful bookings, moved schedules, cancelled/refunded bookings, and on-site walk-ins (plus CSV/print view). |
+| **REQ-11** | KA-FE Electronics-Style Owner Income & Activity Reports | **Not Built (Admin Reports Done)** | Super Admin financial/activity reports (`/admin/reports`) are done. Still needed: **Owner-only** Reports page (`/owner/reports`, blocked for `business_staff` per REQ-16) with Day / Week / Month filters summarizing total income, successful bookings, moved schedules, cancelled/refunded bookings, and on-site walk-ins (plus CSV/print view). |
 | **REQ-12** | Admin Business Creation + Simple Self-Registration + Hold | **Partial (Admin Side Complete)** | **Done:** Full Super Admin business onboarding, editing, owner assignment/password reset, and manual hold/suspension/reactivation in `/admin/businesses`. **Still needed:** public self-service business registration form (`/register-business`) with pending-approval status and Admin Approve / Disapprove workflow. |
 | **REQ-13** | Slot Locking System + Live "Somebody Is Viewing Now" Indicator | **Partial** | **Done:** Atomic slot locking (`lockForUpdate()` + `active_lock_key`). **Still needed:** ephemeral cache-backed viewer presence tracking (`slot_viewers:{unit}:{date}:{time}`) + eye-icon UI legend (**"Somebody is viewing now"**) refreshed via Livewire polling. |
 | **REQ-14** | Pickleball Open Play (Capped Session + Paddle Stack) | **Done** | **Done:** `GroupSessionService`, migration for rotation/lock columns, live public `/sessions/{session}` & `/open-play/{session}` board (*On Court Now / On Deck / Waiting*), `/owner/sessions` & `/owner/sessions/{session}` 1-tap 4-player paddle stack rotation console, and `GroupSessionEngineTest`. |
+| **REQ-15** | Half-Hour (30-Min) Upsell Pricing & Full-Hour Cap | **Not Built** | Needs `allow_half_hour` & `half_hour_rate` columns on `bookable_units`, 30-minute atomic sub-slot locking, continuation billing cap (e.g., ₱180/30m capped at ₱300 total when extended to 1 hr), storefront duration picker with savings nudge, and unit rate controls in `/owner/settings`. |
+| **REQ-16** | Business Owner vs. Staff Accounts & Admin Profile CRUD `[Needs Confirmation]` | **Not Built** | Currently only `business_owner` and `super_admin` exist in `UserRole`. Needs `business_staff` role, Super Admin multi-profile CRUD per business (Owner + Staff accounts), Staff operational access (view, verify, lock/unlock, manual reserve/reschedule), and strict server-side + UI blocks hiding all money/reports/billing/pricing from Staff. *Pending confirmation:* whether Staff may approve/reject customer QR payment proof screenshots. |
+| **REQ-17** | Lazada-Style Store Chat (Registered Only) & Future Bot Auto-Reply Add-On `[Needs Confirmation]` | **Not Built *(Future Roadmap)*** | Depends on `REQ-02` (Registered Customer Accounts). Core DB-backed chat has zero per-message cost (`chat_conversations` + `chat_messages` + Livewire polling). Future paid Bot Auto-Reply add-on will be gated per business as a small monthly add-on on top of the ₱700/mo plan. *Pending confirmation:* Staff vs. Owner chat reply access and exact monthly bot add-on pricing. |
 
 ---
 
@@ -147,11 +183,20 @@
 - [x] **Branding & Landing Consolidation (REQ-06, REQ-09):** Applied `myreservation.store` branding, **"Powered by KA-FE Electronics Software Systems"** footer link, **"What else we have"** showcase, unified `#booking-pass` + `#for-business-owners` smooth-scroll landing page, and system-wide Light/Dark mode. *(Domain registration & production DNS remain an ops task.)*
 - [x] **Pickleball Open Play (REQ-14):** Completed `GroupSessionService`, public Open Play registration/waitlist board (`/sessions/{slug}`), and owner 1-tap 4-player paddle stack rotation console (`/owner/sessions/{session}`).
 - [x] **Super Admin Portal, Billing Ledger & Reports (REQ-03 Admin Side):** Built full Business/Unit/Owner CRUD (`/admin/businesses`), Day-1 Client CRM metadata, `subscription_payments` ledger, Pending Payment Approval Queue, and KA-FE style Admin Financial & Venue Performance Reports (`/admin/reports`, CSV + print).
-- [ ] **Owner Subscription Alerts & Proof Upload (REQ-03 Owner Side):** Add pre-expiry countdown banner inside `/owner` and owner subscription screenshot upload form (GCash/GoTyme/MariBank `09224689057 - Jude Alexes M. Ramas`) submitting directly into the Super Admin approval queue.
-- [ ] **Reschedule & Rain Override (REQ-07):** Implement customer reschedule (locked within 1 hour of start) + owner manual reschedule override for rain/uncovered courts.
-- [ ] **Refund Requests (REQ-08):** Add customer refund request form with reason on `/bookings/{code}` + owner refund tracking.
+- [ ] **Owner Subscription Alerts & Proof Upload (REQ-03 Owner Side):** Add pre-expiry countdown banner inside `/owner` *(Owner-only)* and owner subscription screenshot upload form (GCash/GoTyme/MariBank `09224689057 - Jude Alexes M. Ramas`) submitting directly into the Super Admin approval queue.
+- [ ] **Half-Hour (30-Min) Upsell Pricing & Full-Hour Continuation Cap (REQ-15):**
+  - [ ] Add `allow_half_hour` toggle and `half_hour_rate` (e.g., ₱180 vs. ₱300/hr) to `bookable_units` with 30-minute sub-slot atomic locking that prevents overlap with 1-hour bookings.
+  - [ ] Implement pricing & continuation cap logic so a 30-minute booking extended to a full 1 hour caps total billing at the 1-hour `rate` (₱300 total; customer pays only the ₱120 difference).
+  - [ ] Update `/b/{slug}` booking UI with 1-hour (default/best value) vs. 30-minute option + savings callout, and expose half-hour rate controls in `/owner/settings`.
+- [ ] **Two-Tier Business Accounts — Owner vs. Staff & Admin Profile CRUD (REQ-16) `[Needs Confirmation]`:**
+  - [ ] Add `business_staff` role alongside `business_owner` and enforce role-based access in middleware and every Livewire action.
+  - [ ] Enable Super Admin in `/admin/businesses` to create, edit, reset passwords for, and deactivate multiple Owner & Staff user profiles per business.
+  - [ ] Restrict `business_staff` strictly to operations (viewing reservations, verification/check-in, locking/unlocking courts, manual bookings & rescheduling, waitlist & Open Play) with zero access to money matters (income reports, revenue KPIs, billing/subscriptions, pricing/payment QR settings, refunds). *(Confirm whether Staff may approve/reject customer QR payment screenshots.)*
+  - [ ] Keep full operational + administrative/financial access (reports, billing, pricing, refunds) exclusively for `business_owner`.
+- [ ] **Reschedule & Rain Override (REQ-07):** Implement customer reschedule (locked within 1 hour of start) + owner/staff manual reschedule override for rain/uncovered courts.
+- [ ] **Refund Requests (REQ-08):** Add customer refund request form with reason on `/bookings/{code}` + Owner-only refund approval/tracking.
 - [ ] **Owner Self-Service Units & Promos (REQ-05, REQ-10):** Let owners add/delete courts/units in `/owner/settings` and publish promos (`3+1 hrs`, `Free water`, etc.) shown on `/b/{slug}` and directory cards.
-- [ ] **Owner Reports (REQ-11):** Build daily/weekly/monthly KA-FE Electronics-style Owner Reports (`/owner/reports` — income, confirmed, moved, cancelled/refunded, on-site walk-ins, CSV/print).
+- [ ] **Owner Reports (REQ-11):** Build daily/weekly/monthly KA-FE Electronics-style **Owner-only** Reports (`/owner/reports` — income, confirmed, moved, cancelled/refunded, on-site walk-ins, CSV/print; hidden from `business_staff`).
 - [ ] **Live "Somebody Is Viewing Now" Indicator (REQ-13):** Add cache-backed active slot viewer heartbeat + eye icon legend on the public slot matrix.
 
 ### Phase 2 — Multi-Industry Scale & Automation
@@ -160,6 +205,15 @@
 - [ ] **Optional Customer Accounts Linked by Cellphone (REQ-02):** Guest-to-registered seamless history lookup using normalized cellphone number as reference ID.
 - [ ] **Natural-Language Date/Time Search (REQ-01):** Parse freeform queries like `"2pm on Dec. 27, 2026"` directly in the main search box.
 - [ ] **SMS Notifications & Reminders (REQ-04):** Finalize PH SMS provider cost benchmark (per 1,000 texts) and enable booking confirmation + 30-minute / 1-hour pre-schedule SMS reminders.
+
+### Phase 3 — Future Roadmap & Paid Add-On Modules *(Post-Launch / Future)*
+- [ ] **In-App Customer-to-Store Chat — Lazada-Style, Registered Users Only (REQ-17; depends on REQ-02) `[Needs Confirmation]`:**
+  - [ ] Design DB-backed `chat_conversations` and `chat_messages` tables (zero per-message cost compared to SMS/email) scoped strictly per `(business_id, customer_user_id)`.
+  - [ ] Add storefront **"Chat with Store"** drawer/panel on `/b/{slug}` unlocked exclusively for registered/logged-in customers (unregistered guests see a sign-in / free-registration nudge).
+  - [ ] Build the Business Portal **Messages / Inbox** view with unread indicators, Livewire polling (upgradable to WebSockets/Laravel Reverb), and strict multi-tenant authorization. *(Confirm whether `business_staff` may reply to chat or Owner-only.)*
+- [ ] **[Future Paid Add-On] Automated Store Bot Replies (REQ-17 — Monthly Add-On Upsell) `[Needs Confirmation]`:**
+  - [ ] Add per-business paid add-on entitlement (`bot_reply_addon_enabled` + Super Admin add-on billing tracking on top of the base ₱700/mo subscription). *(Confirm exact monthly add-on price.)*
+  - [ ] Let subscribed store owners configure instant greetings, FAQ/keyword auto-replies, and away-hours automated bot responses inside their chat settings.
 
 ---
 
@@ -201,4 +255,20 @@ Domain link shared: http://myreservation.store
 
 Follow-up — Jude Alexes (Thu 6:48 PM):
 Pls. Ko una sa pickle ball reservation lang then maka add ra others like pension house, study hub.. same rana tanan once maka start one.. also add sa pickle ball kanang gitawag ug open play.. search pickleball open play para naa idea.. tnx kaayo
+
+Follow-up — Jude Alexes (Dec 4, 2026):
+Ang court daw is good for 1hr gyud.. mao daw tanan….so 1-2 , 3-5pm etc
+But naa ko idea para mas madani ang user let us offer half hr pero mas mahal gamay.. mas income or mapugos pa reserve..
+Example.. 300/hr nga court.. if half hr rate is 180…. Then if mopadayon na… total billing is 300 lang gihapon… so instead half mag 1hr nalang…
+Maka save pero madani ug pugos1 hr…
+
+Unaha pickle.. all systems are the same… kita sa admin can add user profiles sa court owner…
+2 accounts
+Staff- limited to reservation, verification, viewing… locking, unlocking sa court, manual reserve/resched etc
+Owner-all + admin account like reports etc… wala money matters ang staff.. si owner lang…
+
+Follow-up — Jude Alexes (Dec 5, 2026):
+Chat services free raman no? Compared sa email and txt?
+Implement chat for registered user only to store owner.. murag lazada ba..
+Then in the future if the store owner wants bot replies.. they will have to add small amount per month.
 ```

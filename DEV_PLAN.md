@@ -70,12 +70,23 @@ npm run build
 - [x] **Milestone 3.2 — Landing Consolidation, Motion System & Light/Dark Mode:** Unified `/` with embedded `#booking-pass` and `#for-business-owners` smooth-scroll sections (`301` redirects for `/pass` and `/for-business`), `myreservation.store` + KA-FE Electronics branding, `"What else we have"` showcase, reduced-motion-safe ease-in entrances & sliding topbar scroll-spy, `PRODUCT.md`, and system-wide Light/Dark mode.
 - [x] **Milestone 3.3 — Full Super Admin Portal, CRM & Financial Reports (REQ-03 Admin Side):** `BusinessAdminService` + full Business/Unit/Owner/Billing CRUD on `/admin/businesses` with Day-1 CRM metadata, `subscription_payments` table/ledger, `/admin/reports` (pending payment proof approvals, channel breakdown, 7-day pulse, Client CRM performance table, CSV export & print view), sticky viewport staff sidebar, and `SuperAdminPortalTest` (50/50 tests passing).
 
-### Phase 4 — Owner Portal Launch Features (See `docs/system_requirements_reference.md`)
-- [ ] **Owner Subscription Alerts & Proof Upload (REQ-03):** Pre-expiry countdown banner in `/owner` and screenshot upload form submitting into Super Admin's `/admin/reports` approval queue.
-- [ ] **Schedule Moving / Reschedule + Rain Override (REQ-07):** Customer 1-hour-cutoff reschedule + owner weather override moving slot locks atomically.
-- [ ] **Customer Refund Requests & Owner Tracking (REQ-08):** Guest refund request form with reason on `/bookings/{code}` + owner mark-refunded controls.
-- [ ] **Owner Reports Page — `/owner/reports` (REQ-11):** KA-FE Electronics-style Day/Week/Month income, confirmed, moved, cancelled/refunded, and walk-in reports (CSV + print).
-- [ ] **Owner Self-Service Unit Add/Delete & Business Promos (REQ-05, REQ-10):** Add/delete units in `/owner/settings` and publish promos (`3+1 hrs`, `Free water`, etc.) on `/b/{slug}`.
+### Phase 4 — Owner Portal & Pickleball Launch Features (See `docs/system_requirements_reference.md`)
+- [ ] **Owner Subscription Alerts & Proof Upload (REQ-03):** Pre-expiry countdown banner in `/owner` *(Owner-only)* and screenshot upload form submitting into Super Admin's `/admin/reports` approval queue.
+- [ ] **Half-Hour (30-Min) Upsell Pricing & Full-Hour Continuation Cap (REQ-15):**
+  - [ ] **Schema & Unit Config:** Add `allow_half_hour` toggle and `half_hour_rate` (e.g., ₱180/30 mins vs. ₱300/hr) to `bookable_units` and support 30-minute sub-slot atomic locking (`active_lock_key`) without breaking standard 1-hour defaults.
+  - [ ] **Pricing & Continuation Cap Engine (`SlotBookingService` / `SlotAvailabilityService`):** Price standalone 30-minute bookings at `half_hour_rate` and full 1-hour bookings at `rate`; when a 30-minute reservation extends into the adjacent 30 minutes, cap total billing at the standard 1-hour `rate` (e.g., ₱300 total / ₱120 additional balance).
+  - [ ] **Public Storefront & Owner Settings UI:** Surface 1-hour (best value) vs. 30-minute selection with savings callout on `/b/{slug}` and expose per-unit half-hour pricing controls in `/owner/settings`.
+  - [ ] **Automated Tests:** Verify 30-minute vs. 1-hour atomic overlap locking, upsell rate calculation, and 30-minute-to-1-hour continuation billing cap.
+- [ ] **Two-Tier Business Accounts (`business_owner` vs. `business_staff`) & Admin Profile Management (REQ-16) `[Needs Confirmation]`:**
+  - [ ] **Role Enum & Server-Side Guards:** Add `business_staff` to `UserRole`, update `EnsureUserHasRole` and `EnsureOwnerHasBusinessAccess`, and enforce role checks inside every Livewire action (not only route middleware or hidden links).
+  - [ ] **Super Admin Multi-Profile CRUD (`/admin/businesses`):** Allow Super Admin to add, edit, reset passwords for, and deactivate multiple user profiles (**Owner** and **Staff** accounts) per business.
+  - [ ] **Staff Operational Scope (Zero Money Matters):** Allow `business_staff` to view reservations/agenda, verify bookings & check-ins, lock/unlock courts (1-tap walk-in blocker), create manual walk-in bookings, reschedule/apply rain overrides, promote waitlists, and run Open Play rotations. *(`[Needs Confirmation]`: confirm whether `business_staff` may approve/reject customer GCash/Maya payment proof screenshots.)*
+  - [ ] **Owner-Only Financial & Admin Guardrails:** Restrict `/owner/reports` (income & financial reports), revenue KPI cards, `/owner/settings` (pricing, payment QR/account details), SaaS subscription billing/proof uploads, and refund approvals strictly to `business_owner` (and `super_admin`), hiding restricted navigation links and returning `403 Forbidden` on unauthorized access by `business_staff`.
+  - [ ] **Automated Tests:** Extend `StaffAuthAndAuthorizationTest` and `SuperAdminPortalTest` to verify multi-profile creation, Staff operational permissions, multi-tenant isolation, and strict `403` denial on all financial/money routes and actions.
+- [ ] **Schedule Moving / Reschedule + Rain Override (REQ-07):** Customer 1-hour-cutoff reschedule + owner/staff weather override moving slot locks atomically.
+- [ ] **Customer Refund Requests & Owner Tracking (REQ-08):** Guest refund request form with reason on `/bookings/{code}` + Owner-only refund approval/tracking *(per REQ-16)*.
+- [ ] **Owner Reports Page — `/owner/reports` (REQ-11):** KA-FE Electronics-style Day/Week/Month income, confirmed, moved, cancelled/refunded, and walk-in reports (CSV + print) — **Owner-only**, blocked for `business_staff` *(per REQ-16)*.
+- [ ] **Owner Self-Service Unit Add/Delete & Business Promos (REQ-05, REQ-10):** Add/delete units in `/owner/settings` *(Owner-only)* and publish promos (`3+1 hrs`, `Free water`, etc.) on `/b/{slug}`.
 - [ ] **Live "Somebody Is Viewing Now" Indicator (REQ-13):** Cache-backed active slot viewer heartbeat + eye icon legend on the slot matrix.
 
 ### Phase 5 — Multi-Industry Expansion & Production Hardening
@@ -84,3 +95,14 @@ npm run build
 - [ ] **Phone-Linked Optional Customer Accounts & Natural-Language Date/Time Search (REQ-01, REQ-02).**
 - [ ] **PH SMS Confirmation & Pre-Slot Reminders (REQ-04).**
 - [ ] **Cloud Storage Hardening & Final QA:** S3/R2 object storage for uploaded QR codes/receipts on Laravel Cloud, domain DNS cutover (`myreservation.store`), and full Desktop (`1440×900`) + Mobile (`390×844`) Light/Dark browser QA.
+
+### Phase 6 — Future Roadmap & Paid Add-On Modules *(Post-Launch / Future)*
+- [ ] **In-App Customer-to-Store Chat — "Lazada-Style", Registered Users Only (REQ-17; depends on REQ-02) `[Needs Confirmation]`:**
+  - [ ] **Zero-Cost DB Messaging Schema:** Add `chat_conversations` and `chat_messages` tables scoped per `(business_id, customer_user_id)` so in-app messaging incurs zero per-message external fees (unlike SMS/email).
+  - [ ] **Registered-Only Storefront Chat UI (`/b/{slug}`):** Add a **"Chat with Store"** widget/drawer for logged-in registered customers; display a login/free-signup prompt to guest visitors to prevent anonymous spam and drive account signups.
+  - [ ] **Business Messages Inbox (`/owner/messages`):** Build a Lazada-style inbox with conversation list, unread badges, and live updates via Livewire polling (upgradable to Laravel Reverb WebSockets), enforcing strict `business_id` tenant isolation. *(`[Needs Confirmation]`: confirm whether `business_staff` may reply to customer chat inquiries or Owner-only.)*
+  - [ ] **Automated Tests:** Verify guest access is blocked from sending messages, registered customers can only view their own threads, and businesses cannot read or reply to another business's conversations.
+- [ ] **[Future Paid Add-On] Automated Store Bot Replies (REQ-17 — Monthly Add-On Monetization) `[Needs Confirmation]`:**
+  - [ ] **Add-On Entitlement & Billing Hook:** Add per-business paid add-on flag/billing tracking (small monthly fee on top of the ₱700/mo base subscription) controlled via Super Admin. *(`[Needs Confirmation]`: confirm exact monthly add-on price.)*
+  - [ ] **Owner Bot Reply Builder & Auto-Responder:** Allow subscribed store owners to configure greeting messages, keyword/FAQ triggers, and off-hours automated replies in their chat inbox.
+  - [ ] **Automated Tests:** Verify bot auto-replies trigger only for businesses with an active paid add-on entitlement and respect configured rules/hours.
