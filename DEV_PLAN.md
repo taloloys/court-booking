@@ -65,7 +65,22 @@ npm run build
   - [x] Removed unused `welcome.blade.php`; verified Escape/backdrop/`aria-hidden` handling across all modals/drawers.
   - [x] Comprehensive Unit & Feature test suite (`SchemaAndSeederTest`, `StaffAuthAndAuthorizationTest`, `SubscriptionAndCutoffTest`, `SlotBookingServiceTest`, `WalkInBlockerServiceTest`, `PublicPlayerPortalTest`, `FrontendRoutesTest`).
 
-### Phase 3 — Group Sessions Engine & Production Hardening
-- [ ] Livewire-backed `GroupSessionService` & `/sessions/{session}` + `/owner/sessions/{session}` queue controls for businesses with `group_sessions_enabled = true`.
-- [ ] File storage hardening for uploaded GCash/Maya QR codes and customer payment receipts on Laravel Cloud object storage.
-- [ ] End-to-end browser QA on Desktop (`1440×900`) and Mobile (`390×844`) viewports.
+### Phase 3 — Group Sessions Engine, Complete Super Admin & UX Modernization
+- [x] **Milestone 3.1 — Pickleball Open Play / Group Sessions Engine (REQ-14):** Livewire-backed `GroupSessionService`, rotation/lock migration, `/sessions/{session}` & `/open-play/{session}` live 4-player paddle stack board, `/owner/sessions` & `/owner/sessions/{session}` rotation console, and `GroupSessionEngineTest`.
+- [x] **Milestone 3.2 — Landing Consolidation, Motion System & Light/Dark Mode:** Unified `/` with embedded `#booking-pass` and `#for-business-owners` smooth-scroll sections (`301` redirects for `/pass` and `/for-business`), `myreservation.store` + KA-FE Electronics branding, `"What else we have"` showcase, reduced-motion-safe ease-in entrances & sliding topbar scroll-spy, `PRODUCT.md`, and system-wide Light/Dark mode.
+- [x] **Milestone 3.3 — Full Super Admin Portal, CRM & Financial Reports (REQ-03 Admin Side):** `BusinessAdminService` + full Business/Unit/Owner/Billing CRUD on `/admin/businesses` with Day-1 CRM metadata, `subscription_payments` table/ledger, `/admin/reports` (pending payment proof approvals, channel breakdown, 7-day pulse, Client CRM performance table, CSV export & print view), sticky viewport staff sidebar, and `SuperAdminPortalTest` (50/50 tests passing).
+
+### Phase 4 — Owner Portal Launch Features (See `docs/system_requirements_reference.md`)
+- [ ] **Owner Subscription Alerts & Proof Upload (REQ-03):** Pre-expiry countdown banner in `/owner` and screenshot upload form submitting into Super Admin's `/admin/reports` approval queue.
+- [ ] **Schedule Moving / Reschedule + Rain Override (REQ-07):** Customer 1-hour-cutoff reschedule + owner weather override moving slot locks atomically.
+- [ ] **Customer Refund Requests & Owner Tracking (REQ-08):** Guest refund request form with reason on `/bookings/{code}` + owner mark-refunded controls.
+- [ ] **Owner Reports Page — `/owner/reports` (REQ-11):** KA-FE Electronics-style Day/Week/Month income, confirmed, moved, cancelled/refunded, and walk-in reports (CSV + print).
+- [ ] **Owner Self-Service Unit Add/Delete & Business Promos (REQ-05, REQ-10):** Add/delete units in `/owner/settings` and publish promos (`3+1 hrs`, `Free water`, etc.) on `/b/{slug}`.
+- [ ] **Live "Somebody Is Viewing Now" Indicator (REQ-13):** Cache-backed active slot viewer heartbeat + eye icon legend on the slot matrix.
+
+### Phase 5 — Multi-Industry Expansion & Production Hardening
+- [ ] **Business Self-Registration + Admin Approval Queue (REQ-12):** Public `/register-business` short form with Super Admin Approve / Disapprove workflow.
+- [ ] **Expanded Categories, Layout Photos & Room Types (REQ-01, REQ-06, REQ-10):** Add `Pension House`, `Coffee Shop`, `Study Hub` categories, area/floor-plan photo uploads, and structured room types.
+- [ ] **Phone-Linked Optional Customer Accounts & Natural-Language Date/Time Search (REQ-01, REQ-02).**
+- [ ] **PH SMS Confirmation & Pre-Slot Reminders (REQ-04).**
+- [ ] **Cloud Storage Hardening & Final QA:** S3/R2 object storage for uploaded QR codes/receipts on Laravel Cloud, domain DNS cutover (`myreservation.store`), and full Desktop (`1440×900`) + Mobile (`390×844`) Light/Dark browser QA.
