@@ -34,6 +34,15 @@ npm run build
 
 ---
 
+## Current Priority Queue
+
+1. **Priority 1 — Owner-Side Staff Management & Two-Tier Business Accounts (`REQ-16`):** Implement `business_staff` role, owner-scoped staff CRUD (`/owner/staff` or `/owner/settings`), Super Admin multi-profile CRUD, and strict owner-only financial/admin guardrails *(see Phase 4 → `REQ-16`)*.
+2. **Priority 2 — Server-Side Image Compression & EXIF Stripping (`ImageUploadService`):** Build native GD WebP/JPEG compression + EXIF stripping and wire it into `DigitalBookingPass` and `SubscriptionRenewalForm` uploads *(see Phase 5 → `ImageUploadService`)*.
+3. **Priority 3 — Owner Agenda Calendar / Compact Schedule View (`/owner`):** Replace the tall vertical hourly list in `/owner` with an at-a-glance calendar / compact time-grid view and tap-to-act drawers/popovers *(see Phase 4 → Owner Agenda Calendar)*.
+4. **Priority 4 — UI/UX Fixes (Light/Dark Mode Contrast & Missing Animations):** Fix light/dark text contrast regressions (e.g., `/owner` topbar business name) and restore absent UI transitions/micro-interactions across portals *(see Phase 4 → UI/UX Fixes)*.
+
+---
+
 ## Delivery Phases & Milestone Checklist
 
 ### Phase 1 — Specs & Generalized Architecture Documentation
