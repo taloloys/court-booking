@@ -113,7 +113,7 @@ class DigitalBookingPass extends Component
         $previousProofPath = $this->booking->payment_proof_path;
         $storedPath = null;
         if ($this->paymentProof !== null) {
-            $storedPath = $this->paymentProof->store('payment-proofs', 'local');
+            $storedPath = $this->paymentProof->store('payment-proofs');
         }
 
         try {
@@ -124,7 +124,7 @@ class DigitalBookingPass extends Component
             );
 
             if ($storedPath !== null && $previousProofPath !== null && $previousProofPath !== $storedPath) {
-                Storage::disk('local')->delete($previousProofPath);
+                Storage::disk()->delete($previousProofPath);
             }
 
             $this->paymentProof = null;
@@ -132,7 +132,7 @@ class DigitalBookingPass extends Component
             $this->dispatch('rally-toast', message: 'Payment proof submitted for verification.');
         } catch (DuplicatePaymentReferenceException|InvalidBookingStateException $e) {
             if ($storedPath !== null) {
-                Storage::disk('local')->delete($storedPath);
+                Storage::disk()->delete($storedPath);
             }
             $this->actionError = $e->getMessage();
         }

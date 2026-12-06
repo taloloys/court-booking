@@ -10,4 +10,5 @@ Artisan::command('inspire', function () {
 
 Schedule::command('subscriptions:check-expirations')
     ->dailyAt('00:05')
-    ->timezone('Asia/Manila');
+    ->timezone('Asia/Manila')
+    ->onOneServer();

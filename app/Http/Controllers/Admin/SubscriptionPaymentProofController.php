@@ -22,11 +22,11 @@ class SubscriptionPaymentProofController extends Controller
             abort(404);
         }
 
-        if (! Storage::disk('local')->exists($path)) {
+        if (! Storage::disk()->exists($path)) {
             abort(404);
         }
 
-        return Storage::disk('local')->response($path, null, [
+        return Storage::disk()->response($path, null, [
             'X-Content-Type-Options' => 'nosniff',
             'Cache-Control' => 'private, no-store',
         ]);

@@ -64,7 +64,7 @@ class SubscriptionRenewalForm extends Component
             'proofScreenshot.required' => 'Attach a screenshot of your GCash, GoTyme, or MariBank transfer.',
         ]);
 
-        $storedPath = $this->proofScreenshot->store('subscription-proofs', 'local');
+        $storedPath = $this->proofScreenshot->store('subscription-proofs');
 
         try {
             $payment = $subscriptionService->submitOwnerPaymentProof(
@@ -84,7 +84,7 @@ class SubscriptionRenewalForm extends Component
             $this->dispatch('rally-toast', message: 'Subscription renewal proof submitted for approval.');
         } catch (InvalidArgumentException $e) {
             if (is_string($storedPath) && $storedPath !== '') {
-                Storage::disk('local')->delete($storedPath);
+                Storage::disk()->delete($storedPath);
             }
             $this->submitError = $e->getMessage();
         }
