@@ -367,6 +367,19 @@ class DigitalBookingPass extends Component
             && in_array($this->booking->status, [BookingStatus::Confirmed, BookingStatus::PendingVerification], true);
         $canGuestReschedule = $this->booking->canGuestReschedule();
 
+        $requiredSlotCount = max(1, $this->booking->slots->count());
+        $hasOnlinePayment = $this->booking->payment_method->requiresQrProof();
+        $currentUnitIds = $this->booking->slots->pluck('bookable_unit_id')->all();
+        $rescheduleUnits = ($business?->activeUnits ?? collect())->filter(
+            function (BookableUnit $unit) use ($hasOnlinePayment, $requiredSlotCount, $currentUnitIds): bool {
+                if (! $hasOnlinePayment || in_array($unit->id, $currentUnitIds, true)) {
+                    return true;
+                }
+
+                return ((float) $unit->rate * $requiredSlotCount) <= (float) $this->booking->total_amount;
+            },
+        )->values();
+
         return view('livewire.public.digital-booking-pass', [
             'qrSvg' => $qrSvg,
             'formattedPhone' => PhoneNormalizer::format($this->booking->phone),
@@ -380,10 +393,10 @@ class DigitalBookingPass extends Component
             'canGuestReschedule' => $canGuestReschedule,
             'rescheduleLockedByCutoff' => $isRescheduleStatusEligible && ! $canGuestReschedule,
             'canRequestRefund' => $this->booking->canRequestRefund(),
-            'rescheduleUnits' => $business?->activeUnits ?? collect(),
+            'rescheduleUnits' => $rescheduleUnits,
             'rescheduleDateOptions' => $rescheduleDateOptions,
             'availableRescheduleSlots' => $availableRescheduleSlots,
-            'requiredSlotCount' => max(1, $this->booking->slots->count()),
+            'requiredSlotCount' => $requiredSlotCount,
         ])->title("Booking Pass {$this->booking->booking_code} | myreservation.store");
     }
 

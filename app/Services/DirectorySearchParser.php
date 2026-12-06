@@ -9,6 +9,12 @@ use Illuminate\Support\Collection;
 
 class DirectorySearchParser
 {
+    public const MAX_RAW_LENGTH = 120;
+
+    public const MAX_KEYWORDS = 6;
+
+    public const MAX_TOKEN_LENGTH = 40;
+
     /**
      * Parse a free-text directory search query into clean keyword tokens plus optional
      * natural date/time filters (e.g. "pickleball 2pm tomorrow", "ormoc salon", "2pm on Dec. 10, 2026").
@@ -25,7 +31,7 @@ class DirectorySearchParser
      */
     public function parse(string $rawSearch, CarbonImmutable $todayManila, int $maxAdvanceDays = 14): array
     {
-        $raw = trim($rawSearch);
+        $raw = mb_substr(trim($rawSearch), 0, self::MAX_RAW_LENGTH);
         if ($raw === '') {
             return [
                 'raw' => '',
@@ -120,12 +126,28 @@ class DirectorySearchParser
             $working = preg_replace('/\b(?:on|at|for)\b/i', ' ', $working) ?? $working;
         }
 
-        // Split remaining keywords cleanly
+        // Split remaining keywords cleanly and bound count/length to prevent query amplification
         $cleaned = preg_replace('/[^\p{L}\p{N}\+\-]+/u', ' ', $working) ?? $working;
-        $tokens = array_values(array_filter(
+        $rawTokens = array_values(array_filter(
             preg_split('/\s+/', trim($cleaned)) ?: [],
             static fn (string $token): bool => $token !== ''
         ));
+
+        $tokens = [];
+        $seenLower = [];
+        foreach ($rawTokens as $token) {
+            $bounded = mb_substr($token, 0, self::MAX_TOKEN_LENGTH);
+            $lower = mb_strtolower($bounded);
+            if ($bounded === '' || isset($seenLower[$lower])) {
+                continue;
+            }
+            $seenLower[$lower] = true;
+            $tokens[] = $bounded;
+
+            if (count($tokens) >= self::MAX_KEYWORDS) {
+                break;
+            }
+        }
 
         return [
             'raw' => $raw,
@@ -193,12 +215,13 @@ class DirectorySearchParser
         }
 
         $scored = [];
+        $boundedKeywords = array_slice($keywords, 0, 4);
 
         foreach ($candidates as $suggestionLabel => $words) {
             $bestScore = 0.0;
 
-            foreach ($keywords as $keyword) {
-                $needle = mb_strtolower($keyword);
+            foreach ($boundedKeywords as $keyword) {
+                $needle = mb_strtolower(mb_substr($keyword, 0, self::MAX_TOKEN_LENGTH));
                 if (mb_strlen($needle) < 3) {
                     continue;
                 }
@@ -206,7 +229,7 @@ class DirectorySearchParser
                 $maxDistance = mb_strlen($needle) >= 6 ? 2 : 1;
 
                 foreach ($words as $word) {
-                    if (mb_strlen($word) < 3) {
+                    if (mb_strlen($word) < 3 || mb_strlen($word) > self::MAX_TOKEN_LENGTH) {
                         continue;
                     }
 

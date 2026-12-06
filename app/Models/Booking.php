@@ -125,6 +125,10 @@ class Booking extends Model
             return false;
         }
 
+        if (in_array($this->refund_status, [RefundStatus::Requested, RefundStatus::Approved], true)) {
+            return false;
+        }
+
         $earliest = $this->earliestSlotStart();
         if ($earliest === null) {
             return false;
@@ -147,7 +151,26 @@ class Booking extends Model
             return false;
         }
 
-        return ! in_array($this->refund_status, [RefundStatus::Requested, RefundStatus::Approved], true);
+        if ($this->refund_status !== null) {
+            return false;
+        }
+
+        if ($this->payment_method === PaymentMethod::OnSite && $this->status !== BookingStatus::CheckedIn) {
+            return false;
+        }
+
+        if (
+            $this->payment_method->requiresQrProof()
+            && $this->status === BookingStatus::Cancelled
+            && $this->payment_submitted_at === null
+            && $this->payment_verified_at === null
+            && $this->business !== null
+            && ! $this->business->auto_confirm_bookings
+        ) {
+            return false;
+        }
+
+        return true;
     }
 
     public function isHoldExpired(): bool

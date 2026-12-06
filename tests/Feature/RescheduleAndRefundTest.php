@@ -6,6 +6,7 @@ use App\Enums\BookingStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\RefundStatus;
 use App\Exceptions\InvalidBookingStateException;
+use App\Exceptions\InvalidSlotRequestException;
 use App\Livewire\Owner\OwnerAgenda;
 use App\Livewire\Public\DigitalBookingPass;
 use App\Models\BookableUnit;
@@ -213,5 +214,109 @@ class RescheduleAndRefundTest extends TestCase
             'business_id' => $business->id,
             'action' => 'booking.owner_disapproved',
         ]);
+    }
+
+    public function test_guest_cannot_self_reschedule_online_paid_booking_to_higher_rate_unit_while_owner_can(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-10 08:00:00', 'Asia/Manila'));
+
+        $business = Business::factory()->create([
+            'operating_open_time' => '06:00:00',
+            'operating_close_time' => '22:00:00',
+            'auto_confirm_bookings' => true,
+        ]);
+        $standardCourt = BookableUnit::factory()->create(['business_id' => $business->id, 'name' => 'Outdoor Court', 'rate' => 200]);
+        $vipCourt = BookableUnit::factory()->create(['business_id' => $business->id, 'name' => 'VIP Indoor Court', 'rate' => 1200]);
+        $owner = User::factory()->businessOwner($business)->create();
+
+        $service = app(SlotBookingService::class);
+        $booking = $service->bookAvailableSlots(
+            business: $business,
+            customerName: 'Elena Ramos',
+            phone: '09174445555',
+            requestedSlots: [[
+                'bookable_unit_id' => $standardCourt->id,
+                'date' => '2026-12-10',
+                'start_time' => '15:00:00',
+            ]],
+            paymentMethod: PaymentMethod::GCash,
+        );
+
+        try {
+            $service->rescheduleBooking($booking, $vipCourt, '2026-12-11', ['17:00:00'], actor: null);
+            $this->fail('Expected InvalidSlotRequestException when guest upgrades online-paid booking to higher-rate unit.');
+        } catch (InvalidSlotRequestException $e) {
+            $this->assertStringContainsString('higher-rate resource', $e->getMessage());
+        }
+
+        // Total amount and original slot remain unchanged
+        $this->assertSame(200.0, $booking->fresh()->total_amount);
+
+        // Owner override can still move to higher-rate unit
+        $moved = $service->rescheduleBooking($booking, $vipCourt, '2026-12-11', ['17:00:00'], actor: $owner, reason: 'Customer paid upgrade difference');
+        $this->assertSame(1200.0, $moved->total_amount);
+        $this->assertSame(1, $moved->reschedule_count);
+    }
+
+    public function test_unpaid_on_site_bookings_cannot_request_refund_and_declined_refunds_cannot_be_overwritten(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-10 08:00:00', 'Asia/Manila'));
+
+        $business = Business::factory()->create(['auto_confirm_bookings' => true]);
+        $unit = BookableUnit::factory()->create(['business_id' => $business->id, 'rate' => 350]);
+        $owner = User::factory()->businessOwner($business)->create();
+        $service = app(SlotBookingService::class);
+
+        // 1. Unpaid on-site confirmed booking is not eligible for refund request
+        $onSiteBooking = $service->bookAvailableSlots(
+            business: $business,
+            customerName: 'Gino Santos',
+            phone: '09175556666',
+            requestedSlots: [[
+                'bookable_unit_id' => $unit->id,
+                'date' => '2026-12-10',
+                'start_time' => '15:00:00',
+            ]],
+            paymentMethod: PaymentMethod::OnSite,
+        );
+
+        $this->assertFalse($onSiteBooking->canRequestRefund());
+
+        try {
+            $service->requestRefund($onSiteBooking, 'Want a refund even though I never paid');
+            $this->fail('Expected InvalidBookingStateException for unpaid on-site booking refund request.');
+        } catch (InvalidBookingStateException $e) {
+            $this->assertStringContainsString('not eligible for a refund', $e->getMessage());
+        }
+
+        // 2. Online-paid booking with a pending refund cannot be rescheduled, and once declined cannot be overwritten
+        $gcashBooking = $service->bookAvailableSlots(
+            business: $business,
+            customerName: 'Hanna Reyes',
+            phone: '09176667777',
+            requestedSlots: [[
+                'bookable_unit_id' => $unit->id,
+                'date' => '2026-12-10',
+                'start_time' => '16:00:00',
+            ]],
+            paymentMethod: PaymentMethod::GCash,
+        );
+
+        $requested = $service->requestRefund($gcashBooking, 'Schedule changed unexpectedly');
+        $this->assertFalse($requested->canGuestReschedule());
+
+        $declined = $service->resolveRefund($owner, $requested, RefundStatus::Rejected, 'Outside 24-hour refund policy');
+        $this->assertSame(RefundStatus::Rejected, $declined->refund_status);
+        $this->assertFalse($declined->canRequestRefund());
+
+        try {
+            $service->requestRefund($declined, 'Trying to re-submit and wipe owner decline note');
+            $this->fail('Expected InvalidBookingStateException when re-submitting a declined refund request.');
+        } catch (InvalidBookingStateException $e) {
+            $this->assertStringContainsString('not eligible for a refund', $e->getMessage());
+        }
+
+        $this->assertSame(RefundStatus::Rejected, $declined->fresh()->refund_status);
+        $this->assertSame('Outside 24-hour refund policy', $declined->fresh()->refund_notes);
     }
 }

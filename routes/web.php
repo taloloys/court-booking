@@ -39,17 +39,11 @@ Route::livewire('/bookings/{booking:booking_code}', DigitalBookingPass::class)
 Route::livewire('/sessions/{session:slug}', GroupSessionBoard::class)->name('sessions.show');
 Route::livewire('/open-play/{session:slug}', GroupSessionBoard::class)->name('open-play.show');
 
-// Staff Authentication & Visual 3x3 Login CAPTCHA
+// Staff Authentication & Self-Hosted ALTCHA Proof-of-Work Challenge
 Route::get('/login', [AuthenticatedSessionController::class, 'create'])->name('login');
 Route::get('/login/captcha/challenge', [AuthenticatedSessionController::class, 'captchaChallenge'])
     ->middleware('throttle:40,1')
     ->name('login.captcha.challenge');
-Route::get('/login/captcha/tile/{token}', [AuthenticatedSessionController::class, 'captchaTile'])
-    ->where('token', '[A-Za-z0-9_-]+')
-    ->name('login.captcha.tile');
-Route::post('/login/captcha/verify', [AuthenticatedSessionController::class, 'verifyCaptchaChallenge'])
-    ->middleware('throttle:30,1')
-    ->name('login.captcha.verify');
 Route::post('/login', [AuthenticatedSessionController::class, 'store'])->name('login.store');
 Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])
     ->middleware('auth')

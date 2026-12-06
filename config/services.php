@@ -39,6 +39,11 @@ return [
         'enabled' => filter_var(env('CAPTCHA_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
     ],
 
+    'altcha' => [
+        'max_number' => (int) env('ALTCHA_MAX_NUMBER', 100000),
+        'hmac_key' => env('ALTCHA_HMAC_KEY'),
+    ],
+
     'recaptcha' => [
         'site_key' => env('RECAPTCHA_SITE_KEY'),
         'secret_key' => env('RECAPTCHA_SECRET_KEY'),

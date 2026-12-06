@@ -870,6 +870,10 @@ class SlotBookingService
                     throw new InvalidBookingStateException('Only active confirmed or pending verification bookings can be moved.');
                 }
 
+                if (in_array($lockedBooking->refund_status, [RefundStatus::Requested, RefundStatus::Approved], true)) {
+                    throw new InvalidBookingStateException('Reservations with a pending or approved refund cannot be rescheduled.');
+                }
+
                 $originalSlots = $lockedBooking->slots;
                 if ($originalSlots->isEmpty()) {
                     throw new InvalidBookingStateException('This booking has no time slots to reschedule.');
@@ -971,9 +975,22 @@ class SlotBookingService
                     }
                 }
 
+                $newTotalAmount = array_reduce(
+                    $normalizedRequests,
+                    static fn (float $carry, array $req): float => $carry + (float) $req['unit_rate'],
+                    0.0,
+                );
+
+                $hasOnlinePayment = $lockedBooking->payment_method->requiresQrProof();
+
+                if ($actor === null && $hasOnlinePayment && $newTotalAmount > (float) $lockedBooking->total_amount) {
+                    throw new InvalidSlotRequestException(
+                        'Moving an online-paid reservation to a higher-rate resource requires owner assistance to settle the price difference. Please contact the business directly.'
+                    );
+                }
+
                 BookingSlot::query()->where('booking_id', $lockedBooking->id)->delete();
 
-                $newTotalAmount = 0.0;
                 foreach ($normalizedRequests as $req) {
                     $lockedBooking->slots()->create([
                         'bookable_unit_id' => $req['bookable_unit_id'],
@@ -987,7 +1004,6 @@ class SlotBookingService
                             $req['start_time'],
                         ),
                     ]);
-                    $newTotalAmount += $req['unit_rate'];
                 }
 
                 $lockedBooking->update([
@@ -1034,7 +1050,7 @@ class SlotBookingService
         }
 
         return DB::transaction(function () use ($booking, $cleanReason): Booking {
-            $locked = Booking::query()->whereKey($booking->id)->lockForUpdate()->firstOrFail();
+            $locked = Booking::query()->with('business')->whereKey($booking->id)->lockForUpdate()->firstOrFail();
 
             if (! $locked->canRequestRefund()) {
                 throw new InvalidBookingStateException('This reservation is not eligible for a refund request.');

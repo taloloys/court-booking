@@ -30,7 +30,7 @@ class LoginRequest extends FormRequest
             'email' => ['required', 'string', 'email'],
             'password' => ['required', 'string'],
             'website_hp' => ['nullable', 'string', 'max:255'],
-            'captcha_token' => ['nullable', 'string', 'max:128'],
+            'altcha' => ['nullable', 'string', 'max:2048'],
             'g-recaptcha-response' => ['nullable', 'string', 'max:4096'],
         ];
     }
@@ -44,7 +44,6 @@ class LoginRequest extends FormRequest
 
         // 1. Silent bot honeypot trap
         if (trim((string) $this->input('website_hp', '')) !== '') {
-            $captchaService->clearVerificationState($this);
             RateLimiter::hit($this->ipThrottleKey(), 300);
 
             throw ValidationException::withMessages([
@@ -55,19 +54,17 @@ class LoginRequest extends FormRequest
         // 2. Dual rate limiting (per account+IP and per IP)
         $this->ensureIsNotRateLimited();
 
-        // 3. Verify "I'm not a robot" (Google reCAPTCHA v2 if configured, or built-in server-verified 3x3 image grid)
+        // 3. Verify "I'm not a robot" (Google reCAPTCHA v2 if configured, or self-hosted ALTCHA Proof-of-Work)
         if ($captchaService->isEnabled()) {
             $humanVerified = false;
             $googleResponse = trim((string) $this->input('g-recaptcha-response', ''));
-            $localToken = trim((string) $this->input('captcha_token', ''));
+            $altchaPayload = trim((string) $this->input('altcha', ''));
 
-            if ($captchaService->isGoogleRecaptchaConfigured() && $googleResponse !== '') {
-                $humanVerified = $captchaService->verifyGoogleRecaptcha($googleResponse, $this->ip());
-                $captchaService->clearVerificationState($this);
-            } elseif ($localToken !== '') {
-                $humanVerified = $captchaService->consumeVerifiedToken($this, $localToken);
-            } else {
-                $captchaService->clearVerificationState($this);
+            if ($captchaService->isGoogleRecaptchaConfigured()) {
+                $humanVerified = $googleResponse !== ''
+                    && $captchaService->verifyGoogleRecaptcha($googleResponse, $this->ip());
+            } elseif ($altchaPayload !== '') {
+                $humanVerified = $captchaService->verifyAltchaPayload($altchaPayload);
             }
 
             if (! $humanVerified) {
@@ -98,7 +95,6 @@ class LoginRequest extends FormRequest
     {
         if (RateLimiter::tooManyAttempts($this->ipThrottleKey(), self::MAX_IP_ATTEMPTS)) {
             event(new Lockout($this));
-            app(LoginCaptchaService::class)->clearVerificationState($this);
 
             $seconds = RateLimiter::availableIn($this->ipThrottleKey());
             session()->flash('lockout_seconds', $seconds);
@@ -116,7 +112,6 @@ class LoginRequest extends FormRequest
         }
 
         event(new Lockout($this));
-        app(LoginCaptchaService::class)->clearVerificationState($this);
 
         $seconds = RateLimiter::availableIn($this->throttleKey());
         session()->flash('lockout_seconds', $seconds);

@@ -158,7 +158,7 @@ class OwnerReportsAndSettingsTest extends TestCase
         // 3. On-site Walk-In block on Court A (₱400)
         $walkInService->blockSlot($owner, $courtA, '2026-12-10', '11:00:00');
 
-        // 4. Approved Refund (₱400) — excluded from net income, counted in refunded & gross
+        // 4. Approved Refund (₱400) — checked-in on-site booking refunded by owner (excluded from net income, counted in refunded & gross)
         $refunded = $bookingService->bookAvailableSlots(
             business: $business,
             customerName: 'Cara Refunded',
@@ -166,10 +166,11 @@ class OwnerReportsAndSettingsTest extends TestCase
             requestedSlots: [['bookable_unit_id' => $courtA->id, 'date' => '2026-12-10', 'start_time' => '13:00:00']],
             paymentMethod: PaymentMethod::OnSite,
         );
+        $refunded = $bookingService->checkIn($owner, $refunded);
         $bookingService->requestRefund($refunded, 'Weather');
         $bookingService->resolveRefund($owner, $refunded, RefundStatus::Approved, 'Returned cash');
 
-        // 5. Requested Refund (still pending owner approval, ₱500) — confirmed on-site booking with pending refund request
+        // 5. Requested Refund (still pending owner approval, ₱500) — checked-in on-site booking with pending refund request
         $requestedRefund = $bookingService->bookAvailableSlots(
             business: $business,
             customerName: 'Dan RefundReq',
@@ -177,6 +178,7 @@ class OwnerReportsAndSettingsTest extends TestCase
             requestedSlots: [['bookable_unit_id' => $courtB->id, 'date' => '2026-12-10', 'start_time' => '14:00:00']],
             paymentMethod: PaymentMethod::OnSite,
         );
+        $requestedRefund = $bookingService->checkIn($owner, $requestedRefund);
         $bookingService->requestRefund($requestedRefund, 'Schedule conflict');
 
         // 6. Cancelled booking without refund (₱400 lost value)

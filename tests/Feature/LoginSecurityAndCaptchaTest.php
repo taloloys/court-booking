@@ -13,25 +13,27 @@ class LoginSecurityAndCaptchaTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_login_page_renders_pos_style_3x3_visual_captcha_and_enforces_one_time_verification(): void
+    public function test_login_page_renders_self_hosted_altcha_and_enforces_one_time_proof_of_work(): void
     {
         config()->set('services.captcha.enabled', true);
+        config()->set('services.altcha.max_number', 500);
         config()->set('services.recaptcha.site_key', '');
         config()->set('services.recaptcha.secret_key', '');
 
         $business = Business::factory()->create();
         $owner = User::factory()->businessOwner($business)->create([
-            'email' => 'pos-captcha-owner@test.ph',
+            'email' => 'altcha-owner@test.ph',
             'password' => 'StrongPass!123',
         ]);
 
-        // 1. Login page renders the "I'm not a robot" checkbox & 3x3 modal
+        // 1. Login page renders the ALTCHA "I'm not a robot" widget (no static 3x3 image modal)
         $this->get('/login')
             ->assertOk()
             ->assertSee("I'm not a robot", false)
-            ->assertSee('Select all images with');
+            ->assertSee('ALTCHA')
+            ->assertDontSee('Select all images with');
 
-        // 2. Submitting login without completing verification fails
+        // 2. Submitting login without an ALTCHA payload fails
         $this->from('/login')
             ->post('/login', [
                 'email' => $owner->email,
@@ -42,76 +44,87 @@ class LoginSecurityAndCaptchaTest extends TestCase
 
         $this->assertGuest();
 
-        // 3. Requesting a 3x3 challenge returns 9 opaque tile URLs and stores target indices server-side only
-        $challengeRes = $this->getJson(route('login.captcha.challenge'))
+        // 3. Requesting an ALTCHA challenge returns signed SHA-256 PoW parameters
+        $challenge = $this->getJson(route('login.captcha.challenge'))
             ->assertOk()
             ->assertJsonStructure([
-                'challenge_id',
-                'prompt_article',
-                'prompt_label',
-                'tiles' => [['index', 'url']],
-            ]);
+                'algorithm',
+                'challenge',
+                'maxnumber',
+                'salt',
+                'signature',
+            ])
+            ->json();
 
-        $challengeData = $challengeRes->json();
-        $this->assertCount(9, $challengeData['tiles']);
-        $this->assertArrayNotHasKey('target_indices', $challengeData);
+        $this->assertSame('SHA-256', $challenge['algorithm']);
 
-        // 4. Streaming a valid session-bound tile returns SVG; unknown token returns 404
-        $firstTileUrl = (string) $challengeData['tiles'][0]['url'];
-        $this->get($firstTileUrl)
-            ->assertOk()
-            ->assertHeader('Content-Type', 'image/svg+xml; charset=UTF-8')
-            ->assertHeader('X-Content-Type-Options', 'nosniff')
-            ->assertSee('<svg', false);
+        // 4. Tampered / wrong-number payload is rejected
+        $wrongPayload = base64_encode(json_encode([
+            'algorithm' => $challenge['algorithm'],
+            'challenge' => $challenge['challenge'],
+            'number' => 9999999,
+            'salt' => $challenge['salt'],
+            'signature' => $challenge['signature'],
+        ], JSON_THROW_ON_ERROR));
 
-        $this->get(route('login.captcha.tile', ['token' => 'nonexistent-tile-token']))
-            ->assertNotFound();
-
-        // 5. Wrong selection fails with 422 and immediately rotates to a fresh challenge_id
-        $stored = session(LoginCaptchaService::CHALLENGE_SESSION_KEY);
-        $wrongIndices = array_values(array_diff(range(0, 8), $stored['target_indices']));
-
-        $wrongRes = $this->postJson(route('login.captcha.verify'), [
-            'challenge_id' => $challengeData['challenge_id'],
-            'selected' => [$wrongIndices[0]],
-        ])->assertStatus(422)
-            ->assertJson(['verified' => false]);
-
-        $rotatedChallengeId = (string) $wrongRes->json('challenge.challenge_id');
-        $this->assertNotSame($challengeData['challenge_id'], $rotatedChallengeId);
-
-        // 6. Solving the rotated challenge issues a one-time verified token
-        $rotatedStored = session(LoginCaptchaService::CHALLENGE_SESSION_KEY);
-        $verifyRes = $this->postJson(route('login.captcha.verify'), [
-            'challenge_id' => $rotatedChallengeId,
-            'selected' => $rotatedStored['target_indices'],
-        ])->assertOk()
-            ->assertJson(['verified' => true]);
-
-        $verifiedToken = (string) $verifyRes->json('token');
-        $this->assertNotSame('', $verifiedToken);
-
-        // 7. Logging in with the verified token succeeds
         $this->from('/login')
             ->post('/login', [
                 'email' => $owner->email,
                 'password' => 'StrongPass!123',
-                'captcha_token' => $verifiedToken,
+                'altcha' => $wrongPayload,
+            ])
+            ->assertRedirect('/login')
+            ->assertSessionHasErrors('captcha_verification');
+
+        $this->assertGuest();
+
+        // 5. Solving the SHA-256 Proof-of-Work challenge allows login
+        $solvedPayload = $this->solveAltchaChallenge($challenge);
+
+        $this->from('/login')
+            ->post('/login', [
+                'email' => $owner->email,
+                'password' => 'StrongPass!123',
+                'altcha' => $solvedPayload,
             ])
             ->assertRedirect('/owner');
 
         $this->assertAuthenticatedAs($owner);
 
-        // 8. Replaying the same one-time token after logout fails
+        // 6. Replaying the exact same ALTCHA payload after logout fails (single-use consumption)
         $this->post('/logout');
         $this->from('/login')
             ->post('/login', [
                 'email' => $owner->email,
                 'password' => 'StrongPass!123',
-                'captcha_token' => $verifiedToken,
+                'altcha' => $solvedPayload,
             ])
             ->assertRedirect('/login')
             ->assertSessionHasErrors('captcha_verification');
+
+        $this->assertGuest();
+    }
+
+    public function test_expired_and_forged_altcha_payloads_are_rejected(): void
+    {
+        config()->set('services.captcha.enabled', true);
+        config()->set('services.altcha.max_number', 50);
+        config()->set('services.recaptcha.site_key', '');
+        config()->set('services.recaptcha.secret_key', '');
+
+        $service = app(LoginCaptchaService::class);
+        $challenge = $service->createAltchaChallenge(50);
+        $solvedPayload = $this->solveAltchaChallenge($challenge);
+
+        // Forged signature fails
+        $decoded = json_decode((string) base64_decode($solvedPayload, true), true);
+        $decoded['signature'] = str_repeat('a', 64);
+        $forged = base64_encode(json_encode($decoded, JSON_THROW_ON_ERROR));
+        $this->assertFalse($service->verifyAltchaPayload($forged));
+
+        // Expired challenge fails after TTL passes
+        $this->travel(6)->minutes();
+        $this->assertFalse($service->verifyAltchaPayload($solvedPayload));
     }
 
     public function test_optional_google_recaptcha_v2_verifies_when_configured(): void
@@ -152,6 +165,36 @@ class LoginSecurityAndCaptchaTest extends TestCase
             ->assertRedirect('/owner');
 
         $this->assertAuthenticatedAs($owner);
+    }
+
+    public function test_google_recaptcha_mode_blocks_altcha_endpoint_and_downgrade_bypass(): void
+    {
+        config()->set('services.captcha.enabled', true);
+        config()->set('services.altcha.max_number', 50);
+        config()->set('services.recaptcha.site_key', 'google-site-key');
+        config()->set('services.recaptcha.secret_key', 'google-secret-key');
+
+        $business = Business::factory()->create();
+        $owner = User::factory()->businessOwner($business)->create([
+            'email' => 'no-downgrade@test.ph',
+            'password' => 'StrongPass!123',
+        ]);
+
+        // ALTCHA challenge endpoint must return 404 when Google reCAPTCHA is configured
+        $this->getJson(route('login.captcha.challenge'))->assertNotFound();
+
+        // Submitting a valid ALTCHA payload without g-recaptcha-response cannot bypass Google reCAPTCHA
+        $challenge = app(LoginCaptchaService::class)->createAltchaChallenge(50);
+        $solvedAltcha = $this->solveAltchaChallenge($challenge);
+
+        $this->from('/login')->post('/login', [
+            'email' => $owner->email,
+            'password' => 'StrongPass!123',
+            'altcha' => $solvedAltcha,
+        ])->assertRedirect('/login')
+            ->assertSessionHasErrors('captcha_verification');
+
+        $this->assertGuest();
     }
 
     public function test_honeypot_field_blocks_automated_bots_even_with_valid_credentials(): void
@@ -204,5 +247,26 @@ class LoginSecurityAndCaptchaTest extends TestCase
             ->assertSessionHasErrors('email');
 
         $this->assertGuest();
+    }
+
+    /**
+     * @param  array{algorithm: string, challenge: string, maxnumber: int, salt: string, signature: string}  $challenge
+     */
+    private function solveAltchaChallenge(array $challenge): string
+    {
+        for ($n = 0; $n <= (int) $challenge['maxnumber']; $n++) {
+            if (hash('sha256', $challenge['salt'].$n) === $challenge['challenge']) {
+                return base64_encode(json_encode([
+                    'algorithm' => $challenge['algorithm'],
+                    'challenge' => $challenge['challenge'],
+                    'number' => $n,
+                    'salt' => $challenge['salt'],
+                    'signature' => $challenge['signature'],
+                    'took' => 1,
+                ], JSON_THROW_ON_ERROR));
+            }
+        }
+
+        $this->fail('Failed to solve ALTCHA challenge within maxnumber.');
     }
 }

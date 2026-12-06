@@ -111,8 +111,8 @@
                     {{-- Silent Bot Honeypot Field --}}
                     <input type="text" name="website_hp" value="" tabindex="-1" autocomplete="off" aria-hidden="true" class="hidden">
 
-                    {{-- Server-Verified 3x3 Image Challenge Token --}}
-                    <input type="hidden" id="captcha-verified-token" name="captcha_token" value="">
+                    {{-- Self-Hosted ALTCHA Proof-of-Work Payload --}}
+                    <input type="hidden" id="altcha-payload-input" name="altcha" value="">
 
                     <div>
                         <label for="staff-email" class="block text-xs font-semibold text-rally-charcoal">Work Email</label>
@@ -159,10 +159,13 @@
                     </div>
 
                     @if ($isCaptchaEnabled)
-                        {{-- Human Verification Widget (Mode A: Google reCAPTCHA v2 if configured; Mode B: Built-in 3x3 Picture Challenge) --}}
+                        {{-- Human Verification Widget (Mode A: Google reCAPTCHA v2 if configured; Mode B: Self-Hosted ALTCHA Proof-of-Work) --}}
                         <div class="pt-1 overflow-hidden">
-                            <div id="google-recaptcha-wrapper" class="{{ $useGoogleRecaptcha ? 'flex' : 'hidden' }} min-h-[78px] items-center recaptcha-scale-box">
+                            <div id="google-recaptcha-wrapper" class="{{ $useGoogleRecaptcha ? 'flex' : 'hidden' }} min-h-[78px] flex-col items-start justify-center gap-2 recaptcha-scale-box">
                                 <div id="rally-google-recaptcha"></div>
+                                <p id="google-recaptcha-error" class="hidden text-xs font-semibold text-slot-danger-fg" role="alert">
+                                    Unable to load Google reCAPTCHA. Check your network connection and refresh the page to sign in.
+                                </p>
                             </div>
 
                             <div
@@ -178,17 +181,17 @@
                                         role="checkbox"
                                     >
                                         <span class="flex h-7 w-7 shrink-0 items-center justify-center">
-                                            {{-- Step 1: Unchecked Square --}}
+                                            {{-- Idle Unchecked Square --}}
                                             <span
                                                 id="captcha-box-idle"
                                                 class="block h-7 w-7 rounded-[2px] border-2 border-[#c1c1c1] bg-white shadow-inner transition group-hover:border-[#9e9e9e]"
                                             ></span>
-                                            {{-- Loading Spinner --}}
+                                            {{-- Proof-of-Work Solving Spinner --}}
                                             <span
                                                 id="captcha-box-loading"
                                                 class="hidden h-6 w-6 animate-spin rounded-full border-[3px] border-[#1a73e8] border-t-transparent"
                                             ></span>
-                                            {{-- Step 3: Green Checkmark --}}
+                                            {{-- Verified Green Checkmark --}}
                                             <svg
                                                 id="captcha-box-verified"
                                                 class="hidden h-7 w-7 text-[#009e55] captcha-check-pop"
@@ -203,25 +206,22 @@
                                                 <path d="M4.5 12.75l5.25 5.25L19.5 6.75"/>
                                             </svg>
                                         </span>
-                                        <span class="select-none text-sm font-medium leading-tight text-slate-800 dark:text-rally-charcoal">
+                                        <span id="captcha-box-label" class="select-none text-sm font-medium leading-tight text-slate-800 dark:text-rally-charcoal">
                                             I'm not a robot
                                         </span>
                                     </button>
 
-                                    {{-- Verification Security Emblem --}}
+                                    {{-- ALTCHA Proof-of-Work Emblem --}}
                                     <div class="flex shrink-0 select-none flex-col items-center justify-center pl-1 text-center">
-                                        <svg class="h-8 w-8" viewBox="0 0 36 36" fill="none" aria-hidden="true">
-                                            <path d="M18 5a13 13 0 0 1 11.4 6.7l-3.1 1.7A9.5 9.5 0 0 0 18 8.5V5Z" fill="#1a73e8"/>
-                                            <path d="M29.4 11.7 31 6.8l-5.1 1.2 3.5 3.7Z" fill="#1a73e8"/>
-                                            <path d="M31 18a13 13 0 0 1-11.4 12.9l-.5-3.5A9.5 9.5 0 0 0 27.5 18H31Z" fill="#1D6FE2"/>
-                                            <path d="M18 31A13 13 0 0 1 6.6 24.3l3.1-1.7A9.5 9.5 0 0 0 18 27.5V31Z" fill="#64748b"/>
-                                            <path d="M6.6 24.3 5 29.2l5.1-1.2-3.5-3.7Z" fill="#64748b"/>
-                                            <path d="M5 18A13 13 0 0 1 16.4 5.1l.5 3.5A9.5 9.5 0 0 0 8.5 18H5Z" fill="#12203B"/>
+                                        <svg class="h-7 w-7" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                            <path d="M12 2.5 4.5 5.8v5.6c0 4.7 3.2 8.9 7.5 10.1 4.3-1.2 7.5-5.4 7.5-10.1V5.8L12 2.5Z" stroke="#1D6FE2" stroke-width="1.8" fill="#EEF4FD"/>
+                                            <path d="M8.8 12.2 11 14.4l4.5-4.6" stroke="#12203B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
                                         </svg>
-                                        <span class="mt-0.5 text-[9px] font-semibold leading-none text-slate-500 dark:text-rally-muted">Verification</span>
-                                        <span class="text-[8px] leading-tight text-slate-400">Security Check</span>
+                                        <span class="mt-0.5 text-[9px] font-bold tracking-wide leading-none text-slate-600 dark:text-rally-muted">ALTCHA</span>
+                                        <span class="text-[8px] leading-tight text-slate-400">Proof-of-Work</span>
                                     </div>
                                 </div>
+                                <p id="altcha-error-msg" class="hidden mt-2 text-xs font-semibold text-slot-danger-fg" role="alert"></p>
                             </div>
                         </div>
                     @endif
@@ -264,106 +264,11 @@
                 <x-rally.section-divider class="my-6" />
 
                 <p class="text-center text-xs text-rally-muted">
-                    Protected by {{ $isCaptchaEnabled ? '3×3 Visual Verification & ' : '' }}rate-limited session authentication · <span class="font-mono">Asia/Manila</span>
+                    Protected by {{ $isCaptchaEnabled ? ($useGoogleRecaptcha ? 'reCAPTCHA & ' : 'ALTCHA Proof-of-Work & ') : '' }}rate-limited session authentication · <span class="font-mono">Asia/Manila</span>
                 </p>
             </div>
         </div>
     </div>
-
-    {{-- STEP 2: Mobile-Responsive 3x3 Image Selection Challenge Modal (POS Format) --}}
-    @if ($isCaptchaEnabled)
-        <div
-            id="captcha-modal"
-            class="fixed inset-0 z-50 hidden items-center justify-center overflow-y-auto overscroll-contain bg-slate-900/60 p-2.5 backdrop-blur-[1px] sm:p-4"
-            role="dialog"
-            aria-modal="true"
-            aria-hidden="true"
-            aria-labelledby="captcha-modal-title"
-        >
-            <div
-                id="captcha-modal-card"
-                class="my-auto max-h-[calc(100dvh-1.25rem)] w-full max-w-[360px] overflow-y-auto rounded-md border border-slate-300 bg-white p-2 text-slate-900 shadow-2xl sm:rounded-[4px]"
-            >
-                {{-- Blue Instruction Header --}}
-                <div class="rounded-[2px] bg-[#1a73e8] px-4 py-3 text-white sm:px-5 sm:py-4">
-                    <div class="text-xs font-medium text-blue-50">
-                        Select all images with <span id="captcha-prompt-article">a</span>
-                    </div>
-                    <h3 id="captcha-modal-title" class="mt-0.5 text-xl font-extrabold leading-tight tracking-tight sm:text-2xl">
-                        bus
-                    </h3>
-                    <div class="mt-1 text-[11px] text-blue-100">
-                        Click verify once there are none left.
-                    </div>
-                </div>
-
-                {{-- 3x3 Illustrated Street-Scene Tile Grid --}}
-                <div class="relative mt-2 bg-white">
-                    <div id="captcha-grid" class="grid grid-cols-3 gap-1"></div>
-
-                    {{-- Grid Loading Overlay --}}
-                    <div id="captcha-grid-loading" class="hidden absolute inset-0 items-center justify-center bg-white/70">
-                        <span class="h-8 w-8 animate-spin rounded-full border-[3px] border-[#1a73e8] border-t-transparent"></span>
-                    </div>
-                </div>
-
-                {{-- Red Retry Notice --}}
-                <div id="captcha-error-msg" class="hidden px-2 pt-2.5 pb-1 text-center text-xs font-semibold text-rose-600" role="alert"></div>
-
-                {{-- Collapsible Help Tip --}}
-                <div id="captcha-help-box" class="hidden mx-1 mt-2 rounded border border-slate-200 bg-slate-50 p-2.5 text-[11px] leading-relaxed text-slate-600">
-                    Tap every square showing the item named in the blue box above, then tap <strong>VERIFY</strong>. Tap the refresh icon to load a new set of pictures.
-                </div>
-
-                {{-- Bottom Controls Bar --}}
-                <div class="mt-2 flex items-center justify-between gap-2 border-t border-slate-200 px-1 pt-2.5">
-                    <div class="flex items-center gap-0.5 text-slate-500">
-                        <button
-                            type="button"
-                            id="captcha-refresh-btn"
-                            class="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full transition hover:bg-slate-100 hover:text-slate-800 touch-manipulation"
-                            title="Get a new challenge"
-                            aria-label="Get a new challenge"
-                        >
-                            <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                <path d="M17 10a7 7 0 1 1-2.05-4.95L17 7M17 3v4h-4"/>
-                            </svg>
-                        </button>
-                        <button
-                            type="button"
-                            id="captcha-help-btn"
-                            class="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full transition hover:bg-slate-100 hover:text-slate-800 touch-manipulation"
-                            title="Help"
-                            aria-label="Help"
-                        >
-                            <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                <circle cx="10" cy="10" r="8"/><path d="M10 9v5M10 6.5h.01"/>
-                            </svg>
-                        </button>
-                        <button
-                            type="button"
-                            id="captcha-close-btn"
-                            class="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full transition hover:bg-slate-100 hover:text-slate-800 touch-manipulation"
-                            title="Close"
-                            aria-label="Close"
-                        >
-                            <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-                                <path d="M5 5l10 10M15 5L5 15"/>
-                            </svg>
-                        </button>
-                    </div>
-
-                    <button
-                        type="button"
-                        id="captcha-verify-btn"
-                        class="min-h-[40px] cursor-pointer rounded-[3px] bg-[#1a73e8] px-5 py-2.5 text-xs font-extrabold tracking-wider text-white uppercase shadow-xs transition hover:bg-[#1557b0] disabled:opacity-60 touch-manipulation"
-                    >
-                        VERIFY
-                    </button>
-                </div>
-            </div>
-        </div>
-    @endif
 
     <x-rally.toast />
 
@@ -388,18 +293,12 @@
                 googleSiteKey: @js($recaptchaSiteKey ?? ''),
                 initialLockout: @js($initialLockout),
                 challengeUrl: @js(route('login.captcha.challenge')),
-                verifyUrl: @js(route('login.captcha.verify')),
-                csrfToken: @js(csrf_token()),
             };
 
             const state = {
                 lockoutRemaining: Number(config.initialLockout || 0),
                 verified: !config.captchaEnabled,
                 loading: false,
-                verifying: false,
-                challengeId: '',
-                tiles: [],
-                selected: new Set(),
             };
 
             const submitBtn = document.getElementById('staff-submit-btn');
@@ -446,31 +345,11 @@
             syncSubmitButton();
             if (!config.captchaEnabled) return;
 
-            const googleWrapper = document.getElementById('google-recaptcha-wrapper');
-            const localBox = document.getElementById('local-captcha-box');
-            const checkboxBtn = document.getElementById('captcha-checkbox-btn');
-            const boxIdle = document.getElementById('captcha-box-idle');
-            const boxLoading = document.getElementById('captcha-box-loading');
-            const boxVerified = document.getElementById('captcha-box-verified');
-            const verifiedTokenInput = document.getElementById('captcha-verified-token');
-
-            const modal = document.getElementById('captcha-modal');
-            const modalCard = document.getElementById('captcha-modal-card');
-            const promptArticle = document.getElementById('captcha-prompt-article');
-            const promptLabel = document.getElementById('captcha-modal-title');
-            const grid = document.getElementById('captcha-grid');
-            const gridLoading = document.getElementById('captcha-grid-loading');
-            const errorMsg = document.getElementById('captcha-error-msg');
-            const helpBox = document.getElementById('captcha-help-box');
-            const refreshBtn = document.getElementById('captcha-refresh-btn');
-            const helpBtn = document.getElementById('captcha-help-btn');
-            const closeBtn = document.getElementById('captcha-close-btn');
-            const verifyBtn = document.getElementById('captcha-verify-btn');
-
-            const switchToLocalFallback = () => {
-                googleWrapper?.classList.add('hidden');
-                googleWrapper?.classList.remove('flex');
-                localBox?.classList.remove('hidden');
+            const googleErrorMsg = document.getElementById('google-recaptcha-error');
+            const showGoogleLoadError = () => {
+                googleErrorMsg?.classList.remove('hidden');
+                state.verified = false;
+                syncSubmitButton();
             };
 
             if (config.googleConfigured && config.googleSiteKey) {
@@ -479,10 +358,11 @@
                     loaded = true;
                     const container = document.getElementById('rally-google-recaptcha');
                     if (!container || typeof grecaptcha === 'undefined') {
-                        switchToLocalFallback();
+                        showGoogleLoadError();
                         return;
                     }
                     try {
+                        googleErrorMsg?.classList.add('hidden');
                         grecaptcha.render(container, {
                             sitekey: config.googleSiteKey,
                             callback: () => {
@@ -494,239 +374,184 @@
                                 syncSubmitButton();
                             },
                             'error-callback': () => {
-                                state.verified = false;
-                                syncSubmitButton();
-                                switchToLocalFallback();
+                                showGoogleLoadError();
                             },
                         });
                     } catch {
-                        switchToLocalFallback();
+                        showGoogleLoadError();
                     }
                 };
                 const script = document.createElement('script');
                 script.src = 'https://www.google.com/recaptcha/api.js?onload=rallyOnRecaptchaLoad&render=explicit';
                 script.async = true;
                 script.defer = true;
-                script.onerror = switchToLocalFallback;
+                script.onerror = showGoogleLoadError;
                 document.head.appendChild(script);
-                setTimeout(() => { if (!loaded) switchToLocalFallback(); }, 4000);
+                setTimeout(() => { if (!loaded) showGoogleLoadError(); }, 6000);
+                return;
             }
+
+            // Self-Hosted ALTCHA SHA-256 Proof-of-Work Solver
+            const checkboxBtn = document.getElementById('captcha-checkbox-btn');
+            const boxIdle = document.getElementById('captcha-box-idle');
+            const boxLoading = document.getElementById('captcha-box-loading');
+            const boxVerified = document.getElementById('captcha-box-verified');
+            const boxLabel = document.getElementById('captcha-box-label');
+            const altchaInput = document.getElementById('altcha-payload-input');
+            const altchaErrorMsg = document.getElementById('altcha-error-msg');
 
             const setBoxVisual = () => {
                 boxIdle?.classList.toggle('hidden', state.loading || state.verified);
                 boxLoading?.classList.toggle('hidden', !state.loading);
                 boxVerified?.classList.toggle('hidden', state.loading || !state.verified);
+                if (boxLabel) {
+                    boxLabel.textContent = state.loading
+                        ? 'Verifying...'
+                        : (state.verified ? 'Verified' : "I'm not a robot");
+                }
                 if (checkboxBtn) {
                     checkboxBtn.setAttribute('aria-checked', state.verified ? 'true' : 'false');
                     checkboxBtn.disabled = state.loading || state.verified;
                 }
             };
 
-            const setGridBusy = (busy) => {
-                if (gridLoading) {
-                    gridLoading.classList.toggle('hidden', !busy);
-                    gridLoading.classList.toggle('flex', busy);
-                }
-                if (refreshBtn) refreshBtn.disabled = busy;
-                if (verifyBtn) {
-                    verifyBtn.disabled = busy;
-                    verifyBtn.textContent = state.verifying ? 'CHECKING...' : 'VERIFY';
-                }
+            const showAltchaError = (msg) => {
+                if (!altchaErrorMsg) return;
+                altchaErrorMsg.textContent = msg || '';
+                altchaErrorMsg.classList.toggle('hidden', !msg);
             };
 
-            const showError = (msg) => {
-                if (!errorMsg) return;
-                if (msg) {
-                    errorMsg.textContent = msg;
-                    errorMsg.classList.remove('hidden');
-                } else {
-                    errorMsg.textContent = '';
-                    errorMsg.classList.add('hidden');
-                }
-            };
-
-            const openModal = () => {
-                if (!modal) return;
-                modal.classList.remove('hidden');
-                modal.classList.add('flex');
-                modal.setAttribute('aria-hidden', 'false');
-            };
-
-            const closeModal = () => {
-                if (!modal) return;
-                modal.classList.add('hidden');
-                modal.classList.remove('flex');
-                modal.setAttribute('aria-hidden', 'true');
-                state.selected.clear();
-                showError('');
-            };
-
-            const syncTileStates = () => {
-                if (!grid) return;
-                grid.querySelectorAll('[data-tile-index]').forEach((btn) => {
-                    const idx = Number(btn.getAttribute('data-tile-index'));
-                    const selected = state.selected.has(idx);
-                    btn.setAttribute('aria-pressed', selected ? 'true' : 'false');
-
-                    const img = btn.querySelector('[data-tile-img]');
-                    const ring = btn.querySelector('[data-tile-ring]');
-                    const badge = btn.querySelector('[data-tile-badge]');
-
-                    if (img) {
-                        img.classList.toggle('scale-[0.86]', selected);
-                        img.classList.toggle('scale-100', !selected);
-                        img.classList.toggle('group-hover:scale-[1.02]', !selected);
+            // Compact pure-JS SHA-256 fallback for non-HTTPS local LAN environments where crypto.subtle is unavailable
+            const sha256FallbackHex = (ascii) => {
+                const rightRotate = (v, a) => (v >>> a) | (v << (32 - a));
+                const maxWord = 2 ** 32;
+                const words = [];
+                const bitLen = ascii.length * 8;
+                const hash = [];
+                const k = [];
+                let primeCounter = 0;
+                const isComposite = {};
+                for (let cand = 2; primeCounter < 64; cand++) {
+                    if (!isComposite[cand]) {
+                        for (let i = 0; i < 313; i += cand) isComposite[i] = cand;
+                        hash[primeCounter] = (Math.pow(cand, 0.5) * maxWord) | 0;
+                        k[primeCounter++] = (Math.pow(cand, 1 / 3) * maxWord) | 0;
                     }
-                    ring?.classList.toggle('hidden', !selected);
-                    badge?.classList.toggle('hidden', !selected);
-                    badge?.classList.toggle('flex', selected);
-                });
+                }
+                ascii += '\x80';
+                while (ascii.length % 64 - 56) ascii += '\x00';
+                for (let i = 0; i < ascii.length; i++) {
+                    words[i >> 2] |= ascii.charCodeAt(i) << ((3 - i) % 4) * 8;
+                }
+                words[words.length] = (bitLen / maxWord) | 0;
+                words[words.length] = bitLen;
+                for (let j = 0; j < words.length;) {
+                    const w = words.slice(j, j += 16);
+                    const oldHash = hash.slice(0, 8);
+                    for (let i = 0; i < 64; i++) {
+                        const w15 = w[i - 15], w2 = w[i - 2];
+                        const a = hash[0], e = hash[4];
+                        const temp1 = hash[7]
+                            + (rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25))
+                            + ((e & hash[5]) ^ ((~e) & hash[6]))
+                            + k[i]
+                            + (w[i] = i < 16 ? w[i] : (
+                                w[i - 16]
+                                + (rightRotate(w15, 7) ^ rightRotate(w15, 18) ^ (w15 >>> 3))
+                                + w[i - 7]
+                                + (rightRotate(w2, 17) ^ rightRotate(w2, 19) ^ (w2 >>> 10))
+                            ) | 0);
+                        const temp2 = (rightRotate(a, 2) ^ rightRotate(a, 13) ^ rightRotate(a, 22))
+                            + ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
+                        hash.unshift((temp1 + temp2) | 0);
+                        hash[4] = (hash[4] + temp1) | 0;
+                        hash.pop();
+                    }
+                    for (let i = 0; i < 8; i++) hash[i] = (hash[i] + oldHash[i]) | 0;
+                }
+                let out = '';
+                for (let i = 0; i < 8; i++) {
+                    for (let j = 3; j + 1; j--) {
+                        const b = (hash[i] >> (j * 8)) & 255;
+                        out += (b < 16 ? '0' : '') + b.toString(16);
+                    }
+                }
+                return out;
             };
 
-            const renderGrid = () => {
-                if (!grid) return;
-                grid.innerHTML = '';
-                state.tiles.forEach((tile) => {
-                    const btn = document.createElement('button');
-                    btn.type = 'button';
-                    btn.setAttribute('data-tile-index', String(tile.index));
-                    btn.setAttribute('aria-pressed', 'false');
-                    btn.className = 'group relative aspect-square cursor-pointer overflow-hidden bg-slate-100 focus:outline-none focus:ring-2 focus:ring-[#1a73e8] touch-manipulation';
+            const encoder = new TextEncoder();
+            const useWebCrypto = Boolean(window.crypto && window.crypto.subtle && typeof window.crypto.subtle.digest === 'function');
 
-                    const img = document.createElement('img');
-                    img.src = tile.url;
-                    img.alt = '';
-                    img.setAttribute('data-tile-img', 'true');
-                    img.className = 'h-full w-full select-none pointer-events-none object-cover transition-transform duration-150 scale-100 group-hover:scale-[1.02]';
-                    btn.appendChild(img);
-
-                    const ring = document.createElement('div');
-                    ring.setAttribute('data-tile-ring', 'true');
-                    ring.className = 'hidden pointer-events-none absolute inset-0 ring-4 ring-inset ring-[#1a73e8]';
-                    btn.appendChild(ring);
-
-                    const badge = document.createElement('div');
-                    badge.setAttribute('data-tile-badge', 'true');
-                    badge.className = 'hidden pointer-events-none absolute top-1.5 left-1.5 h-6 w-6 items-center justify-center rounded-full bg-[#1a73e8] text-white shadow-md';
-                    badge.innerHTML = '<svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5l3.5 3.5 7.5-7.5"/></svg>';
-                    btn.appendChild(badge);
-
-                    btn.addEventListener('click', (e) => {
-                        e.stopPropagation();
-                        if (state.selected.has(tile.index)) {
-                            state.selected.delete(tile.index);
-                        } else {
-                            state.selected.add(tile.index);
-                        }
-                        syncTileStates();
-                    });
-
-                    grid.appendChild(btn);
-                });
-                syncTileStates();
+            const sha256Hex = async (text) => {
+                if (!useWebCrypto) {
+                    return sha256FallbackHex(text);
+                }
+                const buf = await window.crypto.subtle.digest('SHA-256', encoder.encode(text));
+                const bytes = new Uint8Array(buf);
+                let hex = '';
+                for (let i = 0; i < bytes.length; i++) {
+                    hex += bytes[i].toString(16).padStart(2, '0');
+                }
+                return hex;
             };
 
-            const applyChallenge = (data) => {
-                state.challengeId = data.challenge_id || '';
-                state.tiles = Array.isArray(data.tiles) ? data.tiles : [];
-                state.selected.clear();
-                if (promptArticle) promptArticle.textContent = data.prompt_article || 'a';
-                if (promptLabel) promptLabel.textContent = data.prompt_label || '';
-                renderGrid();
+            const solveAltcha = async (challengeData) => {
+                const start = performance.now();
+                const max = Number(challengeData.maxnumber || 100000);
+                const salt = String(challengeData.salt || '');
+                const target = String(challengeData.challenge || '');
+
+                for (let n = 0; n <= max; n++) {
+                    const digest = await sha256Hex(`${salt}${n}`);
+                    if (digest === target) {
+                        return {
+                            algorithm: challengeData.algorithm,
+                            challenge: target,
+                            number: n,
+                            salt,
+                            signature: challengeData.signature,
+                            took: Math.round(performance.now() - start),
+                        };
+                    }
+                    if (n > 0 && n % 1500 === 0) {
+                        await new Promise((resolve) => setTimeout(resolve, 0));
+                    }
+                }
+                return null;
             };
 
-            const loadChallenge = async (isRefresh) => {
+            const runVerification = async () => {
+                if (state.verified || state.loading) return;
                 state.loading = true;
+                showAltchaError('');
                 setBoxVisual();
-                setGridBusy(true);
-                if (isRefresh) showError('');
 
                 try {
-                    const url = `${config.challengeUrl}${isRefresh ? '?refresh=1&t=' : '?t='}${Date.now()}`;
-                    const res = await fetch(url, {
+                    const res = await fetch(`${config.challengeUrl}?t=${Date.now()}`, {
                         headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
                         credentials: 'same-origin',
                     });
-                    if (!res.ok) throw new Error('Failed to load challenge');
-                    const data = await res.json();
-                    applyChallenge(data);
-                    openModal();
+                    if (!res.ok) throw new Error('Failed to fetch challenge');
+                    const challengeData = await res.json();
+                    const solution = await solveAltcha(challengeData);
+                    if (!solution) throw new Error('Unable to solve verification challenge');
+
+                    if (altchaInput) {
+                        altchaInput.value = btoa(JSON.stringify(solution));
+                    }
+                    state.verified = true;
+                    syncSubmitButton();
                 } catch {
-                    showError('Unable to load challenge. Please try again.');
-                    openModal();
+                    showAltchaError('Verification failed. Please click the checkbox to try again.');
+                    state.verified = false;
+                    syncSubmitButton();
                 } finally {
                     state.loading = false;
                     setBoxVisual();
-                    setGridBusy(false);
                 }
             };
 
-            const submitSelection = async () => {
-                if (state.verifying || state.loading) return;
-                state.verifying = true;
-                setGridBusy(true);
-                showError('');
-
-                try {
-                    const res = await fetch(config.verifyUrl, {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'Accept': 'application/json',
-                            'X-CSRF-TOKEN': config.csrfToken,
-                            'X-Requested-With': 'XMLHttpRequest',
-                        },
-                        credentials: 'same-origin',
-                        body: JSON.stringify({
-                            challenge_id: state.challengeId,
-                            selected: Array.from(state.selected),
-                        }),
-                    });
-                    const data = await res.json();
-
-                    if (res.ok && data.verified && data.token) {
-                        if (verifiedTokenInput) verifiedTokenInput.value = data.token;
-                        state.verified = true;
-                        closeModal();
-                        setBoxVisual();
-                        syncSubmitButton();
-                    } else {
-                        showError(data.message || 'Please try again.');
-                        if (data.challenge) {
-                            applyChallenge(data.challenge);
-                        }
-                    }
-                } catch {
-                    showError('Verification check failed. Please try again.');
-                } finally {
-                    state.verifying = false;
-                    setGridBusy(false);
-                }
-            };
-
-            checkboxBtn?.addEventListener('click', () => {
-                if (state.verified || state.loading) return;
-                helpBox?.classList.add('hidden');
-                showError('');
-                loadChallenge(false);
-            });
-
-            refreshBtn?.addEventListener('click', () => loadChallenge(true));
-            helpBtn?.addEventListener('click', () => helpBox?.classList.toggle('hidden'));
-            closeBtn?.addEventListener('click', closeModal);
-            verifyBtn?.addEventListener('click', submitSelection);
-
-            modal?.addEventListener('click', (e) => {
-                if (e.target === modal) {
-                    closeModal();
-                }
-            });
-
-            window.addEventListener('keydown', (e) => {
-                if (e.key === 'Escape' && modal && !modal.classList.contains('hidden')) {
-                    closeModal();
-                }
-            });
+            checkboxBtn?.addEventListener('click', runVerification);
         })();
     </script>
 </body>

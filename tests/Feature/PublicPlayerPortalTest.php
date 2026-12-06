@@ -12,7 +12,9 @@ use App\Models\BookableUnit;
 use App\Models\Booking;
 use App\Models\Business;
 use App\Models\User;
+use App\Services\DirectorySearchParser;
 use App\Services\SlotBookingService;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -295,5 +297,21 @@ class PublicPlayerPortalTest extends TestCase
             ->set('bookingCode', 'rl-20261203-abc123')
             ->call('findPass')
             ->assertRedirect(route('bookings.pass', ['booking' => $booking->booking_code]));
+    }
+
+    public function test_directory_search_parser_bounds_raw_length_and_keyword_count(): void
+    {
+        $parser = app(DirectorySearchParser::class);
+        $today = CarbonImmutable::parse('2026-12-10', 'Asia/Manila')->startOfDay();
+
+        $oversizedQuery = implode(' ', array_map(
+            static fn (int $i): string => "term{$i}",
+            range(1, 60),
+        ));
+
+        $parsed = $parser->parse($oversizedQuery, $today);
+
+        $this->assertLessThanOrEqual(DirectorySearchParser::MAX_RAW_LENGTH, mb_strlen($parsed['raw']));
+        $this->assertCount(DirectorySearchParser::MAX_KEYWORDS, $parsed['keywords']);
     }
 }
