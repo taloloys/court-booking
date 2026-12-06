@@ -41,7 +41,7 @@
             'pill' => 'Inactive',
         ],
         default => [
-            'class' => 'bg-rally-ink text-rally-on-dark',
+            'class' => 'bg-gradient-to-br from-[#0F1A2E] to-[#162642] text-white',
             'title' => 'Confirmed — Ready for Your Slot',
             'subtitle' => 'Present this QR code at the reception desk when checking in.',
             'pill' => 'Live Pass',
@@ -67,21 +67,21 @@
             </span>
         </div>
 
-        <article id="digital-pass-card" class="overflow-hidden rounded-3xl border border-rally-border bg-rally-surface shadow-[var(--shadow-rally-float)]">
-            <div class="relative overflow-hidden px-6 py-6 {{ $statusBanner['class'] }}">
+        <article id="digital-pass-card" class="overflow-hidden rounded-[28px] border border-rally-border bg-rally-surface shadow-[var(--shadow-rally-float)]">
+            <div class="relative overflow-hidden px-6 py-7 {{ $statusBanner['class'] }}">
                 @if ($booking->status === BookingStatus::Confirmed)
-                    <x-rally.court-backdrop variant="dark" class="absolute inset-0 h-full w-full opacity-55" />
+                    <x-rally.court-backdrop variant="dark" class="absolute inset-0 h-full w-full opacity-60" />
                 @endif
                 <div class="relative">
                     <div class="flex items-center justify-between gap-3">
-                        <span class="font-mono text-xs font-bold tracking-wider uppercase">{{ $booking->booking_code }}</span>
-                        <span class="inline-flex items-center gap-1.5 rounded-full bg-black/20 px-3 py-1 font-mono text-[11px] font-semibold">
+                        <span class="font-mono text-xs font-bold tracking-[0.12em] uppercase">{{ $booking->booking_code }}</span>
+                        <span class="inline-flex items-center gap-1.5 rounded-full bg-black/25 px-3 py-1 font-mono text-[11px] font-semibold">
                             <span class="h-1.5 w-1.5 rounded-full {{ $booking->status === BookingStatus::Confirmed ? 'bg-rally-accent-light' : 'bg-current' }}"></span>
                             {{ $statusBanner['pill'] }}
                         </span>
                     </div>
-                    <h1 class="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">{{ $statusBanner['title'] }}</h1>
-                    <p class="mt-1 text-xs opacity-90">{{ $statusBanner['subtitle'] }}</p>
+                    <h1 class="font-display mt-3 text-2xl font-bold tracking-[-0.02em] sm:text-3xl">{{ $statusBanner['title'] }}</h1>
+                    <p class="mt-1.5 text-xs opacity-90 sm:text-sm">{{ $statusBanner['subtitle'] }}</p>
                 </div>
             </div>
 
@@ -151,11 +151,11 @@
                     </div>
                 @endif
 
-                <div class="flex flex-col items-center rounded-2xl border border-rally-border bg-rally-subtle p-6 text-center transition {{ $isInactive ? 'opacity-45 grayscale' : '' }}">
-                    <div class="rounded-2xl bg-white p-3 shadow-xs ring-1 ring-rally-border" role="img" aria-label="Scannable QR code for booking {{ $booking->booking_code }}">
+                <div class="flex flex-col items-center rounded-[22px] border border-rally-border bg-rally-cream p-6 text-center transition {{ $isInactive ? 'opacity-45 grayscale' : '' }}">
+                    <div class="rounded-[18px] bg-white p-3.5 shadow-xs ring-1 ring-rally-border" role="img" aria-label="Scannable QR code for booking {{ $booking->booking_code }}">
                         {!! $qrSvg !!}
                     </div>
-                    <p class="mt-3 font-mono text-base font-bold tracking-wider text-rally-ink">{{ $booking->booking_code }}</p>
+                    <p class="mt-3.5 font-mono text-base font-bold tracking-wider text-rally-ink">{{ $booking->booking_code }}</p>
                     <p class="mt-0.5 text-xs text-rally-muted">
                         {{ $isInactive ? 'Pass voided — slot returned to availability' : 'Screenshot or print this pass for check-in' }}
                     </p>
@@ -187,9 +187,45 @@
                     </div>
                 @endif
 
+                @if ($actionSuccess)
+                    <div role="status" class="mt-5 rounded-2xl border border-slot-available-border bg-slot-available-bg px-4 py-3 text-xs font-bold text-slot-available-fg">
+                        {{ $actionSuccess }}
+                    </div>
+                @endif
+
                 @if ($actionError)
                     <div role="alert" class="mt-5 rounded-2xl border border-slot-danger-fg/30 bg-slot-danger-bg px-4 py-3 text-xs font-semibold text-slot-danger-fg">
                         {{ $actionError }}
+                    </div>
+                @endif
+
+                @if ($booking->reschedule_count > 0)
+                    <div class="mt-5 rounded-2xl border border-rally-accent/30 bg-rally-accent-soft px-4 py-3 text-xs">
+                        <div class="font-bold text-rally-ink">
+                            Schedule Moved ({{ $booking->reschedule_count }}×)
+                        </div>
+                        @if ($booking->reschedule_reason)
+                            <p class="mt-0.5 text-rally-charcoal">{{ $booking->reschedule_reason }}</p>
+                        @endif
+                    </div>
+                @endif
+
+                @if ($booking->refund_status !== null)
+                    <div class="mt-5 rounded-2xl border border-rally-border bg-rally-subtle p-4 text-xs">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="font-bold text-rally-ink">Refund Status</span>
+                            <x-rally.status-pill :variant="$booking->refund_status->badgeVariant()">
+                                {{ $booking->refund_status->label() }}
+                            </x-rally.status-pill>
+                        </div>
+                        @if ($booking->refund_reason)
+                            <p class="mt-1.5 text-rally-charcoal"><strong>Reason:</strong> {{ $booking->refund_reason }}</p>
+                        @endif
+                        @if ($booking->refund_notes)
+                            <p class="mt-1 text-rally-muted"><strong>Owner note:</strong> {{ $booking->refund_notes }}</p>
+                        @elseif ($booking->refund_status === \App\Enums\RefundStatus::Requested)
+                            <p class="mt-1 text-rally-muted">Refunds are reviewed and fulfilled directly by {{ $booking->business?->name }}.</p>
+                        @endif
                     </div>
                 @endif
 
@@ -231,10 +267,22 @@
                     </div>
                 </dl>
 
-                <div class="no-print mt-6 flex flex-col gap-3 pt-4 sm:flex-row">
+                <div class="no-print mt-6 flex flex-wrap gap-2.5 pt-4">
                     <x-rally.button type="button" variant="ghost" onclick="window.print()" class="flex-1">
                         Print / Save Pass
                     </x-rally.button>
+
+                    @if ($canGuestReschedule && ! $showReschedulePanel)
+                        <x-rally.button type="button" variant="secondary" wire:click="openReschedulePanel" class="flex-1">
+                            Move Schedule
+                        </x-rally.button>
+                    @endif
+
+                    @if ($canRequestRefund && ! $showRefundPanel)
+                        <x-rally.button type="button" variant="secondary" wire:click="openRefundPanel" class="flex-1">
+                            Request Refund
+                        </x-rally.button>
+                    @endif
 
                     @if ($canSelfCancel && ! $confirmingCancel)
                         <x-rally.button type="button" variant="danger" wire:click="startCancel" class="flex-1">
@@ -242,6 +290,126 @@
                         </x-rally.button>
                     @endif
                 </div>
+
+                @if ($rescheduleLockedByCutoff)
+                    <p class="no-print mt-3 text-center text-[11px] text-rally-muted">
+                        Self-rescheduling closes 1 hour before start time. For weather or urgent schedule moves, contact {{ $booking->business?->name }} at <strong class="font-mono text-rally-charcoal">{{ $booking->business?->contact_phone }}</strong>.
+                    </p>
+                @endif
+
+                @if ($showReschedulePanel && $canGuestReschedule)
+                    <div class="no-print mt-4 rounded-2xl border border-rally-accent/35 bg-rally-subtle p-5">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <h2 class="text-sm font-bold text-rally-ink">Move Reservation Schedule</h2>
+                                <p class="mt-0.5 text-xs text-rally-muted">
+                                    Select {{ $requiredSlotCount }} open {{ $requiredSlotCount === 1 ? 'slot' : 'slots' }} (available up to 1 hour before start time).
+                                </p>
+                            </div>
+                            <button type="button" wire:click="closeReschedulePanel" class="min-h-9 cursor-pointer rounded-lg px-2 text-xs font-semibold text-rally-muted hover:text-rally-ink">
+                                Close
+                            </button>
+                        </div>
+
+                        <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <div>
+                                <label for="guest-resched-date" class="block text-xs font-semibold text-rally-charcoal">New Date</label>
+                                <select id="guest-resched-date" wire:model.live="rescheduleDate" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-surface px-3 text-xs font-semibold text-rally-charcoal">
+                                    @foreach ($rescheduleDateOptions as $opt)
+                                        <option value="{{ $opt['value'] }}">{{ $opt['label'] }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div>
+                                <label for="guest-resched-unit" class="block text-xs font-semibold text-rally-charcoal">Target {{ $booking->business?->unit_label ?? 'Resource' }}</label>
+                                <select id="guest-resched-unit" wire:model.live="rescheduleUnitId" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-surface px-3 text-xs font-semibold text-rally-charcoal">
+                                    @foreach ($rescheduleUnits as $u)
+                                        <option value="{{ $u->id }}">{{ $u->name }} ({{ $u->formattedRate() }})</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="mt-3">
+                            <span class="block text-xs font-semibold text-rally-charcoal">
+                                Open Time Slots ({{ count($rescheduleStartTimes) }}/{{ $requiredSlotCount }} selected)
+                            </span>
+                            @if ($availableRescheduleSlots === [])
+                                <p class="mt-2 rounded-xl border border-dashed border-rally-border bg-rally-surface p-3 text-xs text-rally-muted">
+                                    No available time slots left on this date/resource. Try another date.
+                                </p>
+                            @else
+                                <div class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                                    @foreach ($availableRescheduleSlots as $optSlot)
+                                        @php $picked = in_array($optSlot['start_time'], $rescheduleStartTimes, true); @endphp
+                                        <button
+                                            type="button"
+                                            wire:key="resched-slot-{{ $optSlot['start_time'] }}"
+                                            wire:click="toggleRescheduleTime('{{ $optSlot['start_time'] }}')"
+                                            class="min-h-11 cursor-pointer rounded-xl border px-2.5 py-2 text-left text-xs transition {{ $picked ? 'border-rally-accent bg-rally-accent font-bold text-white' : 'border-rally-border bg-rally-surface text-rally-charcoal hover:border-rally-accent' }}"
+                                        >
+                                            <div class="font-mono tabular-nums">{{ $optSlot['label'] }}</div>
+                                            <div class="text-[10px] {{ $picked ? 'text-white/85' : 'text-rally-muted' }}">
+                                                {{ $optSlot['is_current'] ? 'Current slot' : $optSlot['formatted_rate'] }}
+                                            </div>
+                                        </button>
+                                    @endforeach
+                                </div>
+                            @endif
+                        </div>
+
+                        <div class="mt-3">
+                            <label for="guest-resched-reason" class="block text-xs font-semibold text-rally-charcoal">Reason (Optional)</label>
+                            <input id="guest-resched-reason" type="text" wire:model="rescheduleReason" placeholder="e.g. Schedule conflict with group" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-surface px-3 text-xs text-rally-charcoal">
+                        </div>
+
+                        <div class="mt-4 flex gap-2.5">
+                            <button type="button" wire:click="closeReschedulePanel" class="min-h-11 flex-1 cursor-pointer rounded-xl border border-rally-border bg-rally-surface px-3 text-xs font-semibold text-rally-charcoal">
+                                Cancel
+                            </button>
+                            <button
+                                type="button"
+                                wire:click="confirmReschedule"
+                                wire:loading.attr="disabled"
+                                wire:target="confirmReschedule"
+                                class="min-h-11 flex-1 cursor-pointer rounded-xl bg-rally-accent px-3 text-xs font-bold text-white hover:bg-rally-accent-hover disabled:opacity-50"
+                            >
+                                Confirm Schedule Move
+                            </button>
+                        </div>
+                    </div>
+                @endif
+
+                @if ($showRefundPanel && $canRequestRefund)
+                    <div class="no-print mt-4 rounded-2xl border border-slot-waitlist-border/60 bg-slot-waitlist-bg/45 p-5">
+                        <h2 class="text-sm font-bold text-rally-ink">Request a Refund from {{ $booking->business?->name }}</h2>
+                        <p class="mt-1 text-xs text-rally-charcoal">
+                            Refunds are reviewed and fulfilled directly by the business owner (not myreservation.store). State your reason below:
+                        </p>
+                        <form wire:submit="submitRefundRequest" class="mt-3 space-y-3">
+                            <div>
+                                <label for="guest-refund-reason" class="block text-xs font-semibold text-rally-charcoal">Reason for Refund</label>
+                                <textarea
+                                    id="guest-refund-reason"
+                                    rows="3"
+                                    wire:model="refundReason"
+                                    required
+                                    placeholder="Explain why you are requesting a refund (e.g., sudden emergency, double transfer, weather issue)..."
+                                    class="mt-1 w-full rounded-xl border border-rally-border bg-rally-surface p-3 text-xs text-rally-charcoal focus:border-rally-accent focus:outline-none"
+                                ></textarea>
+                                @error('refundReason') <p class="mt-1 text-xs font-semibold text-slot-danger-fg">{{ $message }}</p> @enderror
+                            </div>
+                            <div class="flex gap-2.5">
+                                <button type="button" wire:click="closeRefundPanel" class="min-h-11 flex-1 cursor-pointer rounded-xl border border-rally-border bg-rally-surface px-3 text-xs font-semibold text-rally-charcoal">
+                                    Cancel
+                                </button>
+                                <button type="submit" class="min-h-11 flex-1 cursor-pointer rounded-xl bg-rally-ink px-3 text-xs font-bold text-white hover:bg-rally-ink-deep">
+                                    Submit Refund Request
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                @endif
 
                 @if ($confirmingCancel && $canSelfCancel)
                     <div class="no-print mt-4 rounded-2xl border border-slot-danger-fg/30 bg-slot-danger-bg p-4">

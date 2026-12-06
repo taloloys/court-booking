@@ -4,6 +4,7 @@ namespace App\Livewire\Public;
 
 use App\Enums\BusinessCategory;
 use App\Models\Business;
+use App\Services\DirectorySearchParser;
 use App\Services\SlotAvailabilityService;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
@@ -57,6 +58,22 @@ class BusinessDirectory extends Component
         $this->date = $this->resolveValidDate($date);
     }
 
+    public function updatedDate(string $value): void
+    {
+        $this->date = $this->resolveValidDate($value);
+    }
+
+    public function clearSearch(): void
+    {
+        $this->search = '';
+    }
+
+    public function applySuggestedSearch(string $term): void
+    {
+        $this->search = trim($term);
+        $this->category = 'all';
+    }
+
     public function resetFilters(): void
     {
         $this->search = '';
@@ -66,65 +83,94 @@ class BusinessDirectory extends Component
         $this->date = CarbonImmutable::now('Asia/Manila')->toDateString();
     }
 
-    public function render(SlotAvailabilityService $availabilityService): View
-    {
+    public function render(
+        SlotAvailabilityService $availabilityService,
+        DirectorySearchParser $searchParser,
+    ): View {
+        $today = CarbonImmutable::now('Asia/Manila')->startOfDay();
+        $minDate = $today->toDateString();
+        $maxDate = $today->addDays(14)->toDateString();
+
         $selectedDate = $this->resolveValidDate($this->date);
         $this->date = $selectedDate;
 
+        $parsedSearch = $searchParser->parse($this->search, $today, 14);
+        $effectiveDate = $parsedSearch['detected_date'] ?? $selectedDate;
+        $effectiveTimeFilter = $this->timeFilter !== 'all'
+            ? $this->timeFilter
+            : ($parsedSearch['detected_time'] ?? 'all');
+
         $businessesQuery = Business::query()
             ->active()
-            ->with(['activeUnits'])
+            ->with(['activeUnits', 'activePromos'])
             ->orderBy('name');
 
         if ($this->category !== 'all' && BusinessCategory::tryFrom($this->category) !== null) {
             $businessesQuery->category($this->category);
         }
 
-        $trimmedSearch = trim($this->search);
-        if ($trimmedSearch !== '') {
-            $like = '%'.mb_strtolower($trimmedSearch).'%';
-            $businessesQuery->where(function ($query) use ($like): void {
+        foreach ($parsedSearch['keywords'] as $token) {
+            $like = '%'.mb_strtolower($token).'%';
+            $matchingCategories = $searchParser->matchingCategoryValues($token);
+
+            $businessesQuery->where(function ($query) use ($like, $matchingCategories): void {
                 $query->whereRaw('LOWER(name) LIKE ?', [$like])
                     ->orWhereRaw('LOWER(address) LIKE ?', [$like])
+                    ->orWhereRaw("LOWER(COALESCE(description, '')) LIKE ?", [$like])
                     ->orWhereRaw('LOWER(unit_label) LIKE ?', [$like])
+                    ->orWhereRaw("LOWER(COALESCE(session_label, '')) LIKE ?", [$like])
                     ->orWhereRaw('LOWER(category) LIKE ?', [$like])
                     ->orWhereHas('activeUnits', fn ($unitQuery) => $unitQuery
                         ->whereRaw('LOWER(name) LIKE ?', [$like])
-                        ->orWhereRaw('LOWER(description) LIKE ?', [$like]));
+                        ->orWhereRaw("LOWER(COALESCE(description, '')) LIKE ?", [$like]))
+                    ->orWhereHas('activePromos', fn ($promoQuery) => $promoQuery
+                        ->whereRaw('LOWER(title) LIKE ?', [$like])
+                        ->orWhereRaw("LOWER(COALESCE(badge_text, '')) LIKE ?", [$like])
+                        ->orWhereRaw("LOWER(COALESCE(description, '')) LIKE ?", [$like]));
+
+                if ($matchingCategories !== []) {
+                    $query->orWhereIn('category', $matchingCategories);
+                }
             });
         }
 
         $businesses = $businessesQuery->get();
-        $openCounts = $availabilityService->countOpenSlotsByBusinessForDate($businesses, $selectedDate, $this->timeFilter);
+        $openCounts = $availabilityService->countOpenSlotsByBusinessForDate($businesses, $effectiveDate, $effectiveTimeFilter);
 
-        if ($this->onlyAvailable) {
+        if ($this->onlyAvailable || ($parsedSearch['detected_time'] !== null && $this->timeFilter === 'all')) {
             $businesses = $businesses
                 ->filter(fn (Business $b) => ($openCounts[$b->id] ?? 0) > 0 && $b->hasActiveSubscription())
                 ->values();
         }
 
-        $today = CarbonImmutable::now('Asia/Manila')->startOfDay();
-        $dateChips = [];
-        for ($i = 0; $i < 7; $i++) {
-            $day = $today->addDays($i);
-            $dateChips[] = [
-                'value' => $day->toDateString(),
-                'top' => match ($i) {
-                    0 => 'Today',
-                    1 => 'Tomorrow',
-                    default => $day->format('D'),
-                },
-                'bottom' => $day->format('M j'),
-            ];
+        $matchReasons = [];
+        if ($parsedSearch['keywords'] !== [] && $businesses->isNotEmpty()) {
+            foreach ($businesses as $business) {
+                $reason = $searchParser->buildMatchReason($business, $parsedSearch['keywords']);
+                if ($reason !== null) {
+                    $matchReasons[$business->id] = $reason;
+                }
+            }
+        }
+
+        $didYouMeanSuggestions = [];
+        if ($parsedSearch['keywords'] !== [] && $businesses->isEmpty()) {
+            $allActive = Business::query()->active()->with('activeUnits')->orderBy('name')->get();
+            $didYouMeanSuggestions = $searchParser->suggestCorrections($parsedSearch['keywords'], $allActive, 3);
         }
 
         return view('livewire.public.business-directory', [
             'businesses' => $businesses,
             'openCounts' => $openCounts,
-            'dateChips' => $dateChips,
+            'minDate' => $minDate,
+            'maxDate' => $maxDate,
+            'effectiveDate' => $effectiveDate,
+            'parsedSearch' => $parsedSearch,
+            'matchReasons' => $matchReasons,
+            'didYouMeanSuggestions' => $didYouMeanSuggestions,
+            'quickSearches' => ['Salon', 'Clinic', 'Studio', 'Pickleball', '2pm tomorrow', 'Free Water'],
             'categories' => BusinessCategory::cases(),
-            'selectedDateLabel' => CarbonImmutable::parse($selectedDate, 'Asia/Manila')->format('D, M j, Y'),
-            'totalActiveBusinesses' => Business::query()->active()->count(),
+            'selectedDateLabel' => CarbonImmutable::parse($effectiveDate, 'Asia/Manila')->format('D, M j, Y'),
         ]);
     }
 

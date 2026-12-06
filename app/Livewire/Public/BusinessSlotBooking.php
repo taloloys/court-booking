@@ -17,10 +17,12 @@ use App\Models\BookingSlot;
 use App\Models\Business;
 use App\Services\SlotAvailabilityService;
 use App\Services\SlotBookingService;
+use App\Services\SlotPresenceService;
 use App\Support\PhoneNormalizer;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
@@ -76,23 +78,30 @@ class BusinessSlotBooking extends Component
 
     public ?string $waitlistError = null;
 
+    #[Locked]
+    public string $viewerToken = '';
+
     public function mount(Business $business): void
     {
         if ($business->status !== BusinessStatus::Active) {
             abort(404);
         }
 
-        $this->business = $business->load('activeUnits');
+        $this->business = $business->load(['activeUnits', 'activePromos']);
         $this->date = $this->resolveValidDate($this->date);
+        $this->viewerToken = $this->resolveViewerToken();
 
         $accepted = $this->business->acceptedPaymentMethods();
         $this->paymentMethod = $accepted[0]->value;
     }
 
-    public function selectDate(string $date): void
+    public function selectDate(string $date, SlotPresenceService $presenceService): void
     {
         $resolved = $this->resolveValidDate($date);
         if ($resolved !== $this->date) {
+            if ($this->date !== '') {
+                $presenceService->clearViewer($this->business->id, $this->date, $this->resolveViewerToken());
+            }
             $this->date = $resolved;
             $this->selectedSlots = [];
             $this->bookingError = null;
@@ -102,23 +111,23 @@ class BusinessSlotBooking extends Component
         }
     }
 
-    public function previousDate(): void
+    public function previousDate(SlotPresenceService $presenceService): void
     {
         $today = CarbonImmutable::now('Asia/Manila')->startOfDay();
         $current = CarbonImmutable::parse($this->resolveValidDate($this->date), 'Asia/Manila')->startOfDay();
 
         if ($current->greaterThan($today)) {
-            $this->selectDate($current->subDay()->toDateString());
+            $this->selectDate($current->subDay()->toDateString(), $presenceService);
         }
     }
 
-    public function nextDate(): void
+    public function nextDate(SlotPresenceService $presenceService): void
     {
         $maxDate = CarbonImmutable::now('Asia/Manila')->startOfDay()->addDays(14);
         $current = CarbonImmutable::parse($this->resolveValidDate($this->date), 'Asia/Manila')->startOfDay();
 
         if ($current->lessThan($maxDate)) {
-            $this->selectDate($current->addDay()->toDateString());
+            $this->selectDate($current->addDay()->toDateString(), $presenceService);
         }
     }
 
@@ -192,6 +201,7 @@ class BusinessSlotBooking extends Component
     public function confirmBooking(
         SlotBookingService $bookingService,
         SlotAvailabilityService $availabilityService,
+        SlotPresenceService $presenceService,
     ): mixed {
         $this->bookingError = null;
         $this->collisionSlot = null;
@@ -261,6 +271,7 @@ class BusinessSlotBooking extends Component
                 paymentMethod: $method,
             );
 
+            $presenceService->clearViewer($this->business->id, $this->date, $this->resolveViewerToken());
             session()->put('rally.last_booking_code', $booking->booking_code);
 
             return $this->redirectRoute('bookings.pass', ['booking' => $booking->booking_code]);
@@ -332,8 +343,10 @@ class BusinessSlotBooking extends Component
         $this->waitlistError = null;
     }
 
-    public function submitWaitlist(SlotBookingService $bookingService): mixed
-    {
+    public function submitWaitlist(
+        SlotBookingService $bookingService,
+        SlotPresenceService $presenceService,
+    ): mixed {
         $this->waitlistError = null;
 
         if ($this->waitlistUnitId === null || $this->waitlistStartTime === '') {
@@ -376,6 +389,7 @@ class BusinessSlotBooking extends Component
                 phone: $this->waitlistPhone,
             );
 
+            $presenceService->clearViewer($this->business->id, $this->date, $this->resolveViewerToken());
             session()->put('rally.last_booking_code', $booking->booking_code);
 
             return $this->redirectRoute('bookings.pass', ['booking' => $booking->booking_code]);
@@ -386,9 +400,12 @@ class BusinessSlotBooking extends Component
         return null;
     }
 
-    public function render(SlotAvailabilityService $availabilityService): View
-    {
+    public function render(
+        SlotAvailabilityService $availabilityService,
+        SlotPresenceService $presenceService,
+    ): View {
         $this->date = $this->resolveValidDate($this->date);
+        $token = $this->resolveViewerToken();
         $matrix = $availabilityService->getDailyMatrix($this->business, $this->date);
 
         $this->selectedSlots = array_values(array_filter(
@@ -403,6 +420,9 @@ class BusinessSlotBooking extends Component
                 return $slot !== null && $slot['status'] === 'available' && ! $slot['is_past'];
             },
         ));
+
+        $presenceService->syncViewerSelection($this->business->id, $this->date, $token, $this->selectedSlots);
+        $viewerCounts = $presenceService->otherViewerCounts($this->business->id, $this->date, $token);
 
         $visibleUnits = collect($matrix['units'])
             ->when($this->unitFilter !== 'all', fn ($u) => $u->where('id', (int) $this->unitFilter))
@@ -493,7 +513,26 @@ class BusinessSlotBooking extends Component
             'canGoNext' => $activeCarbon->lessThan($today->addDays(14)),
             'rulesLines' => $rulesLines,
             'upcomingSessions' => $upcomingSessions,
+            'activePromos' => $this->business->activePromos()->get(),
+            'viewerCounts' => $viewerCounts,
         ])->title("{$this->business->name} — Book {$this->business->unitLabelPlural()} | myreservation.store");
+    }
+
+    private function resolveViewerToken(): string
+    {
+        if ($this->viewerToken !== '') {
+            return $this->viewerToken;
+        }
+
+        $token = session('rally.viewer_token');
+        if (! is_string($token) || $token === '') {
+            $token = (string) Str::uuid();
+            session()->put('rally.viewer_token', $token);
+        }
+
+        $this->viewerToken = $token;
+
+        return $token;
     }
 
     /**

@@ -114,35 +114,77 @@
                 </div>
             </div>
 
-            {{-- Bookable Units Toggle & Rates --}}
+            {{-- Bookable Units Toggle, Rename & Rates --}}
             <div class="rounded-3xl border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-card)]">
                 <h2 class="text-base font-bold text-rally-ink">{{ $business->unitLabelPlural() }} &amp; Hourly Rates</h2>
-                <p class="mt-1 text-xs text-rally-muted">Update rates or temporarily pause a {{ strtolower($business->unit_label) }} without losing history.</p>
+                <p class="mt-1 text-xs text-rally-muted">Rename {{ strtolower($business->unitLabelPlural()) }}, update descriptions/rates, pause without losing history, or delete unused entries.</p>
+
+                @if ($unitError)
+                    <div role="alert" class="mt-4 rounded-2xl border border-slot-danger-fg/30 bg-slot-danger-bg px-4 py-3 text-xs font-semibold text-slot-danger-fg">
+                        {{ $unitError }}
+                    </div>
+                @endif
 
                 <x-rally.section-divider class="my-4" />
 
                 <div class="divide-y divide-rally-border">
                     @foreach ($unitsState as $index => $unitRow)
-                        <div wire:key="unit-setting-{{ $unitRow['id'] }}" class="flex flex-col justify-between gap-3 py-3.5 sm:flex-row sm:items-center">
-                            <div>
-                                <div class="text-sm font-bold text-rally-charcoal">{{ $unitRow['name'] }}</div>
-                            </div>
-                            <div class="flex items-center gap-4">
-                                <div class="flex items-center gap-1.5">
-                                    <span class="font-mono text-xs text-rally-muted">₱</span>
+                        <div wire:key="unit-setting-{{ $unitRow['id'] }}" class="flex flex-col gap-3 py-4">
+                            <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-12">
+                                <div class="sm:col-span-4">
+                                    <label class="block text-[11px] font-semibold text-rally-muted">Name</label>
+                                    <input
+                                        type="text"
+                                        wire:model="unitsState.{{ $index }}.name"
+                                        aria-label="Name for {{ $unitRow['name'] }}"
+                                        class="mt-1 min-h-10 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs font-bold text-rally-ink"
+                                    >
+                                </div>
+                                <div class="sm:col-span-4">
+                                    <label class="block text-[11px] font-semibold text-rally-muted">Details / Room Type</label>
+                                    <input
+                                        type="text"
+                                        wire:model="unitsState.{{ $index }}.description"
+                                        placeholder="e.g. Indoor Taraflex, Good for 2"
+                                        aria-label="Description for {{ $unitRow['name'] }}"
+                                        class="mt-1 min-h-10 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs text-rally-charcoal"
+                                    >
+                                </div>
+                                <div class="sm:col-span-2">
+                                    <label class="block text-[11px] font-semibold text-rally-muted">Rate (₱)</label>
                                     <input
                                         type="number"
                                         min="0"
                                         step="10"
                                         wire:model="unitsState.{{ $index }}.rate"
                                         aria-label="Rate for {{ $unitRow['name'] }}"
-                                        class="min-h-10 w-24 rounded-xl border border-rally-border bg-rally-subtle px-2.5 font-mono text-xs font-bold text-rally-ink"
+                                        class="mt-1 min-h-10 w-full rounded-xl border border-rally-border bg-rally-subtle px-2.5 font-mono text-xs font-bold text-rally-ink"
                                     >
                                 </div>
+                                <div class="sm:col-span-2">
+                                    <label class="block text-[11px] font-semibold text-rally-muted">Capacity</label>
+                                    <input
+                                        type="number"
+                                        min="1"
+                                        max="500"
+                                        wire:model="unitsState.{{ $index }}.capacity"
+                                        aria-label="Capacity for {{ $unitRow['name'] }}"
+                                        class="mt-1 min-h-10 w-full rounded-xl border border-rally-border bg-rally-subtle px-2.5 font-mono text-xs font-bold text-rally-ink"
+                                    >
+                                </div>
+                            </div>
+                            <div class="flex items-center justify-between gap-3">
                                 <label class="inline-flex min-h-10 cursor-pointer items-center gap-2 text-xs font-semibold text-rally-charcoal">
                                     <input type="checkbox" wire:model="unitsState.{{ $index }}.is_active" class="h-5 w-5 accent-rally-accent">
-                                    <span>Active</span>
+                                    <span>Active &amp; Bookable</span>
                                 </label>
+                                <button
+                                    type="button"
+                                    wire:click="deleteUnit({{ $unitRow['id'] }})"
+                                    class="min-h-10 cursor-pointer rounded-lg px-2.5 text-xs font-semibold text-slot-danger-fg hover:bg-slot-danger-bg"
+                                >
+                                    Delete Unused
+                                </button>
                             </div>
                         </div>
                     @endforeach
@@ -155,5 +197,125 @@
                 </x-rally.button>
             </div>
         </form>
+
+        {{-- Add New Bookable Unit (Self-Service) --}}
+        <div class="mt-8 rounded-3xl border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-card)]">
+            <h2 class="text-base font-bold text-rally-ink">Add New {{ $business->unit_label }}</h2>
+            <p class="mt-1 text-xs text-rally-muted">Add another court, room, table, chair, or hall directly without waiting for admin intervention.</p>
+
+            <form wire:submit="addUnit" class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-12">
+                <div class="sm:col-span-4">
+                    <label for="new-unit-name" class="block text-xs font-semibold text-rally-charcoal">{{ $business->unit_label }} Name</label>
+                    <input id="new-unit-name" type="text" wire:model="newUnitName" required placeholder="e.g. Court 3 or Room 201" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs text-rally-charcoal">
+                    @error('newUnitName') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
+                </div>
+                <div class="sm:col-span-4">
+                    <label for="new-unit-desc" class="block text-xs font-semibold text-rally-charcoal">Description (Optional)</label>
+                    <input id="new-unit-desc" type="text" wire:model="newUnitDescription" placeholder="e.g. Covered · LED Lights" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs text-rally-charcoal">
+                </div>
+                <div class="sm:col-span-2">
+                    <label for="new-unit-rate" class="block text-xs font-semibold text-rally-charcoal">Rate (₱)</label>
+                    <input id="new-unit-rate" type="number" min="0" step="10" wire:model="newUnitRate" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-xs font-bold text-rally-ink">
+                </div>
+                <div class="sm:col-span-2">
+                    <label for="new-unit-cap" class="block text-xs font-semibold text-rally-charcoal">Capacity</label>
+                    <input id="new-unit-cap" type="number" min="1" max="500" wire:model="newUnitCapacity" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-xs font-bold text-rally-ink">
+                </div>
+                <div class="flex justify-end sm:col-span-12">
+                    <x-rally.button type="submit" variant="secondary">
+                        + Add {{ $business->unit_label }}
+                    </x-rally.button>
+                </div>
+            </form>
+        </div>
+
+        {{-- Business Promos Manager (REQ-05) --}}
+        <div class="mt-8 rounded-3xl border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-card)]">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h2 class="text-base font-bold text-rally-ink">Promos &amp; Special Offers</h2>
+                    <p class="mt-1 text-xs text-rally-muted">Publish promos (e.g. 3+1 hours, free water, morning discounts) shown live on your storefront and directory listing.</p>
+                </div>
+                <div class="flex flex-wrap gap-1.5">
+                    <button type="button" wire:click="applyPromoPreset('3plus1')" class="min-h-9 cursor-pointer rounded-full border border-rally-border bg-rally-subtle px-3 text-[11px] font-semibold text-rally-charcoal hover:border-rally-accent">3+1 Hrs</button>
+                    <button type="button" wire:click="applyPromoPreset('water')" class="min-h-9 cursor-pointer rounded-full border border-rally-border bg-rally-subtle px-3 text-[11px] font-semibold text-rally-charcoal hover:border-rally-accent">Free Water</button>
+                    <button type="button" wire:click="applyPromoPreset('morning')" class="min-h-9 cursor-pointer rounded-full border border-rally-border bg-rally-subtle px-3 text-[11px] font-semibold text-rally-charcoal hover:border-rally-accent">Early Bird</button>
+                </div>
+            </div>
+
+            <form wire:submit="addPromo" class="mt-4 space-y-3">
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <div class="sm:col-span-2">
+                        <label for="promo-title" class="block text-xs font-semibold text-rally-charcoal">Promo Headline</label>
+                        <input id="promo-title" type="text" wire:model="promoTitle" required placeholder="e.g. 3+1 Hours Barkada Promo" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs text-rally-charcoal">
+                        @error('promoTitle') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
+                    </div>
+                    <div>
+                        <label for="promo-badge" class="block text-xs font-semibold text-rally-charcoal">Short Badge (Optional)</label>
+                        <input id="promo-badge" type="text" wire:model="promoBadge" placeholder="e.g. 3+1 HRS" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-xs uppercase text-rally-charcoal">
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-4">
+                    <div class="sm:col-span-2">
+                        <label for="promo-desc" class="block text-xs font-semibold text-rally-charcoal">Details (Optional)</label>
+                        <input id="promo-desc" type="text" wire:model="promoDescription" placeholder="Conditions or freebie details" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs text-rally-charcoal">
+                    </div>
+                    <div>
+                        <label for="promo-start" class="block text-xs font-semibold text-rally-charcoal">Starts On</label>
+                        <input id="promo-start" type="date" wire:model="promoStartsOn" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-2.5 font-mono text-xs text-rally-charcoal">
+                    </div>
+                    <div>
+                        <label for="promo-end" class="block text-xs font-semibold text-rally-charcoal">Ends On</label>
+                        <input id="promo-end" type="date" wire:model="promoEndsOn" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-2.5 font-mono text-xs text-rally-charcoal">
+                    </div>
+                </div>
+                <div class="flex justify-end">
+                    <x-rally.button type="submit" variant="primary">Publish Promo</x-rally.button>
+                </div>
+            </form>
+
+            @if ($promos->isNotEmpty())
+                <x-rally.section-divider class="my-5" />
+                <ul class="divide-y divide-rally-border">
+                    @foreach ($promos as $promo)
+                        <li wire:key="owner-promo-{{ $promo->id }}" class="flex flex-col justify-between gap-3 py-3 sm:flex-row sm:items-center">
+                            <div>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    @if ($promo->badge_text)
+                                        <span class="rounded-full bg-rally-accent-soft px-2.5 py-0.5 font-mono text-[10px] font-bold text-rally-accent">{{ $promo->badge_text }}</span>
+                                    @endif
+                                    <span class="text-sm font-bold text-rally-ink">{{ $promo->title }}</span>
+                                    <x-rally.status-pill :variant="$promo->is_active ? 'confirmed' : 'default'">
+                                        {{ $promo->is_active ? 'Live' : 'Paused' }}
+                                    </x-rally.status-pill>
+                                </div>
+                                @if ($promo->description)
+                                    <p class="mt-0.5 text-xs text-rally-muted">{{ $promo->description }}</p>
+                                @endif
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <button type="button" wire:click="togglePromo({{ $promo->id }})" class="min-h-10 cursor-pointer rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs font-semibold text-rally-charcoal hover:border-rally-accent">
+                                    {{ $promo->is_active ? 'Pause' : 'Activate' }}
+                                </button>
+                                <button type="button" wire:click="deletePromo({{ $promo->id }})" class="min-h-10 cursor-pointer rounded-xl px-3 text-xs font-semibold text-slot-danger-fg hover:bg-slot-danger-bg">
+                                    Delete
+                                </button>
+                            </div>
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
+        </div>
+
+        {{-- SaaS Subscription Billing & Renewal Proof Upload (REQ-03) --}}
+        <div class="mt-8 rounded-3xl border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-card)]">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-4">
+                <div>
+                    <h2 class="text-base font-bold text-rally-ink">Platform Subscription &amp; Renewal Proof</h2>
+                    <p class="mt-1 text-xs text-rally-muted">Status: <strong class="font-mono text-rally-ink">{{ $business->subscriptionBadgeText() }}</strong> · Flat ₱700/month with 0% commission.</p>
+                </div>
+            </div>
+            <livewire:owner.subscription-renewal-form :business="$business" />
+        </div>
     </section>
 </div>

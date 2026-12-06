@@ -503,10 +503,20 @@ function updateRevenueCalculator(calc, activePresetId = null, { animate = false 
         breakEvenOut.textContent = `${breakEven} ${breakEven === 1 ? 'booking' : 'bookings'}`;
     }
 
+    const keepBar = calc.querySelector('[data-calc-keep-bar]');
+    const keepPctOut = calc.querySelector('[data-calc-keep-pct]');
+    const keepPct = monthlyGross > 0 ? Math.max(0, Math.min(100, Math.round((netProfit / monthlyGross) * 100))) : 0;
+    if (keepBar) {
+        keepBar.style.width = `${keepPct}%`;
+    }
+    if (keepPctOut) {
+        keepPctOut.textContent = `${keepPct}% kept`;
+    }
+
     const activeClasses = ['bg-rally-accent', 'text-white', 'border-rally-accent', 'shadow-xs'];
     const inactiveClasses = [
         'border-rally-border',
-        'bg-rally-subtle',
+        'bg-rally-surface',
         'text-rally-charcoal',
         'hover:border-rally-accent/40',
         'hover:bg-rally-accent-soft/50',
@@ -630,6 +640,49 @@ function initThemeToggle() {
     }
 }
 
+function initHeroSpotlight() {
+    if (prefersReducedMotion()) return;
+
+    const layers = new WeakMap();
+
+    const scheduleSpot = (region, xPct, yPct) => {
+        const layer = region.querySelector('[data-hero-spotlight-layer]');
+        if (!layer) return;
+
+        let state = layers.get(region);
+        if (!state) {
+            state = { rafId: null, x: 72, y: 28 };
+            layers.set(region, state);
+        }
+
+        state.x = xPct;
+        state.y = yPct;
+
+        if (!state.rafId) {
+            state.rafId = requestAnimationFrame(() => {
+                state.rafId = null;
+                layer.style.setProperty('--spot-x', `${state.x.toFixed(1)}%`);
+                layer.style.setProperty('--spot-y', `${state.y.toFixed(1)}%`);
+            });
+        }
+    };
+
+    document.addEventListener(
+        'pointermove',
+        (e) => {
+            if (e.pointerType === 'touch') return;
+            const region = e.target?.closest?.('[data-hero-spotlight]');
+            if (!region) return;
+            const rect = region.getBoundingClientRect();
+            if (rect.width <= 0 || rect.height <= 0) return;
+            const xPct = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
+            const yPct = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
+            scheduleSpot(region, xPct, yPct);
+        },
+        { passive: true },
+    );
+}
+
 function initPageEntranceLock() {
     window.setTimeout(() => {
         document.documentElement.classList.add('rally-entered');
@@ -644,5 +697,6 @@ export function initRallyUi() {
     initLivewireToastBridge();
     initTopbarNavigation();
     initScrollReveals();
+    initHeroSpotlight();
     initRevenueCalculators();
 }

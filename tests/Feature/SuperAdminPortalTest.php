@@ -2,7 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Enums\BookingStatus;
 use App\Enums\BusinessStatus;
+use App\Enums\PaymentMethod;
+use App\Enums\RefundStatus;
 use App\Enums\SubscriptionPaymentStatus;
 use App\Enums\SubscriptionStatus;
 use App\Enums\UserRole;
@@ -15,6 +18,7 @@ use App\Models\Booking;
 use App\Models\Business;
 use App\Models\SubscriptionPayment;
 use App\Models\User;
+use App\Services\AdminReportService;
 use App\Services\BusinessAdminService;
 use App\Services\SubscriptionService;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -324,6 +328,120 @@ class SuperAdminPortalTest extends TestCase
 
         Livewire::test(AdminReports::class)
             ->call('exportCsv')
+            ->assertFileDownloaded();
+    }
+
+    public function test_admin_reports_tracks_full_saas_and_partner_money_flow_and_filters_ledger(): void
+    {
+        $admin = User::factory()->superAdmin()->create();
+
+        $paidBiz = Business::factory()->create([
+            'name' => 'Metro Sports Complex',
+            'subscription_status' => SubscriptionStatus::Active,
+            'subscription_ends_at' => now()->addDays(4), // Expiring soon (<= 7 days)
+        ]);
+        $trialBiz = Business::factory()->trial(15)->create(['name' => 'Harbor Pension House']);
+        $suspendedBiz = Business::factory()->create([
+            'name' => 'Paused Studio',
+            'subscription_status' => SubscriptionStatus::Suspended,
+            'is_manually_suspended' => true,
+        ]);
+
+        // SaaS Payments: 1 approved (₱700 GCash), 1 pending (₱700 GoTyme), 1 rejected (₱700 MariBank)
+        SubscriptionPayment::factory()->create([
+            'business_id' => $paidBiz->id,
+            'amount' => 700,
+            'days_extended' => 30,
+            'payment_channel' => 'GCash',
+            'reference_number' => 'GC-FIN-100',
+            'status' => SubscriptionPaymentStatus::Approved,
+            'paid_at' => now(),
+        ]);
+        SubscriptionPayment::factory()->pending()->create([
+            'business_id' => $trialBiz->id,
+            'amount' => 700,
+            'days_extended' => 30,
+            'payment_channel' => 'GoTyme',
+            'reference_number' => 'GT-FIN-200',
+            'paid_at' => now(),
+        ]);
+        SubscriptionPayment::factory()->create([
+            'business_id' => $suspendedBiz->id,
+            'amount' => 700,
+            'days_extended' => 30,
+            'payment_channel' => 'MariBank',
+            'reference_number' => 'MB-FIN-300',
+            'status' => SubscriptionPaymentStatus::Rejected,
+            'rejection_reason' => 'Wrong account',
+            'paid_at' => now(),
+        ]);
+
+        // Customer Bookings:
+        // 1. Confirmed GCash ₱1,200 (counts in Verified Net Volume)
+        Booking::factory()->for($paidBiz)->create([
+            'status' => BookingStatus::Confirmed,
+            'payment_method' => PaymentMethod::GCash,
+            'total_amount' => 1200,
+            'refund_status' => null,
+        ]);
+        // 2. Pending QR Hold ₱600 (tracked separately in Pending QR Holds, NOT Verified Net Volume)
+        Booking::factory()->for($paidBiz)->create([
+            'status' => BookingStatus::PendingVerification,
+            'payment_method' => PaymentMethod::Maya,
+            'total_amount' => 600,
+            'refund_status' => null,
+        ]);
+        // 3. Approved Refund ₱400 (excluded from Net Volume, counted in Refunded Amount)
+        Booking::factory()->for($paidBiz)->create([
+            'status' => BookingStatus::Cancelled,
+            'payment_method' => PaymentMethod::GCash,
+            'total_amount' => 400,
+            'refund_status' => RefundStatus::Approved,
+        ]);
+        // 4. Cancelled without refund ₱300 (counted in Lost Volume)
+        Booking::factory()->for($paidBiz)->create([
+            'status' => BookingStatus::Cancelled,
+            'payment_method' => PaymentMethod::OnSite,
+            'total_amount' => 300,
+            'refund_status' => null,
+        ]);
+
+        $report = app(AdminReportService::class)->buildReport('month');
+
+        // SaaS Financial Accuracy
+        $this->assertSame(700.0, $report['saas']['collected_revenue']);
+        $this->assertSame(700.0, $report['saas']['lifetime_collected']);
+        $this->assertSame(700.0, $report['saas']['active_mrr']);
+        $this->assertSame(8400.0, $report['saas']['projected_arr']);
+        $this->assertSame(700.0, $report['saas']['trial_pipeline_mrr']);
+        $this->assertSame(700.0, $report['saas']['upcoming_renewal_amount']);
+        $this->assertSame(700.0, $report['saas']['pending_amount']);
+        $this->assertSame(700.0, $report['saas']['at_risk_mrr']);
+        $this->assertSame(700.0, $report['saas']['rejected_amount']);
+
+        // Partner Customer Money Accuracy
+        $this->assertSame(1200.0, $report['bookings']['customer_volume']);
+        $this->assertSame(600.0, $report['bookings']['pending_qr_volume']);
+        $this->assertSame(400.0, $report['bookings']['refunded_amount']);
+        $this->assertSame(300.0, $report['bookings']['lost_volume']);
+
+        // UI Render, Ledger Channel/Ref Filtering, and Ledger CSV Export
+        $this->actingAs($admin);
+        Livewire::test(AdminReports::class)
+            ->assertSee('Platform SaaS Revenue')
+            ->assertSee('Partner Venue Customer Money Flow')
+            ->assertSee('Partner Customer Payments by Method')
+            ->assertSee('GC-FIN-100')
+            ->assertSee('GT-FIN-200')
+            ->assertSee('MB-FIN-300')
+            ->set('ledgerChannelFilter', 'GCash')
+            ->assertSee('GC-FIN-100')
+            ->assertDontSee('MB-FIN-300')
+            ->call('resetLedgerFilters')
+            ->set('ledgerSearch', 'MB-FIN-300')
+            ->assertSee('MB-FIN-300')
+            ->assertDontSee('GC-FIN-100')
+            ->call('exportLedgerCsv')
             ->assertFileDownloaded();
     }
 }

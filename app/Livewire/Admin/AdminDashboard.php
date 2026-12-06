@@ -9,6 +9,7 @@ use App\Models\AuditLog;
 use App\Models\BookableUnit;
 use App\Models\Booking;
 use App\Models\Business;
+use App\Models\PartnerApplication;
 use App\Services\SubscriptionService;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
@@ -170,6 +171,7 @@ class AdminDashboard extends Component
 
         $pendingVerificationCount = Booking::query()->where('status', BookingStatus::PendingVerification->value)->count();
         $waitlistedCount = Booking::query()->where('status', BookingStatus::Waitlisted->value)->count();
+        $pendingPartnerApplicationsCount = PartnerApplication::query()->pending()->count();
 
         $hasActiveBookingFilters = $trimmedSearch !== ''
             || $this->businessFilter !== 'all'
@@ -191,6 +193,7 @@ class AdminDashboard extends Component
             'activeLocksCount' => $activeLocksCount,
             'pendingVerificationCount' => $pendingVerificationCount,
             'waitlistedCount' => $waitlistedCount,
+            'pendingPartnerApplicationsCount' => $pendingPartnerApplicationsCount,
             'hasActiveBookingFilters' => $hasActiveBookingFilters,
         ])->layoutData([
             'portal' => 'admin',

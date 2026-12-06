@@ -1,0 +1,202 @@
+<?php
+
+namespace App\Services;
+
+use App\Enums\BusinessCategory;
+use App\Enums\PartnerApplicationStatus;
+use App\Models\Business;
+use App\Models\PartnerApplication;
+use App\Models\User;
+use DomainException;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+class PartnerApplicationService
+{
+    public function __construct(
+        private readonly BusinessAdminService $businessAdminService,
+        private readonly AuditLogger $auditLogger,
+    ) {}
+
+    /**
+     * Record a public business onboarding application for Super Admin review.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    public function submitApplication(array $payload): PartnerApplication
+    {
+        $category = BusinessCategory::tryFrom((string) ($payload['category'] ?? '')) ?? BusinessCategory::Other;
+        $unitLabel = trim((string) ($payload['unit_label'] ?? '')) ?: $category->defaultUnitLabel();
+        $unitsCount = max(1, min(50, (int) ($payload['units_count'] ?? 1)));
+        $startingRate = max(0.0, (float) ($payload['starting_rate'] ?? 0));
+
+        return DB::transaction(function () use ($payload, $category, $unitLabel, $unitsCount, $startingRate): PartnerApplication {
+            $application = PartnerApplication::query()->create([
+                'reference_code' => $this->generateReferenceCode(),
+                'business_name' => trim((string) ($payload['business_name'] ?? '')),
+                'category' => $category,
+                'unit_label' => $unitLabel,
+                'units_count' => $unitsCount,
+                'starting_rate' => $startingRate,
+                'address' => trim((string) ($payload['address'] ?? '')),
+                'contact_name' => trim((string) ($payload['contact_name'] ?? '')),
+                'contact_phone' => trim((string) ($payload['contact_phone'] ?? '')),
+                'contact_email' => mb_strtolower(trim((string) ($payload['contact_email'] ?? ''))),
+                'notes' => trim((string) ($payload['notes'] ?? '')) ?: null,
+                'status' => PartnerApplicationStatus::Pending,
+            ]);
+
+            $this->auditLogger->log(
+                user: null,
+                business: null,
+                action: 'partner_application.submitted',
+                subject: "{$application->business_name} ({$application->reference_code})",
+                newValues: [
+                    'application_id' => $application->id,
+                    'category' => $category->value,
+                    'units_count' => $unitsCount,
+                    'contact_phone' => $application->contact_phone,
+                    'contact_email' => $application->contact_email,
+                ],
+            );
+
+            return $application;
+        });
+    }
+
+    /**
+     * Approve a pending partner application, onboard the business + units on a 30-day free trial,
+     * and optionally create its initial owner account.
+     */
+    public function approveApplication(
+        User $actor,
+        PartnerApplication $application,
+        ?string $ownerPassword = null,
+        ?string $reviewNotes = null,
+    ): Business {
+        $this->assertSuperAdmin($actor, 'Only Super Admins can approve partner applications.');
+
+        return DB::transaction(function () use ($actor, $application, $ownerPassword, $reviewNotes): Business {
+            $locked = PartnerApplication::query()->whereKey($application->id)->lockForUpdate()->firstOrFail();
+
+            if (! $locked->isPending()) {
+                throw new DomainException('This partner application has already been reviewed.');
+            }
+
+            $trimmedPassword = trim((string) $ownerPassword);
+            $createOwnerEmail = '';
+            if ($trimmedPassword !== '' && $locked->contact_email !== '' && ! User::query()->where('email', $locked->contact_email)->exists()) {
+                $createOwnerEmail = $locked->contact_email;
+            }
+
+            $business = $this->businessAdminService->onboardBusiness($actor, [
+                'name' => $locked->business_name,
+                'category' => $locked->category->value,
+                'unit_label' => $locked->unit_label,
+                'address' => $locked->address,
+                'contact_phone' => $locked->contact_phone,
+                'group_sessions_enabled' => $locked->category === BusinessCategory::SportsCourt,
+                'unit_name' => "{$locked->unit_label} 1",
+                'unit_rate' => $locked->starting_rate,
+                'slot_duration_minutes' => 60,
+                'owner_name' => $locked->contact_name,
+                'owner_email' => $createOwnerEmail,
+                'owner_password' => $createOwnerEmail !== '' ? $trimmedPassword : '',
+            ]);
+
+            // Auto-provision additional initial units (capped safely at 20 during approval)
+            $extraUnits = min(20, max(1, $locked->units_count));
+            for ($i = 2; $i <= $extraUnits; $i++) {
+                $this->businessAdminService->addUnit($actor, $business, [
+                    'name' => "{$locked->unit_label} {$i}",
+                    'rate' => $locked->starting_rate,
+                    'slot_duration_minutes' => 60,
+                    'capacity' => 1,
+                    'is_active' => true,
+                ]);
+            }
+
+            $locked->update([
+                'status' => PartnerApplicationStatus::Approved,
+                'approved_business_id' => $business->id,
+                'reviewed_by_user_id' => $actor->id,
+                'reviewed_at' => now(),
+                'review_notes' => trim((string) $reviewNotes) ?: null,
+            ]);
+
+            $this->auditLogger->log(
+                user: $actor,
+                business: $business,
+                action: 'partner_application.approved',
+                subject: "{$locked->business_name} ({$locked->reference_code})",
+                oldValues: ['status' => PartnerApplicationStatus::Pending->value],
+                newValues: [
+                    'status' => PartnerApplicationStatus::Approved->value,
+                    'business_id' => $business->id,
+                    'units_provisioned' => $extraUnits,
+                    'owner_account_created' => $createOwnerEmail !== '',
+                ],
+            );
+
+            return $business->fresh(['bookableUnits', 'owners']);
+        });
+    }
+
+    /**
+     * Decline a pending partner application with an optional note.
+     */
+    public function rejectApplication(User $actor, PartnerApplication $application, ?string $reason = null): PartnerApplication
+    {
+        $this->assertSuperAdmin($actor, 'Only Super Admins can decline partner applications.');
+
+        return DB::transaction(function () use ($actor, $application, $reason): PartnerApplication {
+            $locked = PartnerApplication::query()->whereKey($application->id)->lockForUpdate()->firstOrFail();
+
+            if (! $locked->isPending()) {
+                throw new DomainException('This partner application has already been reviewed.');
+            }
+
+            $trimmedReason = trim((string) $reason) ?: null;
+
+            $locked->update([
+                'status' => PartnerApplicationStatus::Rejected,
+                'reviewed_by_user_id' => $actor->id,
+                'reviewed_at' => now(),
+                'review_notes' => $trimmedReason,
+            ]);
+
+            $this->auditLogger->log(
+                user: $actor,
+                business: null,
+                action: 'partner_application.rejected',
+                subject: "{$locked->business_name} ({$locked->reference_code})",
+                oldValues: ['status' => PartnerApplicationStatus::Pending->value],
+                newValues: [
+                    'status' => PartnerApplicationStatus::Rejected->value,
+                    'review_notes' => $trimmedReason,
+                ],
+            );
+
+            return $locked->fresh();
+        });
+    }
+
+    private function generateReferenceCode(): string
+    {
+        $dateStamp = now('Asia/Manila')->format('Ymd');
+
+        do {
+            $candidate = 'PA-'.$dateStamp.'-'.strtoupper(Str::random(4));
+        } while (PartnerApplication::query()->where('reference_code', $candidate)->exists());
+
+        return $candidate;
+    }
+
+    private function assertSuperAdmin(User $actor, string $message): void
+    {
+        if (! $actor->isSuperAdmin()) {
+            throw new AuthorizationException($message);
+        }
+    }
+}

@@ -19,7 +19,7 @@ class QrCodeGenerator
                 margin: 1,
                 fill: Fill::uniformColor(
                     new Rgb(255, 255, 255),
-                    new Rgb(17, 24, 39), // RALLY Midnight Slate #111827
+                    new Rgb(18, 32, 59), // Velvet Slate Navy #12203B
                 ),
             ),
             new SvgImageBackEnd,

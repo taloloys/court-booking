@@ -56,7 +56,7 @@
                     </x-rally.status-pill>
                 </div>
 
-                <h1 class="mt-3 text-2xl font-bold tracking-tight text-rally-on-dark sm:text-4xl">
+                <h1 class="font-display mt-3 text-3xl font-semibold tracking-[-0.025em] text-white uppercase sm:text-5xl">
                     {{ $session->title }}
                 </h1>
 

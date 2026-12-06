@@ -7,9 +7,12 @@ use App\Enums\BusinessStatus;
 use App\Enums\SubscriptionPaymentStatus;
 use App\Models\BookableUnit;
 use App\Models\Business;
+use App\Models\PartnerApplication;
 use App\Models\User;
 use App\Services\BusinessAdminService;
+use App\Services\PartnerApplicationService;
 use App\Services\SubscriptionService;
+use DomainException;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Url;
@@ -147,6 +150,21 @@ class BusinessManager extends Component
 
     public string $suspensionReason = '';
 
+    // Partner Application Review Modals
+    public bool $showApproveAppModal = false;
+
+    public bool $showRejectAppModal = false;
+
+    public ?int $reviewingAppId = null;
+
+    public string $reviewingAppName = '';
+
+    public string $reviewingAppEmail = '';
+
+    public string $approveOwnerPassword = '';
+
+    public string $rejectAppReason = '';
+
     public function mount(): void
     {
         abort_unless(auth()->user()?->isSuperAdmin(), 403);
@@ -160,6 +178,11 @@ class BusinessManager extends Component
         $this->showOwnerModal = false;
         $this->showBillingModal = false;
         $this->showSuspendModal = false;
+        $this->showApproveAppModal = false;
+        $this->showRejectAppModal = false;
+        $this->reviewingAppId = null;
+        $this->approveOwnerPassword = '';
+        $this->rejectAppReason = '';
         $this->resetOwnerId = null;
         $this->resetOwnerPassword = '';
     }
@@ -657,9 +680,118 @@ class BusinessManager extends Component
         $this->dispatch('rally-toast', message: "Reactivated {$business->name}.");
     }
 
+    /* =====================================================================
+       Self-Service Partner Applications (Approve / Decline)
+    ===================================================================== */
+    public function openApproveApplicationModal(int $applicationId): void
+    {
+        abort_unless(auth()->user()?->isSuperAdmin(), 403);
+        $this->resetValidation();
+
+        $application = PartnerApplication::query()->pending()->findOrFail($applicationId);
+        $this->reviewingAppId = $application->id;
+        $this->reviewingAppName = $application->business_name;
+        $this->reviewingAppEmail = $application->contact_email;
+        $this->approveOwnerPassword = '';
+        $this->showApproveAppModal = true;
+    }
+
+    public function closeApproveApplicationModal(): void
+    {
+        $this->showApproveAppModal = false;
+        $this->reviewingAppId = null;
+        $this->approveOwnerPassword = '';
+    }
+
+    public function confirmApproveApplication(PartnerApplicationService $applicationService): void
+    {
+        /** @var User $actor */
+        $actor = auth()->user();
+        abort_unless($actor?->isSuperAdmin(), 403);
+
+        if ($this->reviewingAppId === null) {
+            return;
+        }
+
+        $this->validate([
+            'approveOwnerPassword' => ['nullable', 'string', 'min:8'],
+        ]);
+
+        $application = PartnerApplication::query()->findOrFail($this->reviewingAppId);
+
+        try {
+            $business = $applicationService->approveApplication(
+                actor: $actor,
+                application: $application,
+                ownerPassword: $this->approveOwnerPassword !== '' ? $this->approveOwnerPassword : null,
+            );
+        } catch (DomainException $e) {
+            $this->closeApproveApplicationModal();
+            $this->dispatch('rally-toast', message: $e->getMessage());
+
+            return;
+        }
+
+        $this->closeApproveApplicationModal();
+        $this->dispatch('rally-toast', message: "Approved {$business->name} on a 30-day free trial.");
+    }
+
+    public function openRejectApplicationModal(int $applicationId): void
+    {
+        abort_unless(auth()->user()?->isSuperAdmin(), 403);
+        $this->resetValidation();
+
+        $application = PartnerApplication::query()->pending()->findOrFail($applicationId);
+        $this->reviewingAppId = $application->id;
+        $this->reviewingAppName = $application->business_name;
+        $this->rejectAppReason = '';
+        $this->showRejectAppModal = true;
+    }
+
+    public function closeRejectApplicationModal(): void
+    {
+        $this->showRejectAppModal = false;
+        $this->reviewingAppId = null;
+        $this->rejectAppReason = '';
+    }
+
+    public function confirmRejectApplication(PartnerApplicationService $applicationService): void
+    {
+        /** @var User $actor */
+        $actor = auth()->user();
+        abort_unless($actor?->isSuperAdmin(), 403);
+
+        if ($this->reviewingAppId === null) {
+            return;
+        }
+
+        $this->validate([
+            'rejectAppReason' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $application = PartnerApplication::query()->findOrFail($this->reviewingAppId);
+
+        try {
+            $declined = $applicationService->rejectApplication($actor, $application, $this->rejectAppReason);
+        } catch (DomainException $e) {
+            $this->closeRejectApplicationModal();
+            $this->dispatch('rally-toast', message: $e->getMessage());
+
+            return;
+        }
+
+        $this->closeRejectApplicationModal();
+        $this->dispatch('rally-toast', message: "Declined application for {$declined->business_name}.");
+    }
+
     public function render(): View
     {
         abort_unless(auth()->user()?->isSuperAdmin(), 403);
+
+        $pendingApplications = PartnerApplication::query()
+            ->pending()
+            ->latest('id')
+            ->get();
 
         $query = Business::query()
             ->with(['bookableUnits' => fn ($q) => $q->orderBy('name'), 'owners' => fn ($q) => $q->orderBy('name')])
@@ -704,6 +836,7 @@ class BusinessManager extends Component
 
         return view('livewire.admin.business-manager', [
             'businesses' => $businesses,
+            'pendingApplications' => $pendingApplications,
             'categories' => BusinessCategory::cases(),
             'statuses' => BusinessStatus::cases(),
             'managedOwners' => $managedOwnerBusiness?->owners ?? collect(),

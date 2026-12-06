@@ -156,6 +156,32 @@ class Business extends Model
         return $this->hasMany(SubscriptionPayment::class);
     }
 
+    public function promos(): HasMany
+    {
+        return $this->hasMany(BusinessPromo::class)->orderByDesc('is_active')->latest('id');
+    }
+
+    public function activePromos(): HasMany
+    {
+        $today = CarbonImmutable::now('Asia/Manila')->toDateString();
+
+        return $this->hasMany(BusinessPromo::class)
+            ->where('is_active', true)
+            ->where(fn (Builder $q) => $q->whereNull('starts_on')->orWhereDate('starts_on', '<=', $today))
+            ->where(fn (Builder $q) => $q->whereNull('ends_on')->orWhereDate('ends_on', '>=', $today))
+            ->latest('id');
+    }
+
+    public function daysUntilRenewalExpiry(): ?int
+    {
+        $expiry = $this->renewalExpiryDate();
+        if ($expiry === null) {
+            return null;
+        }
+
+        return (int) now()->diffInDays($expiry, false);
+    }
+
     public function isSubscriptionSuspended(): bool
     {
         if ($this->is_manually_suspended || $this->subscription_status === SubscriptionStatus::Suspended) {

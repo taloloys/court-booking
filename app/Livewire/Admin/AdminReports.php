@@ -10,6 +10,7 @@ use App\Services\AdminReportService;
 use App\Services\SubscriptionService;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -31,6 +32,10 @@ class AdminReports extends Component
     public string $businessFilter = 'all';
 
     public string $ledgerStatusFilter = 'all';
+
+    public string $ledgerChannelFilter = 'all';
+
+    public string $ledgerSearch = '';
 
     // Reject Subscription Payment Modal
     public bool $showRejectModal = false;
@@ -66,6 +71,24 @@ class AdminReports extends Component
 
     public function updatingLedgerStatusFilter(): void
     {
+        $this->resetPage('ledgerPage');
+    }
+
+    public function updatingLedgerChannelFilter(): void
+    {
+        $this->resetPage('ledgerPage');
+    }
+
+    public function updatingLedgerSearch(): void
+    {
+        $this->resetPage('ledgerPage');
+    }
+
+    public function resetLedgerFilters(): void
+    {
+        $this->ledgerStatusFilter = 'all';
+        $this->ledgerChannelFilter = 'all';
+        $this->ledgerSearch = '';
         $this->resetPage('ledgerPage');
     }
 
@@ -138,18 +161,20 @@ class AdminReports extends Component
         $csvRows = $reportService->exportCsvRows($report);
         $filename = 'myreservation-admin-report-'.CarbonImmutable::now('Asia/Manila')->format('Y-m-d').'.csv';
 
-        return response()->streamDownload(function () use ($csvRows): void {
-            $handle = fopen('php://output', 'w');
-            if ($handle === false) {
-                return;
-            }
-            foreach ($csvRows as $row) {
-                fputcsv($handle, $row);
-            }
-            fclose($handle);
-        }, $filename, [
-            'Content-Type' => 'text/csv; charset=UTF-8',
-        ]);
+        return $this->streamCsv($csvRows, $filename);
+    }
+
+    public function exportLedgerCsv(AdminReportService $reportService): StreamedResponse
+    {
+        abort_unless(auth()->user()?->isSuperAdmin(), 403);
+
+        $businessId = $this->businessFilter !== 'all' ? (int) $this->businessFilter : null;
+        $range = $reportService->resolveDateRange($this->period, $this->customFrom, $this->customTo);
+        $payments = $this->buildLedgerQuery($businessId, $range)->get();
+        $csvRows = $reportService->exportLedgerCsvRows($payments);
+        $filename = 'myreservation-saas-payment-ledger-'.CarbonImmutable::now('Asia/Manila')->format('Y-m-d').'.csv';
+
+        return $this->streamCsv($csvRows, $filename);
     }
 
     public function render(AdminReportService $reportService): View
@@ -172,39 +197,99 @@ class AdminReports extends Component
             ->latest('id')
             ->get();
 
-        $ledgerQuery = SubscriptionPayment::query()
-            ->with(['business', 'reviewedBy', 'submittedBy'])
-            ->latest('id');
+        $ledgerQuery = $this->buildLedgerQuery($businessId, $report['range']);
 
-        if ($businessId !== null) {
-            $ledgerQuery->where('business_id', $businessId);
-        }
-
-        if ($this->ledgerStatusFilter !== 'all' && SubscriptionPaymentStatus::tryFrom($this->ledgerStatusFilter) !== null) {
-            $ledgerQuery->where('status', $this->ledgerStatusFilter);
-        }
-
-        $range = $report['range'];
-        if ($range['start'] !== null && $range['end'] !== null) {
-            $startUtc = $range['start']->utc();
-            $endUtc = $range['end']->utc();
-            $ledgerQuery->where(function ($q) use ($startUtc, $endUtc): void {
-                $q->whereBetween('paid_at', [$startUtc, $endUtc])
-                    ->orWhere(fn ($sub) => $sub->whereNull('paid_at')->whereBetween('created_at', [$startUtc, $endUtc]));
-            });
-        }
+        // Filtered ledger totals for fast reconciliation
+        $ledgerAllForSummary = (clone $ledgerQuery)->get(['status', 'amount', 'days_extended']);
+        $ledgerTotals = [
+            'count' => $ledgerAllForSummary->count(),
+            'approved_amount' => (float) $ledgerAllForSummary->where('status', SubscriptionPaymentStatus::Approved)->sum('amount'),
+            'pending_amount' => (float) $ledgerAllForSummary->where('status', SubscriptionPaymentStatus::Pending)->sum('amount'),
+            'rejected_amount' => (float) $ledgerAllForSummary->where('status', SubscriptionPaymentStatus::Rejected)->sum('amount'),
+            'days_extended' => (int) $ledgerAllForSummary->where('status', SubscriptionPaymentStatus::Approved)->sum('days_extended'),
+        ];
 
         $ledgerPayments = $ledgerQuery->paginate(10, ['*'], 'ledgerPage');
+
+        $hasLedgerFilters = $this->ledgerStatusFilter !== 'all'
+            || $this->ledgerChannelFilter !== 'all'
+            || trim($this->ledgerSearch) !== '';
 
         return view('livewire.admin.admin-reports', [
             'businesses' => $businesses,
             'report' => $report,
             'pendingQueue' => $pendingQueue,
             'ledgerPayments' => $ledgerPayments,
+            'ledgerTotals' => $ledgerTotals,
+            'hasLedgerFilters' => $hasLedgerFilters,
         ])->layoutData([
             'portal' => 'admin',
             'title' => 'Reports & Billing — Super Admin | myreservation.store',
             'businessName' => 'All Partner Businesses',
+        ]);
+    }
+
+    /**
+     * @param  array{preset: string, label: string, start: ?CarbonImmutable, end: ?CarbonImmutable}  $range
+     * @return Builder<SubscriptionPayment>
+     */
+    private function buildLedgerQuery(?int $businessId, array $range): Builder
+    {
+        $query = SubscriptionPayment::query()
+            ->with(['business', 'reviewedBy', 'submittedBy'])
+            ->latest('id');
+
+        if ($businessId !== null) {
+            $query->where('business_id', $businessId);
+        }
+
+        if ($this->ledgerStatusFilter !== 'all' && SubscriptionPaymentStatus::tryFrom($this->ledgerStatusFilter) !== null) {
+            $query->where('status', $this->ledgerStatusFilter);
+        }
+
+        if ($this->ledgerChannelFilter !== 'all' && in_array($this->ledgerChannelFilter, ['GCash', 'GoTyme', 'MariBank', 'Cash'], true)) {
+            $query->whereRaw('LOWER(payment_channel) = ?', [mb_strtolower($this->ledgerChannelFilter)]);
+        }
+
+        $trimmedSearch = trim($this->ledgerSearch);
+        if ($trimmedSearch !== '') {
+            $like = '%'.mb_strtolower($trimmedSearch).'%';
+            $query->where(function (Builder $q) use ($like): void {
+                $q->whereRaw("LOWER(COALESCE(reference_number, '')) LIKE ?", [$like])
+                    ->orWhereRaw('LOWER(payment_channel) LIKE ?', [$like])
+                    ->orWhereRaw("LOWER(COALESCE(notes, '')) LIKE ?", [$like])
+                    ->orWhereHas('business', fn (Builder $bq) => $bq->whereRaw('LOWER(name) LIKE ?', [$like]));
+            });
+        }
+
+        if ($range['start'] !== null && $range['end'] !== null) {
+            $startUtc = $range['start']->utc();
+            $endUtc = $range['end']->utc();
+            $query->where(function (Builder $q) use ($startUtc, $endUtc): void {
+                $q->whereBetween('paid_at', [$startUtc, $endUtc])
+                    ->orWhere(fn (Builder $sub) => $sub->whereNull('paid_at')->whereBetween('created_at', [$startUtc, $endUtc]));
+            });
+        }
+
+        return $query;
+    }
+
+    /**
+     * @param  array<int, array<int, string|int|float>>  $csvRows
+     */
+    private function streamCsv(array $csvRows, string $filename): StreamedResponse
+    {
+        return response()->streamDownload(function () use ($csvRows): void {
+            $handle = fopen('php://output', 'w');
+            if ($handle === false) {
+                return;
+            }
+            foreach ($csvRows as $row) {
+                fputcsv($handle, $row);
+            }
+            fclose($handle);
+        }, $filename, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
         ]);
     }
 }

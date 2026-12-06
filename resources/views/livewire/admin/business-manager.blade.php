@@ -22,6 +22,68 @@
             </div>
         </div>
 
+        {{-- Pending Partner Self-Registration Applications Queue --}}
+        @if ($pendingApplications->isNotEmpty())
+            <div id="pending-applications" class="mt-5 overflow-hidden rounded-3xl border border-rally-accent/35 bg-rally-surface shadow-[var(--shadow-rally-card)]">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-rally-border bg-rally-accent-soft/70 px-5 py-3.5">
+                    <div class="flex items-center gap-2.5">
+                        <h2 class="text-sm font-bold text-rally-ink">Pending Partner Applications</h2>
+                        <span class="inline-flex rounded-full bg-rally-accent px-2.5 py-0.5 font-mono text-[11px] font-bold text-white tabular-nums">
+                            {{ $pendingApplications->count() }}
+                        </span>
+                    </div>
+                    <span class="text-xs text-rally-muted">Approve to activate storefront + 30-day free trial automatically</span>
+                </div>
+
+                <div class="divide-y divide-rally-border">
+                    @foreach ($pendingApplications as $app)
+                        <div wire:key="partner-app-{{ $app->id }}" class="flex flex-col gap-4 p-5 lg:flex-row lg:items-center lg:justify-between">
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="text-base font-bold text-rally-ink">{{ $app->business_name }}</span>
+                                    <x-rally.status-pill variant="waitlisted">{{ $app->category->label() }}</x-rally.status-pill>
+                                    <span class="font-mono text-xs text-rally-muted tabular-nums">{{ $app->reference_code }}</span>
+                                </div>
+                                <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-rally-muted">
+                                    <span>{{ $app->address }}</span>
+                                    <span>·</span>
+                                    <span class="font-mono font-semibold text-rally-charcoal tabular-nums">
+                                        {{ $app->units_count }} {{ $app->units_count === 1 ? $app->unit_label : \Illuminate\Support\Str::plural($app->unit_label) }} · ₱{{ number_format($app->starting_rate, 0) }}/slot
+                                    </span>
+                                </div>
+                                <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-rally-charcoal">
+                                    <span>Contact: <strong>{{ $app->contact_name }}</strong></span>
+                                    <span class="font-mono tabular-nums">{{ $app->contact_phone }}</span>
+                                    <span>{{ $app->contact_email }}</span>
+                                    <span class="text-rally-muted">· {{ $app->created_at?->timezone('Asia/Manila')->format('M j, Y g:i A') }}</span>
+                                </div>
+                                @if ($app->notes)
+                                    <p class="mt-1.5 text-xs text-rally-muted">Note: {{ $app->notes }}</p>
+                                @endif
+                            </div>
+
+                            <div class="flex shrink-0 flex-wrap items-center gap-2">
+                                <button
+                                    type="button"
+                                    wire:click="openApproveApplicationModal({{ $app->id }})"
+                                    class="min-h-11 cursor-pointer rounded-xl bg-rally-accent px-4 text-xs font-bold text-white transition duration-200 hover:bg-rally-accent-hover"
+                                >
+                                    Approve &amp; Activate
+                                </button>
+                                <button
+                                    type="button"
+                                    wire:click="openRejectApplicationModal({{ $app->id }})"
+                                    class="min-h-11 cursor-pointer rounded-xl border border-slot-danger-fg/30 bg-slot-danger-bg px-4 text-xs font-bold text-slot-danger-fg transition duration-200 hover:bg-slot-danger-fg hover:text-white"
+                                >
+                                    Decline
+                                </button>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+        @endif
+
         {{-- Search & Filter Toolbar --}}
         <div class="mt-5 flex flex-col gap-3 rounded-2xl border border-rally-border bg-rally-surface p-3.5 shadow-[var(--shadow-rally-card)] sm:flex-row sm:items-center">
             <div class="relative flex-1">
@@ -727,6 +789,68 @@
                         <div class="flex gap-3">
                             <x-rally.button type="button" variant="ghost" wire:click="closeSuspendModal" class="flex-1">Cancel</x-rally.button>
                             <x-rally.button type="submit" variant="danger" class="flex-1">Confirm Suspend</x-rally.button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        @endif
+
+        {{-- =================================================================
+             MODAL 7: APPROVE PARTNER APPLICATION
+        ================================================================== --}}
+        @if ($showApproveAppModal)
+            <div class="fixed inset-0 z-50 flex items-end justify-center bg-rally-ink-deep/75 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" wire:click.self="closeApproveApplicationModal">
+                <div class="rally-sheet-enter w-full max-w-md rounded-t-3xl border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-float)] sm:rounded-3xl" role="dialog" aria-modal="true" aria-labelledby="approve-app-modal-title">
+                    <h3 id="approve-app-modal-title" class="text-xl font-bold tracking-tight text-rally-ink">Approve {{ $reviewingAppName }}?</h3>
+                    <p class="mt-1 text-xs leading-relaxed text-rally-muted">
+                        Creates the live storefront and requested units with a <strong>30-day free trial</strong>. Optionally set a temporary password to create the owner login for <span class="font-mono text-rally-charcoal">{{ $reviewingAppEmail }}</span> right now.
+                    </p>
+
+                    <form wire:submit="confirmApproveApplication" class="mt-4 space-y-3.5">
+                        <div>
+                            <label for="approve-owner-pass" class="block text-xs font-semibold text-rally-charcoal">Initial Owner Password (Optional)</label>
+                            <input
+                                id="approve-owner-pass"
+                                type="password"
+                                wire:model="approveOwnerPassword"
+                                placeholder="Min 8 chars — leave blank to assign later"
+                                class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 text-sm"
+                            >
+                            @error('approveOwnerPassword') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
+                        </div>
+                        <div class="flex gap-3">
+                            <x-rally.button type="button" variant="ghost" wire:click="closeApproveApplicationModal" class="flex-1">Cancel</x-rally.button>
+                            <x-rally.button type="submit" variant="primary" :arrow="true" class="flex-1">Approve &amp; Go Live</x-rally.button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        @endif
+
+        {{-- =================================================================
+             MODAL 8: DECLINE PARTNER APPLICATION
+        ================================================================== --}}
+        @if ($showRejectAppModal)
+            <div class="fixed inset-0 z-50 flex items-end justify-center bg-rally-ink-deep/75 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" wire:click.self="closeRejectApplicationModal">
+                <div class="rally-sheet-enter w-full max-w-md rounded-t-3xl border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-float)] sm:rounded-3xl" role="dialog" aria-modal="true" aria-labelledby="reject-app-modal-title">
+                    <h3 id="reject-app-modal-title" class="text-xl font-bold tracking-tight text-rally-ink">Decline {{ $reviewingAppName }}?</h3>
+                    <p class="mt-1 text-xs text-rally-muted">Marks this application as declined and records the note in the audit log.</p>
+
+                    <form wire:submit="confirmRejectApplication" class="mt-4 space-y-3.5">
+                        <div>
+                            <label for="reject-app-reason" class="block text-xs font-semibold text-rally-charcoal">Reason / Note (Optional)</label>
+                            <input
+                                id="reject-app-reason"
+                                type="text"
+                                wire:model="rejectAppReason"
+                                placeholder="e.g. Duplicate submission or incomplete details"
+                                class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 text-sm"
+                            >
+                            @error('rejectAppReason') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
+                        </div>
+                        <div class="flex gap-3">
+                            <x-rally.button type="button" variant="ghost" wire:click="closeRejectApplicationModal" class="flex-1">Cancel</x-rally.button>
+                            <x-rally.button type="submit" variant="danger" class="flex-1">Confirm Decline</x-rally.button>
                         </div>
                     </form>
                 </div>

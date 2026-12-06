@@ -49,9 +49,69 @@ class PublicPlayerPortalTest extends TestCase
             ->assertDontSee('Atelier Glow Salon')
             ->set('search', 'NonexistentXYZ')
             ->assertSee('No matching businesses found')
+            ->assertSee('NonexistentXYZ')
             ->call('resetFilters')
             ->assertSee('Bayview Pickleball Arena')
             ->assertSee('Atelier Glow Salon');
+    }
+
+    public function test_business_directory_supports_multi_word_promo_description_and_natural_time_date_search(): void
+    {
+        $sports = Business::factory()->sportsCourt()->create([
+            'name' => 'Ormoc Pickleball Hub',
+            'address' => 'Real St., Ormoc City',
+            'description' => 'Indoor Taraflex tournament courts.',
+            'operating_open_time' => '06:00:00',
+            'operating_close_time' => '22:00:00',
+        ]);
+        BookableUnit::factory()->for($sports)->create(['name' => 'Court 1', 'rate' => 300]);
+        $sports->promos()->create([
+            'title' => '3+1 Barkada Promo',
+            'badge_text' => '3+1 HRS + FREE WATER',
+            'description' => 'Complimentary cold drinking water',
+            'is_active' => true,
+        ]);
+
+        $salon = Business::factory()->salonSpa()->create([
+            'name' => 'Atelier Glow Salon',
+            'address' => 'Bonifacio St., Ormoc City',
+            'description' => 'Hair styling and scalp spa.',
+            'operating_open_time' => '09:00:00',
+            'operating_close_time' => '18:00:00',
+        ]);
+        BookableUnit::factory()->for($salon)->create(['name' => 'Chair 1', 'rate' => 450]);
+
+        Livewire::test(BusinessDirectory::class)
+            // Multi-word across name + address
+            ->set('search', 'ormoc salon')
+            ->assertSee('Atelier Glow Salon')
+            ->assertDontSee('Ormoc Pickleball Hub')
+            // Promo keyword search + match-reason badge
+            ->set('search', 'free water')
+            ->assertSee('Ormoc Pickleball Hub')
+            ->assertSee('Matched · Promo: 3+1 HRS + FREE WATER')
+            ->assertDontSee('Atelier Glow Salon')
+            // Description keyword search + match-reason badge
+            ->set('search', 'taraflex')
+            ->assertSee('Ormoc Pickleball Hub')
+            ->assertSee('Matched · Details:')
+            ->assertDontSee('Atelier Glow Salon')
+            // Typo-tolerant "Did you mean" suggestion & 1-click apply
+            ->set('search', 'pikleball')
+            ->assertSee('No matching businesses found')
+            ->assertSee('Did you mean:')
+            ->assertSee('Ormoc Pickleball Hub')
+            ->call('applySuggestedSearch', 'Ormoc Pickleball Hub')
+            ->assertSee('Ormoc Pickleball Hub')
+            ->assertDontSee('No matching businesses found')
+            // Natural time + date query (7pm tomorrow: only sports open until 10pm; salon closes at 6pm)
+            ->set('search', '7pm tomorrow')
+            ->assertSee('Time: 7:00 PM')
+            ->assertSee('Ormoc Pickleball Hub')
+            ->assertDontSee('Atelier Glow Salon')
+            ->call('clearSearch')
+            ->assertSee('Atelier Glow Salon')
+            ->assertSee('Ormoc Pickleball Hub');
     }
 
     public function test_customer_can_book_multiple_slots_preserving_each_unit_and_date_switch_resets_selection(): void

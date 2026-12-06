@@ -4,6 +4,8 @@ namespace App\Services;
 
 use App\Enums\BookingStatus;
 use App\Enums\BookingType;
+use App\Enums\PaymentMethod;
+use App\Enums\RefundStatus;
 use App\Enums\SubscriptionPaymentStatus;
 use App\Enums\SubscriptionStatus;
 use App\Models\Booking;
@@ -14,6 +16,8 @@ use Illuminate\Support\Collection;
 
 class AdminReportService
 {
+    public const MONTHLY_PLAN_RATE = 700.0;
+
     /**
      * Resolve a timezone-aware (Asia/Manila) date window for Super Admin reports.
      *
@@ -59,7 +63,8 @@ class AdminReportService
     }
 
     /**
-     * Build comprehensive SaaS financial, booking activity, channel breakdown, 7-day pulse, and per-business CRM reports.
+     * Build comprehensive SaaS financial, receivables/at-risk revenue, customer GMV & refund breakdown,
+     * payment channel reconciliation, 7-day pulse, and per-business CRM financial reports.
      *
      * @return array<string, mixed>
      */
@@ -97,38 +102,82 @@ class AdminReportService
         }
         $periodPayments = $paymentsQuery->get();
 
-        // Lifetime approved SaaS payments per business for CRM column
-        $lifetimePaidByBusiness = SubscriptionPayment::query()
-            ->where('status', SubscriptionPaymentStatus::Approved->value)
+        // Lifetime approved SaaS payments per business (and global total for filtered scope)
+        $lifetimeQuery = SubscriptionPayment::query()
+            ->where('status', SubscriptionPaymentStatus::Approved->value);
+        if ($businessId !== null) {
+            $lifetimeQuery->where('business_id', $businessId);
+        }
+        $lifetimePaidByBusiness = $lifetimeQuery
             ->selectRaw('business_id, SUM(amount) as total_paid, COUNT(*) as payment_count')
             ->groupBy('business_id')
             ->get()
             ->keyBy('business_id');
+
+        $lifetimeTotalCollected = (float) $lifetimePaidByBusiness->sum('total_paid');
+        $lifetimeApprovedCount = (int) $lifetimePaidByBusiness->sum('payment_count');
+
+        // Global pending SaaS payments across selected scope (regardless of period so nothing slips through)
+        $allPendingQuery = SubscriptionPayment::query()
+            ->where('status', SubscriptionPaymentStatus::Pending->value);
+        if ($businessId !== null) {
+            $allPendingQuery->where('business_id', $businessId);
+        }
+        $allPendingPayments = $allPendingQuery->get();
+        $pendingByBusiness = $allPendingPayments->groupBy('business_id');
 
         $approvedPayments = $periodPayments->where('status', SubscriptionPaymentStatus::Approved);
         $pendingPayments = $periodPayments->where('status', SubscriptionPaymentStatus::Pending);
         $rejectedPayments = $periodPayments->where('status', SubscriptionPaymentStatus::Rejected);
 
         $collectedRevenue = (float) $approvedPayments->sum('amount');
-        $pendingAmount = (float) $pendingPayments->sum('amount');
+        $pendingAmount = (float) $allPendingPayments->sum('amount');
+        $periodPendingAmount = (float) $pendingPayments->sum('amount');
+        $rejectedAmount = (float) $rejectedPayments->sum('amount');
 
-        // Channel breakdown (GCash, GoTyme, MariBank, Cash)
+        // SaaS Subscription Cohort & Receivable Financials
+        $paidBusinesses = $businesses->filter(
+            fn (Business $b) => ! $b->isSubscriptionSuspended() && $b->subscription_status === SubscriptionStatus::Active
+        );
+        $trialBusinesses = $businesses->filter(
+            fn (Business $b) => ! $b->isSubscriptionSuspended() && $b->subscription_status === SubscriptionStatus::Trial
+        );
+        $suspendedBusinesses = $businesses->filter(fn (Business $b) => $b->isSubscriptionSuspended());
+        $expiringSoonBusinesses = $businesses->filter(fn (Business $b) => $b->isExpiringSoon(7));
+
+        $paidCount = $paidBusinesses->count();
+        $trialCount = $trialBusinesses->count();
+        $suspendedCount = $suspendedBusinesses->count();
+        $expiringSoonCount = $expiringSoonBusinesses->count();
+
+        $activeMrr = $paidCount * self::MONTHLY_PLAN_RATE;
+        $projectedArr = $activeMrr * 12;
+        $trialPipelineMrr = $trialCount * self::MONTHLY_PLAN_RATE;
+        $upcomingRenewalAmount = $expiringSoonCount * self::MONTHLY_PLAN_RATE;
+        $atRiskMrr = $suspendedCount * self::MONTHLY_PLAN_RATE;
+
+        // Channel breakdown (GCash, GoTyme, MariBank, Cash) — approved + pending awaiting reconciliation
         $channels = ['GCash', 'GoTyme', 'MariBank', 'Cash'];
         $channelBreakdown = [];
         foreach ($channels as $channel) {
-            $subset = $approvedPayments->filter(
+            $approvedSubset = $approvedPayments->filter(
                 fn (SubscriptionPayment $p) => strcasecmp($p->payment_channel, $channel) === 0
             );
-            $amount = (float) $subset->sum('amount');
+            $pendingSubset = $allPendingPayments->filter(
+                fn (SubscriptionPayment $p) => strcasecmp($p->payment_channel, $channel) === 0
+            );
+            $amount = (float) $approvedSubset->sum('amount');
             $channelBreakdown[] = [
                 'channel' => $channel,
-                'count' => $subset->count(),
+                'count' => $approvedSubset->count(),
                 'amount' => $amount,
+                'pending_count' => $pendingSubset->count(),
+                'pending_amount' => (float) $pendingSubset->sum('amount'),
                 'share' => $collectedRevenue > 0 ? round(($amount / $collectedRevenue) * 100) : 0,
             ];
         }
 
-        // Platform-wide bookings in selected range
+        // Platform-wide customer bookings in selected range (Direct-to-Owner GMV)
         $bookingsQuery = Booking::query();
         if ($businessId !== null) {
             $bookingsQuery->where('business_id', $businessId);
@@ -136,43 +185,81 @@ class AdminReportService
         if ($range['start'] !== null && $range['end'] !== null) {
             $bookingsQuery->whereBetween('created_at', [$range['start']->utc(), $range['end']->utc()]);
         }
+        /** @var Collection<int, Booking> $periodBookings */
         $periodBookings = $bookingsQuery->get();
 
-        $activeMrr = $businesses->filter(
-            fn (Business $b) => ! $b->isSubscriptionSuspended() && $b->subscription_status === SubscriptionStatus::Active
-        )->count() * 700;
+        $verifiedBookings = $periodBookings->filter(
+            fn (Booking $b): bool => in_array($b->status, [BookingStatus::Confirmed, BookingStatus::CheckedIn], true)
+                && $b->refund_status !== RefundStatus::Approved
+        );
+        $pendingQrBookings = $periodBookings->where('status', BookingStatus::PendingVerification);
+        $refundedBookings = $periodBookings->where('refund_status', RefundStatus::Approved);
+        $pendingRefundBookings = $periodBookings->where('refund_status', RefundStatus::Requested);
+        $lostBookings = $periodBookings->filter(
+            fn (Booking $b): bool => in_array($b->status, [BookingStatus::Cancelled, BookingStatus::NoShow, BookingStatus::Expired], true)
+                && $b->refund_status !== RefundStatus::Approved
+        );
 
         $confirmedCount = $periodBookings->where('status', BookingStatus::Confirmed)->count();
         $checkedInCount = $periodBookings->where('status', BookingStatus::CheckedIn)->count();
-        $pendingQrCount = $periodBookings->where('status', BookingStatus::PendingVerification)->count();
+        $pendingQrCount = $pendingQrBookings->count();
         $waitlistedCount = $periodBookings->where('status', BookingStatus::Waitlisted)->count();
         $walkInCount = $periodBookings->where('booking_type', BookingType::WalkIn)->count();
+        $movedCount = $periodBookings->filter(fn (Booking $b): bool => (int) ($b->reschedule_count ?? 0) > 0)->count();
         $cancelledCount = $periodBookings->where('status', BookingStatus::Cancelled)->count();
         $noShowCount = $periodBookings->where('status', BookingStatus::NoShow)->count();
         $expiredCount = $periodBookings->where('status', BookingStatus::Expired)->count();
 
-        $customerBookingVolume = (float) $periodBookings
-            ->filter(fn (Booking $b) => in_array($b->status, [
-                BookingStatus::Confirmed,
-                BookingStatus::CheckedIn,
-                BookingStatus::PendingVerification,
-            ], true))
-            ->sum('total_amount');
+        $netCustomerVolume = (float) $verifiedBookings->sum('total_amount');
+        $pendingQrVolume = (float) $pendingQrBookings->sum('total_amount');
+        $refundedAmount = (float) $refundedBookings->sum('total_amount');
+        $pendingRefundAmount = (float) $pendingRefundBookings->sum('total_amount');
+        $lostVolume = (float) $lostBookings->sum('total_amount');
+        $grossCustomerVolume = $netCustomerVolume + $refundedAmount;
 
-        // 7-day daily booking pulse (Asia/Manila)
+        // Customer Payment Method Breakdown (Direct-to-Owner verified bookings)
+        $customerPaymentBreakdown = [];
+        foreach (PaymentMethod::cases() as $method) {
+            $subset = $verifiedBookings->where('payment_method', $method);
+            $amount = (float) $subset->sum('total_amount');
+            $customerPaymentBreakdown[] = [
+                'method' => $method->label(),
+                'short_label' => $method->shortLabel(),
+                'count' => $subset->count(),
+                'amount' => $amount,
+                'share' => $netCustomerVolume > 0 ? round(($amount / $netCustomerVolume) * 100) : 0,
+            ];
+        }
+
+        // 7-day daily booking & customer-volume pulse (Asia/Manila)
         $pulse = $this->buildSevenDayPulse($businessId);
 
-        // Per-business CRM & performance rows
+        // Per-business CRM & financial performance rows
         $bookingsByBusiness = $periodBookings->groupBy('business_id');
         $approvedPaymentsByBusiness = $approvedPayments->groupBy('business_id');
 
-        $businessRows = $businesses->map(function (Business $biz) use ($bookingsByBusiness, $approvedPaymentsByBusiness, $lifetimePaidByBusiness): array {
+        $businessRows = $businesses->map(function (Business $biz) use (
+            $bookingsByBusiness,
+            $approvedPaymentsByBusiness,
+            $pendingByBusiness,
+            $lifetimePaidByBusiness
+        ): array {
             /** @var Collection<int, Booking> $bizBookings */
             $bizBookings = $bookingsByBusiness->get($biz->id, collect());
             /** @var Collection<int, SubscriptionPayment> $bizPayments */
             $bizPayments = $approvedPaymentsByBusiness->get($biz->id, collect());
+            /** @var Collection<int, SubscriptionPayment> $bizPending */
+            $bizPending = $pendingByBusiness->get($biz->id, collect());
             $lifetime = $lifetimePaidByBusiness->get($biz->id);
             $primaryOwner = $biz->owners->first();
+
+            $bizVerified = $bizBookings->filter(
+                fn (Booking $b): bool => in_array($b->status, [BookingStatus::Confirmed, BookingStatus::CheckedIn], true)
+                    && $b->refund_status !== RefundStatus::Approved
+            );
+            $bizRefunded = $bizBookings->where('refund_status', RefundStatus::Approved);
+            $bizPendingQr = $bizBookings->where('status', BookingStatus::PendingVerification);
+            $expiryDate = $biz->renewalExpiryDate();
 
             return [
                 'id' => $biz->id,
@@ -184,49 +271,93 @@ class AdminReportService
                 'owner_name' => $primaryOwner?->name ?? 'Unassigned',
                 'owner_email' => $primaryOwner?->email ?? '—',
                 'onboarded_at' => $biz->created_at?->timezone('Asia/Manila')->format('M j, Y') ?? '—',
+                'renewal_due_at' => $expiryDate?->timezone('Asia/Manila')->format('M j, Y') ?? '—',
+                'is_expiring_soon' => $biz->isExpiringSoon(7),
                 'subscription_badge' => $biz->subscriptionBadgeText(),
                 'subscription_variant' => $biz->isSubscriptionSuspended() ? 'suspended' : $biz->subscription_status->badgeVariant(),
                 'active_units' => (int) $biz->active_units_count,
                 'period_saas_paid' => (float) $bizPayments->sum('amount'),
+                'pending_saas_amount' => (float) $bizPending->sum('amount'),
                 'lifetime_saas_paid' => (float) ($lifetime->total_paid ?? 0),
                 'total_bookings' => $bizBookings->count(),
-                'successful_bookings' => $bizBookings->whereIn('status', [BookingStatus::Confirmed, BookingStatus::CheckedIn])->count(),
+                'successful_bookings' => $bizVerified->count(),
                 'walk_in_bookings' => $bizBookings->where('booking_type', BookingType::WalkIn)->count(),
+                'moved_bookings' => $bizBookings->filter(fn (Booking $b): bool => (int) ($b->reschedule_count ?? 0) > 0)->count(),
                 'cancelled_or_lost' => $bizBookings->whereIn('status', [BookingStatus::Cancelled, BookingStatus::NoShow, BookingStatus::Expired])->count(),
-                'customer_volume' => (float) $bizBookings->whereIn('status', [BookingStatus::Confirmed, BookingStatus::CheckedIn, BookingStatus::PendingVerification])->sum('total_amount'),
+                'refunded_count' => $bizRefunded->count(),
+                'refunded_amount' => (float) $bizRefunded->sum('total_amount'),
+                'pending_qr_volume' => (float) $bizPendingQr->sum('total_amount'),
+                'customer_volume' => (float) $bizVerified->sum('total_amount'),
             ];
         })->values()->all();
+
+        $totals = [
+            'period_saas_paid' => array_sum(array_column($businessRows, 'period_saas_paid')),
+            'pending_saas_amount' => array_sum(array_column($businessRows, 'pending_saas_amount')),
+            'lifetime_saas_paid' => array_sum(array_column($businessRows, 'lifetime_saas_paid')),
+            'total_bookings' => array_sum(array_column($businessRows, 'total_bookings')),
+            'successful_bookings' => array_sum(array_column($businessRows, 'successful_bookings')),
+            'walk_in_bookings' => array_sum(array_column($businessRows, 'walk_in_bookings')),
+            'cancelled_or_lost' => array_sum(array_column($businessRows, 'cancelled_or_lost')),
+            'refunded_amount' => array_sum(array_column($businessRows, 'refunded_amount')),
+            'pending_qr_volume' => array_sum(array_column($businessRows, 'pending_qr_volume')),
+            'customer_volume' => array_sum(array_column($businessRows, 'customer_volume')),
+        ];
 
         return [
             'range' => $range,
             'saas' => [
                 'collected_revenue' => $collectedRevenue,
                 'approved_count' => $approvedPayments->count(),
-                'pending_count' => $pendingPayments->count(),
+                'lifetime_collected' => $lifetimeTotalCollected,
+                'lifetime_approved_count' => $lifetimeApprovedCount,
+                'pending_count' => $allPendingPayments->count(),
                 'pending_amount' => $pendingAmount,
+                'period_pending_amount' => $periodPendingAmount,
                 'rejected_count' => $rejectedPayments->count(),
+                'rejected_amount' => $rejectedAmount,
                 'active_mrr' => $activeMrr,
+                'projected_arr' => $projectedArr,
+                'paid_businesses_count' => $paidCount,
+                'trial_businesses_count' => $trialCount,
+                'trial_pipeline_mrr' => $trialPipelineMrr,
+                'expiring_soon_count' => $expiringSoonCount,
+                'upcoming_renewal_amount' => $upcomingRenewalAmount,
+                'suspended_businesses_count' => $suspendedCount,
+                'at_risk_mrr' => $atRiskMrr,
                 'channels' => $channelBreakdown,
             ],
             'bookings' => [
                 'total' => $periodBookings->count(),
                 'confirmed' => $confirmedCount,
                 'checked_in' => $checkedInCount,
+                'successful' => $verifiedBookings->count(),
                 'pending_qr' => $pendingQrCount,
+                'pending_qr_volume' => $pendingQrVolume,
                 'waitlisted' => $waitlistedCount,
                 'walk_in' => $walkInCount,
+                'moved' => $movedCount,
                 'cancelled' => $cancelledCount,
                 'no_show' => $noShowCount,
                 'expired' => $expiredCount,
-                'customer_volume' => $customerBookingVolume,
+                'refunded_count' => $refundedBookings->count(),
+                'refunded_amount' => $refundedAmount,
+                'pending_refund_count' => $pendingRefundBookings->count(),
+                'pending_refund_amount' => $pendingRefundAmount,
+                'lost_volume' => $lostVolume,
+                'gross_customer_volume' => $grossCustomerVolume,
+                'customer_volume' => $netCustomerVolume,
+                'payment_methods' => $customerPaymentBreakdown,
             ],
             'pulse' => $pulse,
             'business_rows' => $businessRows,
+            'totals' => $totals,
         ];
     }
 
     /**
-     * Format report rows into CSV lines for download.
+     * Format client & financial summary rows into CSV lines for download.
+     * Preserves columns 0..4 (Business, Category, Day 1 Onboarded, Location, Contact Phone) for spreadsheet safety tests.
      *
      * @param  array<string, mixed>  $report
      * @return array<int, array<int, string|int|float>>
@@ -241,13 +372,18 @@ class AdminReportService
             'Contact Phone',
             'Owner Email',
             'Subscription Status',
+            'Next Renewal / Expiry',
             'SaaS Paid (Period PHP)',
+            'SaaS Pending (PHP)',
             'SaaS Paid (Lifetime PHP)',
             'Total Bookings',
             'Confirmed / Checked-In',
             'Walk-Ins',
+            'Moved / Rescheduled',
             'Cancelled / Lost',
-            'Customer Volume (PHP)',
+            'Customer Refunds (PHP)',
+            'Pending QR Holds (PHP)',
+            'Net Customer Volume (PHP)',
         ]];
 
         foreach ($report['business_rows'] as $row) {
@@ -261,13 +397,83 @@ class AdminReportService
                     $row['contact_phone'],
                     $row['owner_email'],
                     $row['subscription_badge'],
+                    $row['renewal_due_at'],
                     number_format((float) $row['period_saas_paid'], 2, '.', ''),
+                    number_format((float) $row['pending_saas_amount'], 2, '.', ''),
                     number_format((float) $row['lifetime_saas_paid'], 2, '.', ''),
                     $row['total_bookings'],
                     $row['successful_bookings'],
                     $row['walk_in_bookings'],
+                    $row['moved_bookings'],
                     $row['cancelled_or_lost'],
+                    number_format((float) $row['refunded_amount'], 2, '.', ''),
+                    number_format((float) $row['pending_qr_volume'], 2, '.', ''),
                     number_format((float) $row['customer_volume'], 2, '.', ''),
+                ],
+            );
+        }
+
+        $totals = $report['totals'] ?? [];
+        if ($report['business_rows'] !== []) {
+            $rows[] = [
+                'TOTAL',
+                '',
+                '',
+                '',
+                '',
+                '',
+                '',
+                '',
+                number_format((float) ($totals['period_saas_paid'] ?? 0), 2, '.', ''),
+                number_format((float) ($totals['pending_saas_amount'] ?? 0), 2, '.', ''),
+                number_format((float) ($totals['lifetime_saas_paid'] ?? 0), 2, '.', ''),
+                (int) ($totals['total_bookings'] ?? 0),
+                (int) ($totals['successful_bookings'] ?? 0),
+                (int) ($totals['walk_in_bookings'] ?? 0),
+                '',
+                (int) ($totals['cancelled_or_lost'] ?? 0),
+                number_format((float) ($totals['refunded_amount'] ?? 0), 2, '.', ''),
+                number_format((float) ($totals['pending_qr_volume'] ?? 0), 2, '.', ''),
+                number_format((float) ($totals['customer_volume'] ?? 0), 2, '.', ''),
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Format itemized SaaS subscription payment ledger rows into bank-reconciliation CSV lines.
+     *
+     * @param  Collection<int, SubscriptionPayment>  $payments
+     * @return array<int, array<int, string|int|float>>
+     */
+    public function exportLedgerCsvRows(Collection $payments): array
+    {
+        $rows = [[
+            'Date (Asia/Manila)',
+            'Partner Business',
+            'Channel',
+            'Reference Number',
+            'Status',
+            'Amount (PHP)',
+            'Days Extended',
+            'Reviewed By',
+            'Notes / Rejection Reason',
+        ]];
+
+        foreach ($payments as $payment) {
+            $rows[] = array_map(
+                $this->sanitizeCsvCell(...),
+                [
+                    ($payment->paid_at ?? $payment->created_at)?->timezone('Asia/Manila')->format('Y-m-d H:i') ?? '—',
+                    $payment->business?->name ?? 'Unknown',
+                    $payment->payment_channel,
+                    $payment->reference_number ?? '',
+                    $payment->status->label(),
+                    number_format((float) $payment->amount, 2, '.', ''),
+                    $payment->days_extended,
+                    $payment->reviewedBy?->name ?? 'Awaiting review',
+                    $payment->rejection_reason ?: ($payment->notes ?? ''),
                 ],
             );
         }
@@ -292,7 +498,7 @@ class AdminReportService
     }
 
     /**
-     * @return array<int, array{date: string, label: string, bookings: int, height_pct: int}>
+     * @return array<int, array{date: string, label: string, short_date: string, bookings: int, volume: float, height_pct: int}>
      */
     private function buildSevenDayPulse(?int $businessId): array
     {
@@ -304,7 +510,7 @@ class AdminReportService
             $query->where('business_id', $businessId);
         }
 
-        $grouped = $query->get(['id', 'created_at'])->groupBy(
+        $grouped = $query->get(['id', 'status', 'refund_status', 'total_amount', 'created_at'])->groupBy(
             fn (Booking $b) => $b->created_at->timezone('Asia/Manila')->toDateString()
         );
 
@@ -313,7 +519,13 @@ class AdminReportService
         for ($i = 0; $i < 7; $i++) {
             $day = $start->addDays($i);
             $key = $day->toDateString();
-            $count = $grouped->has($key) ? $grouped->get($key)->count() : 0;
+            /** @var Collection<int, Booking> $dayBookings */
+            $dayBookings = $grouped->has($key) ? $grouped->get($key) : collect();
+            $count = $dayBookings->count();
+            $volume = (float) $dayBookings
+                ->filter(fn (Booking $b) => in_array($b->status, [BookingStatus::Confirmed, BookingStatus::CheckedIn], true) && $b->refund_status !== RefundStatus::Approved)
+                ->sum('total_amount');
+
             if ($count > $max) {
                 $max = $count;
             }
@@ -322,6 +534,7 @@ class AdminReportService
                 'label' => $day->format('D'),
                 'short_date' => $day->format('M j'),
                 'bookings' => $count,
+                'volume' => $volume,
             ];
         }
 

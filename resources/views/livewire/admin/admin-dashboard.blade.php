@@ -63,6 +63,25 @@
             </div>
         </dl>
 
+        {{-- Pending Partner Applications Alert Strip --}}
+        @if ($pendingPartnerApplicationsCount > 0)
+            <div class="mt-5 rounded-2xl border border-rally-accent/30 bg-rally-accent-soft/80 p-4 sm:px-5">
+                <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                        <h2 class="text-sm font-bold text-rally-accent">
+                            {{ $pendingPartnerApplicationsCount }} {{ $pendingPartnerApplicationsCount === 1 ? 'new business partner application awaits' : 'new business partner applications await' }} review
+                        </h2>
+                        <p class="mt-0.5 text-xs text-rally-charcoal">
+                            Approve to activate their storefront and 30-day free trial in one step, or decline with a note.
+                        </p>
+                    </div>
+                    <x-rally.button :href="route('admin.businesses').'#pending-applications'" variant="primary" :arrow="true" class="shrink-0">
+                        Review Applications
+                    </x-rally.button>
+                </div>
+            </div>
+        @endif
+
         {{-- Expiring Soon Renewal Alert Strip --}}
         @if ($expiringSoonBusinesses->isNotEmpty())
             <div class="mt-5 rounded-2xl border border-slot-waitlist-border/45 bg-slot-waitlist-bg/65 p-4 sm:px-5">

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\SubscriptionPaymentStatus;
 use App\Enums\SubscriptionStatus;
+use App\Http\Middleware\EnsureOwnerHasBusinessAccess;
 use App\Models\Business;
 use App\Models\SubscriptionPayment;
 use App\Models\User;
@@ -95,6 +96,94 @@ class SubscriptionService
             );
 
             return $locked->fresh();
+        });
+    }
+
+    /**
+     * Business Owner submits a SaaS subscription payment proof (GCash/GoTyme/MariBank) into the Super Admin approval queue.
+     */
+    public function submitOwnerPaymentProof(
+        User $actor,
+        Business $business,
+        string $paymentChannel,
+        string $referenceNumber,
+        int $months = 1,
+        ?string $proofPath = null,
+        ?string $notes = null,
+    ): SubscriptionPayment {
+        EnsureOwnerHasBusinessAccess::assertCanAccessBusiness($actor, $business->id);
+
+        $allowedChannels = ['GCash', 'GoTyme', 'MariBank', 'Cash'];
+        $cleanChannel = in_array(trim($paymentChannel), $allowedChannels, true)
+            ? trim($paymentChannel)
+            : 'GCash';
+
+        $cleanReference = strtoupper(trim($referenceNumber));
+        if ($cleanReference === '') {
+            throw new InvalidArgumentException('Enter your transfer reference number.');
+        }
+
+        $safeMonths = max(1, min(12, $months));
+        $daysExtended = $safeMonths * 30;
+        $amount = round($safeMonths * 700.0, 2);
+        $cleanNotes = $notes !== null && trim($notes) !== '' ? trim($notes) : null;
+
+        return DB::transaction(function () use (
+            $actor,
+            $business,
+            $cleanChannel,
+            $cleanReference,
+            $daysExtended,
+            $amount,
+            $proofPath,
+            $cleanNotes,
+        ): SubscriptionPayment {
+            $lockedBusiness = Business::query()->whereKey($business->id)->lockForUpdate()->firstOrFail();
+
+            $duplicateExists = SubscriptionPayment::query()
+                ->where('business_id', $lockedBusiness->id)
+                ->where('reference_number', $cleanReference)
+                ->whereIn('status', [
+                    SubscriptionPaymentStatus::Pending->value,
+                    SubscriptionPaymentStatus::Approved->value,
+                ])
+                ->exists();
+
+            if ($duplicateExists) {
+                throw new InvalidArgumentException("Reference number {$cleanReference} has already been submitted for {$lockedBusiness->name}.");
+            }
+
+            $payment = SubscriptionPayment::query()->create([
+                'business_id' => $lockedBusiness->id,
+                'submitted_by_user_id' => $actor->id,
+                'reviewed_by_user_id' => null,
+                'amount' => $amount,
+                'days_extended' => $daysExtended,
+                'payment_channel' => $cleanChannel,
+                'reference_number' => $cleanReference,
+                'proof_path' => $proofPath,
+                'status' => SubscriptionPaymentStatus::Pending,
+                'notes' => $cleanNotes ?? "Owner renewal proof ({$daysExtended} days)",
+                'paid_at' => now(),
+                'reviewed_at' => null,
+            ]);
+
+            $this->auditLogger->log(
+                user: $actor,
+                business: $lockedBusiness,
+                action: 'subscription.proof_submitted',
+                subject: "{$lockedBusiness->name} ({$payment->formattedAmount()} · {$cleanChannel})",
+                newValues: [
+                    'payment_id' => $payment->id,
+                    'amount' => $amount,
+                    'days_extended' => $daysExtended,
+                    'payment_channel' => $cleanChannel,
+                    'reference_number' => $cleanReference,
+                    'has_proof_image' => $proofPath !== null,
+                ],
+            );
+
+            return $payment->fresh(['business', 'submittedBy']);
         });
     }
 

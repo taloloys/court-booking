@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\BookingStatus;
 use App\Enums\BookingType;
 use App\Enums\PaymentMethod;
+use App\Enums\RefundStatus;
 use App\Exceptions\AlreadyWaitlistedException;
 use App\Exceptions\DailyBookingLimitExceededException;
 use App\Exceptions\DuplicatePaymentReferenceException;
@@ -809,6 +810,375 @@ class SlotBookingService
                 subject: "Booking {$locked->booking_code}",
                 oldValues: ['status' => BookingStatus::Confirmed->value],
                 newValues: ['status' => BookingStatus::CheckedIn->value],
+            );
+
+            return $locked->fresh(['business', 'slots.bookableUnit']);
+        });
+    }
+
+    /**
+     * Atomically reschedule a reservation to new unit/date/time slot(s).
+     * Customers ($actor === null) must reschedule at least 60 minutes before start;
+     * Business Owners/Staff ($actor !== null) bypass the cutoff (e.g., rain/weather override).
+     *
+     * @param  array<int, string>  $targetStartTimes
+     */
+    public function rescheduleBooking(
+        Booking $booking,
+        BookableUnit $targetUnit,
+        string $targetDate,
+        array $targetStartTimes,
+        ?User $actor = null,
+        ?string $reason = null,
+    ): Booking {
+        if ($actor !== null) {
+            EnsureOwnerHasBusinessAccess::assertCanAccessBusiness($actor, $booking->business_id);
+        }
+
+        if ($targetUnit->business_id !== $booking->business_id) {
+            throw new InvalidSlotRequestException('Target resource must belong to the same business.');
+        }
+
+        $cleanReason = $reason !== null && trim($reason) !== ''
+            ? trim($reason)
+            : ($actor !== null ? 'Rescheduled by business owner' : 'Customer self-rescheduled via Digital Booking Pass');
+
+        try {
+            return DB::transaction(function () use ($booking, $targetUnit, $targetDate, $targetStartTimes, $actor, $cleanReason): Booking {
+                $this->releaseExpiredHolds($booking->business_id);
+
+                $lockedBooking = Booking::query()
+                    ->with(['business', 'slots.bookableUnit'])
+                    ->whereKey($booking->id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                $business = $lockedBooking->business;
+                if ($business === null) {
+                    throw new InvalidBookingStateException('Booking business record not found.');
+                }
+
+                if ($actor === null && ! $business->isAcceptingPublicBookings()) {
+                    throw new InvalidBookingStateException('This business is currently not accepting online schedule changes.');
+                }
+
+                if ($lockedBooking->booking_type !== BookingType::Standard) {
+                    throw new InvalidBookingStateException('Only standard customer reservations can be rescheduled.');
+                }
+
+                if (! in_array($lockedBooking->status, [BookingStatus::Confirmed, BookingStatus::PendingVerification], true)) {
+                    throw new InvalidBookingStateException('Only active confirmed or pending verification bookings can be moved.');
+                }
+
+                $originalSlots = $lockedBooking->slots;
+                if ($originalSlots->isEmpty()) {
+                    throw new InvalidBookingStateException('This booking has no time slots to reschedule.');
+                }
+
+                if ($actor === null) {
+                    $earliestStart = $lockedBooking->earliestSlotStart();
+                    if ($earliestStart === null || CarbonImmutable::now('Asia/Manila')->addMinutes(60)->greaterThan($earliestStart)) {
+                        throw new InvalidBookingStateException(
+                            'Reservations can only be moved at least 1 hour before the scheduled start time. Please contact the business directly for urgent or weather-related changes.'
+                        );
+                    }
+                }
+
+                if (count($targetStartTimes) !== $originalSlots->count()) {
+                    $needed = $originalSlots->count();
+                    throw new InvalidSlotRequestException("Please select exactly {$needed} time ".($needed === 1 ? 'slot' : 'slots').' to move this reservation.');
+                }
+
+                $unitIds = $originalSlots->pluck('bookable_unit_id')->push($targetUnit->id)->unique()->sort()->values()->all();
+                $lockedUnits = BookableUnit::query()
+                    ->where('business_id', $business->id)
+                    ->whereIn('id', $unitIds)
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get()
+                    ->keyBy('id');
+
+                $lockedTargetUnit = $lockedUnits->get($targetUnit->id);
+                if ($lockedTargetUnit === null || ! $lockedTargetUnit->is_active) {
+                    throw new InvalidSlotRequestException('The selected target resource is currently inactive.');
+                }
+
+                $requestedSlots = array_map(
+                    static fn (string $start): array => [
+                        'bookable_unit_id' => $lockedTargetUnit->id,
+                        'date' => $targetDate,
+                        'start_time' => $start,
+                    ],
+                    $targetStartTimes,
+                );
+
+                $normalizedRequests = $this->normalizeAndValidateRequestedSlots($business, $requestedSlots, $lockedUnits);
+
+                $oldCoords = $originalSlots
+                    ->map(fn (BookingSlot $s): string => $s->bookable_unit_id.'|'.$s->date->toDateString().'|'.BookingSlot::normalizeTime((string) $s->start_time))
+                    ->sort()
+                    ->values()
+                    ->all();
+
+                $newCoords = collect($normalizedRequests)
+                    ->map(fn (array $req): string => $req['bookable_unit_id'].'|'.$req['date'].'|'.$req['start_time'])
+                    ->sort()
+                    ->values()
+                    ->all();
+
+                if ($oldCoords === $newCoords) {
+                    throw new InvalidSlotRequestException('Select a different date, resource, or time slot to move this reservation.');
+                }
+
+                if ($actor === null) {
+                    $targetNormalizedDate = $normalizedRequests[0]['date'];
+                    $existingOtherHours = BookingSlot::query()
+                        ->whereDate('date', $targetNormalizedDate)
+                        ->where('booking_id', '!=', $lockedBooking->id)
+                        ->whereHas('booking', fn ($q) => $q
+                            ->where('business_id', $business->id)
+                            ->where('phone', $lockedBooking->phone)
+                            ->whereIn('status', [
+                                BookingStatus::PendingVerification->value,
+                                BookingStatus::Confirmed->value,
+                                BookingStatus::CheckedIn->value,
+                                BookingStatus::Waitlisted->value,
+                            ]))
+                        ->count();
+
+                    if ($existingOtherHours + count($normalizedRequests) > $business->max_daily_hours_per_customer) {
+                        throw new DailyBookingLimitExceededException(
+                            limit: $business->max_daily_hours_per_customer,
+                            currentCount: $existingOtherHours,
+                        );
+                    }
+                }
+
+                foreach ($normalizedRequests as $req) {
+                    $lockKey = BookingSlot::makeActiveLockKey($req['bookable_unit_id'], $req['date'], $req['start_time']);
+                    $takenByOther = BookingSlot::query()
+                        ->where('active_lock_key', $lockKey)
+                        ->where('booking_id', '!=', $lockedBooking->id)
+                        ->exists();
+
+                    if ($takenByOther) {
+                        throw new SlotAlreadyTakenException(
+                            message: 'One of the target time slots is already reserved. Please pick another open slot.',
+                            bookableUnitId: $req['bookable_unit_id'],
+                            date: $req['date'],
+                            startTime: $req['start_time'],
+                        );
+                    }
+                }
+
+                BookingSlot::query()->where('booking_id', $lockedBooking->id)->delete();
+
+                $newTotalAmount = 0.0;
+                foreach ($normalizedRequests as $req) {
+                    $lockedBooking->slots()->create([
+                        'bookable_unit_id' => $req['bookable_unit_id'],
+                        'date' => $req['date'],
+                        'start_time' => $req['start_time'],
+                        'end_time' => $req['end_time'],
+                        'unit_rate' => $req['unit_rate'],
+                        'active_lock_key' => BookingSlot::makeActiveLockKey(
+                            $req['bookable_unit_id'],
+                            $req['date'],
+                            $req['start_time'],
+                        ),
+                    ]);
+                    $newTotalAmount += $req['unit_rate'];
+                }
+
+                $lockedBooking->update([
+                    'total_amount' => $newTotalAmount,
+                    'rescheduled_at' => now(),
+                    'reschedule_count' => $lockedBooking->reschedule_count + 1,
+                    'reschedule_reason' => $cleanReason,
+                ]);
+
+                $this->auditLogger->log(
+                    user: $actor,
+                    business: $business,
+                    action: $actor !== null ? 'booking.owner_rescheduled' : 'booking.rescheduled',
+                    subject: "Booking {$lockedBooking->booking_code}",
+                    oldValues: ['slots' => $oldCoords],
+                    newValues: [
+                        'slots' => $newCoords,
+                        'reason' => $cleanReason,
+                        'reschedule_count' => $lockedBooking->reschedule_count,
+                    ],
+                );
+
+                return $lockedBooking->fresh(['business', 'slots.bookableUnit']);
+            });
+        } catch (QueryException $e) {
+            if ($this->isUniqueConstraintViolation($e)) {
+                throw new SlotAlreadyTakenException(
+                    message: 'One of the target time slots was just booked by someone else. Please pick another open slot.',
+                );
+            }
+
+            throw $e;
+        }
+    }
+
+    /**
+     * Public guest submits a refund request with a reason. Refund fulfillment is handled directly by the business owner.
+     */
+    public function requestRefund(Booking $booking, string $reason): Booking
+    {
+        $cleanReason = trim($reason);
+        if (mb_strlen($cleanReason) < 5) {
+            throw new InvalidBookingStateException('Please enter a brief reason (at least 5 characters) for your refund request.');
+        }
+
+        return DB::transaction(function () use ($booking, $cleanReason): Booking {
+            $locked = Booking::query()->whereKey($booking->id)->lockForUpdate()->firstOrFail();
+
+            if (! $locked->canRequestRefund()) {
+                throw new InvalidBookingStateException('This reservation is not eligible for a refund request.');
+            }
+
+            $locked->update([
+                'refund_status' => RefundStatus::Requested,
+                'refund_reason' => $cleanReason,
+                'refund_requested_at' => now(),
+                'refund_resolved_at' => null,
+                'refund_resolved_by_user_id' => null,
+                'refund_notes' => null,
+            ]);
+
+            $this->auditLogger->log(
+                user: null,
+                business: $locked->business_id,
+                action: 'booking.refund_requested',
+                subject: "Booking {$locked->booking_code}",
+                newValues: [
+                    'refund_status' => RefundStatus::Requested->value,
+                    'refund_reason' => $cleanReason,
+                    'total_amount' => $locked->total_amount,
+                ],
+            );
+
+            return $locked->fresh(['business', 'slots.bookableUnit']);
+        });
+    }
+
+    /**
+     * Business Owner approves (marking refunded and releasing any active slot lock) or declines a customer's refund request.
+     */
+    public function resolveRefund(
+        User $actor,
+        Booking $booking,
+        RefundStatus $decision,
+        ?string $notes = null,
+    ): Booking {
+        EnsureOwnerHasBusinessAccess::assertCanAccessBusiness($actor, $booking->business_id);
+
+        if (! in_array($decision, [RefundStatus::Approved, RefundStatus::Rejected], true)) {
+            throw new InvalidBookingStateException('Refund decision must be Approved or Rejected.');
+        }
+
+        $cleanNotes = $notes !== null && trim($notes) !== '' ? trim($notes) : null;
+
+        return DB::transaction(function () use ($actor, $booking, $decision, $cleanNotes): Booking {
+            $locked = Booking::query()
+                ->with('slots')
+                ->whereKey($booking->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($locked->refund_status !== RefundStatus::Requested) {
+                throw new InvalidBookingStateException('Only pending refund requests can be reviewed.');
+            }
+
+            $oldStatus = $locked->status;
+            $updates = [
+                'refund_status' => $decision,
+                'refund_resolved_at' => now(),
+                'refund_resolved_by_user_id' => $actor->id,
+                'refund_notes' => $cleanNotes,
+            ];
+
+            if ($decision === RefundStatus::Approved && in_array($locked->status, [BookingStatus::Confirmed, BookingStatus::PendingVerification], true)) {
+                $updates['status'] = BookingStatus::Cancelled;
+                $updates['hold_expires_at'] = null;
+                $updates['cancelled_reason'] = $cleanNotes
+                    ? "Refund approved by owner: {$cleanNotes}"
+                    : 'Refund approved by business owner';
+
+                BookingSlot::query()
+                    ->where('booking_id', $locked->id)
+                    ->update(['active_lock_key' => null]);
+            }
+
+            $locked->update($updates);
+
+            $this->auditLogger->log(
+                user: $actor,
+                business: $locked->business_id,
+                action: $decision === RefundStatus::Approved ? 'booking.refund_approved' : 'booking.refund_rejected',
+                subject: "Booking {$locked->booking_code}",
+                oldValues: [
+                    'status' => $oldStatus->value,
+                    'refund_status' => RefundStatus::Requested->value,
+                ],
+                newValues: [
+                    'status' => $locked->status->value,
+                    'refund_status' => $decision->value,
+                    'refund_notes' => $cleanNotes,
+                ],
+            );
+
+            return $locked->fresh(['business', 'slots.bookableUnit']);
+        });
+    }
+
+    /**
+     * Business Owner disapproves/cancels a confirmed (including auto-approved) booking anytime, releasing its slot locks.
+     */
+    public function disapproveConfirmedBooking(User $actor, Booking $booking, string $reason): Booking
+    {
+        EnsureOwnerHasBusinessAccess::assertCanAccessBusiness($actor, $booking->business_id);
+
+        $cleanReason = trim($reason) !== ''
+            ? trim($reason)
+            : 'Disapproved / cancelled by business owner upon review';
+
+        return DB::transaction(function () use ($actor, $booking, $cleanReason): Booking {
+            $locked = Booking::query()
+                ->with('slots')
+                ->whereKey($booking->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if (! in_array($locked->status, [BookingStatus::Confirmed, BookingStatus::PendingVerification], true)) {
+                throw new InvalidBookingStateException('Only confirmed or pending verification bookings can be disapproved.');
+            }
+
+            $oldStatus = $locked->status;
+
+            $locked->update([
+                'status' => BookingStatus::Cancelled,
+                'hold_expires_at' => null,
+                'cancelled_reason' => $cleanReason,
+            ]);
+
+            BookingSlot::query()
+                ->where('booking_id', $locked->id)
+                ->update(['active_lock_key' => null]);
+
+            $this->auditLogger->log(
+                user: $actor,
+                business: $locked->business_id,
+                action: 'booking.owner_disapproved',
+                subject: "Booking {$locked->booking_code}",
+                oldValues: ['status' => $oldStatus->value],
+                newValues: [
+                    'status' => BookingStatus::Cancelled->value,
+                    'cancelled_reason' => $cleanReason,
+                ],
             );
 
             return $locked->fresh(['business', 'slots.bookableUnit']);

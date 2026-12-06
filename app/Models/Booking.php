@@ -5,6 +5,8 @@ namespace App\Models;
 use App\Enums\BookingStatus;
 use App\Enums\BookingType;
 use App\Enums\PaymentMethod;
+use App\Enums\RefundStatus;
+use Carbon\CarbonImmutable;
 use Database\Factories\BookingFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -31,6 +33,15 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'is_duplicate_reference_flagged',
     'external_bridge_url',
     'cancelled_reason',
+    'rescheduled_at',
+    'reschedule_count',
+    'reschedule_reason',
+    'refund_status',
+    'refund_reason',
+    'refund_requested_at',
+    'refund_resolved_at',
+    'refund_resolved_by_user_id',
+    'refund_notes',
 ])]
 class Booking extends Model
 {
@@ -49,6 +60,11 @@ class Booking extends Model
             'payment_verified_at' => 'datetime',
             'hold_expires_at' => 'datetime',
             'is_duplicate_reference_flagged' => 'boolean',
+            'rescheduled_at' => 'datetime',
+            'reschedule_count' => 'integer',
+            'refund_status' => RefundStatus::class,
+            'refund_requested_at' => 'datetime',
+            'refund_resolved_at' => 'datetime',
         ];
     }
 
@@ -77,6 +93,61 @@ class Booking extends Model
     public function groupSessionRegistrations(): HasMany
     {
         return $this->hasMany(GroupSessionRegistration::class);
+    }
+
+    public function refundResolvedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'refund_resolved_by_user_id');
+    }
+
+    public function earliestSlotStart(): ?CarbonImmutable
+    {
+        $slots = $this->relationLoaded('slots') ? $this->slots : $this->slots()->get();
+        $first = $slots->first();
+
+        if ($first === null || $first->date === null) {
+            return null;
+        }
+
+        return CarbonImmutable::parse(
+            $first->date->toDateString().' '.BookingSlot::normalizeTime((string) $first->start_time),
+            'Asia/Manila',
+        );
+    }
+
+    public function canGuestReschedule(): bool
+    {
+        if ($this->booking_type !== BookingType::Standard) {
+            return false;
+        }
+
+        if (! in_array($this->status, [BookingStatus::Confirmed, BookingStatus::PendingVerification], true)) {
+            return false;
+        }
+
+        $earliest = $this->earliestSlotStart();
+        if ($earliest === null) {
+            return false;
+        }
+
+        return CarbonImmutable::now('Asia/Manila')->addMinutes(60)->lessThanOrEqualTo($earliest);
+    }
+
+    public function canRequestRefund(): bool
+    {
+        if ($this->booking_type !== BookingType::Standard) {
+            return false;
+        }
+
+        if ($this->total_amount <= 0) {
+            return false;
+        }
+
+        if (! in_array($this->status, [BookingStatus::Confirmed, BookingStatus::CheckedIn, BookingStatus::Cancelled], true)) {
+            return false;
+        }
+
+        return ! in_array($this->refund_status, [RefundStatus::Requested, RefundStatus::Approved], true);
     }
 
     public function isHoldExpired(): bool

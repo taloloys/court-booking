@@ -1,28 +1,38 @@
 <div x-on:keydown.escape.window="$wire.closeRejectModal()">
     <section class="mx-auto max-w-[1440px] px-4 py-6 pb-16 sm:px-6 lg:px-8">
-        {{-- Page Header --}}
+        {{-- Page Header & Export Actions --}}
         <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
                 <h1 class="text-2xl font-bold tracking-tight text-rally-ink sm:text-3xl">Reports &amp; SaaS Billing</h1>
                 <p class="mt-1 text-sm text-rally-muted">
-                    Financial revenue ledger, subscription proof approvals, per-venue CRM activity, and downloadable summaries for <strong class="font-semibold text-rally-ink">{{ $report['range']['label'] }}</strong>.
+                    Financial ledger, subscription receivables, and partner money flow for <strong class="font-semibold text-rally-ink">{{ $report['range']['label'] }}</strong>.
                 </p>
             </div>
-            <div class="no-print flex flex-wrap items-center gap-2.5">
+            <div class="no-print flex flex-wrap items-center gap-2">
                 <button
                     type="button"
                     wire:click="exportCsv"
-                    class="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-rally-border bg-rally-surface px-4 text-xs font-bold text-rally-ink transition duration-200 hover:border-rally-accent hover:text-rally-accent"
+                    class="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-rally-border bg-rally-surface px-3.5 text-xs font-bold text-rally-ink transition duration-200 hover:border-rally-accent hover:text-rally-accent"
                 >
                     <svg class="h-4 w-4 text-rally-accent" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M10 3v10m0 0-3.5-3.5M10 13l3.5-3.5M4 16h12"/>
                     </svg>
-                    <span>Export CSV</span>
+                    <span>Venue Report CSV</span>
+                </button>
+                <button
+                    type="button"
+                    wire:click="exportLedgerCsv"
+                    class="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-rally-border bg-rally-surface px-3.5 text-xs font-bold text-rally-ink transition duration-200 hover:border-rally-accent hover:text-rally-accent"
+                >
+                    <svg class="h-4 w-4 text-rally-accent" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M4 5h12M4 10h12M4 15h8"/>
+                    </svg>
+                    <span>Payment Ledger CSV</span>
                 </button>
                 <button
                     type="button"
                     onclick="window.print()"
-                    class="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-rally-ink px-4 text-xs font-bold text-rally-on-dark transition duration-200 hover:bg-rally-ink-deep"
+                    class="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-rally-ink px-4 text-xs font-bold text-rally-on-dark transition duration-200 hover:bg-rally-ink-deep dark:border dark:border-white/15"
                 >
                     <svg class="h-4 w-4 text-rally-accent-light" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M5 7V3h10v4M5 14H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-1M6 12h8v5H6v-5Z"/>
@@ -33,7 +43,7 @@
         </div>
 
         {{-- Period & Business Filter Bar --}}
-        <div class="no-print mt-5 flex flex-col gap-3 rounded-2xl border border-rally-border bg-rally-surface p-4 shadow-[var(--shadow-rally-card)] xl:flex-row xl:items-center xl:justify-between">
+        <div class="no-print mt-5 flex flex-col gap-3 rounded-2xl border border-rally-border bg-rally-surface p-3.5 shadow-[var(--shadow-rally-card)] xl:flex-row xl:items-center xl:justify-between">
             <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Report date period">
                 @foreach ([
                     'today' => 'Today',
@@ -46,7 +56,7 @@
                     <button
                         type="button"
                         wire:click="setPeriod('{{ $key }}')"
-                        class="min-h-10 cursor-pointer rounded-full px-3.5 text-xs transition duration-150 {{ $period === $key ? 'bg-rally-accent font-bold text-white shadow-xs' : 'border border-rally-border bg-rally-subtle font-semibold text-rally-charcoal hover:border-rally-accent/40 hover:text-rally-ink' }}"
+                        class="min-h-11 cursor-pointer rounded-full px-3.5 text-xs transition duration-150 {{ $period === $key ? 'bg-rally-accent font-bold text-white shadow-xs' : 'border border-rally-border bg-rally-subtle font-semibold text-rally-charcoal hover:border-rally-accent/40 hover:text-rally-ink' }}"
                     >
                         {{ $label }}
                     </button>
@@ -56,13 +66,13 @@
             <div class="flex flex-wrap items-center gap-2.5">
                 @if ($period === 'custom')
                     <div class="flex items-center gap-1.5 text-xs">
-                        <input type="date" wire:model.live="customFrom" aria-label="Start date" class="min-h-10 rounded-xl border border-rally-border bg-rally-subtle px-2.5 font-mono text-xs text-rally-charcoal focus:border-rally-accent focus:outline-none">
+                        <input type="date" wire:model.live="customFrom" aria-label="Start date" class="min-h-11 rounded-xl border border-rally-border bg-rally-subtle px-2.5 font-mono text-xs text-rally-charcoal focus:border-rally-accent focus:outline-none dark:[color-scheme:dark]">
                         <span class="text-rally-muted">to</span>
-                        <input type="date" wire:model.live="customTo" aria-label="End date" class="min-h-10 rounded-xl border border-rally-border bg-rally-subtle px-2.5 font-mono text-xs text-rally-charcoal focus:border-rally-accent focus:outline-none">
+                        <input type="date" wire:model.live="customTo" aria-label="End date" class="min-h-11 rounded-xl border border-rally-border bg-rally-subtle px-2.5 font-mono text-xs text-rally-charcoal focus:border-rally-accent focus:outline-none dark:[color-scheme:dark]">
                     </div>
                 @endif
 
-                <select wire:model.live="businessFilter" aria-label="Filter report by business" class="min-h-10 min-w-44 rounded-xl border border-rally-border bg-rally-subtle px-3 pr-8 text-xs font-semibold text-rally-charcoal focus:border-rally-accent focus:outline-none">
+                <select wire:model.live="businessFilter" aria-label="Filter report by business" class="min-h-11 min-w-48 cursor-pointer rounded-xl border border-rally-border bg-rally-subtle px-3 py-2 pr-8 text-xs font-semibold text-rally-charcoal focus:border-rally-accent focus:outline-none">
                     <option value="all">All Partner Businesses</option>
                     @foreach ($businesses as $biz)
                         <option value="{{ $biz->id }}">{{ $biz->name }}</option>
@@ -71,7 +81,7 @@
             </div>
         </div>
 
-        {{-- Pending Subscription Payment Proof Approvals Queue (REQ-03) --}}
+        {{-- Pending Subscription Payment Proof Approvals Queue (Highest Priority Action) --}}
         @if ($pendingQueue->isNotEmpty())
             <div class="mt-6 overflow-hidden rounded-2xl border border-slot-waitlist-border/55 bg-rally-surface shadow-[var(--shadow-rally-card)]">
                 <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slot-waitlist-border/35 bg-slot-waitlist-bg/65 px-5 py-3.5">
@@ -80,10 +90,10 @@
                             Pending SaaS Payment Approvals ({{ $pendingQueue->count() }})
                         </h2>
                         <p class="mt-0.5 text-xs text-rally-charcoal">
-                            Verify GCash, GoTyme, or MariBank transfers to 09224689057 before extending partner access.
+                            Verify GCash, GoTyme, or MariBank transfers to <span class="font-mono font-semibold">09224689057</span> before extending partner access.
                         </p>
                     </div>
-                    <span class="font-mono text-xs font-bold text-slot-waitlist-fg tabular-nums">
+                    <span class="rounded-full bg-rally-surface px-3 py-1 font-mono text-xs font-bold text-slot-waitlist-fg ring-1 ring-slot-waitlist-border/40 tabular-nums">
                         ₱{{ number_format((float) $pendingQueue->sum('amount'), 0) }} awaiting review
                     </span>
                 </div>
@@ -115,6 +125,16 @@
                             </div>
 
                             <div class="no-print flex flex-wrap items-center gap-2">
+                                @if ($pending->proof_path)
+                                    <a
+                                        href="{{ route('admin.subscription-payments.proof', ['payment' => $pending->id]) }}"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        class="inline-flex min-h-11 items-center rounded-xl border border-rally-border bg-rally-surface px-3.5 text-xs font-bold text-rally-ink transition hover:border-rally-accent hover:text-rally-accent"
+                                    >
+                                        View Screenshot ↗
+                                    </a>
+                                @endif
                                 <button
                                     type="button"
                                     wire:click="approvePayment({{ $pending->id }})"
@@ -136,184 +156,418 @@
             </div>
         @endif
 
-        {{-- Executive Financial & Operations KPI Strip --}}
-        <dl class="mt-6 grid grid-cols-2 overflow-hidden rounded-2xl border border-rally-border bg-rally-surface shadow-[var(--shadow-rally-card)] lg:grid-cols-4">
-            <div class="p-5">
-                <dt class="text-xs font-medium text-rally-muted">SaaS Revenue Collected</dt>
-                <dd class="mt-1.5 font-mono text-2xl font-bold text-rally-accent tabular-nums sm:text-3xl">
-                    ₱{{ number_format((float) $report['saas']['collected_revenue'], 0) }}
-                </dd>
-                <dd class="mt-1 text-xs text-rally-muted tabular-nums">
-                    {{ $report['saas']['approved_count'] }} approved {{ $report['saas']['approved_count'] === 1 ? 'renewal' : 'renewals' }} · MRR ₱{{ number_format((float) $report['saas']['active_mrr'], 0) }}
-                </dd>
-            </div>
-
-            <div class="border-l border-rally-border p-5">
-                <dt class="text-xs font-medium text-rally-muted">Customer Booking Volume</dt>
-                <dd class="mt-1.5 font-mono text-2xl font-bold text-rally-ink tabular-nums sm:text-3xl">
-                    ₱{{ number_format((float) $report['bookings']['customer_volume'], 0) }}
-                </dd>
-                <dd class="mt-1 text-xs text-rally-muted">100% direct to partner venues (0% cut)</dd>
-            </div>
-
-            <div class="border-t border-rally-border p-5 lg:border-t-0 lg:border-l">
-                <dt class="text-xs font-medium text-rally-muted">Successful &amp; Walk-In Bookings</dt>
-                <dd class="mt-1.5 font-mono text-2xl font-bold text-slot-available-fg tabular-nums sm:text-3xl">
-                    {{ $report['bookings']['confirmed'] + $report['bookings']['checked_in'] }}
-                </dd>
-                <dd class="mt-1 text-xs text-rally-muted tabular-nums">
-                    {{ $report['bookings']['checked_in'] }} checked in · {{ $report['bookings']['walk_in'] }} walk-ins · {{ $report['bookings']['waitlisted'] }} waitlisted
-                </dd>
-            </div>
-
-            <div class="border-t border-l border-rally-border p-5 lg:border-t-0">
-                <dt class="text-xs font-medium text-rally-muted">Cancelled / No-Show / Expired</dt>
-                <dd class="mt-1.5 font-mono text-2xl font-bold text-rally-ink tabular-nums sm:text-3xl">
-                    {{ $report['bookings']['cancelled'] + $report['bookings']['no_show'] + $report['bookings']['expired'] }}
-                </dd>
-                <dd class="mt-1 text-xs text-rally-muted tabular-nums">
-                    {{ $report['bookings']['cancelled'] }} cancelled · {{ $report['bookings']['no_show'] }} no-show · {{ $report['bookings']['expired'] }} expired
-                </dd>
-            </div>
-        </dl>
-
-        {{-- Analytical Split: Payment Channels + 7-Day Booking Pulse --}}
-        <div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
-            <div class="rounded-2xl border border-rally-border bg-rally-surface p-5 shadow-[var(--shadow-rally-card)] lg:col-span-6">
-                <div class="flex items-baseline justify-between gap-2">
-                    <h2 class="text-base font-bold text-rally-ink">SaaS Collections by Channel</h2>
-                    <span class="font-mono text-xs text-rally-muted tabular-nums">09224689057 · Flat ₱700/mo</span>
+        <div wire:loading.class="opacity-65" wire:target="period,setPeriod,customFrom,customTo,businessFilter" class="transition-opacity duration-200">
+            {{-- =================================================================
+                 BAND 1: PLATFORM SAAS MONEY (YOUR INCOME — ₱700/MO FLAT)
+            ================================================================== --}}
+            <div class="mt-6 overflow-hidden rounded-2xl border border-white/10 bg-rally-ink text-rally-on-dark shadow-[var(--shadow-rally-card)]">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-rally-ink-deep/65 px-5 py-3">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h2 class="text-sm font-bold text-rally-on-dark">Platform SaaS Revenue</h2>
+                        <span class="rounded-full bg-rally-accent/25 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-rally-accent-light">
+                            Your Income · ₱700/mo Flat · 09224689057
+                        </span>
+                    </div>
+                    <div class="font-mono text-xs text-rally-on-dark-muted tabular-nums">
+                        Lifetime Collected: <strong class="font-bold text-rally-on-dark">₱{{ number_format((float) $report['saas']['lifetime_collected'], 0) }}</strong>
+                        ({{ $report['saas']['lifetime_approved_count'] }} {{ $report['saas']['lifetime_approved_count'] === 1 ? 'payment' : 'payments' }})
+                    </div>
                 </div>
 
-                <div class="mt-5 space-y-3.5">
-                    @foreach ($report['saas']['channels'] as $ch)
-                        <div>
-                            <div class="flex items-center justify-between text-xs">
-                                <span class="font-semibold text-rally-charcoal">
-                                    {{ $ch['channel'] }}
-                                    <span class="ml-1 font-normal text-rally-muted tabular-nums">({{ $ch['count'] }} {{ $ch['count'] === 1 ? 'payment' : 'payments' }})</span>
-                                </span>
-                                <span class="font-mono font-bold text-rally-ink tabular-nums">
-                                    ₱{{ number_format((float) $ch['amount'], 0) }}
-                                    <span class="ml-1 font-normal text-rally-muted">{{ $ch['share'] }}%</span>
-                                </span>
-                            </div>
-                            <div class="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-rally-subtle ring-1 ring-rally-border/70">
-                                <div
-                                    class="h-full rounded-full bg-rally-accent transition-all duration-300"
-                                    style="width: {{ $ch['share'] }}%"
-                                ></div>
-                            </div>
+                <dl class="grid grid-cols-1 divide-y divide-white/10 sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4">
+                    <div class="p-5">
+                        <dt class="text-xs font-medium text-rally-on-dark-muted">Collected ({{ $report['range']['label'] }})</dt>
+                        <dd class="mt-1.5 font-mono text-2xl font-bold text-rally-accent-light tabular-nums sm:text-3xl">
+                            ₱{{ number_format((float) $report['saas']['collected_revenue'], 0) }}
+                        </dd>
+                        <dd class="mt-1.5 text-xs text-rally-on-dark-muted tabular-nums">
+                            {{ $report['saas']['approved_count'] }} approved {{ $report['saas']['approved_count'] === 1 ? 'renewal' : 'renewals' }}
+                        </dd>
+                    </div>
+
+                    <div class="p-5 sm:border-l sm:border-white/10">
+                        <dt class="text-xs font-medium text-rally-on-dark-muted">Active Monthly Run Rate (MRR)</dt>
+                        <dd class="mt-1.5 font-mono text-2xl font-bold text-rally-on-dark tabular-nums sm:text-3xl">
+                            ₱{{ number_format((float) $report['saas']['active_mrr'], 0) }}<span class="text-sm font-normal text-rally-on-dark-muted">/mo</span>
+                        </dd>
+                        <dd class="mt-1.5 text-xs text-rally-on-dark-muted tabular-nums">
+                            {{ $report['saas']['paid_businesses_count'] }} paid · ARR ₱{{ number_format((float) $report['saas']['projected_arr'], 0) }} ·
+                            <span class="text-rally-accent-light">+₱{{ number_format((float) $report['saas']['trial_pipeline_mrr'], 0) }} trial pipeline ({{ $report['saas']['trial_businesses_count'] }})</span>
+                        </dd>
+                    </div>
+
+                    <div class="p-5 sm:border-t sm:border-white/10 lg:border-t-0 lg:border-l">
+                        <dt class="text-xs font-medium text-rally-on-dark-muted">Pending &amp; Upcoming (7 Days)</dt>
+                        <dd class="mt-1.5 font-mono text-2xl font-bold tabular-nums sm:text-3xl {{ $report['saas']['pending_amount'] > 0 || $report['saas']['upcoming_renewal_amount'] > 0 ? 'text-amber-300' : 'text-rally-on-dark' }}">
+                            ₱{{ number_format((float) ($report['saas']['pending_amount'] + $report['saas']['upcoming_renewal_amount']), 0) }}
+                        </dd>
+                        <dd class="mt-1.5 text-xs text-rally-on-dark-muted tabular-nums">
+                            ₱{{ number_format((float) $report['saas']['pending_amount'], 0) }} awaiting review ({{ $report['saas']['pending_count'] }}) ·
+                            ₱{{ number_format((float) $report['saas']['upcoming_renewal_amount'], 0) }} due ≤7d ({{ $report['saas']['expiring_soon_count'] }})
+                        </dd>
+                    </div>
+
+                    <div class="p-5 sm:border-t sm:border-l sm:border-white/10 lg:border-t-0">
+                        <dt class="text-xs font-medium text-rally-on-dark-muted">At-Risk &amp; Rejected</dt>
+                        <dd class="mt-1.5 font-mono text-2xl font-bold tabular-nums sm:text-3xl {{ $report['saas']['at_risk_mrr'] > 0 || $report['saas']['rejected_amount'] > 0 ? 'text-rose-300' : 'text-rally-on-dark' }}">
+                            ₱{{ number_format((float) $report['saas']['at_risk_mrr'], 0) }}<span class="text-sm font-normal text-rally-on-dark-muted">/mo</span>
+                        </dd>
+                        <dd class="mt-1.5 text-xs text-rally-on-dark-muted tabular-nums">
+                            {{ $report['saas']['suspended_businesses_count'] }} suspended · {{ $report['saas']['rejected_count'] }} rejected (₱{{ number_format((float) $report['saas']['rejected_amount'], 0) }})
+                        </dd>
+                    </div>
+                </dl>
+            </div>
+
+            {{-- =================================================================
+                 BAND 2: PARTNER VENUE CUSTOMER MONEY FLOW (0% COMMISSION GMV)
+            ================================================================== --}}
+            <div class="mt-5 overflow-hidden rounded-2xl border border-rally-border bg-rally-surface shadow-[var(--shadow-rally-card)]">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-rally-border bg-rally-subtle/70 px-5 py-3">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h2 class="text-sm font-bold text-rally-ink">Partner Venue Customer Money Flow</h2>
+                        <span class="rounded-full bg-slot-available-bg px-2.5 py-0.5 text-[11px] font-semibold text-slot-available-fg">
+                            100% Direct-to-Owner · 0% Platform Cut
+                        </span>
+                    </div>
+                    <span class="font-mono text-xs text-rally-muted tabular-nums">
+                        {{ $report['bookings']['total'] }} total bookings in period
+                    </span>
+                </div>
+
+                <dl class="grid grid-cols-1 divide-y divide-rally-border sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4">
+                    <div class="p-5">
+                        <dt class="text-xs font-medium text-rally-muted">Net Verified Customer Volume</dt>
+                        <dd class="mt-1.5 font-mono text-2xl font-bold text-slot-available-fg tabular-nums sm:text-3xl">
+                            ₱{{ number_format((float) $report['bookings']['customer_volume'], 0) }}
+                        </dd>
+                        <dd class="mt-1.5 text-xs text-rally-muted tabular-nums">
+                            {{ $report['bookings']['successful'] }} verified ({{ $report['bookings']['checked_in'] }} checked in · {{ $report['bookings']['walk_in'] }} walk-ins)
+                        </dd>
+                    </div>
+
+                    <div class="p-5 sm:border-l sm:border-rally-border">
+                        <dt class="text-xs font-medium text-rally-muted">Pending QR Holds (Unverified)</dt>
+                        <dd class="mt-1.5 font-mono text-2xl font-bold tabular-nums sm:text-3xl {{ $report['bookings']['pending_qr_volume'] > 0 ? 'text-slot-waitlist-fg' : 'text-rally-ink' }}">
+                            ₱{{ number_format((float) $report['bookings']['pending_qr_volume'], 0) }}
+                        </dd>
+                        <dd class="mt-1.5 text-xs text-rally-muted tabular-nums">
+                            {{ $report['bookings']['pending_qr'] }} awaiting owner QR check · {{ $report['bookings']['waitlisted'] }} waitlisted
+                        </dd>
+                    </div>
+
+                    <div class="p-5 sm:border-t sm:border-rally-border lg:border-t-0 lg:border-l">
+                        <dt class="text-xs font-medium text-rally-muted">Customer Refunds</dt>
+                        <dd class="mt-1.5 font-mono text-2xl font-bold tabular-nums sm:text-3xl {{ $report['bookings']['refunded_amount'] > 0 ? 'text-slot-danger-fg' : 'text-rally-ink' }}">
+                            ₱{{ number_format((float) $report['bookings']['refunded_amount'], 0) }}
+                        </dd>
+                        <dd class="mt-1.5 text-xs text-rally-muted tabular-nums">
+                            {{ $report['bookings']['refunded_count'] }} approved · {{ $report['bookings']['pending_refund_count'] }} requested (₱{{ number_format((float) $report['bookings']['pending_refund_amount'], 0) }})
+                        </dd>
+                    </div>
+
+                    <div class="p-5 sm:border-t sm:border-l sm:border-rally-border lg:border-t-0">
+                        <dt class="text-xs font-medium text-rally-muted">Cancelled / Lost Booking Value</dt>
+                        <dd class="mt-1.5 font-mono text-2xl font-bold text-rally-ink tabular-nums sm:text-3xl">
+                            ₱{{ number_format((float) $report['bookings']['lost_volume'], 0) }}
+                        </dd>
+                        <dd class="mt-1.5 text-xs text-rally-muted tabular-nums">
+                            {{ $report['bookings']['cancelled'] }} cancelled · {{ $report['bookings']['no_show'] }} no-show · {{ $report['bookings']['expired'] }} expired · {{ $report['bookings']['moved'] }} moved
+                        </dd>
+                    </div>
+                </dl>
+            </div>
+
+            {{-- =================================================================
+                 BAND 3: PAYMENT RECONCILIATION CHANNELS + 7-DAY PULSE
+            ================================================================== --}}
+            <div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
+                {{-- SaaS Collections by Digital Bank Channel --}}
+                <div class="flex flex-col justify-between rounded-2xl border border-rally-border bg-rally-surface p-5 shadow-[var(--shadow-rally-card)] lg:col-span-5">
+                    <div>
+                        <div class="flex flex-wrap items-baseline justify-between gap-2">
+                            <h2 class="text-base font-bold text-rally-ink">SaaS Collections by Channel</h2>
+                            <span class="font-mono text-xs text-rally-muted tabular-nums">Acct: 09224689057</span>
                         </div>
-                    @endforeach
-                </div>
-            </div>
 
-            <div class="rounded-2xl border border-rally-border bg-rally-surface p-5 shadow-[var(--shadow-rally-card)] lg:col-span-6">
-                <div class="flex items-baseline justify-between gap-2">
-                    <h2 class="text-base font-bold text-rally-ink">7-Day Booking Pulse</h2>
-                    <span class="font-mono text-xs text-rally-muted">Asia/Manila daily reservations</span>
-                </div>
-
-                <div class="mt-5 grid h-40 grid-cols-7 items-end gap-2.5 pt-4" role="img" aria-label="Daily booking volume over the past 7 days">
-                    @foreach ($report['pulse'] as $day)
-                        <div class="flex h-full flex-col items-center justify-end gap-1.5">
-                            <span class="font-mono text-[11px] font-bold text-rally-ink tabular-nums">{{ $day['bookings'] }}</span>
-                            <div class="flex w-full flex-1 items-end justify-center">
-                                <div
-                                    class="w-full max-w-10 rounded-t-lg transition-all duration-300 {{ $day['bookings'] > 0 ? 'bg-rally-accent' : 'bg-rally-border/70' }}"
-                                    style="height: {{ $day['height_pct'] }}%"
-                                ></div>
-                            </div>
-                            <div class="text-center leading-tight">
-                                <div class="text-[11px] font-semibold text-rally-charcoal">{{ $day['label'] }}</div>
-                                <div class="font-mono text-[10px] text-rally-muted tabular-nums">{{ $day['short_date'] }}</div>
-                            </div>
+                        <div class="mt-4 space-y-3.5">
+                            @foreach ($report['saas']['channels'] as $ch)
+                                <div>
+                                    <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                                        <span class="font-semibold text-rally-charcoal">
+                                            {{ $ch['channel'] }}
+                                            <span class="ml-1 font-normal text-rally-muted tabular-nums">({{ $ch['count'] }})</span>
+                                            @if ($ch['pending_count'] > 0)
+                                                <span class="ml-1.5 rounded-full bg-slot-waitlist-bg px-2 py-0.5 font-mono text-[10px] font-bold text-slot-waitlist-fg tabular-nums">
+                                                    +₱{{ number_format((float) $ch['pending_amount'], 0) }} pending
+                                                </span>
+                                            @endif
+                                        </span>
+                                        <span class="font-mono font-bold text-rally-ink tabular-nums">
+                                            ₱{{ number_format((float) $ch['amount'], 0) }}
+                                            <span class="ml-1 font-normal text-rally-muted">{{ $ch['share'] }}%</span>
+                                        </span>
+                                    </div>
+                                    <div class="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-rally-subtle ring-1 ring-rally-border/70">
+                                        <div
+                                            class="h-full rounded-full bg-rally-accent transition-all duration-300"
+                                            style="width: {{ $ch['share'] }}%"
+                                        ></div>
+                                    </div>
+                                </div>
+                            @endforeach
                         </div>
-                    @endforeach
+                    </div>
+
+                    <div class="mt-5 flex items-center justify-between border-t border-rally-border pt-3.5 text-xs">
+                        <span class="font-semibold text-rally-muted">Period Approved Total</span>
+                        <span class="font-mono text-sm font-bold text-rally-accent tabular-nums">
+                            ₱{{ number_format((float) $report['saas']['collected_revenue'], 0) }}
+                        </span>
+                    </div>
+                </div>
+
+                {{-- Customer Payment Methods + 7-Day Financial Pulse --}}
+                <div class="grid grid-cols-1 gap-6 lg:col-span-7">
+                    <div class="rounded-2xl border border-rally-border bg-rally-surface p-5 shadow-[var(--shadow-rally-card)]">
+                        <div class="flex flex-wrap items-baseline justify-between gap-2">
+                            <h2 class="text-base font-bold text-rally-ink">Partner Customer Payments by Method</h2>
+                            <span class="font-mono text-xs text-rally-muted tabular-nums">Net verified: ₱{{ number_format((float) $report['bookings']['customer_volume'], 0) }}</span>
+                        </div>
+
+                        <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                            @foreach ($report['bookings']['payment_methods'] as $pm)
+                                <div class="rounded-xl border border-rally-border bg-rally-subtle/75 p-3.5">
+                                    <div class="flex items-center justify-between gap-2 text-xs">
+                                        <span class="font-semibold text-rally-charcoal">{{ $pm['short_label'] }}</span>
+                                        <span class="font-mono text-[11px] text-rally-muted tabular-nums">{{ $pm['share'] }}%</span>
+                                    </div>
+                                    <div class="mt-1.5 font-mono text-lg font-bold text-rally-ink tabular-nums">
+                                        ₱{{ number_format((float) $pm['amount'], 0) }}
+                                    </div>
+                                    <div class="mt-0.5 text-[11px] text-rally-muted tabular-nums">
+                                        {{ $pm['count'] }} {{ $pm['count'] === 1 ? 'booking' : 'bookings' }}
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+
+                    <div class="rounded-2xl border border-rally-border bg-rally-surface p-5 shadow-[var(--shadow-rally-card)]">
+                        <div class="flex flex-wrap items-baseline justify-between gap-2">
+                            <h2 class="text-base font-bold text-rally-ink">7-Day Booking &amp; Volume Pulse</h2>
+                            <span class="font-mono text-xs text-rally-muted">Asia/Manila daily activity</span>
+                        </div>
+
+                        <div class="mt-4 grid h-36 grid-cols-7 items-end gap-2 pt-2" role="img" aria-label="Daily booking count and peso volume over the past 7 days">
+                            @foreach ($report['pulse'] as $day)
+                                <div class="flex h-full flex-col items-center justify-end gap-1">
+                                    <span class="font-mono text-[11px] font-bold text-rally-ink tabular-nums">{{ $day['bookings'] }}</span>
+                                    <div class="flex w-full flex-1 items-end justify-center">
+                                        <div
+                                            class="w-full max-w-10 rounded-t-lg transition-all duration-300 {{ $day['bookings'] > 0 ? 'bg-rally-accent' : 'bg-rally-border/70' }}"
+                                            style="height: {{ $day['height_pct'] }}%"
+                                            title="{{ $day['label'] }} {{ $day['short_date'] }}: {{ $day['bookings'] }} bookings · ₱{{ number_format((float) $day['volume'], 0) }}"
+                                        ></div>
+                                    </div>
+                                    <div class="text-center leading-tight">
+                                        <div class="text-[11px] font-semibold text-rally-charcoal">{{ $day['label'] }}</div>
+                                        <div class="font-mono text-[10px] text-rally-muted tabular-nums">
+                                            {{ $day['volume'] > 0 ? '₱'.number_format((float) $day['volume'], 0) : $day['short_date'] }}
+                                        </div>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
                 </div>
             </div>
-        </div>
 
-        {{-- Per-Business Client CRM & Activity Report Table (REQ-03 & REQ-11) --}}
-        <div class="mt-6 overflow-hidden rounded-2xl border border-rally-border bg-rally-surface shadow-[var(--shadow-rally-card)]">
-            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-rally-border px-5 py-4">
-                <div>
-                    <h2 class="text-base font-bold text-rally-ink">Client Directory &amp; Venue Performance Report</h2>
-                    <p class="mt-0.5 text-xs text-rally-muted">Day-1 onboarding date, direct owner contact details, SaaS payment history, and reservation breakdown.</p>
+            {{-- =================================================================
+                 BAND 4: CLIENT DIRECTORY & VENUE FINANCIAL PERFORMANCE TABLE
+            ================================================================== --}}
+            <div class="mt-6 overflow-hidden rounded-2xl border border-rally-border bg-rally-surface shadow-[var(--shadow-rally-card)]">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-rally-border px-5 py-4">
+                    <div>
+                        <h2 class="text-base font-bold text-rally-ink">Client Directory &amp; Venue Performance Report</h2>
+                        <p class="mt-0.5 text-xs text-rally-muted">Day-1 onboarding date, owner contact, renewal schedule, SaaS billing paid, refunds, and net customer volume.</p>
+                    </div>
+                    <span class="font-mono text-xs font-semibold text-rally-muted tabular-nums">{{ count($report['business_rows']) }} {{ count($report['business_rows']) === 1 ? 'venue' : 'venues' }}</span>
                 </div>
-                <span class="font-mono text-xs text-rally-muted tabular-nums">{{ count($report['business_rows']) }} venues</span>
-            </div>
 
-            <div class="overflow-x-auto">
-                <table class="w-full text-left text-xs">
-                    <thead class="border-b border-rally-border bg-rally-subtle font-semibold text-rally-muted">
-                        <tr>
-                            <th class="px-5 py-3">Partner Venue &amp; Day 1</th>
-                            <th class="px-4 py-3">Owner CRM Contact</th>
-                            <th class="px-4 py-3">Subscription</th>
-                            <th class="px-4 py-3 text-right">SaaS Paid (Period / Life)</th>
-                            <th class="px-4 py-3 text-right">Bookings (OK / Walk / Lost)</th>
-                            <th class="px-5 py-3 text-right">Customer Volume</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-rally-border">
-                        @forelse ($report['business_rows'] as $row)
-                            <tr wire:key="report-biz-{{ $row['id'] }}" class="transition-colors duration-150 hover:bg-rally-subtle/70">
-                                <td class="px-5 py-3.5 align-top">
-                                    <div class="font-bold text-rally-ink">{{ $row['name'] }}</div>
-                                    <div class="mt-0.5 text-[11px] text-rally-muted">
-                                        {{ $row['category'] }} · Day 1: <span class="font-mono tabular-nums">{{ $row['onboarded_at'] }}</span>
-                                    </div>
-                                    <div class="mt-0.5 text-[11px] text-rally-muted">{{ $row['address'] }}</div>
-                                </td>
-                                <td class="px-4 py-3.5 align-top">
-                                    <div class="font-semibold text-rally-charcoal">{{ $row['owner_name'] }}</div>
-                                    <div class="mt-0.5 font-mono text-[11px] text-rally-ink tabular-nums">{{ $row['contact_phone'] }}</div>
-                                    <div class="mt-0.5 text-[11px] text-rally-muted">{{ $row['owner_email'] }}</div>
-                                </td>
-                                <td class="px-4 py-3.5 align-top">
-                                    <x-rally.status-pill :variant="$row['subscription_variant']">
-                                        {{ $row['subscription_badge'] }}
-                                    </x-rally.status-pill>
-                                </td>
-                                <td class="px-4 py-3.5 text-right align-top font-mono tabular-nums">
-                                    <div class="font-bold text-rally-accent">₱{{ number_format((float) $row['period_saas_paid'], 0) }}</div>
-                                    <div class="mt-0.5 text-[11px] text-rally-muted">Life: ₱{{ number_format((float) $row['lifetime_saas_paid'], 0) }}</div>
-                                </td>
-                                <td class="px-4 py-3.5 text-right align-top font-mono tabular-nums">
-                                    <div class="font-bold text-rally-ink">{{ $row['total_bookings'] }} total</div>
-                                    <div class="mt-0.5 text-[11px] text-rally-muted">
-                                        {{ $row['successful_bookings'] }} ok · {{ $row['walk_in_bookings'] }} walk · {{ $row['cancelled_or_lost'] }} lost
-                                    </div>
-                                </td>
-                                <td class="px-5 py-3.5 text-right align-top font-mono font-bold text-rally-ink tabular-nums">
-                                    ₱{{ number_format((float) $row['customer_volume'], 0) }}
-                                </td>
-                            </tr>
-                        @empty
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-xs">
+                        <thead class="border-b border-rally-border bg-rally-subtle font-semibold text-rally-muted">
                             <tr>
-                                <td colspan="6" class="px-5 py-10 text-center text-rally-muted">No partner businesses found for this filter.</td>
+                                <th class="px-5 py-3">Partner Venue &amp; Day 1</th>
+                                <th class="px-4 py-3">Owner Contact</th>
+                                <th class="px-4 py-3">Subscription &amp; Due</th>
+                                <th class="px-4 py-3 text-right">SaaS Paid (Period / Life)</th>
+                                <th class="px-4 py-3 text-right">Bookings</th>
+                                <th class="px-4 py-3 text-right">Refunds</th>
+                                <th class="px-5 py-3 text-right">Net Volume</th>
                             </tr>
-                        @endforelse
-                    </tbody>
-                </table>
+                        </thead>
+                        <tbody class="divide-y divide-rally-border">
+                            @forelse ($report['business_rows'] as $row)
+                                <tr wire:key="report-biz-{{ $row['id'] }}" class="transition-colors duration-150 hover:bg-rally-subtle/70">
+                                    <td class="px-5 py-3.5 align-top">
+                                        <div class="font-bold text-rally-ink">{{ $row['name'] }}</div>
+                                        <div class="mt-0.5 text-[11px] text-rally-muted">
+                                            {{ $row['category'] }} · Day 1: <span class="font-mono tabular-nums">{{ $row['onboarded_at'] }}</span>
+                                        </div>
+                                        <div class="mt-0.5 text-[11px] text-rally-muted">{{ $row['address'] }}</div>
+                                    </td>
+                                    <td class="px-4 py-3.5 align-top">
+                                        <div class="font-semibold text-rally-charcoal">{{ $row['owner_name'] }}</div>
+                                        <div class="mt-0.5 font-mono text-[11px] text-rally-ink tabular-nums">{{ $row['contact_phone'] }}</div>
+                                        <div class="mt-0.5 text-[11px] text-rally-muted">{{ $row['owner_email'] }}</div>
+                                    </td>
+                                    <td class="px-4 py-3.5 align-top">
+                                        <x-rally.status-pill :variant="$row['subscription_variant']">
+                                            {{ $row['subscription_badge'] }}
+                                        </x-rally.status-pill>
+                                        <div class="mt-1 font-mono text-[11px] tabular-nums {{ $row['is_expiring_soon'] ? 'font-bold text-slot-waitlist-fg' : 'text-rally-muted' }}">
+                                            Due: {{ $row['renewal_due_at'] }}
+                                        </div>
+                                    </td>
+                                    <td class="px-4 py-3.5 text-right align-top font-mono tabular-nums">
+                                        <div class="font-bold text-rally-accent">₱{{ number_format((float) $row['period_saas_paid'], 0) }}</div>
+                                        @if ($row['pending_saas_amount'] > 0)
+                                            <div class="mt-0.5 text-[11px] font-semibold text-slot-waitlist-fg">
+                                                +₱{{ number_format((float) $row['pending_saas_amount'], 0) }} pending
+                                            </div>
+                                        @endif
+                                        <div class="mt-0.5 text-[11px] text-rally-muted">Life: ₱{{ number_format((float) $row['lifetime_saas_paid'], 0) }}</div>
+                                    </td>
+                                    <td class="px-4 py-3.5 text-right align-top font-mono tabular-nums">
+                                        <div class="font-bold text-rally-ink">{{ $row['total_bookings'] }} total</div>
+                                        <div class="mt-0.5 text-[11px] text-rally-muted">
+                                            {{ $row['successful_bookings'] }} ok · {{ $row['walk_in_bookings'] }} walk · {{ $row['cancelled_or_lost'] }} lost
+                                        </div>
+                                    </td>
+                                    <td class="px-4 py-3.5 text-right align-top font-mono tabular-nums">
+                                        @if ($row['refunded_amount'] > 0)
+                                            <div class="font-bold text-slot-danger-fg">₱{{ number_format((float) $row['refunded_amount'], 0) }}</div>
+                                            <div class="mt-0.5 text-[11px] text-rally-muted">{{ $row['refunded_count'] }} {{ $row['refunded_count'] === 1 ? 'refund' : 'refunds' }}</div>
+                                        @else
+                                            <span class="text-rally-muted">₱0</span>
+                                        @endif
+                                    </td>
+                                    <td class="px-5 py-3.5 text-right align-top font-mono tabular-nums">
+                                        <div class="font-bold text-rally-ink">₱{{ number_format((float) $row['customer_volume'], 0) }}</div>
+                                        @if ($row['pending_qr_volume'] > 0)
+                                            <div class="mt-0.5 text-[11px] text-slot-waitlist-fg">
+                                                +₱{{ number_format((float) $row['pending_qr_volume'], 0) }} QR hold
+                                            </div>
+                                        @endif
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="7" class="px-5 py-10 text-center text-rally-muted">No partner businesses found for this filter.</td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                        @if ($report['business_rows'] !== [])
+                            <tfoot class="border-t-2 border-rally-border bg-rally-subtle/80 font-mono text-xs font-bold text-rally-ink tabular-nums">
+                                <tr>
+                                    <td colspan="3" class="px-5 py-3 font-sans text-xs font-bold text-rally-ink">
+                                        Totals ({{ count($report['business_rows']) }} {{ count($report['business_rows']) === 1 ? 'venue' : 'venues' }})
+                                    </td>
+                                    <td class="px-4 py-3 text-right">
+                                        <div class="text-rally-accent">₱{{ number_format((float) $report['totals']['period_saas_paid'], 0) }}</div>
+                                        <div class="text-[11px] font-medium text-rally-muted">Life: ₱{{ number_format((float) $report['totals']['lifetime_saas_paid'], 0) }}</div>
+                                    </td>
+                                    <td class="px-4 py-3 text-right">
+                                        <div>{{ $report['totals']['total_bookings'] }} total</div>
+                                        <div class="text-[11px] font-medium text-rally-muted">{{ $report['totals']['successful_bookings'] }} ok · {{ $report['totals']['cancelled_or_lost'] }} lost</div>
+                                    </td>
+                                    <td class="px-4 py-3 text-right {{ $report['totals']['refunded_amount'] > 0 ? 'text-slot-danger-fg' : 'text-rally-muted' }}">
+                                        ₱{{ number_format((float) $report['totals']['refunded_amount'], 0) }}
+                                    </td>
+                                    <td class="px-5 py-3 text-right text-slot-available-fg">
+                                        ₱{{ number_format((float) $report['totals']['customer_volume'], 0) }}
+                                    </td>
+                                </tr>
+                            </tfoot>
+                        @endif
+                    </table>
+                </div>
             </div>
         </div>
 
-        {{-- Itemized Subscription Payment Ledger --}}
+        {{-- =================================================================
+             BAND 5: ITEMIZED SAAS SUBSCRIPTION PAYMENT LEDGER (RECONCILIATION)
+        ================================================================== --}}
         <div class="mt-6 overflow-hidden rounded-2xl border border-rally-border bg-rally-surface shadow-[var(--shadow-rally-card)]">
-            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-rally-border px-5 py-4">
+            <div class="flex flex-col gap-3 border-b border-rally-border px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
                 <div>
                     <h2 class="text-base font-bold text-rally-ink">SaaS Subscription Payment Ledger</h2>
-                    <p class="mt-0.5 text-xs text-rally-muted">Every approved renewal, pending proof submission, and rejected transfer in this period.</p>
+                    <p class="mt-0.5 text-xs text-rally-muted">Bank reconciliation log for every GCash, GoTyme, MariBank, and cash subscription transfer.</p>
                 </div>
-                <select wire:model.live="ledgerStatusFilter" aria-label="Filter payment ledger by status" class="no-print min-h-10 rounded-xl border border-rally-border bg-rally-subtle px-3 pr-8 text-xs font-semibold text-rally-charcoal focus:border-rally-accent focus:outline-none">
-                    <option value="all">All Payment Statuses</option>
-                    <option value="approved">Approved</option>
-                    <option value="pending">Pending Review</option>
-                    <option value="rejected">Rejected</option>
-                </select>
+
+                <div class="no-print flex flex-wrap items-center gap-2">
+                    <div class="relative min-w-52 flex-1 sm:flex-none">
+                        <svg class="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-rally-muted" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="9" cy="9" r="6"/><path d="M17 17l-3.5-3.5"/>
+                        </svg>
+                        <input
+                            type="search"
+                            wire:model.live.debounce.250ms="ledgerSearch"
+                            placeholder="Search ref # or business…"
+                            aria-label="Search payment ledger"
+                            class="min-h-10 w-full rounded-xl border border-rally-border bg-rally-subtle pl-8.5 pr-3 text-xs text-rally-charcoal placeholder:text-rally-muted focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                        >
+                    </div>
+
+                    <select wire:model.live="ledgerChannelFilter" aria-label="Filter payment ledger by channel" class="min-h-10 cursor-pointer rounded-xl border border-rally-border bg-rally-subtle px-3 py-2 pr-8 text-xs font-semibold text-rally-charcoal focus:border-rally-accent focus:outline-none">
+                        <option value="all">All Channels</option>
+                        <option value="GCash">GCash</option>
+                        <option value="GoTyme">GoTyme</option>
+                        <option value="MariBank">MariBank</option>
+                        <option value="Cash">Cash</option>
+                    </select>
+
+                    <select wire:model.live="ledgerStatusFilter" aria-label="Filter payment ledger by status" class="min-h-10 cursor-pointer rounded-xl border border-rally-border bg-rally-subtle px-3 py-2 pr-8 text-xs font-semibold text-rally-charcoal focus:border-rally-accent focus:outline-none">
+                        <option value="all">All Statuses</option>
+                        <option value="approved">Approved</option>
+                        <option value="pending">Pending Review</option>
+                        <option value="rejected">Rejected</option>
+                    </select>
+
+                    @if ($hasLedgerFilters)
+                        <button
+                            type="button"
+                            wire:click="resetLedgerFilters"
+                            class="min-h-10 cursor-pointer rounded-xl px-2.5 text-xs font-bold text-rally-accent hover:underline"
+                        >
+                            Reset
+                        </button>
+                    @endif
+                </div>
+            </div>
+
+            {{-- Filtered Ledger Money Reconciliation Strip --}}
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-rally-border bg-rally-subtle/60 px-5 py-2.5 text-xs">
+                <span class="font-mono font-semibold text-rally-muted tabular-nums">
+                    {{ $ledgerTotals['count'] }} {{ $ledgerTotals['count'] === 1 ? 'transaction' : 'transactions' }} shown
+                </span>
+                <div class="flex flex-wrap items-center gap-x-5 gap-y-1 font-mono tabular-nums">
+                    <span>
+                        <span class="font-sans text-rally-muted">Approved:</span>
+                        <strong class="font-bold text-slot-available-fg">₱{{ number_format((float) $ledgerTotals['approved_amount'], 0) }}</strong>
+                        <span class="text-rally-muted">(+{{ $ledgerTotals['days_extended'] }}d)</span>
+                    </span>
+                    <span>
+                        <span class="font-sans text-rally-muted">Pending:</span>
+                        <strong class="font-bold text-slot-waitlist-fg">₱{{ number_format((float) $ledgerTotals['pending_amount'], 0) }}</strong>
+                    </span>
+                    <span>
+                        <span class="font-sans text-rally-muted">Rejected:</span>
+                        <strong class="font-bold text-slot-danger-fg">₱{{ number_format((float) $ledgerTotals['rejected_amount'], 0) }}</strong>
+                    </span>
+                </div>
             </div>
 
             <div class="overflow-x-auto">
@@ -341,6 +595,16 @@
                                     <span class="font-bold text-rally-charcoal">{{ $payment->payment_channel }}</span>
                                     @if ($payment->reference_number)
                                         <span class="ml-1.5 text-rally-muted">· {{ $payment->reference_number }}</span>
+                                    @endif
+                                    @if ($payment->proof_path)
+                                        <a
+                                            href="{{ route('admin.subscription-payments.proof', ['payment' => $payment->id]) }}"
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            class="no-print ml-2 font-sans text-[11px] font-bold text-rally-accent hover:underline"
+                                        >
+                                            Proof ↗
+                                        </a>
                                     @endif
                                 </td>
                                 <td class="px-4 py-3.5">

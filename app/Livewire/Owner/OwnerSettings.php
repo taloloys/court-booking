@@ -6,6 +6,7 @@ use App\Enums\PaymentMethod;
 use App\Http\Middleware\EnsureOwnerHasBusinessAccess;
 use App\Models\BookableUnit;
 use App\Models\Business;
+use App\Models\BusinessPromo;
 use App\Models\User;
 use App\Services\AuditLogger;
 use Illuminate\Contracts\View\View;
@@ -43,10 +44,32 @@ class OwnerSettings extends Component
     /** @var array<int, string> */
     public array $acceptedPaymentMethods = ['on_site'];
 
-    /** @var array<int, array{id: int, name: string, rate: float, is_active: bool}> */
+    /** @var array<int, array{id: int, name: string, description: string, rate: float, capacity: int, is_active: bool}> */
     public array $unitsState = [];
 
+    // Self-Service Add New Unit Form
+    public string $newUnitName = '';
+
+    public string $newUnitDescription = '';
+
+    public float|string $newUnitRate = 300;
+
+    public int $newUnitCapacity = 4;
+
+    // Business Promos Form
+    public string $promoTitle = '';
+
+    public string $promoBadge = '';
+
+    public string $promoDescription = '';
+
+    public string $promoStartsOn = '';
+
+    public string $promoEndsOn = '';
+
     public ?string $saveMessage = null;
+
+    public ?string $unitError = null;
 
     public function mount(): void
     {
@@ -56,13 +79,8 @@ class OwnerSettings extends Component
 
     public function saveSettings(AuditLogger $auditLogger): void
     {
-        /** @var User $actor */
-        $actor = auth()->user();
-        EnsureOwnerHasBusinessAccess::assertCanAccessBusiness($actor, $this->business->id);
-
-        if (! $actor->isSuperAdmin() && $this->business->fresh()->isSubscriptionSuspended()) {
-            abort(403, 'Subscription suspended.');
-        }
+        $actor = $this->authorizeOwnerAction();
+        $this->unitError = null;
 
         $this->validate([
             'operatingOpenTime' => ['required', 'date_format:H:i'],
@@ -74,7 +92,10 @@ class OwnerSettings extends Component
             'gcashAccountName' => ['nullable', 'string', 'max:120'],
             'gcashAccountNumber' => ['nullable', 'string', 'max:32'],
             'acceptedPaymentMethods' => ['required', 'array', 'min:1'],
+            'unitsState.*.name' => ['required', 'string', 'min:2', 'max:80'],
+            'unitsState.*.description' => ['nullable', 'string', 'max:160'],
             'unitsState.*.rate' => ['required', 'numeric', 'min:0', 'max:100000'],
+            'unitsState.*.capacity' => ['required', 'integer', 'min:1', 'max:500'],
         ]);
 
         $validMethods = array_values(array_intersect(
@@ -114,7 +135,10 @@ class OwnerSettings extends Component
                 ->where('business_id', $this->business->id)
                 ->whereKey($row['id'])
                 ->update([
+                    'name' => trim((string) $row['name']),
+                    'description' => trim((string) ($row['description'] ?? '')) ?: null,
                     'rate' => (float) $row['rate'],
+                    'capacity' => (int) $row['capacity'],
                     'is_active' => (bool) $row['is_active'],
                 ]);
         }
@@ -134,21 +158,184 @@ class OwnerSettings extends Component
             ],
         );
 
+        $this->loadUnitsState();
         $this->saveMessage = 'Business settings & payment rules saved.';
         $this->dispatch('rally-toast', message: 'Business settings saved.');
     }
 
+    public function addUnit(AuditLogger $auditLogger): void
+    {
+        $actor = $this->authorizeOwnerAction();
+        $this->unitError = null;
+
+        $this->validate([
+            'newUnitName' => ['required', 'string', 'min:2', 'max:80'],
+            'newUnitDescription' => ['nullable', 'string', 'max:160'],
+            'newUnitRate' => ['required', 'numeric', 'min:0', 'max:100000'],
+            'newUnitCapacity' => ['required', 'integer', 'min:1', 'max:500'],
+        ], [
+            'newUnitName.required' => 'Enter a name for the new '.$this->business->unit_label.' (e.g. Court 3, Room 101).',
+        ]);
+
+        $unit = $this->business->bookableUnits()->create([
+            'name' => trim($this->newUnitName),
+            'description' => trim($this->newUnitDescription) ?: null,
+            'rate' => (float) $this->newUnitRate,
+            'slot_duration_minutes' => 60,
+            'capacity' => $this->newUnitCapacity,
+            'is_active' => true,
+        ]);
+
+        $auditLogger->log(
+            user: $actor,
+            business: $this->business,
+            action: 'unit.created',
+            subject: "{$this->business->name} · {$unit->name}",
+            newValues: ['unit_id' => $unit->id, 'name' => $unit->name, 'rate' => $unit->rate],
+        );
+
+        $this->newUnitName = '';
+        $this->newUnitDescription = '';
+        $this->loadUnitsState();
+        $this->dispatch('rally-toast', message: "Added {$unit->name}.");
+    }
+
+    public function deleteUnit(int $unitId, AuditLogger $auditLogger): void
+    {
+        $actor = $this->authorizeOwnerAction();
+        $this->unitError = null;
+
+        $unit = BookableUnit::query()
+            ->where('business_id', $this->business->id)
+            ->withCount(['bookingSlots', 'groupSessions'])
+            ->findOrFail($unitId);
+
+        if ($unit->booking_slots_count > 0 || $unit->group_sessions_count > 0) {
+            $this->unitError = "{$unit->name} already has reservation history and cannot be deleted. Uncheck Active to pause it instead.";
+
+            return;
+        }
+
+        $unitName = $unit->name;
+        $unit->delete();
+
+        $auditLogger->log(
+            user: $actor,
+            business: $this->business,
+            action: 'unit.deleted',
+            subject: "{$this->business->name} · {$unitName}",
+            oldValues: ['unit_id' => $unitId, 'name' => $unitName],
+        );
+
+        $this->loadUnitsState();
+        $this->dispatch('rally-toast', message: "Removed {$unitName}.");
+    }
+
+    public function applyPromoPreset(string $preset): void
+    {
+        if ($preset === '3plus1') {
+            $this->promoTitle = '3+1 Hours Barkada Promo';
+            $this->promoBadge = '3+1 HRS';
+            $this->promoDescription = 'Reserve 3 hours and get 1 extra hour free on off-peak slots.';
+        } elseif ($preset === 'water') {
+            $this->promoTitle = 'Free Cold Water Per Booking';
+            $this->promoBadge = 'FREE WATER';
+            $this->promoDescription = 'Complimentary cold drinking water included with every confirmed slot.';
+        } elseif ($preset === 'morning') {
+            $this->promoTitle = 'Early Bird Morning Discount';
+            $this->promoBadge = 'EARLY BIRD';
+            $this->promoDescription = 'Special morning rate for 6:00 AM – 9:00 AM reservations.';
+        }
+    }
+
+    public function addPromo(AuditLogger $auditLogger): void
+    {
+        $actor = $this->authorizeOwnerAction();
+
+        $this->validate([
+            'promoTitle' => ['required', 'string', 'min:3', 'max:120'],
+            'promoBadge' => ['nullable', 'string', 'max:40'],
+            'promoDescription' => ['nullable', 'string', 'max:300'],
+            'promoStartsOn' => ['nullable', 'date'],
+            'promoEndsOn' => ['nullable', 'date', 'after_or_equal:promoStartsOn'],
+        ], [
+            'promoTitle.required' => 'Enter a promo headline (e.g. 3+1 Hours or Free Water).',
+        ]);
+
+        $promo = $this->business->promos()->create([
+            'title' => trim($this->promoTitle),
+            'badge_text' => trim($this->promoBadge) !== '' ? strtoupper(trim($this->promoBadge)) : null,
+            'description' => trim($this->promoDescription) ?: null,
+            'starts_on' => $this->promoStartsOn !== '' ? $this->promoStartsOn : null,
+            'ends_on' => $this->promoEndsOn !== '' ? $this->promoEndsOn : null,
+            'is_active' => true,
+        ]);
+
+        $auditLogger->log(
+            user: $actor,
+            business: $this->business,
+            action: 'promo.created',
+            subject: "{$this->business->name} · {$promo->title}",
+            newValues: ['promo_id' => $promo->id, 'title' => $promo->title, 'badge_text' => $promo->badge_text],
+        );
+
+        $this->promoTitle = '';
+        $this->promoBadge = '';
+        $this->promoDescription = '';
+        $this->promoStartsOn = '';
+        $this->promoEndsOn = '';
+        $this->dispatch('rally-toast', message: "Published promo: {$promo->title}.");
+    }
+
+    public function togglePromo(int $promoId, AuditLogger $auditLogger): void
+    {
+        $actor = $this->authorizeOwnerAction();
+
+        $promo = BusinessPromo::query()
+            ->where('business_id', $this->business->id)
+            ->findOrFail($promoId);
+
+        $promo->update(['is_active' => ! $promo->is_active]);
+
+        $auditLogger->log(
+            user: $actor,
+            business: $this->business,
+            action: 'promo.toggled',
+            subject: "{$this->business->name} · {$promo->title}",
+            newValues: ['is_active' => $promo->is_active],
+        );
+
+        $this->dispatch('rally-toast', message: $promo->is_active ? 'Promo activated.' : 'Promo paused.');
+    }
+
+    public function deletePromo(int $promoId, AuditLogger $auditLogger): void
+    {
+        $actor = $this->authorizeOwnerAction();
+
+        $promo = BusinessPromo::query()
+            ->where('business_id', $this->business->id)
+            ->findOrFail($promoId);
+
+        $title = $promo->title;
+        $promo->delete();
+
+        $auditLogger->log(
+            user: $actor,
+            business: $this->business,
+            action: 'promo.deleted',
+            subject: "{$this->business->name} · {$title}",
+        );
+
+        $this->dispatch('rally-toast', message: "Deleted promo: {$title}.");
+    }
+
     public function render(): View
     {
-        /** @var User $actor */
-        $actor = auth()->user();
-        EnsureOwnerHasBusinessAccess::assertCanAccessBusiness($actor, $this->business->id);
-        if (! $actor->isSuperAdmin() && $this->business->fresh()->isSubscriptionSuspended()) {
-            abort(403, 'Subscription suspended.');
-        }
+        $this->authorizeOwnerAction();
 
         return view('livewire.owner.owner-settings', [
             'paymentMethods' => PaymentMethod::cases(),
+            'promos' => $this->business->promos()->get(),
         ])->layoutData([
             'portal' => 'owner',
             'title' => "Settings & Payments — {$this->business->name} | myreservation.store",
@@ -175,16 +362,36 @@ class OwnerSettings extends Component
             $this->business->acceptedPaymentMethods(),
         );
 
+        $this->loadUnitsState();
+    }
+
+    private function loadUnitsState(): void
+    {
         $this->unitsState = $this->business->bookableUnits()
             ->orderBy('name')
             ->get()
             ->map(fn (BookableUnit $unit) => [
                 'id' => $unit->id,
                 'name' => $unit->name,
+                'description' => (string) ($unit->description ?? ''),
                 'rate' => (float) $unit->rate,
+                'capacity' => (int) $unit->capacity,
                 'is_active' => (bool) $unit->is_active,
             ])
             ->all();
+    }
+
+    private function authorizeOwnerAction(): User
+    {
+        /** @var User $actor */
+        $actor = auth()->user();
+        EnsureOwnerHasBusinessAccess::assertCanAccessBusiness($actor, $this->business->id);
+
+        if (! $actor->isSuperAdmin() && $this->business->fresh()->isSubscriptionSuspended()) {
+            abort(403, 'Subscription suspended.');
+        }
+
+        return $actor;
     }
 
     private function resolveBusiness(): Business

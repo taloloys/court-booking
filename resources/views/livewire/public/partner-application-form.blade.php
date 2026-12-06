@@ -1,0 +1,238 @@
+<div>
+    @if ($submittedReferenceCode)
+        <div class="rally-panel-enter rounded-[20px] border border-slot-available-border/35 bg-slot-available-bg/75 p-5">
+            <div class="flex items-start gap-3">
+                <span class="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slot-available-fg text-white" aria-hidden="true">
+                    <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M5 10.5l3.2 3.2L15 7"/>
+                    </svg>
+                </span>
+                <div class="min-w-0">
+                    <h4 class="font-display text-base font-bold text-slot-available-fg">Application Received</h4>
+                    <p class="mt-1 text-xs leading-relaxed text-rally-charcoal">
+                        <strong>{{ $submittedBusinessName }}</strong> is now queued for admin approval with your 30-day free trial.
+                    </p>
+                    <div class="mt-2.5 inline-flex items-center gap-2 rounded-[10px] border border-slot-available-border/30 bg-rally-surface px-3 py-1.5 text-xs">
+                        <span class="text-rally-muted">Reference:</span>
+                        <span class="font-mono font-bold text-rally-ink tabular-nums">{{ $submittedReferenceCode }}</span>
+                    </div>
+                    <div class="mt-3">
+                        <button
+                            type="button"
+                            wire:click="startAnother"
+                            class="min-h-11 cursor-pointer text-xs font-bold text-rally-accent hover:underline"
+                        >
+                            Submit another venue
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    @else
+        @if ($rateLimitError)
+            <div role="alert" class="mb-3 rounded-[14px] border border-slot-danger-fg/30 bg-slot-danger-bg px-3.5 py-2.5 text-xs font-semibold text-slot-danger-fg">
+                {{ $rateLimitError }}
+            </div>
+        @endif
+
+        <form wire:submit="submit" class="space-y-3.5">
+            {{-- Anti-spam honeypot --}}
+            <div class="hidden" aria-hidden="true">
+                <label for="partner-website-hp">Website</label>
+                <input id="partner-website-hp" type="text" wire:model="websiteHp" tabindex="-1" autocomplete="off">
+            </div>
+
+            <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                <div class="group">
+                    <label for="pa-business-name" class="block text-xs font-bold text-rally-charcoal transition-colors duration-200 group-focus-within:text-rally-accent">
+                        Business / Venue Name <span class="text-slot-danger-fg" aria-hidden="true">*</span>
+                    </label>
+                    <input
+                        id="pa-business-name"
+                        type="text"
+                        wire:model="businessName"
+                        required
+                        aria-required="true"
+                        placeholder="e.g. Bayview Sports & Events"
+                        class="mt-1 h-12 w-full rounded-[12px] border border-rally-border bg-rally-subtle px-3.5 text-sm text-rally-charcoal placeholder:text-rally-muted focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                    >
+                    @error('businessName') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
+                </div>
+
+                <div class="group">
+                    <label for="pa-category" class="block text-xs font-bold text-rally-charcoal transition-colors duration-200 group-focus-within:text-rally-accent">
+                        Industry <span class="text-slot-danger-fg" aria-hidden="true">*</span>
+                    </label>
+                    <select
+                        id="pa-category"
+                        wire:model.live="category"
+                        required
+                        aria-required="true"
+                        class="mt-1 min-h-12 w-full rounded-[12px] border border-rally-border bg-rally-subtle px-3.5 py-2.5 text-sm text-rally-charcoal focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                    >
+                        @foreach ($categories as $cat)
+                            <option value="{{ $cat->value }}">{{ $cat->label() }}</option>
+                        @endforeach
+                    </select>
+                    @error('category') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
+                </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2.5">
+                <div class="group">
+                    <label for="pa-unit-label" class="block text-xs font-bold text-rally-charcoal transition-colors duration-200 group-focus-within:text-rally-accent">
+                        Unit Type <span class="text-slot-danger-fg" aria-hidden="true">*</span>
+                    </label>
+                    <input
+                        id="pa-unit-label"
+                        type="text"
+                        wire:model="unitLabel"
+                        required
+                        aria-required="true"
+                        placeholder="Court / Room"
+                        class="mt-1 h-12 w-full rounded-[12px] border border-rally-border bg-rally-subtle px-3 text-sm text-rally-charcoal focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                    >
+                    @error('unitLabel') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
+                </div>
+
+                <div class="group">
+                    <label for="pa-units-count" class="block text-xs font-bold text-rally-charcoal transition-colors duration-200 group-focus-within:text-rally-accent">
+                        Units <span class="text-slot-danger-fg" aria-hidden="true">*</span>
+                    </label>
+                    <input
+                        id="pa-units-count"
+                        type="number"
+                        inputmode="numeric"
+                        min="1"
+                        max="50"
+                        step="1"
+                        wire:model="unitsCount"
+                        required
+                        aria-required="true"
+                        onkeydown="if (['e', 'E', '+', '-', '.'].includes(event.key)) event.preventDefault();"
+                        oninput="this.value = this.value.replace(/\D/g, '');"
+                        class="mt-1 h-12 w-full rounded-[12px] border border-rally-border bg-rally-subtle px-3 font-mono text-sm text-rally-charcoal focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                    >
+                    @error('unitsCount') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
+                </div>
+
+                <div class="group">
+                    <label for="pa-starting-rate" class="block text-xs font-bold text-rally-charcoal transition-colors duration-200 group-focus-within:text-rally-accent">
+                        Rate (₱) <span class="text-slot-danger-fg" aria-hidden="true">*</span>
+                    </label>
+                    <input
+                        id="pa-starting-rate"
+                        type="number"
+                        inputmode="numeric"
+                        min="0"
+                        max="100000"
+                        step="1"
+                        wire:model="startingRate"
+                        required
+                        aria-required="true"
+                        onkeydown="if (['e', 'E', '+', '-', '.'].includes(event.key)) event.preventDefault();"
+                        oninput="this.value = this.value.replace(/\D/g, '');"
+                        class="mt-1 h-12 w-full rounded-[12px] border border-rally-border bg-rally-subtle px-3 font-mono text-sm text-rally-charcoal focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                    >
+                    @error('startingRate') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
+                </div>
+            </div>
+
+            <div class="group">
+                <label for="pa-address" class="block text-xs font-bold text-rally-charcoal transition-colors duration-200 group-focus-within:text-rally-accent">
+                    Location / City <span class="text-slot-danger-fg" aria-hidden="true">*</span>
+                </label>
+                <input
+                    id="pa-address"
+                    type="text"
+                    wire:model="address"
+                    required
+                    aria-required="true"
+                    placeholder="Street, Barangay, City"
+                    class="mt-1 h-12 w-full rounded-[12px] border border-rally-border bg-rally-subtle px-3.5 text-sm text-rally-charcoal placeholder:text-rally-muted focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                >
+                @error('address') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
+            </div>
+
+            <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+                <div class="group">
+                    <label for="pa-contact-name" class="block text-xs font-bold text-rally-charcoal transition-colors duration-200 group-focus-within:text-rally-accent">
+                        Contact Person <span class="text-slot-danger-fg" aria-hidden="true">*</span>
+                    </label>
+                    <input
+                        id="pa-contact-name"
+                        type="text"
+                        wire:model="contactName"
+                        required
+                        aria-required="true"
+                        placeholder="Full Name"
+                        class="mt-1 h-12 w-full rounded-[12px] border border-rally-border bg-rally-subtle px-3 text-sm text-rally-charcoal placeholder:text-rally-muted focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                    >
+                    @error('contactName') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
+                </div>
+
+                <div class="group">
+                    <label for="pa-contact-phone" class="block text-xs font-bold text-rally-charcoal transition-colors duration-200 group-focus-within:text-rally-accent">
+                        Mobile Number <span class="text-slot-danger-fg" aria-hidden="true">*</span>
+                    </label>
+                    <input
+                        id="pa-contact-phone"
+                        type="tel"
+                        inputmode="numeric"
+                        pattern="[0-9]{10,13}"
+                        maxlength="13"
+                        wire:model="contactPhone"
+                        required
+                        aria-required="true"
+                        title="Enter 10 to 13 digits only (e.g. 09170000000)"
+                        placeholder="09170000000"
+                        oninput="this.value = this.value.replace(/\D/g, '').slice(0, 13);"
+                        class="mt-1 h-12 w-full rounded-[12px] border border-rally-border bg-rally-subtle px-3 font-mono text-sm text-rally-charcoal placeholder:text-rally-muted focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                    >
+                    <p class="mt-1 text-[11px] text-rally-muted">We'll follow up via SMS or call.</p>
+                    @error('contactPhone') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
+                </div>
+
+                <div class="group">
+                    <label for="pa-contact-email" class="block text-xs font-bold text-rally-charcoal transition-colors duration-200 group-focus-within:text-rally-accent">
+                        Work Email <span class="text-slot-danger-fg" aria-hidden="true">*</span>
+                    </label>
+                    <input
+                        id="pa-contact-email"
+                        type="email"
+                        wire:model="contactEmail"
+                        required
+                        aria-required="true"
+                        placeholder="owner@company.ph"
+                        class="mt-1 h-12 w-full rounded-[12px] border border-rally-border bg-rally-subtle px-3 text-sm text-rally-charcoal placeholder:text-rally-muted focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                    >
+                    @error('contactEmail') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
+                </div>
+            </div>
+
+            <div class="group">
+                <label for="pa-notes" class="block text-xs font-bold text-rally-charcoal transition-colors duration-200 group-focus-within:text-rally-accent">Notes (Optional)</label>
+                <input
+                    id="pa-notes"
+                    type="text"
+                    wire:model="notes"
+                    placeholder="Operating hours, room types, or multiple branches"
+                    class="mt-1 h-12 w-full rounded-[12px] border border-rally-border bg-rally-subtle px-3.5 text-sm text-rally-charcoal placeholder:text-rally-muted focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                >
+                @error('notes') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
+            </div>
+
+            <x-rally.button
+                type="submit"
+                variant="primary"
+                :arrow="true"
+                wire:loading.attr="disabled"
+                wire:target="submit"
+                class="w-full justify-between"
+            >
+                <span wire:loading.remove wire:target="submit">Submit 30-Day Free Trial Application</span>
+                <span wire:loading wire:target="submit">Submitting…</span>
+            </x-rally.button>
+        </form>
+    @endif
+</div>

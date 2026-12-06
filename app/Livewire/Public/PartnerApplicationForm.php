@@ -1,0 +1,149 @@
+<?php
+
+namespace App\Livewire\Public;
+
+use App\Enums\BusinessCategory;
+use App\Services\PartnerApplicationService;
+use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Validation\Rule;
+use Livewire\Component;
+
+class PartnerApplicationForm extends Component
+{
+    public string $businessName = '';
+
+    public string $category = 'sports_court';
+
+    public string $unitLabel = 'Court';
+
+    public string $unitsCount = '2';
+
+    public string $startingRate = '350';
+
+    public string $address = '';
+
+    public string $contactName = '';
+
+    public string $contactPhone = '';
+
+    public string $contactEmail = '';
+
+    public string $notes = '';
+
+    // Anti-bot honeypot field
+    public string $websiteHp = '';
+
+    public ?string $submittedReferenceCode = null;
+
+    public ?string $submittedBusinessName = null;
+
+    public ?string $rateLimitError = null;
+
+    public function updatedCategory(string $value): void
+    {
+        $parsed = BusinessCategory::tryFrom($value);
+        if ($parsed !== null) {
+            $this->unitLabel = $parsed->defaultUnitLabel();
+        }
+    }
+
+    public function submit(PartnerApplicationService $applicationService): void
+    {
+        $this->rateLimitError = null;
+
+        // Silently discard automated honeypot submissions
+        if (trim($this->websiteHp) !== '') {
+            $this->submittedReferenceCode = 'PA-RECEIVED';
+            $this->submittedBusinessName = trim($this->businessName) ?: 'Your Business';
+
+            return;
+        }
+
+        $rateKey = 'partner-application:'.(request()->ip() ?? 'unknown');
+        if (RateLimiter::tooManyAttempts($rateKey, 5)) {
+            $seconds = RateLimiter::availableIn($rateKey);
+            $this->rateLimitError = "Too many applications submitted recently. Please try again in {$seconds} seconds or text 09224689057.";
+
+            return;
+        }
+
+        $validCategories = array_map(static fn (BusinessCategory $cat) => $cat->value, BusinessCategory::cases());
+
+        $this->validate(
+            [
+                'businessName' => ['required', 'string', 'min:2', 'max:120'],
+                'category' => ['required', 'string', Rule::in($validCategories)],
+                'unitLabel' => ['required', 'string', 'min:2', 'max:40'],
+                'unitsCount' => ['required', 'regex:/^\d+$/', 'integer', 'min:1', 'max:50'],
+                'startingRate' => ['required', 'regex:/^\d+$/', 'integer', 'min:0', 'max:100000'],
+                'address' => ['required', 'string', 'min:4', 'max:255'],
+                'contactName' => ['required', 'string', 'min:2', 'max:120'],
+                'contactPhone' => ['required', 'regex:/^[0-9]{10,13}$/'],
+                'contactEmail' => ['required', 'email', 'max:120'],
+                'notes' => ['nullable', 'string', 'max:500'],
+            ],
+            [
+                'unitsCount.regex' => 'Units must be a whole number only.',
+                'startingRate.regex' => 'Rate must be a whole number only.',
+                'contactPhone.regex' => 'Mobile number must contain digits only (10–13 digits, e.g. 09170000000).',
+            ],
+            [
+                'businessName' => 'business name',
+                'unitLabel' => 'unit type',
+                'unitsCount' => 'units',
+                'startingRate' => 'rate',
+                'address' => 'location',
+                'contactName' => 'contact person',
+                'contactPhone' => 'mobile number',
+                'contactEmail' => 'work email',
+            ],
+        );
+
+        RateLimiter::hit($rateKey, 600);
+
+        $application = $applicationService->submitApplication([
+            'business_name' => $this->businessName,
+            'category' => $this->category,
+            'unit_label' => $this->unitLabel,
+            'units_count' => (int) $this->unitsCount,
+            'starting_rate' => (float) $this->startingRate,
+            'address' => $this->address,
+            'contact_name' => $this->contactName,
+            'contact_phone' => $this->contactPhone,
+            'contact_email' => $this->contactEmail,
+            'notes' => $this->notes,
+        ]);
+
+        $this->submittedReferenceCode = $application->reference_code;
+        $this->submittedBusinessName = $application->business_name;
+
+        $this->reset([
+            'businessName',
+            'address',
+            'contactName',
+            'contactPhone',
+            'contactEmail',
+            'notes',
+        ]);
+        $this->unitsCount = '2';
+        $this->startingRate = '350';
+
+        $this->dispatch('rally-toast', message: "Application {$application->reference_code} received for review.");
+    }
+
+    public function startAnother(): void
+    {
+        $this->submittedReferenceCode = null;
+        $this->submittedBusinessName = null;
+        $this->rateLimitError = null;
+        $this->resetValidation();
+    }
+
+    public function render(): View
+    {
+        return view('livewire.public.partner-application-form', [
+            'categories' => BusinessCategory::cases(),
+        ]);
+    }
+}

@@ -3,6 +3,7 @@
 namespace App\Livewire\Owner;
 
 use App\Enums\BookingStatus;
+use App\Enums\RefundStatus;
 use App\Http\Middleware\EnsureOwnerHasBusinessAccess;
 use App\Models\BookableUnit;
 use App\Models\Booking;
@@ -29,6 +30,51 @@ class OwnerAgenda extends Component
 
     public string $viewMode = 'grid';
 
+    public bool $hidePassedSlots = false;
+
+    // Pre-expiry Subscription Renewal Proof Drawer
+    public bool $showRenewalForm = false;
+
+    // Owner Move / Reschedule Modal
+    public bool $showRescheduleModal = false;
+
+    public ?int $rescheduleBookingId = null;
+
+    public string $rescheduleBookingLabel = '';
+
+    public int $rescheduleRequiredSlots = 1;
+
+    public string $rescheduleDate = '';
+
+    public ?int $rescheduleUnitId = null;
+
+    /** @var array<int, string> */
+    public array $rescheduleStartTimes = [];
+
+    public string $rescheduleReason = 'Schedule adjustment by business owner';
+
+    public ?string $rescheduleError = null;
+
+    // Owner Disapprove / Cancel Confirmed Booking Modal
+    public bool $showDisapproveModal = false;
+
+    public ?int $disapproveBookingId = null;
+
+    public string $disapproveBookingLabel = '';
+
+    public string $disapproveReason = 'Payment could not be verified upon review';
+
+    // Owner Refund Resolution Modal
+    public bool $showRefundModal = false;
+
+    public ?int $refundBookingId = null;
+
+    public string $refundBookingLabel = '';
+
+    public string $refundCustomerReason = '';
+
+    public string $refundNotes = '';
+
     public function mount(): void
     {
         $this->business = $this->resolveBusiness();
@@ -41,9 +87,45 @@ class OwnerAgenda extends Component
         $this->date = $this->resolveValidDate($date);
     }
 
+    public function updatedDate(string $value): void
+    {
+        $this->date = $this->resolveValidDate($value);
+    }
+
+    public function previousDate(): void
+    {
+        $today = CarbonImmutable::now('Asia/Manila')->startOfDay();
+        $current = CarbonImmutable::parse($this->resolveValidDate($this->date), 'Asia/Manila')->startOfDay();
+
+        if ($current->greaterThan($today)) {
+            $this->date = $current->subDay()->toDateString();
+        }
+    }
+
+    public function nextDate(): void
+    {
+        $maxDate = CarbonImmutable::now('Asia/Manila')->startOfDay()->addDays(14);
+        $current = CarbonImmutable::parse($this->resolveValidDate($this->date), 'Asia/Manila')->startOfDay();
+
+        if ($current->lessThan($maxDate)) {
+            $this->date = $current->addDay()->toDateString();
+        }
+    }
+
+    public function toggleHidePassedSlots(): void
+    {
+        $this->hidePassedSlots = ! $this->hidePassedSlots;
+    }
+
     public function selectUnit(int $unitId): void
     {
         $this->activeUnitId = $unitId;
+    }
+
+    public function inspectUnit(int $unitId): void
+    {
+        $this->activeUnitId = $unitId;
+        $this->viewMode = 'grid';
     }
 
     public function setViewMode(string $mode): void
@@ -51,6 +133,12 @@ class OwnerAgenda extends Component
         if (in_array($mode, ['grid', 'timeline'], true)) {
             $this->viewMode = $mode;
         }
+    }
+
+    public function toggleRenewalForm(): void
+    {
+        $this->authorizeBusinessAction();
+        $this->showRenewalForm = ! $this->showRenewalForm;
     }
 
     public function blockWalkIn(int $unitId, string $startTime, WalkInBlockerService $walkInService): void
@@ -131,6 +219,193 @@ class OwnerAgenda extends Component
         }
     }
 
+    public function openRescheduleModal(int $bookingId): void
+    {
+        $this->authorizeBusinessAction();
+        $booking = Booking::query()
+            ->with('slots.bookableUnit')
+            ->where('business_id', $this->business->id)
+            ->findOrFail($bookingId);
+
+        $firstSlot = $booking->slots->first();
+        $this->rescheduleBookingId = $booking->id;
+        $this->rescheduleBookingLabel = "{$booking->customer_name} ({$booking->booking_code})";
+        $this->rescheduleRequiredSlots = max(1, $booking->slots->count());
+        $this->rescheduleDate = $this->resolveValidDate($firstSlot?->date?->toDateString() ?? $this->date);
+        $this->rescheduleUnitId = $firstSlot?->bookable_unit_id ?? $this->business->activeUnits()->value('id');
+        $this->rescheduleStartTimes = [];
+        $this->rescheduleReason = 'Schedule adjustment by business owner';
+        $this->rescheduleError = null;
+        $this->showRescheduleModal = true;
+    }
+
+    public function closeRescheduleModal(): void
+    {
+        $this->showRescheduleModal = false;
+        $this->rescheduleBookingId = null;
+        $this->rescheduleStartTimes = [];
+        $this->rescheduleError = null;
+    }
+
+    public function updatedRescheduleDate(): void
+    {
+        $this->rescheduleDate = $this->resolveValidDate($this->rescheduleDate);
+        $this->rescheduleStartTimes = [];
+    }
+
+    public function updatedRescheduleUnitId(): void
+    {
+        $this->rescheduleStartTimes = [];
+    }
+
+    public function toggleRescheduleTime(string $startTime): void
+    {
+        if (in_array($startTime, $this->rescheduleStartTimes, true)) {
+            $this->rescheduleStartTimes = array_values(array_diff($this->rescheduleStartTimes, [$startTime]));
+
+            return;
+        }
+
+        if ($this->rescheduleRequiredSlots === 1) {
+            $this->rescheduleStartTimes = [$startTime];
+
+            return;
+        }
+
+        if (count($this->rescheduleStartTimes) >= $this->rescheduleRequiredSlots) {
+            array_shift($this->rescheduleStartTimes);
+        }
+
+        $this->rescheduleStartTimes[] = $startTime;
+    }
+
+    public function confirmOwnerReschedule(SlotBookingService $bookingService): void
+    {
+        $actor = $this->authorizeBusinessAction();
+        $this->rescheduleError = null;
+
+        if ($this->rescheduleBookingId === null || $this->rescheduleUnitId === null || $this->rescheduleStartTimes === []) {
+            $this->rescheduleError = 'Choose a target date, resource, and available time slot(s).';
+
+            return;
+        }
+
+        $booking = Booking::query()->where('business_id', $this->business->id)->findOrFail($this->rescheduleBookingId);
+        $unit = BookableUnit::query()->where('business_id', $this->business->id)->findOrFail($this->rescheduleUnitId);
+
+        try {
+            $bookingService->rescheduleBooking(
+                booking: $booking,
+                targetUnit: $unit,
+                targetDate: $this->rescheduleDate,
+                targetStartTimes: $this->rescheduleStartTimes,
+                actor: $actor,
+                reason: $this->rescheduleReason,
+            );
+            $this->closeRescheduleModal();
+            $this->dispatch('rally-toast', message: "Moved {$booking->booking_code} to {$unit->name} on {$this->rescheduleDate}.");
+        } catch (\Throwable $e) {
+            $this->rescheduleError = $e->getMessage();
+        }
+    }
+
+    public function openDisapproveModal(int $bookingId): void
+    {
+        $this->authorizeBusinessAction();
+        $booking = Booking::query()->where('business_id', $this->business->id)->findOrFail($bookingId);
+
+        $this->disapproveBookingId = $booking->id;
+        $this->disapproveBookingLabel = "{$booking->customer_name} ({$booking->booking_code})";
+        $this->disapproveReason = 'Payment could not be verified upon review';
+        $this->showDisapproveModal = true;
+    }
+
+    public function closeDisapproveModal(): void
+    {
+        $this->showDisapproveModal = false;
+        $this->disapproveBookingId = null;
+    }
+
+    public function confirmDisapproveBooking(SlotBookingService $bookingService): void
+    {
+        $actor = $this->authorizeBusinessAction();
+
+        if ($this->disapproveBookingId === null) {
+            return;
+        }
+
+        $this->validate([
+            'disapproveReason' => ['required', 'string', 'min:4', 'max:255'],
+        ]);
+
+        $booking = Booking::query()->where('business_id', $this->business->id)->findOrFail($this->disapproveBookingId);
+
+        try {
+            $bookingService->disapproveConfirmedBooking($actor, $booking, $this->disapproveReason);
+            $this->closeDisapproveModal();
+            $this->dispatch('rally-toast', message: "Disapproved {$booking->booking_code} and released slot.");
+        } catch (\Throwable $e) {
+            $this->dispatch('rally-toast', message: $e->getMessage());
+        }
+    }
+
+    public function openRefundModal(int $bookingId): void
+    {
+        $this->authorizeBusinessAction();
+        $booking = Booking::query()->where('business_id', $this->business->id)->findOrFail($bookingId);
+
+        $this->refundBookingId = $booking->id;
+        $this->refundBookingLabel = "{$booking->customer_name} · {$booking->booking_code} · {$booking->formattedTotalAmount()}";
+        $this->refundCustomerReason = (string) ($booking->refund_reason ?? '');
+        $this->refundNotes = '';
+        $this->showRefundModal = true;
+    }
+
+    public function closeRefundModal(): void
+    {
+        $this->showRefundModal = false;
+        $this->refundBookingId = null;
+        $this->refundNotes = '';
+    }
+
+    public function approveRefundRequest(SlotBookingService $bookingService): void
+    {
+        $actor = $this->authorizeBusinessAction();
+
+        if ($this->refundBookingId === null) {
+            return;
+        }
+
+        $booking = Booking::query()->where('business_id', $this->business->id)->findOrFail($this->refundBookingId);
+
+        try {
+            $bookingService->resolveRefund($actor, $booking, RefundStatus::Approved, $this->refundNotes ?: 'Refund processed directly by business owner');
+            $this->closeRefundModal();
+            $this->dispatch('rally-toast', message: "Marked {$booking->booking_code} as Refunded.");
+        } catch (\Throwable $e) {
+            $this->dispatch('rally-toast', message: $e->getMessage());
+        }
+    }
+
+    public function rejectRefundRequest(SlotBookingService $bookingService): void
+    {
+        $actor = $this->authorizeBusinessAction();
+
+        if ($this->refundBookingId === null) {
+            return;
+        }
+
+        $booking = Booking::query()->where('business_id', $this->business->id)->findOrFail($this->refundBookingId);
+
+        try {
+            $bookingService->resolveRefund($actor, $booking, RefundStatus::Rejected, $this->refundNotes ?: 'Refund request declined by business owner');
+            $this->closeRefundModal();
+            $this->dispatch('rally-toast', message: "Declined refund request for {$booking->booking_code}.");
+        } catch (\Throwable $e) {
+            $this->dispatch('rally-toast', message: $e->getMessage());
+        }
+    }
+
     public function promoteWaitlist(int $unitId, string $startTime, SlotBookingService $bookingService): void
     {
         $actor = $this->authorizeBusinessAction();
@@ -158,6 +433,18 @@ class OwnerAgenda extends Component
         }
 
         $today = CarbonImmutable::now('Asia/Manila')->startOfDay();
+        $minDate = $today->toDateString();
+        $maxDate = $today->addDays(14)->toDateString();
+        $tomorrowDate = $today->addDay()->toDateString();
+        $selectedCarbon = CarbonImmutable::parse($this->date, 'Asia/Manila')->startOfDay();
+        $canGoPrevious = $selectedCarbon->greaterThan($today);
+        $canGoNext = $selectedCarbon->lessThan($today->addDays(14));
+        $selectedDateLabel = $selectedCarbon->isSameDay($today)
+            ? 'Today · '.$selectedCarbon->format('D, M j, Y')
+            : ($selectedCarbon->isSameDay($today->addDay())
+                ? 'Tomorrow · '.$selectedCarbon->format('D, M j, Y')
+                : $selectedCarbon->format('D, M j, Y'));
+
         $dateStrip = [];
         for ($i = 0; $i < 5; $i++) {
             $day = $today->addDays($i);
@@ -171,15 +458,17 @@ class OwnerAgenda extends Component
             ];
         }
 
-        // Needs Attention: pending verifications, promotable open-slot waitlists, and un-checked-in confirmed bookings
         $pendingVerifications = [];
         $promotableQueues = [];
         $awaitingCheckIn = [];
         $bookedCount = 0;
+        $checkedInCount = 0;
         $queueCount = 0;
         $walkInCount = 0;
+        $totalOpenSlots = 0;
 
         foreach ($units as $unit) {
+            $totalOpenSlots += (int) ($unit['open_count'] ?? 0);
             foreach ($unit['slots'] as $slot) {
                 $queueCount += $slot['waitlist_count'];
 
@@ -193,14 +482,16 @@ class OwnerAgenda extends Component
                     ];
                 } elseif ($slot['status'] === 'booked' && $slot['active_booking']) {
                     $bookedCount++;
-                    if ($slot['active_booking']['status'] === BookingStatus::Confirmed->value) {
+                    if ($slot['active_booking']['status'] === BookingStatus::CheckedIn->value) {
+                        $checkedInCount++;
+                    } elseif ($slot['active_booking']['status'] === BookingStatus::Confirmed->value) {
                         $awaitingCheckIn[] = [
                             'unit_name' => $unit['name'],
                             'slot' => $slot,
                             'booking' => $slot['active_booking'],
                         ];
                     }
-                } elseif ($slot['status'] === 'available' && $slot['waitlist_count'] > 0) {
+                } elseif ($slot['status'] === 'available' && ! $slot['is_past'] && $slot['waitlist_count'] > 0) {
                     $promotableQueues[] = [
                         'unit_id' => $unit['id'],
                         'unit_name' => $unit['name'],
@@ -211,18 +502,76 @@ class OwnerAgenda extends Component
             }
         }
 
+        $passedSlotCount = $activeUnit !== null
+            ? collect($activeUnit['slots'])->where('is_past', true)->count()
+            : 0;
+
+        $pendingRefundRequests = Booking::query()
+            ->with('slots.bookableUnit')
+            ->where('business_id', $this->business->id)
+            ->where('refund_status', RefundStatus::Requested->value)
+            ->latest('refund_requested_at')
+            ->limit(10)
+            ->get();
+
+        $rescheduleDateOptions = [];
+        $availableRescheduleSlots = [];
+        if ($this->showRescheduleModal) {
+            for ($i = 0; $i < 15; $i++) {
+                $d = $today->addDays($i);
+                $rescheduleDateOptions[] = [
+                    'value' => $d->toDateString(),
+                    'label' => $i === 0 ? 'Today · '.$d->format('M j') : ($i === 1 ? 'Tomorrow · '.$d->format('M j') : $d->format('D · M j, Y')),
+                ];
+            }
+
+            $reschedMatrix = $availabilityService->getDailyMatrix($this->business, $this->resolveValidDate($this->rescheduleDate));
+            $targetUnitMatrix = collect($reschedMatrix['units'])->firstWhere('id', (int) $this->rescheduleUnitId);
+            if (is_array($targetUnitMatrix)) {
+                foreach ($targetUnitMatrix['slots'] as $slot) {
+                    $isOwned = ($slot['active_booking']['id'] ?? null) === $this->rescheduleBookingId;
+                    if (! $slot['is_past'] && ($slot['status'] === 'available' || $isOwned)) {
+                        $availableRescheduleSlots[] = [
+                            'start_time' => $slot['start_time'],
+                            'label' => "{$slot['start_label']} – {$slot['end_label']}",
+                            'is_current' => $isOwned,
+                        ];
+                    }
+                }
+            }
+        }
+
+        $isExpiringSoon = $this->business->isExpiringSoon(7);
+        $renewalExpiryDate = $this->business->renewalExpiryDate();
+
         return view('livewire.owner.owner-agenda', [
             'matrix' => $matrix,
             'units' => $units,
             'activeUnit' => $activeUnit,
             'dateStrip' => $dateStrip,
+            'minDate' => $minDate,
+            'maxDate' => $maxDate,
+            'todayDate' => $minDate,
+            'tomorrowDate' => $tomorrowDate,
+            'canGoPrevious' => $canGoPrevious,
+            'canGoNext' => $canGoNext,
+            'selectedDateLabel' => $selectedDateLabel,
+            'passedSlotCount' => $passedSlotCount,
             'pendingVerifications' => $pendingVerifications,
             'promotableQueues' => $promotableQueues,
             'awaitingCheckIn' => $awaitingCheckIn,
-            'attentionTotal' => count($pendingVerifications) + count($promotableQueues) + count($awaitingCheckIn),
+            'pendingRefundRequests' => $pendingRefundRequests,
+            'attentionTotal' => count($pendingVerifications) + count($promotableQueues) + count($awaitingCheckIn) + $pendingRefundRequests->count(),
+            'totalOpenSlots' => $totalOpenSlots,
             'bookedCount' => $bookedCount,
+            'checkedInCount' => $checkedInCount,
             'queueCount' => $queueCount,
             'walkInCount' => $walkInCount,
+            'isExpiringSoon' => $isExpiringSoon,
+            'daysUntilExpiry' => $this->business->daysUntilRenewalExpiry(),
+            'renewalExpiryLabel' => $renewalExpiryDate?->timezone('Asia/Manila')->format('M j, Y'),
+            'rescheduleDateOptions' => $rescheduleDateOptions,
+            'availableRescheduleSlots' => $availableRescheduleSlots,
         ])->layoutData([
             'portal' => 'owner',
             'title' => "Today's Agenda — {$this->business->name} | myreservation.store",

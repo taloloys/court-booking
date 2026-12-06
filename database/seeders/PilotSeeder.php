@@ -16,6 +16,7 @@ use App\Models\BookableUnit;
 use App\Models\Booking;
 use App\Models\BookingSlot;
 use App\Models\Business;
+use App\Models\BusinessPromo;
 use App\Models\GroupSession;
 use App\Models\GroupSessionRegistration;
 use App\Models\SubscriptionPayment;
@@ -86,6 +87,15 @@ class PilotSeeder extends Seeder
                 $court1 = $unit;
             }
         }
+
+        BusinessPromo::query()->updateOrCreate(
+            ['business_id' => $pickleHub->id, 'title' => '3+1 Hours Barkada Court Promo + Free Water'],
+            [
+                'badge_text' => '3+1 HRS + FREE WATER',
+                'description' => 'Book 3 hours with your group and enjoy 1 bonus off-peak hour plus complimentary cold drinking water at the front desk.',
+                'is_active' => true,
+            ],
+        );
 
         if ($court1 !== null) {
             $sessionDate = now('Asia/Manila')->addDay()->toDateString();

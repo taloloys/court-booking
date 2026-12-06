@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\SubscriptionPaymentProofController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Owner\BookingPaymentProofController;
 use App\Livewire\Admin\AdminDashboard;
@@ -7,6 +8,7 @@ use App\Livewire\Admin\AdminReports;
 use App\Livewire\Admin\BusinessManager;
 use App\Livewire\Owner\OwnerAgenda;
 use App\Livewire\Owner\OwnerCheckIn;
+use App\Livewire\Owner\OwnerReports;
 use App\Livewire\Owner\OwnerSessionConsole;
 use App\Livewire\Owner\OwnerSessions;
 use App\Livewire\Owner\OwnerSettings;
@@ -37,8 +39,17 @@ Route::livewire('/bookings/{booking:booking_code}', DigitalBookingPass::class)
 Route::livewire('/sessions/{session:slug}', GroupSessionBoard::class)->name('sessions.show');
 Route::livewire('/open-play/{session:slug}', GroupSessionBoard::class)->name('open-play.show');
 
-// Staff Authentication
+// Staff Authentication & Visual 3x3 Login CAPTCHA
 Route::get('/login', [AuthenticatedSessionController::class, 'create'])->name('login');
+Route::get('/login/captcha/challenge', [AuthenticatedSessionController::class, 'captchaChallenge'])
+    ->middleware('throttle:40,1')
+    ->name('login.captcha.challenge');
+Route::get('/login/captcha/tile/{token}', [AuthenticatedSessionController::class, 'captchaTile'])
+    ->where('token', '[A-Za-z0-9_-]+')
+    ->name('login.captcha.tile');
+Route::post('/login/captcha/verify', [AuthenticatedSessionController::class, 'verifyCaptchaChallenge'])
+    ->middleware('throttle:30,1')
+    ->name('login.captcha.verify');
 Route::post('/login', [AuthenticatedSessionController::class, 'store'])->name('login.store');
 Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])
     ->middleware('auth')
@@ -56,6 +67,7 @@ Route::prefix('owner')
             Route::livewire('/check-in', OwnerCheckIn::class)->name('check-in');
             Route::livewire('/sessions', OwnerSessions::class)->name('sessions');
             Route::livewire('/sessions/{session}', OwnerSessionConsole::class)->name('sessions.show');
+            Route::livewire('/reports', OwnerReports::class)->name('reports');
             Route::livewire('/settings', OwnerSettings::class)->name('settings');
             Route::get('/bookings/{booking}/payment-proof', [BookingPaymentProofController::class, 'show'])
                 ->name('bookings.payment-proof');
@@ -70,5 +82,7 @@ Route::prefix('admin')
         Route::livewire('/', AdminDashboard::class)->name('dashboard');
         Route::livewire('/businesses', BusinessManager::class)->name('businesses');
         Route::livewire('/reports', AdminReports::class)->name('reports');
+        Route::get('/subscription-payments/{payment}/proof', [SubscriptionPaymentProofController::class, 'show'])
+            ->name('subscription-payments.proof');
         Route::redirect('/venues', '/admin/businesses', 301)->name('venues.legacy');
     });

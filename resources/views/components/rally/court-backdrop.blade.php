@@ -3,8 +3,10 @@
 ])
 
 @php
-    $stroke = $variant === 'card' ? 'rgba(17, 24, 39, 0.07)' : 'rgba(165, 180, 252, 0.14)';
-    $secondaryStroke = $variant === 'card' ? 'rgba(67, 56, 202, 0.06)' : 'rgba(248, 250, 252, 0.07)';
+    $stroke = $variant === 'card' ? 'rgba(18, 32, 59, 0.06)' : 'rgba(108, 229, 213, 0.16)';
+    $secondaryStroke = $variant === 'card' ? 'rgba(29, 111, 226, 0.07)' : 'rgba(99, 165, 250, 0.13)';
+    $slotFill = $variant === 'card' ? 'rgba(29, 111, 226, 0.04)' : 'rgba(43, 132, 240, 0.11)';
+    $highlightFill = $variant === 'card' ? 'rgba(18, 32, 59, 0.04)' : 'rgba(108, 229, 213, 0.09)';
 @endphp
 
 <svg
@@ -14,12 +16,16 @@
     preserveAspectRatio="xMidYMid slice"
     aria-hidden="true"
 >
-    {{-- Architectural scheduling grid geometry --}}
-    <path d="M120 340L260 40H700L840 340H120Z" stroke="{{ $stroke }}" stroke-width="1.5"/>
-    <path d="M214 140H746" stroke="{{ $stroke }}" stroke-width="1.5" stroke-dasharray="6 6"/>
-    <path d="M180 212H780" stroke="{{ $secondaryStroke }}" stroke-width="1.25"/>
-    <path d="M480 40V340" stroke="{{ $secondaryStroke }}" stroke-width="1.25"/>
-    <path d="M148 280H812" stroke="{{ $secondaryStroke }}" stroke-width="1"/>
-    <circle cx="760" cy="96" r="54" stroke="{{ $stroke }}" stroke-width="1.25"/>
-    <circle cx="760" cy="96" r="24" stroke="{{ $secondaryStroke }}" stroke-width="1"/>
+    {{-- Universal Multi-Industry Architectural Schedule & Time-Slot Grid --}}
+    <path d="M0 72H960M0 144H960M0 216H960M0 288H960" stroke="{{ $secondaryStroke }}" stroke-width="1"/>
+    <path d="M160 0V360M320 0V360M480 0V360M640 0V360M800 0V360" stroke="{{ $secondaryStroke }}" stroke-width="1" stroke-dasharray="4 6"/>
+
+    {{-- Subtle Breathing Booked / Active Reservation Blocks on the Schedule Grid --}}
+    <rect x="646" y="78" width="148" height="60" rx="10" fill="{{ $slotFill }}" stroke="{{ $stroke }}" stroke-width="1.2" class="{{ $variant !== 'card' ? 'slot-grid-pulse-1' : '' }}"/>
+    <rect x="486" y="150" width="148" height="60" rx="10" fill="{{ $highlightFill }}" stroke="{{ $stroke }}" stroke-width="1.2" class="{{ $variant !== 'card' ? 'slot-grid-pulse-2' : '' }}"/>
+    <rect x="806" y="150" width="136" height="60" rx="10" fill="{{ $slotFill }}" stroke="{{ $secondaryStroke }}" stroke-width="1" class="{{ $variant !== 'card' ? 'slot-grid-pulse-3' : '' }}"/>
+    <rect x="646" y="222" width="148" height="60" rx="10" fill="{{ $slotFill }}" stroke="{{ $secondaryStroke }}" stroke-width="1"/>
+
+    {{-- Crisp Grid Intersection Crosshairs --}}
+    <path d="M475 72H485M480 67V77M635 144H645M640 139V149M795 216H805M800 211V221" stroke="{{ $stroke }}" stroke-width="1.25" stroke-linecap="round"/>
 </svg>
