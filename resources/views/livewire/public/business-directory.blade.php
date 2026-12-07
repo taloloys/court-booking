@@ -81,10 +81,10 @@
     ====================================================================== --}}
     <section id="book-a-slot" data-hero-spotlight class="rally-hero-band relative z-30 bg-rally-ink-deep text-white">
         <div wire:ignore class="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-            <x-rally.court-backdrop variant="hero" class="h-full w-full opacity-75" />
+            <x-rally.court-backdrop variant="hero" data-parallax="0.16" class="h-full w-full opacity-75" />
             <div data-hero-spotlight-layer class="hero-spotlight absolute inset-0"></div>
-            <div class="absolute -top-24 right-1/4 h-72 w-72 rounded-full bg-rally-accent-vivid/16 blur-3xl"></div>
-            <div class="absolute -bottom-24 left-1/5 h-64 w-64 rounded-full bg-rally-accent-light/10 blur-3xl"></div>
+            <div data-parallax="-0.22" class="absolute -top-24 right-1/4 h-72 w-72 rounded-full bg-rally-accent/22 blur-3xl"></div>
+            <div data-parallax="0.20" class="absolute -bottom-24 left-1/5 h-64 w-64 rounded-full bg-rally-accent-light/14 blur-3xl"></div>
         </div>
 
         <div class="relative mx-auto max-w-7xl px-4 pt-9 pb-10 sm:px-6 sm:pt-12 sm:pb-12 lg:px-8">
@@ -417,7 +417,7 @@
     ====================================================================== --}}
     <section id="partner-businesses" class="scroll-mt-24 bg-rally-surface py-12 sm:py-16">
         <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div class="flex flex-wrap items-end justify-between gap-3" data-reveal>
+            <div class="flex flex-wrap items-end justify-between gap-3" data-reveal data-reveal-variant="curtain">
                 <div>
                     <h2 class="font-display text-2xl font-semibold tracking-[-0.025em] text-rally-ink uppercase sm:text-4xl">
                         Partner Businesses
@@ -696,7 +696,7 @@
         id="booking-pass"
         class="scroll-mt-24 border-y border-rally-border bg-rally-cream py-12 sm:py-16"
     >
-        <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8" data-reveal>
+        <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8" data-reveal data-reveal-variant="scale">
             <livewire:public.booking-pass-lookup />
         </div>
     </section>
@@ -711,7 +711,7 @@
     ====================================================================== --}}
     <section class="border-y border-rally-border bg-rally-cream py-14 sm:py-20">
         <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div class="flex flex-wrap items-end justify-between gap-4" data-reveal>
+            <div class="flex flex-wrap items-end justify-between gap-4" data-reveal data-reveal-variant="curtain">
                 <div class="max-w-2xl">
                     <h2 class="font-display text-2xl font-semibold tracking-[-0.025em] text-rally-ink uppercase sm:text-4xl">
                         What else we have
@@ -730,8 +730,8 @@
                 </button>
             </div>
 
-            <div class="mt-7 overflow-hidden rounded-[24px] border border-rally-border bg-rally-surface shadow-[var(--shadow-rally-card)]" data-reveal style="--reveal-delay: 80ms">
-                <div class="grid grid-cols-1 divide-y divide-rally-border sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-3">
+            <div class="mt-7 overflow-hidden rounded-[24px] border border-rally-border bg-rally-surface shadow-[var(--shadow-rally-card)]" data-reveal data-reveal-variant="scale" style="--reveal-delay: 80ms">
+                <div data-stagger="65" data-stagger-variant="scale" class="grid grid-cols-1 divide-y divide-rally-border sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-3">
                     @foreach ($whatElseItems as $index => $item)
                         @php
                             $cellBorders = [];
@@ -798,7 +798,7 @@
     ====================================================================== --}}
     <section class="bg-rally-surface py-16 sm:py-24">
         <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div class="max-w-2xl" data-reveal>
+            <div class="max-w-2xl" data-reveal data-reveal-variant="curtain">
                 <h2 class="font-display text-3xl font-semibold tracking-[-0.025em] text-rally-ink uppercase leading-[0.95] sm:text-5xl">
                     Common questions.
                 </h2>
@@ -807,7 +807,7 @@
                 </p>
             </div>
 
-            <div class="mt-10 divide-y divide-rally-border border-y border-rally-border" data-reveal style="--reveal-delay: 80ms">
+            <div data-stagger="70" data-stagger-variant="curtain" class="mt-10 divide-y divide-rally-border border-y border-rally-border">
                 @foreach ($faqs as $idx => $faq)
                     <details class="onda-faq-item group" @if ($idx === 0) open @endif>
                         <summary class="flex cursor-pointer items-start justify-between gap-3 py-5 sm:items-center sm:gap-6 sm:py-6">

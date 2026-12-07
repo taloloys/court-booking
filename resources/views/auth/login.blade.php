@@ -216,8 +216,8 @@
                                     {{-- ALTCHA Proof-of-Work Emblem --}}
                                     <div class="flex shrink-0 select-none flex-col items-center justify-center pl-1 text-center">
                                         <svg class="h-7 w-7" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                                            <path d="M12 2.5 4.5 5.8v5.6c0 4.7 3.2 8.9 7.5 10.1 4.3-1.2 7.5-5.4 7.5-10.1V5.8L12 2.5Z" stroke="#9E7138" stroke-width="1.8" fill="#F6EBDC"/>
-                                            <path d="M8.8 12.2 11 14.4l4.5-4.6" stroke="#231D18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                            <path d="M12 2.5 4.5 5.8v5.6c0 4.7 3.2 8.9 7.5 10.1 4.3-1.2 7.5-5.4 7.5-10.1V5.8L12 2.5Z" stroke="#A67564" stroke-width="1.8" fill="#F6ECE8"/>
+                                            <path d="M8.8 12.2 11 14.4l4.5-4.6" stroke="#261C19" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
                                         </svg>
                                         <span class="mt-0.5 text-[9px] font-bold tracking-wide leading-none text-slate-600 dark:text-rally-muted">ALTCHA</span>
                                         <span class="text-[8px] leading-tight text-slate-400">Proof-of-Work</span>

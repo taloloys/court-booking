@@ -13,93 +13,94 @@
     --font-sans: 'Manrope', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-    /* Eye-Pleasant Unified Editorial Palette (Warm Champagne, Alabaster Silk, Burnished Bronze & Smoked Espresso)
-       Calm, low-glare warmth across all public, owner, staff, and admin portals */
-    --color-rally-ink: #231D18;
-    --color-rally-ink-deep: #1A1511;
-    --color-rally-dark-card: #251E18;
-    --color-rally-accent: #9E7138;
-    --color-rally-accent-vivid: #B88746;
-    --color-rally-accent-hover: #845D2C;
-    --color-rally-accent-soft: #F6EBDC;
-    --color-rally-accent-light: #E7CFA3;
+    /* Eye-Pleasant Rose-Terracotta Champagne Palette anchored on #A67564
+       Warm blush ivory, alabaster silk, #A67564 rose-terracotta bronze & velvet cocoa */
+    --color-rally-ink: #261C19;
+    --color-rally-ink-deep: #1B1412;
+    --color-rally-dark-card: #271D1A;
+    --color-rally-accent: #A67564;
+    --color-rally-accent-vivid: #BC8977;
+    --color-rally-accent-hover: #8B5E4E;
+    --color-rally-accent-soft: #F6ECE8;
+    --color-rally-accent-light: #E8C5B8;
     --color-rally-signal: #52B788;
-    --color-rally-cream: #F4ECE0;
-    --color-rally-canvas: #FAF6EF;
-    --color-rally-surface: #FFFDF9;
-    --color-rally-subtle: #F7F1E7;
-    --color-rally-border: #E6DAC8;
-    --color-rally-charcoal: #3A312A;
-    --color-rally-muted: #6F6256;
-    --color-rally-on-dark: #FAF5EC;
-    --color-rally-on-dark-muted: #C9B9A3;
+    --color-rally-cream: #F3EAE6;
+    --color-rally-canvas: #FAF6F4;
+    --color-rally-surface: #FFFDFC;
+    --color-rally-subtle: #F7F0ED;
+    --color-rally-border: #E5D6D0;
+    --color-rally-charcoal: #3D2F2B;
+    --color-rally-muted: #735F58;
+    --color-rally-on-dark: #FAF4F1;
+    --color-rally-on-dark-muted: #CEBBB4;
 
-    /* Semantic Booking Matrix & Status Tokens (Softened, Warm & High-Contrast) */
+    /* Semantic Booking Matrix & Status Tokens (Harmonized with #A67564) */
     --color-slot-available-bg: #ECFDF5;
     --color-slot-available-border: #10B981;
     --color-slot-available-fg: #047857;
     --color-slot-waitlist-bg: #FEF7E6;
     --color-slot-waitlist-fg: #9A550A;
     --color-slot-waitlist-border: #E29B2B;
-    --color-slot-blocked-bg: #EFE9DF;
-    --color-slot-blocked-fg: #5D5146;
-    --color-slot-checked-bg: #F3ECFF;
+    --color-slot-blocked-bg: #EFE7E3;
+    --color-slot-blocked-fg: #61504A;
+    --color-slot-checked-bg: #F4EEFF;
     --color-slot-checked-fg: #5B3FA8;
     --color-slot-danger-bg: #FEF1F2;
     --color-slot-danger-fg: #BE2634;
 
     /* Diffused, Warm Architectural Depth */
-    --shadow-rally-card: 0 2px 12px -4px rgb(35 29 24 / 0.06), 0 1px 2px -1px rgb(35 29 24 / 0.04);
-    --shadow-rally-card-hover: 0 18px 36px -16px rgb(35 29 24 / 0.15), 0 4px 14px -6px rgb(158 113 56 / 0.12);
-    --shadow-rally-float: 0 24px 52px -18px rgb(26 21 17 / 0.30), 0 8px 18px -6px rgb(26 21 17 / 0.14);
-    --shadow-rally-accent: 0 8px 22px -8px rgb(158 113 56 / 0.50);
-    --shadow-onda-dark-card: inset 0 1px 0 rgb(231 207 163 / 0.12), 0 32px 72px -34px rgb(12 9 7 / 0.65);
+    --shadow-rally-card: 0 2px 12px -4px rgb(38 28 25 / 0.06), 0 1px 2px -1px rgb(38 28 25 / 0.04);
+    --shadow-rally-card-hover: 0 22px 42px -16px rgb(38 28 25 / 0.18), 0 6px 18px -6px rgb(166 117 100 / 0.22);
+    --shadow-rally-float: 0 28px 58px -18px rgb(27 20 18 / 0.34), 0 10px 22px -6px rgb(27 20 18 / 0.16);
+    --shadow-rally-accent: 0 10px 26px -8px rgb(166 117 100 / 0.56);
+    --shadow-onda-dark-card: inset 0 1px 0 rgb(232 197 184 / 0.14), 0 34px 76px -32px rgb(14 9 8 / 0.68);
 
     /* Subtle Architectural Grid Tokens */
-    --rally-grid-stroke: rgb(231 207 163 / 0.17);
-    --rally-grid-secondary: rgb(184 135 70 / 0.14);
-    --rally-grid-slot: rgb(184 135 70 / 0.11);
-    --rally-grid-highlight: rgb(231 207 163 / 0.09);
-    --rally-grid-stroke-card: rgb(35 29 24 / 0.06);
-    --rally-grid-secondary-card: rgb(158 113 56 / 0.08);
-    --rally-grid-slot-card: rgb(158 113 56 / 0.05);
-    --rally-grid-highlight-card: rgb(35 29 24 / 0.04);
+    --rally-grid-stroke: rgb(232 197 184 / 0.19);
+    --rally-grid-secondary: rgb(166 117 100 / 0.18);
+    --rally-grid-slot: rgb(166 117 100 / 0.14);
+    --rally-grid-highlight: rgb(232 197 184 / 0.11);
+    --rally-grid-stroke-card: rgb(38 28 25 / 0.06);
+    --rally-grid-secondary-card: rgb(166 117 100 / 0.09);
+    --rally-grid-slot-card: rgb(166 117 100 / 0.06);
+    --rally-grid-highlight-card: rgb(38 28 25 / 0.04);
 
-    /* Smooth Natural Motion Language */
-    --ease-onda: cubic-bezier(0.16, 1, 0.3, 1);
-    --ease-onda-snap: cubic-bezier(0.25, 0.8, 0.25, 1);
-    --ease-exit: cubic-bezier(0.4, 0, 1, 1);
-    --duration-fast: 150ms;
-    --duration-base: 260ms;
-    --duration-slow: 480ms;
+    /* Expressive, Cinema-Grade Spring & Exponential Motion Language */
+    --ease-onda: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-onda-snap: cubic-bezier(0.25, 0.9, 0.3, 1.08);
+    --ease-spring: cubic-bezier(0.34, 1.32, 0.64, 1);
+    --ease-exit: cubic-bezier(0.4, 0, 0.6, 1);
+    --duration-fast: 160ms;
+    --duration-base: 300ms;
+    --duration-slow: 680ms;
 }
 
 /* =====================================================================
-   Eye-Pleasant System-Wide Dark Mode (Smoked Espresso & Luminous Champagne)
+   Eye-Pleasant System-Wide Dark Mode (Velvet Cocoa & Luminous #A67564)
    Zero stark OLED glare; comfortable for all-day Owner & Admin sessions.
 ===================================================================== */
 html.dark {
     color-scheme: dark;
 
-    --color-rally-canvas: #13100D;
-    --color-rally-surface: #1C1713;
-    --color-rally-cream: #221C16;
-    --color-rally-subtle: #272019;
-    --color-rally-border: #382E24;
-    --color-rally-charcoal: #EAE0D2;
-    --color-rally-muted: #B7A691;
+    --color-rally-canvas: #140F0E;
+    --color-rally-surface: #1D1614;
+    --color-rally-cream: #241B18;
+    --color-rally-subtle: #2A201D;
+    --color-rally-border: #3D2F2B;
+    --color-rally-charcoal: #EFE4DF;
+    --color-rally-muted: #BCA79F;
 
     /* Elevated dark brand bands remain calmly separated from canvas */
-    --color-rally-ink: #251E18;
-    --color-rally-ink-deep: #100D0A;
-    --color-rally-dark-card: #221B15;
+    --color-rally-ink: #281E1B;
+    --color-rally-ink-deep: #100C0B;
+    --color-rally-dark-card: #251B18;
 
-    /* Warm Luminous Champagne Bronze & Gold for comfortable dark contrast */
-    --color-rally-accent: #B58445;
-    --color-rally-accent-vivid: #C99A58;
-    --color-rally-accent-hover: #9E7138;
-    --color-rally-accent-soft: rgb(231 207 163 / 0.14);
-    --color-rally-accent-light: #E7CFA3;
+    /* Luminous #A67564 Rose-Terracotta & Champagne Rose for dark mode */
+    --color-rally-accent: #A67564;
+    --color-rally-accent-vivid: #C49382;
+    --color-rally-accent-hover: #B98675;
+    --color-rally-accent-soft: rgb(166 117 100 / 0.18);
+    --color-rally-accent-light: #E8C5B8;
 
     /* Semantic Booking Matrix & Status Tokens (Soft Dark Contrast Verified) */
     --color-slot-available-bg: rgb(16 185 129 / 0.14);
@@ -108,113 +109,170 @@ html.dark {
     --color-slot-waitlist-bg: rgb(245 158 11 / 0.15);
     --color-slot-waitlist-fg: #FBD37A;
     --color-slot-waitlist-border: #F0AE3C;
-    --color-slot-blocked-bg: #2B231C;
-    --color-slot-blocked-fg: #B8A793;
+    --color-slot-blocked-bg: #2D221F;
+    --color-slot-blocked-fg: #BCA79F;
     --color-slot-checked-bg: rgb(167 139 250 / 0.16);
     --color-slot-checked-fg: #D4C4FF;
     --color-slot-danger-bg: rgb(244 63 94 / 0.14);
     --color-slot-danger-fg: #FDA4AF;
 
-    --shadow-rally-card: 0 2px 14px -4px rgb(0 0 0 / 0.42), 0 0 0 1px rgb(231 207 163 / 0.04);
-    --shadow-rally-card-hover: 0 18px 36px -12px rgb(0 0 0 / 0.62), 0 4px 14px -4px rgb(181 132 69 / 0.14);
-    --shadow-rally-float: 0 24px 52px -14px rgb(0 0 0 / 0.68), 0 0 0 1px rgb(231 207 163 / 0.08);
-    --shadow-rally-accent: 0 8px 22px -8px rgb(181 132 69 / 0.45);
+    --shadow-rally-card: 0 2px 14px -4px rgb(0 0 0 / 0.44), 0 0 0 1px rgb(232 197 184 / 0.05);
+    --shadow-rally-card-hover: 0 22px 42px -12px rgb(0 0 0 / 0.65), 0 6px 18px -4px rgb(166 117 100 / 0.24);
+    --shadow-rally-float: 0 28px 56px -14px rgb(0 0 0 / 0.72), 0 0 0 1px rgb(232 197 184 / 0.09);
+    --shadow-rally-accent: 0 10px 26px -8px rgb(166 117 100 / 0.50);
 }
 
-/* Preserve crisp readable headings & champagne links in dark mode across ALL portals (including /owner topbar) */
+/* Preserve crisp readable headings & rose-champagne links in dark mode across ALL portals */
 html.dark .text-rally-ink,
 html.dark .hover\:text-rally-ink:hover {
-    color: #FAF5EC;
+    color: #FAF4F1;
 }
 
 html.dark .text-rally-accent {
-    color: #E7CFA3;
+    color: #E8C5B8;
 }
 
 html.dark .hover\:text-rally-accent:hover,
 html.dark .hover\:text-rally-accent-hover:hover {
-    color: #F4E2C1;
+    color: #F6DDD4;
 }
 
 html.dark .rally-divider::before,
 html.dark .rally-divider::after {
-    background-color: #544535;
+    background-color: #5C4740;
 }
 
 html.dark ::-webkit-scrollbar-thumb {
-    background: #3F342A;
+    background: #473631;
 }
 
 html.dark ::-webkit-scrollbar-thumb:hover {
     background: var(--color-rally-accent-light);
 }
 
+/* Live Top Scroll-Progress Ribbon (GPU scaleX driven by JS) */
+.rally-scroll-progress {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 2.5px;
+    z-index: 90;
+    pointer-events: none;
+    transform-origin: 0% 50%;
+    transform: scaleX(0);
+    background: linear-gradient(90deg, #A67564 0%, #D9A998 55%, #F2D7CD 100%);
+    box-shadow: 0 0 12px rgb(166 117 100 / 0.55);
+    will-change: transform;
+}
+
 /* Unified Editorial Gradient Bands & Surface Depth */
 .rally-hero-band {
-    background: linear-gradient(180deg, #17120E 0%, #211A14 55%, #271F18 100%);
+    background: linear-gradient(180deg, #17110F 0%, #241A17 55%, #2D211D 100%);
 }
 
 .rally-card-header-band {
-    background: linear-gradient(135deg, #1A1511 0%, #2A2119 100%);
+    background: linear-gradient(135deg, #1B1412 0%, #30231F 100%);
 }
 
 /* Subtle Sidebar & Interactive Workspace Motion */
 .rally-sidebar-link {
     transition:
-        background-color 200ms var(--ease-onda),
-        color 200ms var(--ease-onda),
-        transform 200ms var(--ease-onda),
-        box-shadow 220ms var(--ease-onda);
+        background-color 220ms var(--ease-onda),
+        color 220ms var(--ease-onda),
+        transform 240ms var(--ease-spring),
+        box-shadow 240ms var(--ease-onda);
 }
 
 .rally-sidebar-link:hover {
-    transform: translateX(3px);
+    transform: translateX(4px);
 }
 
 .rally-sidebar-link:active {
-    transform: translateX(1px) scale(0.99);
+    transform: translateX(1px) scale(0.98);
 }
 
 .rally-kpi-card {
+    position: relative;
     transition:
-        transform 260ms var(--ease-onda),
-        border-color 220ms ease-out,
-        box-shadow 260ms var(--ease-onda);
+        transform 340ms var(--ease-onda),
+        border-color 240ms ease-out,
+        box-shadow 340ms var(--ease-onda);
+    transform-style: preserve-3d;
 }
 
 .rally-kpi-card:hover {
-    transform: translateY(-2px);
+    transform: translateY(-4px);
     box-shadow: var(--shadow-rally-card-hover);
 }
 
 .rally-slot-tile {
     transition:
-        transform 200ms var(--ease-onda),
-        border-color 180ms ease-out,
-        background-color 200ms ease-out,
-        box-shadow 220ms var(--ease-onda);
+        transform 240ms var(--ease-spring),
+        border-color 200ms ease-out,
+        background-color 220ms ease-out,
+        box-shadow 260ms var(--ease-onda);
 }
 
 .rally-slot-tile:hover:not(:disabled) {
-    transform: translateY(-2px);
+    transform: translateY(-3px) scale(1.01);
     box-shadow: var(--shadow-rally-card-hover);
 }
 
 .rally-slot-tile:active:not(:disabled) {
-    transform: scale(0.985);
+    transform: scale(0.97);
+}
+
+/* Tactile Light-Sweep Shimmer on Primary Buttons */
+.rally-btn-shimmer {
+    position: relative;
+    overflow: hidden;
+}
+
+.rally-btn-shimmer::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+        112deg,
+        transparent 28%,
+        rgb(255 255 255 / 0.24) 48%,
+        rgb(232 197 184 / 0.16) 54%,
+        transparent 72%
+    );
+    transform: translateX(-135%);
+    transition: transform 640ms var(--ease-onda);
+    pointer-events: none;
+}
+
+.rally-btn-shimmer:hover::before {
+    transform: translateX(135%);
 }
 
 .rally-modal-backdrop {
-    animation: rallyBackdropIn 200ms var(--ease-onda) both;
+    animation: rallyBackdropIn 240ms var(--ease-onda) both;
 }
 
 @keyframes rallyBackdropIn {
     from {
         opacity: 0;
+        backdrop-filter: blur(0px);
     }
     to {
         opacity: 1;
     }
+}
+
+/* Smooth Page Exit Transition on Internal Navigation */
+html.rally-page-leaving main,
+html.rally-page-leaving .rally-page-enter {
+    opacity: 0 !important;
+    transform: translate3d(0, -14px, 0) scale(0.992) !important;
+    filter: blur(3px) !important;
+    transition:
+        opacity 190ms var(--ease-exit),
+        transform 210ms var(--ease-exit),
+        filter 190ms var(--ease-exit) !important;
 }
 
 /* Theme toggle icon swap */
@@ -359,8 +417,8 @@ html.dark .rally-theme-icon-moon {
 .onda-preview-frame {
     position: relative;
     border-radius: 26px;
-    background: linear-gradient(180deg, #271F18 0%, #1B1510 100%);
-    box-shadow: 0 26px 58px -26px rgb(10 7 5 / 0.68);
+    background: linear-gradient(180deg, #2A201D 0%, #1C1513 100%);
+    box-shadow: 0 28px 62px -26px rgb(12 7 6 / 0.72);
 }
 
 .onda-preview-frame::after {
@@ -369,7 +427,7 @@ html.dark .rally-theme-icon-moon {
     inset: 0;
     border-radius: inherit;
     padding: 1px;
-    background: linear-gradient(180deg, rgb(231 207 163 / 0.26) 0%, rgb(184 135 70 / 0.16) 48%, rgb(255 255 255 / 0.04) 100%);
+    background: linear-gradient(180deg, rgb(232 197 184 / 0.30) 0%, rgb(166 117 100 / 0.22) 48%, rgb(255 255 255 / 0.04) 100%);
     -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
     -webkit-mask-composite: xor;
     mask-composite: exclude;
@@ -379,9 +437,9 @@ html.dark .rally-theme-icon-moon {
 /* Interactive Hero Ambient Pointer Spotlight (Soft, Bounded, GPU-Friendly) */
 .hero-spotlight {
     background: radial-gradient(
-        560px circle at var(--spot-x, 72%) var(--spot-y, 28%),
-        rgb(212 169 106 / 0.18),
-        rgb(231 207 163 / 0.07) 42%,
+        600px circle at var(--spot-x, 72%) var(--spot-y, 28%),
+        rgb(166 117 100 / 0.26),
+        rgb(232 197 184 / 0.10) 42%,
         transparent 72%
     );
     transition: opacity 420ms var(--ease-onda);
@@ -504,76 +562,120 @@ html.dark .rally-theme-icon-moon {
     opacity: 1;
 }
 
-/* Tactile Interactive Cards */
+/* Tactile Interactive Cards with Specular Sheen & Subtle 3D Lift */
 .rally-card-interactive {
+    position: relative;
     transition:
-        transform 280ms var(--ease-onda),
-        border-color 220ms ease-out,
-        box-shadow 280ms var(--ease-onda);
+        transform 360ms var(--ease-onda),
+        border-color 240ms ease-out,
+        box-shadow 360ms var(--ease-onda);
+    will-change: transform;
+}
+
+.rally-card-interactive::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: radial-gradient(
+        380px circle at var(--mx, 50%) var(--my, 0%),
+        rgb(166 117 100 / 0.11),
+        transparent 62%
+    );
+    opacity: 0;
+    transition: opacity 320ms var(--ease-onda);
+    pointer-events: none;
+    z-index: 2;
+}
+
+.rally-card-interactive:hover::before {
+    opacity: 1;
 }
 
 .rally-card-interactive:hover {
-    transform: translateY(-3px);
+    transform: translate3d(0, -5px, 0) perspective(900px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
     box-shadow: var(--shadow-rally-card-hover);
 }
 
-/* Progressive Bidirectional Scroll-Reveal (In & Out upon scrolling; visible by default when JS is absent) */
+/* Cinema-Grade Bidirectional Scroll-Reveal (Dramatic In & Out on Scroll) */
 .rally-js [data-reveal] {
     opacity: 0;
-    transform: translate3d(0, 22px, 0) scale(0.985);
-    filter: blur(2px);
+    transform: translate3d(0, 44px, 0) scale(0.94);
+    filter: blur(6px);
     transition:
-        opacity 560ms var(--ease-onda),
-        transform 620ms var(--ease-onda),
-        filter 520ms var(--ease-onda);
+        opacity 680ms var(--ease-onda),
+        transform 760ms var(--ease-onda),
+        filter 620ms var(--ease-onda),
+        clip-path 760ms var(--ease-onda);
     transition-delay: var(--reveal-delay, 0ms);
-    will-change: opacity, transform;
+    will-change: opacity, transform, filter;
 }
 
 .rally-js [data-reveal][data-reveal-variant='left'] {
-    transform: translate3d(-24px, 8px, 0) scale(0.99);
+    transform: translate3d(-52px, 16px, 0) scale(0.96) rotate(-0.8deg);
 }
 
 .rally-js [data-reveal][data-reveal-variant='right'] {
-    transform: translate3d(24px, 8px, 0) scale(0.99);
+    transform: translate3d(52px, 16px, 0) scale(0.96) rotate(0.8deg);
 }
 
 .rally-js [data-reveal][data-reveal-variant='scale'] {
-    transform: translate3d(0, 20px, 0) scale(0.965);
+    transform: translate3d(0, 34px, 0) scale(0.89);
+}
+
+.rally-js [data-reveal][data-reveal-variant='curtain'] {
+    transform: translate3d(0, 28px, 0) scale(0.98);
+    clip-path: inset(0 0 18% 0 round 16px);
 }
 
 .rally-js [data-reveal='out-up'] {
     opacity: 0;
-    transform: translate3d(0, -16px, 0) scale(0.985);
-    filter: blur(2px);
+    transform: translate3d(0, -38px, 0) scale(0.95);
+    filter: blur(5px);
     transition-delay: 0ms;
-    transition-duration: 380ms;
+    transition-duration: 440ms;
+    transition-timing-function: var(--ease-exit);
+}
+
+.rally-js [data-reveal='out-up'][data-reveal-variant='left'] {
+    transform: translate3d(-34px, -22px, 0) scale(0.96);
+}
+
+.rally-js [data-reveal='out-up'][data-reveal-variant='right'] {
+    transform: translate3d(34px, -22px, 0) scale(0.96);
 }
 
 .rally-js [data-reveal='out-down'] {
     opacity: 0;
-    transform: translate3d(0, 22px, 0) scale(0.985);
-    filter: blur(2px);
+    transform: translate3d(0, 44px, 0) scale(0.94);
+    filter: blur(6px);
     transition-delay: 0ms;
-    transition-duration: 380ms;
+    transition-duration: 440ms;
+    transition-timing-function: var(--ease-exit);
 }
 
 .rally-js [data-reveal='out-down'][data-reveal-variant='left'] {
-    transform: translate3d(-22px, 8px, 0) scale(0.99);
+    transform: translate3d(-52px, 16px, 0) scale(0.96) rotate(-0.8deg);
 }
 
 .rally-js [data-reveal='out-down'][data-reveal-variant='right'] {
-    transform: translate3d(22px, 8px, 0) scale(0.99);
+    transform: translate3d(52px, 16px, 0) scale(0.96) rotate(0.8deg);
 }
 
 .rally-js [data-reveal='out-down'][data-reveal-variant='scale'] {
-    transform: translate3d(0, 20px, 0) scale(0.965);
+    transform: translate3d(0, 34px, 0) scale(0.89);
+}
+
+.rally-js [data-reveal='out-down'][data-reveal-variant='curtain'] {
+    transform: translate3d(0, 28px, 0) scale(0.98);
+    clip-path: inset(0 0 18% 0 round 16px);
 }
 
 .rally-js [data-reveal='visible'] {
     opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
-    filter: blur(0);
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+    filter: blur(0px);
+    clip-path: inset(0 0 0% 0 round 0px);
 }
 
 /* Subtle arrival highlight when navigating directly via topbar anchor */
@@ -670,33 +772,39 @@ html.rally-entered .rally-hero-beat-3 {
 @keyframes rallyPageEnter {
     from {
         opacity: 0;
-        transform: translate3d(0, 8px, 0);
+        transform: translate3d(0, 18px, 0) scale(0.992);
+        filter: blur(4px);
     }
     to {
         opacity: 1;
-        transform: translate3d(0, 0, 0);
+        transform: translate3d(0, 0, 0) scale(1);
+        filter: blur(0);
     }
 }
 
 @keyframes rallyWorkspaceEnter {
     from {
         opacity: 0;
-        transform: translate3d(0, 4px, 0);
+        transform: translate3d(0, 14px, 0) scale(0.994);
+        filter: blur(3px);
     }
     to {
         opacity: 1;
-        transform: translate3d(0, 0, 0);
+        transform: translate3d(0, 0, 0) scale(1);
+        filter: blur(0);
     }
 }
 
 @keyframes rallyHeroBeat {
     from {
         opacity: 0;
-        transform: translate3d(0, 12px, 0);
+        transform: translate3d(0, 26px, 0) scale(0.975);
+        filter: blur(5px);
     }
     to {
         opacity: 1;
-        transform: translate3d(0, 0, 0);
+        transform: translate3d(0, 0, 0) scale(1);
+        filter: blur(0);
     }
 }
 
@@ -712,22 +820,24 @@ html.rally-entered .rally-hero-beat-3 {
 @keyframes rallyReveal {
     from {
         opacity: 0;
-        transform: translate3d(0, 7px, 0);
+        transform: translate3d(0, 14px, 0) scale(0.985);
+        filter: blur(2px);
     }
     to {
         opacity: 1;
-        transform: translate3d(0, 0, 0);
+        transform: translate3d(0, 0, 0) scale(1);
+        filter: blur(0);
     }
 }
 
 @keyframes rallySheetUp {
     from {
         opacity: 0;
-        transform: translate3d(0, 16px, 0);
+        transform: translate3d(0, 28px, 0) scale(0.96);
     }
     to {
         opacity: 1;
-        transform: translate3d(0, 0, 0);
+        transform: translate3d(0, 0, 0) scale(1);
     }
 }
 
@@ -850,12 +960,22 @@ html.rally-entered .rally-hero-beat-3 {
         transform: none;
     }
 
+    .rally-scroll-progress {
+        display: none;
+    }
+
+    .rally-btn-shimmer::before,
+    .rally-card-interactive::before {
+        display: none;
+    }
+
     .rally-js [data-reveal],
     .rally-js [data-reveal='out-up'],
     .rally-js [data-reveal='out-down'] {
         opacity: 1;
         transform: none;
         filter: none;
+        clip-path: none;
         transition: none;
     }
 
@@ -928,7 +1048,7 @@ html.rally-entered .rally-hero-beat-3 {
     }
 
     html.dark .text-rally-accent {
-        color: #9E7138 !important;
+        color: #A67564 !important;
     }
 
     #digital-pass-card {

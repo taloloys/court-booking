@@ -8,7 +8,7 @@
 @php
     $base = 'group inline-flex min-h-12 items-center justify-center gap-3 rounded-[12px] px-5 py-2.5 text-sm font-bold tracking-[-0.01em] transition duration-300 ease-[var(--ease-onda-snap)] active:scale-[0.98] cursor-pointer disabled:cursor-not-allowed disabled:opacity-50';
     $styles = match ($variant) {
-        'primary' => 'bg-rally-accent text-white hover:bg-rally-accent-hover shadow-[var(--shadow-rally-accent)]',
+        'primary' => 'rally-btn-shimmer bg-rally-accent text-white hover:bg-rally-accent-hover shadow-[var(--shadow-rally-accent)]',
         'secondary' => 'bg-rally-ink text-rally-on-dark hover:opacity-92 dark:border dark:border-white/15',
         'outline' => 'border border-rally-ink/25 bg-rally-surface text-rally-ink hover:border-rally-accent hover:bg-rally-accent-soft hover:text-rally-accent dark:border-white/20 dark:text-rally-on-dark',
         'danger' => 'border border-slot-danger-fg/30 bg-slot-danger-bg text-slot-danger-fg hover:bg-slot-danger-fg hover:text-white',

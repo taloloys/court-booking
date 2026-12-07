@@ -366,6 +366,21 @@ let revealObserver = null;
 const observedRevealNodes = new WeakSet();
 
 function observeRevealElements(root = document) {
+    // Auto-stagger children inside any [data-stagger] container
+    root.querySelectorAll('[data-stagger]').forEach((container) => {
+        const step = Number(container.dataset.stagger) || 70;
+        const variant = container.dataset.staggerVariant || 'scale';
+        Array.from(container.children).forEach((child, idx) => {
+            if (!child.hasAttribute('data-reveal')) {
+                child.setAttribute('data-reveal', '');
+            }
+            if (!child.hasAttribute('data-reveal-variant')) {
+                child.setAttribute('data-reveal-variant', variant);
+            }
+            child.style.setProperty('--reveal-delay', `${(idx % 6) * step}ms`);
+        });
+    });
+
     const targets = Array.from(root.querySelectorAll('[data-reveal]'));
     if (targets.length === 0) return;
 
@@ -390,8 +405,8 @@ function observeRevealElements(root = document) {
                 });
             },
             {
-                rootMargin: '0px 0px -4% 0px',
-                threshold: [0, 0.05],
+                rootMargin: '0px 0px -6% 0px',
+                threshold: [0, 0.04],
             },
         );
     }
@@ -696,20 +711,170 @@ function initHeroSpotlight() {
     );
 }
 
+function initScrollProgress() {
+    if (prefersReducedMotion() || document.querySelector('.rally-scroll-progress')) return;
+
+    const bar = document.createElement('div');
+    bar.className = 'rally-scroll-progress';
+    bar.setAttribute('aria-hidden', 'true');
+    document.body.prepend(bar);
+
+    let rafId = null;
+    const update = () => {
+        rafId = null;
+        const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+        const progress = maxScroll > 0 ? Math.min(1, Math.max(0, window.scrollY / maxScroll)) : 0;
+        bar.style.transform = `scaleX(${progress.toFixed(4)})`;
+    };
+
+    const schedule = () => {
+        if (!rafId) rafId = requestAnimationFrame(update);
+    };
+
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule, { passive: true });
+    update();
+}
+
+function initScrollParallax() {
+    if (prefersReducedMotion()) return;
+    const nodes = Array.from(document.querySelectorAll('[data-parallax]'));
+    if (nodes.length === 0) return;
+
+    let rafId = null;
+    const tick = () => {
+        rafId = null;
+        const vh = window.innerHeight || 800;
+        for (const el of nodes) {
+            const speed = Number(el.dataset.parallax) || 0.14;
+            const rect = el.getBoundingClientRect();
+            if (rect.bottom < -120 || rect.top > vh + 120) continue;
+            const centerOffset = (rect.top + rect.height * 0.5 - vh * 0.5) / vh;
+            const shiftY = Math.max(-44, Math.min(44, centerOffset * speed * 140));
+            el.style.transform = `translate3d(0, ${shiftY.toFixed(1)}px, 0)`;
+        }
+    };
+
+    const schedule = () => {
+        if (!rafId) rafId = requestAnimationFrame(tick);
+    };
+
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule, { passive: true });
+    tick();
+}
+
+function initCardTiltSheen() {
+    if (prefersReducedMotion()) return;
+    let activeCard = null;
+    let rafId = null;
+    let lastEvent = null;
+
+    const applyTilt = () => {
+        rafId = null;
+        if (!activeCard || !lastEvent) return;
+        const rect = activeCard.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return;
+        const rx = (lastEvent.clientX - rect.left) / rect.width;
+        const ry = (lastEvent.clientY - rect.top) / rect.height;
+        const tiltY = (rx - 0.5) * 4.2;
+        const tiltX = (0.5 - ry) * 3.6;
+
+        activeCard.style.setProperty('--mx', `${(rx * 100).toFixed(1)}%`);
+        activeCard.style.setProperty('--my', `${(ry * 100).toFixed(1)}%`);
+        activeCard.style.setProperty('--tilt-x', `${tiltX.toFixed(2)}deg`);
+        activeCard.style.setProperty('--tilt-y', `${tiltY.toFixed(2)}deg`);
+    };
+
+    document.addEventListener(
+        'pointermove',
+        (e) => {
+            if (e.pointerType === 'touch') return;
+            const card = e.target?.closest?.('.rally-card-interactive');
+            if (card !== activeCard) {
+                if (activeCard) {
+                    activeCard.style.setProperty('--tilt-x', '0deg');
+                    activeCard.style.setProperty('--tilt-y', '0deg');
+                }
+                activeCard = card;
+            }
+            if (!activeCard) return;
+            lastEvent = e;
+            if (!rafId) rafId = requestAnimationFrame(applyTilt);
+        },
+        { passive: true },
+    );
+
+    document.addEventListener(
+        'pointerout',
+        (e) => {
+            if (!activeCard) return;
+            if (!e.relatedTarget || !activeCard.contains(e.relatedTarget)) {
+                activeCard.style.setProperty('--tilt-x', '0deg');
+                activeCard.style.setProperty('--tilt-y', '0deg');
+                activeCard = null;
+            }
+        },
+        { passive: true },
+    );
+}
+
+function initPageExitTransition() {
+    if (prefersReducedMotion()) return;
+
+    window.addEventListener('pageshow', () => {
+        document.documentElement.classList.remove('rally-page-leaving');
+    });
+
+    document.addEventListener('click', (e) => {
+        if (e.defaultPrevented || e.button !== 0) return;
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+
+        const link = e.target?.closest?.('a[href]');
+        if (!link) return;
+        if (link.hasAttribute('download') || link.target === '_blank' || link.hasAttribute('wire:navigate')) return;
+
+        const href = link.getAttribute('href') || '';
+        if (href.startsWith('#') || href.startsWith('mailto:') || href.startsWith('tel:') || href.startsWith('javascript:')) {
+            return;
+        }
+
+        let url;
+        try {
+            url = new URL(link.href, window.location.origin);
+        } catch {
+            return;
+        }
+
+        if (url.origin !== window.location.origin) return;
+        if (url.pathname === window.location.pathname && url.search === window.location.search && url.hash) return;
+
+        e.preventDefault();
+        document.documentElement.classList.add('rally-page-leaving');
+        window.setTimeout(() => {
+            window.location.href = url.href;
+        }, 165);
+    });
+}
+
 function initPageEntranceLock() {
     window.setTimeout(() => {
         document.documentElement.classList.add('rally-entered');
-    }, 750);
+    }, 900);
 }
 
 export function initRallyUi() {
     initThemeToggle();
     initPageEntranceLock();
+    initScrollProgress();
+    initPageExitTransition();
     initModalDismiss();
     initMobileNav();
     initLivewireToastBridge();
     initTopbarNavigation();
     initScrollReveals();
+    initScrollParallax();
+    initCardTiltSheen();
     initHeroSpotlight();
     initRevenueCalculators();
 }

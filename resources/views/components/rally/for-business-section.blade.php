@@ -84,7 +84,7 @@
     ====================================================================== --}}
     <section data-hero-spotlight class="rally-showcase-band relative overflow-hidden bg-rally-ink-deep py-16 text-white sm:py-24">
         <div wire:ignore class="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-            <x-rally.court-backdrop variant="hero" class="h-full w-full opacity-60" />
+            <x-rally.court-backdrop variant="hero" data-parallax="0.16" class="h-full w-full opacity-60" />
             <div data-hero-spotlight-layer class="hero-spotlight absolute inset-0"></div>
         </div>
 
@@ -99,7 +99,7 @@
                         Built for any business that schedules by time slot, room, chair, desk, bay, hall, or court. Replace scattered chat messages and paper logbooks with one live booking ledger.
                     </p>
 
-                    <div class="mt-8 divide-y divide-white/10 border-y border-white/10">
+                    <div data-stagger="75" data-stagger-variant="left" class="mt-8 divide-y divide-white/10 border-y border-white/10">
                         @foreach ($guarantees as $item)
                             <div class="flex items-start gap-4 py-4">
                                 <span class="mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] border border-white/12 bg-white/[0.06] text-rally-accent-light" aria-hidden="true">
@@ -351,7 +351,7 @@
     >
         <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             {{-- Giant Flat Pricing Header + Payment Fee Transparency --}}
-            <div class="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-end" data-reveal>
+            <div class="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-end" data-reveal data-reveal-variant="curtain">
                 <div class="lg:col-span-7">
                     <h2 class="font-display text-3xl font-semibold tracking-[-0.025em] text-rally-ink uppercase leading-[0.94] sm:text-5xl">
                         For Business Owners:
@@ -378,7 +378,7 @@
             </div>
 
             {{-- Transparent Direct Payment Channel Strip --}}
-            <div class="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-3" data-reveal style="--reveal-delay: 70ms">
+            <div data-stagger="85" data-stagger-variant="scale" class="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-3">
                 @foreach ($paymentChannels as $channel)
                     <div class="flex items-center justify-between gap-3 rounded-[18px] border border-rally-border bg-rally-subtle/70 px-5 py-4">
                         <div>
