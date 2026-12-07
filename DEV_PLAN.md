@@ -128,6 +128,12 @@ npm run build
   - [ ] **Reusable for Future Uploads:** Reuse `ImageUploadService` for upcoming `cover_photo_path`, `gallery_photos` (public disk), and `gcash_qr_path` / `maya_qr_path` uploads.
   - [ ] **Automated Tests (`ImageUploadServiceTest` + feature assertions):** Verify downscaling, WebP output & size reduction, EXIF stripping, decompression-bomb / invalid-image rejection, and cleanup on failed booking/subscription submission.
 - [ ] **Expanded Categories, Layout Photos & Room Types (REQ-01, REQ-06, REQ-10):** Add `Pension House`, `Coffee Shop`, `Study Hub` categories, area/floor-plan photo uploads (using a public Cloud bucket named `public`), and structured room types.
+- [ ] **Multi-Hour Rate Packages & Overnight Stays (Lodge / Inn / Short-Time Support):**
+  - [ ] **Schema & Package Rates (`unit_rate_packages`):** Add a per-unit rate package table (e.g., `3 hrs = ₱450`, `6 hrs = ₱750`, `12 hrs = ₱1,100`, `24 hrs / Overnight = ₱1,600`) with duration in minutes, fixed package price, label, and active toggle alongside standard hourly rates.
+  - [ ] **Atomic Multi-Slot & Cross-Midnight Locking (`SlotBookingService` / `SlotAvailabilityService`):** Selecting a duration package locks all underlying time blocks atomically via `lockForUpdate()` and `active_lock_key` across the full stay window, including optional overnight / cross-midnight spans (e.g., 9:00 PM → 9:00 AM next day) and 24-hour operating schedules.
+  - [ ] **Package-Aware Daily Cap:** Allow lodge/inn businesses to raise or disable `max_daily_hours_per_customer` (currently capped at 12) so 12-hour and 24-hour package bookings are not blocked by anti-hoarding limits.
+  - [ ] **Storefront & Owner Settings UI:** Let customers pick a check-in time + duration package on `/b/{slug}` with clear package pricing, and let owners manage rate packages per unit in `/owner/settings`.
+  - [ ] **Automated Tests:** Verify multi-hour package pricing, atomic overlap prevention across consecutive/cross-midnight slots, expiration/cancellation lock release, and package-aware daily cap enforcement.
 - [ ] **Phone-Linked Optional Customer Accounts (REQ-02).**
 - [ ] **PH SMS Confirmation & Pre-Slot Reminders (REQ-04).**
 - [ ] **Optional Third-Party CAPTCHA Upgrade:** Optionally configure `RECAPTCHA_SITE_KEY` + `RECAPTCHA_SECRET_KEY` (or Cloudflare Turnstile) if IP/browser-reputation scoring is needed beyond self-hosted ALTCHA Proof-of-Work.
