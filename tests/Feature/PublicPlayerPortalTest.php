@@ -23,6 +23,29 @@ class PublicPlayerPortalTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_business_directory_shows_onboarding_empty_state_and_keeps_default_url_clean_when_no_businesses_exist(): void
+    {
+        Business::factory()->inactive()->create(['name' => 'Draft Venue']);
+
+        $today = CarbonImmutable::now('Asia/Manila')->toDateString();
+        $tomorrow = CarbonImmutable::now('Asia/Manila')->addDay()->toDateString();
+
+        Livewire::test(BusinessDirectory::class)
+            ->assertSet('date', '')
+            ->assertSee('Now onboarding partners')
+            ->assertSee('New venues are onboarding soon.')
+            ->assertSee('No partner businesses listed yet')
+            ->assertSee('Apply for 30-Day Free Trial')
+            ->assertSee('How It Works')
+            ->assertDontSee('No matching businesses found')
+            ->assertDontSee('Reset Filters')
+            ->assertDontSee('0 venues live')
+            ->call('selectDate', $tomorrow)
+            ->assertSet('date', $tomorrow)
+            ->call('selectDate', $today)
+            ->assertSet('date', '');
+    }
+
     public function test_business_directory_filters_by_category_search_time_and_hides_inactive_businesses(): void
     {
         $sports = Business::factory()->sportsCourt()->create(['name' => 'Bayview Pickleball Arena']);

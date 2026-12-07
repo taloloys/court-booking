@@ -1,42 +1,44 @@
 @php
-    $whatElseItems = [
+    $whatElseItems = collect([
         [
             'title' => 'Salons & Spas',
             'summary' => 'Styling chairs · Spa suites · Treatments',
             'filter' => 'salon_spa',
-            'status' => 'Live',
         ],
         [
             'title' => 'Clinics & Wellness',
             'summary' => 'Consult rooms · Dental & therapy bays',
             'filter' => 'clinic',
-            'status' => 'Live',
         ],
         [
             'title' => 'Studios & Creative Spaces',
             'summary' => 'Photo, podcast, audio & rehearsal rooms',
             'filter' => 'studio',
-            'status' => 'Live',
         ],
         [
             'title' => 'Coffee Shops & Study Hubs',
             'summary' => 'Study desks · Co-working tables · Pods',
             'filter' => null,
-            'status' => 'Partner',
         ],
         [
             'title' => 'Pension Houses & Function Halls',
             'summary' => 'Rooms by type · Event & meeting halls',
             'filter' => null,
-            'status' => 'Partner',
         ],
         [
             'title' => 'Sports Courts & Facilities',
             'summary' => 'Courts · Waitlists · Group sessions',
             'filter' => 'sports_court',
-            'status' => 'Live',
         ],
-    ];
+    ])->map(function (array $item) use ($activeCountsByCategory): array {
+        $isLive = $item['filter'] !== null && ($activeCountsByCategory[$item['filter']] ?? 0) > 0;
+
+        return [
+            ...$item,
+            'is_live' => $isLive,
+            'status' => $isLive ? 'Live' : 'Partner',
+        ];
+    })->all();
 
     $faqs = [
         [
@@ -70,7 +72,7 @@
         || $category !== 'all'
         || $timeFilter !== 'all'
         || $onlyAvailable
-        || $date !== $minDate;
+        || $selectedDate !== $minDate;
 @endphp
 
 <div>
@@ -87,7 +89,7 @@
         <div class="relative mx-auto max-w-7xl px-4 pt-9 pb-10 sm:px-6 sm:pt-12 sm:pb-12 lg:px-8">
             <div class="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
                 <div class="max-w-3xl">
-                    <h1 class="rally-hero-beat-1 font-display text-[2.25rem] font-semibold tracking-[-0.025em] text-white uppercase leading-[0.94] sm:text-5xl lg:text-[3.75rem]">
+                    <h1 class="rally-hero-beat-1 font-display text-[1.95rem] font-semibold tracking-[-0.025em] text-white uppercase leading-[0.94] sm:text-5xl lg:text-[3.75rem]">
                         Find a vacant slot.
                         <span class="block text-white/70">Reserve in <em class="font-semibold italic text-rally-accent-light">seconds.</em></span>
                     </h1>
@@ -99,7 +101,11 @@
                 <div class="rally-hero-beat-2 hidden shrink-0 items-center gap-2.5 lg:flex">
                     <div class="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-2 text-xs font-semibold text-white/90">
                         <span class="h-2 w-2 rounded-full bg-rally-accent-light"></span>
-                        <span class="font-mono tabular-nums">{{ $businesses->count() }} {{ $businesses->count() === 1 ? 'venue' : 'venues' }} live</span>
+                        @if ($totalActiveBusinesses > 0)
+                            <span class="font-mono tabular-nums">{{ $businesses->count() }} {{ $businesses->count() === 1 ? 'venue' : 'venues' }} live</span>
+                        @else
+                            <span class="font-mono">Now onboarding partners</span>
+                        @endif
                     </div>
                     <a
                         href="#booking-pass"
@@ -165,7 +171,27 @@
                             aria-label="Instant search results"
                             class="absolute top-full right-0 left-0 z-40 mt-2 overflow-hidden rounded-2xl border border-rally-border bg-rally-surface text-rally-charcoal shadow-[var(--shadow-rally-float)]"
                         >
-                            @if (trim($search) === '')
+                            @if ($totalActiveBusinesses === 0)
+                                <div class="p-4">
+                                    <p class="font-display text-sm font-bold text-rally-ink">
+                                        New venues are onboarding soon.
+                                    </p>
+                                    <p class="mt-1 text-xs leading-relaxed text-rally-muted">
+                                        Local salons, clinics, studios, rooms, and courts will appear here as soon as they go live.
+                                    </p>
+                                    <div class="mt-3">
+                                        <button
+                                            type="button"
+                                            x-on:click="open = false"
+                                            data-trial-modal-open="home-calc-trial-modal"
+                                            class="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full border border-rally-accent/35 bg-rally-accent-soft px-3.5 text-xs font-bold text-rally-accent transition hover:bg-rally-accent hover:text-white"
+                                        >
+                                            <span>Apply to list your business</span>
+                                            <span aria-hidden="true">→</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            @elseif (trim($search) === '')
                                 <div class="p-4">
                                     <div class="font-mono text-[11px] font-bold tracking-[0.1em] text-rally-muted uppercase">Quick searches</div>
                                     <div class="mt-2.5 flex flex-wrap gap-1.5">
@@ -281,7 +307,7 @@
 
                     {{-- Inline Calendar, Time, Category & Available-Only Controls --}}
                     <div class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center lg:shrink-0 lg:flex-nowrap">
-                        <div class="relative">
+                        <div class="relative min-w-0">
                             <label for="directory-date-filter" class="sr-only">Choose booking date</label>
                             <svg class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-rally-accent-light" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <rect x="3" y="4" width="14" height="13" rx="2"/>
@@ -290,13 +316,14 @@
                             <input
                                 id="directory-date-filter"
                                 type="date"
-                                wire:model.live="date"
+                                value="{{ $selectedDate }}"
+                                wire:change="selectDate($event.target.value)"
                                 min="{{ $minDate }}"
                                 max="{{ $maxDate }}"
                                 onclick="try { this.showPicker?.(); } catch {}"
                                 aria-label="Choose booking date"
                                 title="Choose booking date"
-                                class="h-12 w-full cursor-pointer rounded-[12px] border border-white/14 bg-[#0F1A2E]/90 pl-9 pr-3 font-mono text-xs font-semibold text-white tabular-nums [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:hidden transition duration-200 hover:border-white/30 focus:border-rally-accent-light focus:outline-none sm:w-auto"
+                                class="h-12 w-full min-w-0 cursor-pointer rounded-[12px] border border-white/14 bg-[#0F1A2E]/90 pl-9 pr-2.5 font-mono text-xs font-semibold text-white tabular-nums [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:hidden transition duration-200 hover:border-white/30 focus:border-rally-accent-light focus:outline-none sm:w-auto sm:pr-3"
                             >
                         </div>
 
@@ -305,7 +332,7 @@
                             id="directory-time-filter"
                             wire:model.live="timeFilter"
                             aria-label="Filter by time window"
-                            class="min-h-12 w-full cursor-pointer rounded-[12px] border border-white/14 bg-[#0F1A2E]/90 py-[15px] pl-3.5 pr-8 text-xs leading-4 font-semibold text-white transition duration-200 hover:border-white/30 focus:border-rally-accent-light focus:outline-none sm:w-auto"
+                            class="min-h-12 w-full min-w-0 cursor-pointer rounded-[12px] border border-white/14 bg-[#0F1A2E]/90 py-[15px] pl-3 pr-7 text-xs leading-4 font-semibold text-white transition duration-200 hover:border-white/30 focus:border-rally-accent-light focus:outline-none sm:w-auto sm:pl-3.5 sm:pr-8"
                         >
                             <option value="all">Any Time</option>
                             <option value="morning">Morning (6 AM – 12 PM)</option>
@@ -322,7 +349,7 @@
                             id="directory-category-filter"
                             wire:model.live="category"
                             aria-label="Filter by industry category"
-                            class="min-h-12 w-full cursor-pointer rounded-[12px] border border-white/14 bg-[#0F1A2E]/90 py-[15px] pl-3.5 pr-8 text-xs leading-4 font-semibold text-white transition duration-200 hover:border-white/30 focus:border-rally-accent-light focus:outline-none sm:w-auto"
+                            class="min-h-12 w-full min-w-0 cursor-pointer rounded-[12px] border border-white/14 bg-[#0F1A2E]/90 py-[15px] pl-3 pr-7 text-xs leading-4 font-semibold text-white transition duration-200 hover:border-white/30 focus:border-rally-accent-light focus:outline-none sm:w-auto sm:pl-3.5 sm:pr-8"
                         >
                             <option value="all">All Categories</option>
                             @foreach ($categories as $cat)
@@ -330,7 +357,7 @@
                             @endforeach
                         </select>
 
-                        <label class="inline-flex h-12 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-[12px] border border-white/14 bg-[#0F1A2E]/90 px-3.5 text-xs font-semibold text-white transition duration-200 hover:border-white/30">
+                        <label class="inline-flex h-12 min-w-0 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-[12px] border border-white/14 bg-[#0F1A2E]/90 px-2.5 text-xs font-semibold text-white transition duration-200 hover:border-white/30 sm:px-3.5">
                             <input
                                 type="checkbox"
                                 wire:model.live="onlyAvailable"
@@ -350,6 +377,36 @@
                         @endif
                     </div>
                 </div>
+
+                @if ($totalActiveBusinesses === 0)
+                    <div class="mt-3 flex flex-col gap-3 border-t border-white/10 pt-3 sm:flex-row sm:items-center sm:justify-between">
+                        <div class="flex items-start gap-2.5 text-xs leading-relaxed text-rally-on-dark-muted sm:items-center">
+                            <span class="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-rally-accent-light sm:mt-0" aria-hidden="true"></span>
+                            <span>
+                                <strong class="font-semibold text-white">New venues are onboarding soon.</strong>
+                                Own a salon, clinic, studio, room, or court? Launch your live booking page with a 30-day free trial.
+                            </span>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2 sm:shrink-0">
+                            <x-rally.button
+                                type="button"
+                                variant="primary"
+                                :arrow="true"
+                                data-trial-modal-open="home-calc-trial-modal"
+                                class="w-full justify-between sm:w-auto"
+                            >
+                                Apply for 30-Day Free Trial
+                            </x-rally.button>
+                            <x-rally.button
+                                href="#for-business-owners"
+                                variant="dark"
+                                class="w-full sm:w-auto"
+                            >
+                                How It Works
+                            </x-rally.button>
+                        </div>
+                    </div>
+                @endif
             </div>
         </div>
     </section>
@@ -365,44 +422,54 @@
                         Partner Businesses
                     </h2>
                     <p class="mt-1.5 text-sm text-rally-muted">
-                        Live open slots for <strong class="font-bold text-rally-ink">{{ $selectedDateLabel }}</strong> — pick a venue to reserve immediately.
+                        @if ($totalActiveBusinesses > 0)
+                            Live open slots for <strong class="font-bold text-rally-ink">{{ $selectedDateLabel }}</strong> — pick a venue to reserve immediately.
+                        @else
+                            First local partner venues are onboarding now — live booking slots will appear here as soon as they go live.
+                        @endif
                     </p>
                 </div>
                 <span class="rounded-full border border-rally-border bg-rally-subtle px-3.5 py-1.5 font-mono text-xs font-bold text-rally-ink tabular-nums">
-                    {{ $businesses->count() }} {{ $businesses->count() === 1 ? 'venue' : 'venues' }}
+                    @if ($totalActiveBusinesses > 0)
+                        {{ $businesses->count() }} {{ $businesses->count() === 1 ? 'venue' : 'venues' }}
+                    @else
+                        Onboarding
+                    @endif
                 </span>
             </div>
 
             {{-- Clean Pill Category Bar --}}
-            <div class="mt-6">
-                <div class="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1" role="group" aria-label="Quick category filter">
-                    <button
-                        type="button"
-                        wire:click="setCategory('all')"
-                        class="min-h-11 shrink-0 cursor-pointer rounded-full px-4 text-xs transition duration-200 ease-[var(--ease-onda-snap)] {{ $category === 'all' ? 'bg-rally-ink font-bold text-white shadow-xs dark:bg-rally-accent' : 'border border-rally-border bg-rally-surface font-semibold text-rally-charcoal hover:border-rally-accent hover:text-rally-accent' }}"
-                    >
-                        All
-                    </button>
-                    @foreach ($categories as $cat)
+            @if ($totalActiveBusinesses > 0)
+                <div class="mt-6">
+                    <div class="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1" role="group" aria-label="Quick category filter">
                         <button
                             type="button"
-                            wire:key="cat-pill-{{ $cat->value }}"
-                            wire:click="setCategory('{{ $cat->value }}')"
-                            class="min-h-11 shrink-0 cursor-pointer rounded-full px-4 text-xs transition duration-200 ease-[var(--ease-onda-snap)] {{ $category === $cat->value ? 'bg-rally-ink font-bold text-white shadow-xs dark:bg-rally-accent' : 'border border-rally-border bg-rally-surface font-semibold text-rally-charcoal hover:border-rally-accent hover:text-rally-accent' }}"
+                            wire:click="setCategory('all')"
+                            class="min-h-11 shrink-0 cursor-pointer rounded-full px-4 text-xs transition duration-200 ease-[var(--ease-onda-snap)] {{ $category === 'all' ? 'bg-rally-ink font-bold text-white shadow-xs dark:bg-rally-accent' : 'border border-rally-border bg-rally-surface font-semibold text-rally-charcoal hover:border-rally-accent hover:text-rally-accent' }}"
                         >
-                            {{ $cat->label() }}
+                            All
                         </button>
-                    @endforeach
+                        @foreach ($categories as $cat)
+                            <button
+                                type="button"
+                                wire:key="cat-pill-{{ $cat->value }}"
+                                wire:click="setCategory('{{ $cat->value }}')"
+                                class="min-h-11 shrink-0 cursor-pointer rounded-full px-4 text-xs transition duration-200 ease-[var(--ease-onda-snap)] {{ $category === $cat->value ? 'bg-rally-ink font-bold text-white shadow-xs dark:bg-rally-accent' : 'border border-rally-border bg-rally-surface font-semibold text-rally-charcoal hover:border-rally-accent hover:text-rally-accent' }}"
+                            >
+                                {{ $cat->label() }}
+                            </button>
+                        @endforeach
+                    </div>
+                    <x-rally.section-divider class="mt-4" />
                 </div>
-                <x-rally.section-divider class="mt-4" />
-            </div>
+            @endif
 
             <div
                 wire:loading.class="opacity-65"
                 wire:target="search,category,date,timeFilter,onlyAvailable,setCategory,selectDate,clearSearch,resetFilters"
                 class="transition-opacity duration-200"
             >
-                @if (trim($search) !== '')
+                @if ($totalActiveBusinesses > 0 && trim($search) !== '')
                     <div class="mt-5 flex flex-wrap items-center gap-2 text-xs">
                         <span class="font-medium text-rally-muted">Showing results for</span>
                         <button
@@ -537,6 +604,37 @@
                             </article>
                         @endforeach
                     </div>
+                @elseif ($totalActiveBusinesses === 0)
+                    <div class="mt-6 rounded-[24px] border border-rally-border bg-rally-cream p-8 text-center sm:p-10">
+                        <span class="inline-flex items-center gap-2 rounded-full border border-rally-accent/25 bg-rally-accent-soft px-3.5 py-1 font-mono text-[11px] font-bold tracking-[0.08em] text-rally-accent uppercase">
+                            <span class="h-1.5 w-1.5 rounded-full bg-rally-accent" aria-hidden="true"></span>
+                            <span>Now Onboarding Partners</span>
+                        </span>
+                        <h3 class="font-display mt-4 text-xl font-bold tracking-tight text-rally-ink sm:text-2xl">
+                            No partner businesses listed yet
+                        </h3>
+                        <p class="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-rally-muted">
+                            We’re currently onboarding local salons, clinics, studios, rooms, study hubs, and sports courts. Run a bookable space? Launch your live schedule with a 30-day free trial and 0% booking commission.
+                        </p>
+                        <div class="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
+                            <x-rally.button
+                                type="button"
+                                variant="primary"
+                                :arrow="true"
+                                data-trial-modal-open="home-calc-trial-modal"
+                                class="w-full justify-between sm:w-auto"
+                            >
+                                Apply for 30-Day Free Trial
+                            </x-rally.button>
+                            <x-rally.button
+                                href="#for-business-owners"
+                                variant="outline"
+                                class="w-full sm:w-auto"
+                            >
+                                See How It Works
+                            </x-rally.button>
+                        </div>
+                    </div>
                 @else
                     <div class="mt-6 rounded-[24px] border border-dashed border-rally-border bg-rally-cream p-8 text-center">
                         <p class="font-display text-lg font-bold text-rally-ink">No matching businesses found</p>
@@ -651,7 +749,7 @@
                             }
                         @endphp
 
-                        @if ($item['filter'])
+                        @if ($item['is_live'])
                             <button
                                 type="button"
                                 wire:click="setCategory('{{ $item['filter'] }}')"
@@ -708,13 +806,15 @@
             <div class="mt-10 divide-y divide-rally-border border-y border-rally-border" data-reveal style="--reveal-delay: 80ms">
                 @foreach ($faqs as $idx => $faq)
                     <details class="onda-faq-item group" @if ($idx === 0) open @endif>
-                        <summary class="flex cursor-pointer flex-col gap-3 py-6 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
-                            <span class="w-44 shrink-0 font-mono text-xs font-semibold tracking-[0.12em] text-rally-muted uppercase transition-colors duration-200 group-open:text-rally-accent">
-                                {{ $faq['category'] }}
-                            </span>
-                            <span class="onda-faq-q font-display flex-1 text-lg font-semibold tracking-[-0.015em] text-rally-ink sm:text-2xl">
-                                {{ $faq['question'] }}
-                            </span>
+                        <summary class="flex cursor-pointer items-start justify-between gap-3 py-5 sm:items-center sm:gap-6 sm:py-6">
+                            <div class="flex min-w-0 flex-1 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-6">
+                                <span class="shrink-0 font-mono text-xs font-semibold tracking-[0.12em] text-rally-muted uppercase transition-colors duration-200 group-open:text-rally-accent sm:w-44">
+                                    {{ $faq['category'] }}
+                                </span>
+                                <span class="onda-faq-q font-display flex-1 text-lg font-semibold tracking-[-0.015em] text-rally-ink sm:text-2xl">
+                                    {{ $faq['question'] }}
+                                </span>
+                            </div>
                             <span class="onda-faq-plus inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-rally-border bg-rally-subtle text-rally-ink group-open:border-rally-accent group-open:bg-rally-accent group-open:text-white" aria-hidden="true">
                                 <svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
                                     <path d="M8 3v10M3 8h10"/>
