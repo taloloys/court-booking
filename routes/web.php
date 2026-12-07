@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Account\UserThemePreferenceController;
 use App\Http\Controllers\Admin\SubscriptionPaymentProofController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Owner\BookingPaymentProofController;
@@ -50,6 +51,10 @@ Route::post('/login', [AuthenticatedSessionController::class, 'store'])->name('l
 Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])
     ->middleware('auth')
     ->name('logout');
+
+Route::post('/preferences/theme', [UserThemePreferenceController::class, 'update'])
+    ->middleware(['auth', 'user.active', 'throttle:60,1'])
+    ->name('preferences.theme.update');
 
 // Portal 2 — Business Owner & Staff Companion (Role + Business Isolation + SaaS Subscription Cutoff Gate)
 Route::prefix('owner')

@@ -144,17 +144,17 @@ function buildSwalIconMarkup(type) {
     }
     if (type === 'info') {
         return {
-            ringClass: 'bg-[#A67564]/24 text-[#E8C5B8]',
-            barClass: 'bg-gradient-to-r from-[#A67564] to-[#E8C5B8]',
+            ringClass: 'bg-[#9B5699]/24 text-[#E2BBE6]',
+            barClass: 'bg-gradient-to-r from-[#7E3F7D] to-[#E2BBE6]',
             svg: '<svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>',
         };
     }
     // success or welcome
     return {
-        ringClass: type === 'welcome' ? 'bg-[#A67564]/28 text-[#E8C5B8]' : 'bg-[#10B981]/20 text-[#6EE7B7]',
+        ringClass: type === 'welcome' ? 'bg-[#9B5699]/28 text-[#E2BBE6]' : 'bg-[#10B981]/20 text-[#6EE7B7]',
         barClass:
             type === 'welcome'
-                ? 'bg-gradient-to-r from-[#A67564] via-[#D9A998] to-[#F2D7CD]'
+                ? 'bg-gradient-to-r from-[#7E3F7D] via-[#B872B7] to-[#E8C7EC]'
                 : 'bg-gradient-to-r from-[#10B981] to-[#6EE7B7]',
         svg: '<svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path class="rally-swal-check" d="M5 13l4.5 4.5L19 7.5"/></svg>',
     };
@@ -187,19 +187,19 @@ function showToast(payload, options = {}) {
             <span class="rally-swal-icon-ring ${visual.ringClass}" aria-hidden="true">${visual.svg}</span>
             <div class="min-w-0 flex-1 pt-0.5">
                 <div class="flex items-center justify-between gap-2">
-                    <p class="font-display text-xs font-bold tracking-wide text-[#FAF4F1] uppercase"></p>
+                    <p class="font-display text-xs font-bold tracking-wide text-[#FAF4FC] uppercase"></p>
                     <div class="flex shrink-0 items-center gap-1">
-                        <button type="button" data-toast-mute class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-[#CEBBB4] transition hover:bg-white/10 hover:text-white" title="${mutedNow ? 'Unmute notification sound' : 'Mute notification sound'}" aria-label="${mutedNow ? 'Unmute notification sound' : 'Mute notification sound'}">
+                        <button type="button" data-toast-mute class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-[#CBB6D1] transition hover:bg-white/10 hover:text-white" title="${mutedNow ? 'Unmute notification sound' : 'Mute notification sound'}" aria-label="${mutedNow ? 'Unmute notification sound' : 'Mute notification sound'}">
                             <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
                                 ${mutedNow ? '<path d="M9 5 5.5 8H3v4h2.5L9 15V5Z"/><path d="m14 8 4 4m0-4-4 4"/>' : '<path d="M9 5 5.5 8H3v4h2.5L9 15V5Z"/><path d="M13 7.5a4 4 0 0 1 0 5M15.5 5a7.5 7.5 0 0 1 0 10"/>'}
                             </svg>
                         </button>
-                        <button type="button" data-toast-close class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-[#CEBBB4] transition hover:bg-white/10 hover:text-white" aria-label="Dismiss notification">
+                        <button type="button" data-toast-close class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-[#CBB6D1] transition hover:bg-white/10 hover:text-white" aria-label="Dismiss notification">
                             <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l8 8M14 6l-8 8"/></svg>
                         </button>
                     </div>
                 </div>
-                <p data-toast-body class="mt-0.5 text-xs leading-relaxed text-[#E7D8D2]"></p>
+                <p data-toast-body class="mt-0.5 text-xs leading-relaxed text-[#E7D8EC]"></p>
             </div>
         </div>
         <div class="rally-swal-progress ${visual.barClass}" aria-hidden="true"></div>
@@ -313,6 +313,9 @@ function initModalDismiss() {
         if (e.target.matches('[data-staff-nav-backdrop]')) {
             closeStaffNav();
         }
+        if (e.target.matches('[data-theme-drawer-backdrop]')) {
+            closeThemeDrawer();
+        }
     });
 
     document.addEventListener('keydown', (e) => {
@@ -327,6 +330,10 @@ function initModalDismiss() {
         const staffNav = document.getElementById('staff-mobile-nav');
         if (staffNav && !staffNav.classList.contains('hidden')) {
             closeStaffNav();
+        }
+        const themeDrawer = document.getElementById('rally-theme-drawer');
+        if (themeDrawer && !themeDrawer.classList.contains('hidden')) {
+            closeThemeDrawer();
         }
     });
 }
@@ -657,8 +664,8 @@ function observeRevealElements(root = document) {
                 });
             },
             {
-                rootMargin: '0px 0px -6% 0px',
-                threshold: [0, 0.04],
+                rootMargin: '0px 0px -2% 0px',
+                threshold: 0,
             },
         );
     }
@@ -872,6 +879,88 @@ function initRevenueCalculators() {
     });
 }
 
+function closeThemeDrawer() {
+    const drawer = document.getElementById('rally-theme-drawer');
+    const trigger = document.querySelector('[data-theme-drawer-open]');
+    if (!drawer) return;
+    closeOverlay(drawer);
+    trigger?.setAttribute('aria-expanded', 'false');
+}
+
+function persistThemePreference(payload) {
+    const drawer = document.getElementById('rally-theme-drawer');
+    if (!drawer || drawer.dataset.authenticated !== 'true') return;
+    const url = drawer.dataset.saveUrl;
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+    if (!url || !csrf) return;
+
+    fetch(url, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+            'X-CSRF-TOKEN': csrf,
+        },
+        body: JSON.stringify(payload),
+    }).catch(() => {});
+}
+
+function syncThemeCustomizerUi() {
+    const isDark = document.documentElement.classList.contains('dark');
+    const currentPreset = document.documentElement.dataset.themePreset || 'plum';
+
+    document.querySelectorAll('[data-theme-mode-choice]').forEach((btn) => {
+        const active = (btn.dataset.themeModeChoice === 'dark') === isDark;
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        btn.classList.toggle('border-rally-accent', active);
+        btn.classList.toggle('bg-rally-accent-soft', active);
+        btn.classList.toggle('text-rally-accent', active);
+        btn.classList.toggle('border-rally-border', !active);
+        btn.classList.toggle('bg-rally-subtle', !active);
+    });
+
+    document.querySelectorAll('[data-theme-preset-choice]').forEach((btn) => {
+        const active = btn.dataset.themePresetChoice === currentPreset;
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        btn.classList.toggle('border-rally-accent', active);
+        btn.classList.toggle('bg-rally-accent-soft', active);
+        btn.classList.toggle('border-rally-border', !active);
+        const check = btn.querySelector('[data-preset-check]');
+        if (check) {
+            check.classList.toggle('hidden', !active);
+            check.classList.toggle('inline-flex', active);
+        }
+    });
+}
+
+function applyThemePreset(preset, { persist = true, notify = false, label = null } = {}) {
+    if (!preset) return;
+    document.documentElement.dataset.themePreset = preset;
+
+    if (persist) {
+        try {
+            localStorage.setItem('rally-theme-preset', preset);
+        } catch {
+            // Ignore restricted storage
+        }
+        persistThemePreference({ theme_preset: preset });
+    }
+
+    syncThemeCustomizerUi();
+
+    if (notify) {
+        const drawer = document.getElementById('rally-theme-drawer');
+        const synced = drawer?.dataset.authenticated === 'true';
+        showToast({
+            type: 'info',
+            title: 'Theme Updated',
+            message: synced
+                ? `Switched to ${label || preset} and saved to your account.`
+                : `Switched to ${label || preset} on this browser.`,
+        });
+    }
+}
+
 function syncThemeToggleButtons() {
     const isDark = document.documentElement.classList.contains('dark');
     document.querySelectorAll('[data-theme-toggle]').forEach((btn) => {
@@ -879,9 +968,10 @@ function syncThemeToggleButtons() {
         btn.setAttribute('aria-label', isDark ? 'Switch to light mode' : 'Switch to dark mode');
         btn.setAttribute('title', isDark ? 'Switch to light mode' : 'Switch to dark mode');
     });
+    syncThemeCustomizerUi();
 }
 
-function applyTheme(theme, { persist = true } = {}) {
+function applyTheme(theme, { persist = true, notify = false } = {}) {
     const isDark = theme === 'dark';
     document.documentElement.classList.toggle('dark', isDark);
 
@@ -891,9 +981,22 @@ function applyTheme(theme, { persist = true } = {}) {
         } catch {
             // Ignore storage errors in restricted browsing modes
         }
+        persistThemePreference({ theme_mode: isDark ? 'dark' : 'light' });
     }
 
     syncThemeToggleButtons();
+
+    if (notify) {
+        const drawer = document.getElementById('rally-theme-drawer');
+        const synced = drawer?.dataset.authenticated === 'true';
+        showToast({
+            type: 'info',
+            title: isDark ? 'Dark Mode Enabled' : 'Light Mode Enabled',
+            message: synced
+                ? 'Display mode saved to your account.'
+                : 'Display mode updated on this browser.',
+        });
+    }
 }
 
 function initThemeToggle() {
@@ -901,10 +1004,45 @@ function initThemeToggle() {
 
     document.addEventListener('click', (e) => {
         const trigger = e.target.closest('[data-theme-toggle]');
-        if (!trigger) return;
+        if (trigger) {
+            const nextTheme = document.documentElement.classList.contains('dark') ? 'light' : 'dark';
+            applyTheme(nextTheme, { persist: true });
+            return;
+        }
 
-        const nextTheme = document.documentElement.classList.contains('dark') ? 'light' : 'dark';
-        applyTheme(nextTheme, { persist: true });
+        const openDrawerBtn = e.target.closest('[data-theme-drawer-open]');
+        if (openDrawerBtn) {
+            const drawer = document.getElementById('rally-theme-drawer');
+            if (drawer) {
+                syncThemeCustomizerUi();
+                openOverlay(drawer);
+                openDrawerBtn.setAttribute('aria-expanded', 'true');
+            }
+            return;
+        }
+
+        if (e.target.closest('[data-theme-drawer-close]')) {
+            closeThemeDrawer();
+            return;
+        }
+
+        const modeBtn = e.target.closest('[data-theme-mode-choice]');
+        if (modeBtn) {
+            const chosenMode = modeBtn.dataset.themeModeChoice;
+            if (chosenMode === 'light' || chosenMode === 'dark') {
+                applyTheme(chosenMode, { persist: true, notify: true });
+            }
+            return;
+        }
+
+        const presetBtn = e.target.closest('[data-theme-preset-choice]');
+        if (presetBtn) {
+            applyThemePreset(presetBtn.dataset.themePresetChoice, {
+                persist: true,
+                notify: true,
+                label: presetBtn.dataset.presetLabel,
+            });
+        }
     });
 
     const mediaQuery = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
@@ -989,7 +1127,7 @@ function initScrollProgress() {
 }
 
 function initScrollParallax() {
-    if (prefersReducedMotion()) return;
+    if (prefersReducedMotion() || window.innerWidth < 768) return;
     const nodes = Array.from(document.querySelectorAll('[data-parallax]'));
     if (nodes.length === 0) return;
 

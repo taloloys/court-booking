@@ -43,6 +43,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $title }}</title>
     <x-rally.favicon-links />
     <x-rally.theme-boot />
@@ -288,7 +289,7 @@
                                 <path d="M4 8h16M4 16h16"/>
                             </svg>
                         </button>
-                        <a href="{{ $portal === 'admin' ? route('admin.dashboard') : route('owner.agenda') }}" class="min-w-0 max-w-full lg:hidden">
+                        <a href="{{ $portal === 'admin' ? route('admin.dashboard') : route('owner.agenda') }}" class="min-w-0 flex-1 overflow-hidden lg:hidden">
                             <x-rally.brand-logo theme="dark" :showSubtitle="false" :compact="true" class="max-w-full" />
                         </a>
                         <div class="hidden min-w-0 lg:block">
@@ -451,6 +452,7 @@
             </div>
 
             <x-rally.toast />
+            <x-rally.theme-customizer />
 
             {{-- Workspace Content Canvas --}}
             <main class="rally-workspace-enter flex-1 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-10">

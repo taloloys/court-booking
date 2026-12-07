@@ -8,5 +8,5 @@
     role="region"
     aria-label="Notifications"
     aria-live="polite"
-    class="no-print pointer-events-none fixed top-4 left-4 z-[100] flex w-[calc(100vw-2rem)] max-w-[380px] flex-col gap-2.5 sm:top-5 sm:left-5"
+    class="no-print pointer-events-none fixed top-[4.25rem] right-3 left-3 z-[100] flex max-w-[380px] flex-col gap-2.5 sm:top-5 sm:right-auto sm:left-5 sm:w-[calc(100vw-2.5rem)]"
 ></div>
