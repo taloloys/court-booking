@@ -1,15 +1,15 @@
-# RALLY Full System Walkthrough & Operations Guide
+# myreservation.space — Full System Walkthrough & Operations Guide
 
-> **Platform:** RALLY (`myreservation.space`) — Multi-Industry B2B2C Reservation, Waitlist, Group Session & Direct-to-Owner Payment Verification SaaS  
+> **Platform:** `myreservation.space` — Multi-Industry B2B2C Reservation, Waitlist, Group Session & Direct-to-Owner Payment Verification SaaS  
 > **Timezone:** `Asia/Manila` | **SaaS Plan:** Flat ₱700/month (30-day free trial, 0% booking commission)
 
-This guide provides a step-by-step walkthrough of how to onboard new businesses, create and manage owner/staff accounts, configure operations, and run every core workflow across all three RALLY portals.
+This guide provides a step-by-step walkthrough of how to onboard new businesses, create and manage owner/staff accounts, configure operations, and run every core workflow across all three `myreservation.space` portals.
 
 ---
 
 ## 1. System Architecture & Portals
 
-RALLY is organized into three portals with strict role-based and tenant-isolated access:
+`myreservation.space` is organized into three portals with strict role-based and tenant-isolated access:
 
 | Portal | Key Routes | Who Uses It |
 | :--- | :--- | :--- |
@@ -33,7 +33,7 @@ RALLY is organized into three portals with strict role-based and tenant-isolated
 Before seeding a fresh database, configure initial credentials in `.env`:
 
 ```env
-SUPER_ADMIN_EMAIL=admin@rally.ph
+SUPER_ADMIN_EMAIL=admin@myreservation.space
 SUPER_ADMIN_INITIAL_PASSWORD=your-strong-admin-password
 PILOT_OWNER_INITIAL_PASSWORD=your-strong-owner-password
 ```
@@ -67,7 +67,7 @@ This creates the Super Admin account and 4 pilot businesses (`Ormoc Pickleball H
 
 ## 3. Walkthrough: Creating a New Business & Owner
 
-There are **two ways** to create a new business in RALLY: direct onboarding by a Super Admin, or approving a self-service Partner Application submitted from the public landing page.
+There are **two ways** to create a new business in `myreservation.space`: direct onboarding by a Super Admin, or approving a self-service Partner Application submitted from the public landing page.
 
 ### Path A: Direct Onboarding by Super Admin (Recommended for Manual Setup)
 
@@ -118,8 +118,8 @@ There are **two ways** to create a new business in RALLY: direct onboarding by a
 3. Upon submission, the applicant receives a reference code (`PA-YYYYMMDD-XXXX`), and the application appears in the **Pending Applications** queue on `/admin/businesses`.
 4. As `super_admin`, go to `/admin/businesses`:
    - **To Approve:** Click **Approve** on the pending application. Optionally enter an initial **Owner Password** (min 8 chars).
-     - If you enter a password (and the applicant's email is not already taken), RALLY automatically creates the `business_owner` account using the applicant's contact name and email.
-     - RALLY onboards the business on a **30-day free trial** and automatically provisions `Unit 1` through `Unit N` (capped safely at 20 units during approval) at the submitted starting rate.
+     - If you enter a password (and the applicant's email is not already taken), `myreservation.space` automatically creates the `business_owner` account using the applicant's contact name and email.
+     - `myreservation.space` onboards the business on a **30-day free trial** and automatically provisions `Unit 1` through `Unit N` (capped safely at 20 units during approval) at the submitted starting rate.
      - Share the login URL (`/login`), email, and initial password with the owner (they can change it at `/owner/profile`).
    - **To Decline:** Click **Decline**, enter an optional reason, and confirm. The action is logged in `audit_logs`.
 
