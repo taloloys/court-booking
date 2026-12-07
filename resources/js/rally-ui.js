@@ -350,6 +350,9 @@ function initTopbarNavigation() {
     };
 
     window.addEventListener('resize', remeasure, { passive: true });
+    window.addEventListener('orientationchange', () => {
+        window.setTimeout(remeasure, 120);
+    }, { passive: true });
     if (document.fonts && document.fonts.ready) {
         document.fonts.ready.then(remeasure);
     }
@@ -406,8 +409,11 @@ function initScrollReveals() {
     }
     observeRevealElements(document);
 
-    // Ensure Livewire-morphed elements stay visible cleanly
+    // Ensure Livewire-morphed elements and rotated mobile viewports reveal cleanly
     document.addEventListener('livewire:navigated', () => observeRevealElements(document));
+    window.addEventListener('orientationchange', () => {
+        window.setTimeout(() => observeRevealElements(document), 150);
+    }, { passive: true });
     document.addEventListener('livewire:initialized', () => {
         if (window.Livewire && typeof window.Livewire.hook === 'function') {
             window.Livewire.hook('commit', ({ succeed }) => {

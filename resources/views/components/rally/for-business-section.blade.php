@@ -410,7 +410,7 @@
         aria-labelledby="{{ $idPrefix }}-trial-modal-title"
     >
         <div
-            class="rally-overlay-panel max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-t-[28px] border border-rally-border bg-rally-surface shadow-[var(--shadow-rally-float)] sm:rounded-[28px]"
+            class="rally-overlay-panel max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-t-[28px] border border-rally-border bg-rally-surface shadow-[var(--shadow-rally-float)] sm:rounded-[28px]"
         >
             <div class="relative overflow-hidden bg-[#0F1A2E] px-6 py-6 text-white">
                 <x-rally.court-backdrop variant="dark" class="absolute inset-0 h-full w-full opacity-70" />

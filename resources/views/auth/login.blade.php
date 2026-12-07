@@ -8,7 +8,7 @@
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Staff Sign In — myreservation.space</title>
     <x-rally.favicon-links />
@@ -35,24 +35,24 @@
 <body class="min-h-screen bg-rally-canvas text-rally-charcoal flex flex-col">
     <div class="rally-page-enter flex flex-1 flex-col lg:flex-row">
         {{-- Left Velvet Slate Navy Brand Panel --}}
-        <div class="relative flex flex-col justify-between overflow-hidden bg-gradient-to-b from-[#0F1A2E] via-[#13223B] to-[#162642] px-6 py-8 text-white lg:w-[46%] lg:px-12 lg:py-12">
+        <div class="relative flex flex-col justify-between overflow-hidden bg-gradient-to-b from-[#0F1A2E] via-[#13223B] to-[#162642] px-5 py-6 text-white sm:px-6 sm:py-8 lg:w-[46%] lg:px-12 lg:py-12">
             <x-rally.court-backdrop variant="hero" class="absolute inset-0 h-full w-full opacity-75" />
 
             <a href="{{ route('businesses.index') }}" class="relative w-fit rounded-lg focus-visible:outline-rally-accent-light">
                 <x-rally.brand-logo theme="dark" />
             </a>
 
-            <div class="relative my-10 max-w-md lg:my-0">
-                <h1 class="font-display text-3xl font-semibold tracking-[-0.025em] text-white uppercase leading-[0.95] sm:text-5xl">
+            <div class="relative my-6 max-w-md sm:my-8 lg:my-0">
+                <h1 class="font-display text-2xl font-semibold tracking-[-0.025em] text-white uppercase leading-[0.95] sm:text-5xl">
                     Slots, queues &amp; direct payments in <em class="italic text-rally-accent-light">one tap.</em>
                 </h1>
-                <p class="mt-4 text-sm leading-relaxed text-rally-on-dark-muted">
+                <p class="mt-3 text-sm leading-relaxed text-rally-on-dark-muted sm:mt-4">
                     Sign in to manage daily bookings, verify direct GCash or Maya QR holds, lock walk-in slots, and promote waitlisted customers when spots open.
                 </p>
 
-                <x-rally.section-divider theme="dark" class="my-7" />
+                <x-rally.section-divider theme="dark" class="my-5 hidden sm:block lg:my-7" />
 
-                <div class="space-y-3 text-xs text-rally-on-dark-muted">
+                <div class="hidden space-y-3 text-xs text-rally-on-dark-muted sm:block">
                     <div class="flex items-center gap-2.5">
                         <span class="h-2 w-2 rounded-full bg-rally-accent-light"></span>
                         <span>Business Owners access strictly their assigned business workspace</span>
@@ -77,12 +77,12 @@
         </div>
 
         {{-- Right Warm Cream Editorial Login Canvas --}}
-        <div class="relative flex flex-1 items-center justify-center bg-rally-cream px-4 py-10 sm:px-8">
+        <div class="relative flex flex-1 items-center justify-center bg-rally-cream px-4 pt-18 pb-10 sm:px-8 sm:py-10">
             <div class="absolute top-4 right-4 sm:top-6 sm:right-6">
                 <x-rally.theme-toggle tone="surface" />
             </div>
 
-            <div class="w-full max-w-md rounded-[28px] border border-rally-border bg-rally-surface p-7 shadow-[var(--shadow-rally-card)] sm:p-9">
+            <div class="w-full max-w-md rounded-[28px] border border-rally-border bg-rally-surface p-5 shadow-[var(--shadow-rally-card)] sm:p-9">
                 <h2 class="font-display text-2xl font-bold tracking-[-0.02em] text-rally-ink sm:text-3xl">Staff Sign In</h2>
                 <p class="mt-1.5 text-sm text-rally-muted">
                     Customers do not need an account to book slots. This portal is for Business Owners and Super Admins.

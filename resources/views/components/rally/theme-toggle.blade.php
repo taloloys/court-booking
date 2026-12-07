@@ -10,7 +10,7 @@
         default => 'border-white/18 bg-white/8 text-rally-on-dark hover:bg-white/15 lg:border-rally-border lg:bg-rally-subtle lg:text-rally-charcoal lg:hover:border-rally-accent lg:hover:text-rally-ink',
     };
     $sizeClasses = $compact
-        ? 'h-10 w-10 md:h-9 md:w-9 rounded-[10px]'
+        ? 'h-11 w-11 md:h-9 md:w-9 rounded-[10px]'
         : 'h-11 w-11 rounded-xl';
 @endphp
 

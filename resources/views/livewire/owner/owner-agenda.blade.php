@@ -51,19 +51,19 @@
                 </p>
             </div>
 
-            <div class="flex flex-wrap items-center gap-2">
+            <div class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
                 <a
                     href="{{ route('businesses.show', ['business' => $business->slug, 'date' => $date]) }}"
                     target="_blank"
                     rel="noopener noreferrer"
-                    class="inline-flex min-h-11 items-center gap-1.5 rounded-[12px] border border-rally-border bg-rally-surface px-3.5 text-xs font-bold text-rally-charcoal transition hover:border-rally-accent hover:text-rally-accent"
+                    class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[12px] border border-rally-border bg-rally-surface px-3 text-xs font-bold text-rally-charcoal transition hover:border-rally-accent hover:text-rally-accent sm:px-3.5"
                 >
-                    <span>Public Storefront</span>
+                    <span class="truncate">Public Storefront</span>
                     <span aria-hidden="true">↗</span>
                 </a>
                 @if ($canCheckIn)
-                    <x-rally.button :href="route('owner.check-in')" variant="secondary" :arrow="true" class="shrink-0">
-                        Scan QR Check-In
+                    <x-rally.button :href="route('owner.check-in')" variant="secondary" :arrow="true" class="justify-between sm:shrink-0">
+                        <span class="truncate">Scan QR Check-In</span>
                     </x-rally.button>
                 @endif
             </div>
@@ -71,7 +71,7 @@
 
         {{-- Velvet Slate Navy Daily Command KPI Strip --}}
         <dl class="mt-5 grid grid-cols-2 overflow-hidden rounded-[22px] border border-white/10 bg-[#0F1A2E] text-white shadow-[var(--shadow-rally-card)] lg:grid-cols-4">
-            <div class="p-4 sm:p-5">
+            <div class="min-w-0 p-3.5 sm:p-5">
                 <dt class="text-xs font-medium text-rally-on-dark-muted">Open Slots</dt>
                 <dd class="font-display mt-1 text-2xl font-bold text-rally-accent-light tabular-nums sm:text-3xl">
                     {{ $totalOpenSlots }}
@@ -81,7 +81,7 @@
                 </dd>
             </div>
 
-            <div class="border-l border-white/10 p-4 sm:p-5">
+            <div class="min-w-0 border-l border-white/10 p-3.5 sm:p-5">
                 <dt class="text-xs font-medium text-rally-on-dark-muted">Booked &amp; Checked In</dt>
                 <dd class="font-display mt-1 text-2xl font-bold text-white tabular-nums sm:text-3xl">
                     {{ $bookedCount }}
@@ -91,7 +91,7 @@
                 </dd>
             </div>
 
-            <div class="border-t border-white/10 p-4 sm:p-5 lg:border-t-0 lg:border-l">
+            <div class="min-w-0 border-t border-white/10 p-3.5 sm:p-5 lg:border-t-0 lg:border-l">
                 <dt class="text-xs font-medium text-rally-on-dark-muted">Needs Attention</dt>
                 <dd class="font-display mt-1 text-2xl font-bold tabular-nums sm:text-3xl {{ $attentionTotal > 0 ? 'text-amber-300' : 'text-white' }}">
                     {{ $attentionTotal }}
@@ -105,11 +105,11 @@
                 </dd>
             </div>
 
-            <div class="border-t border-l border-white/10 p-4 sm:p-5 lg:border-t-0">
+            <div class="min-w-0 border-t border-l border-white/10 p-3.5 sm:p-5 lg:border-t-0">
                 <dt class="text-xs font-medium text-rally-on-dark-muted">Walk-Ins &amp; Queue</dt>
-                <dd class="font-display mt-1 text-2xl font-bold text-white tabular-nums sm:text-3xl">
-                    {{ $walkInCount }}
-                    <span class="font-mono text-sm font-semibold text-rally-on-dark-muted">walk-in</span>
+                <dd class="font-display mt-1 flex flex-wrap items-baseline gap-x-1.5 text-2xl font-bold text-white tabular-nums sm:text-3xl">
+                    <span>{{ $walkInCount }}</span>
+                    <span class="font-mono text-xs font-semibold text-rally-on-dark-muted sm:text-sm">walk-in</span>
                 </dd>
                 <dd class="mt-0.5 text-[11px] text-rally-on-dark-muted tabular-nums">
                     {{ $queueCount }} waiting in slot queues
@@ -121,19 +121,19 @@
         <div class="mt-5 rounded-[22px] border border-rally-border bg-rally-surface p-3.5 shadow-[var(--shadow-rally-card)] sm:p-4">
             <div class="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
                 {{-- Date Stepper + Calendar Date Picker + Quick Today/Tomorrow --}}
-                <div class="flex flex-wrap items-center gap-2">
-                    <div class="inline-flex items-center gap-1">
+                <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+                    <div class="flex w-full items-center gap-1 sm:inline-flex sm:w-auto">
                         <button
                             type="button"
                             wire:click="previousDate"
                             @disabled(! $canGoPrevious)
                             aria-label="Previous date"
-                            class="inline-flex h-11 w-10 shrink-0 cursor-pointer items-center justify-center rounded-[12px] border border-rally-border bg-rally-subtle text-rally-ink transition hover:border-rally-accent hover:text-rally-accent disabled:cursor-not-allowed disabled:opacity-40"
+                            class="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[12px] border border-rally-border bg-rally-subtle text-rally-ink transition hover:border-rally-accent hover:text-rally-accent disabled:cursor-not-allowed disabled:opacity-40 sm:w-10"
                         >
                             <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 5l-5 5 5 5"/></svg>
                         </button>
 
-                        <div class="relative">
+                        <div class="relative min-w-0 flex-1 sm:flex-none">
                             <label for="owner-agenda-date" class="sr-only">Choose agenda date</label>
                             <svg class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-rally-accent" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <rect x="3" y="4" width="14" height="13" rx="2"/>
@@ -147,7 +147,7 @@
                                 max="{{ $maxDate }}"
                                 onclick="try { this.showPicker?.(); } catch {}"
                                 aria-label="Choose agenda date"
-                                class="h-11 cursor-pointer rounded-[12px] border border-rally-border bg-rally-subtle pl-9 pr-3 font-mono text-xs font-bold text-rally-ink tabular-nums [&::-webkit-calendar-picker-indicator]:hidden transition hover:border-rally-accent focus:border-rally-accent focus:bg-rally-surface focus:outline-none dark:[color-scheme:dark]"
+                                class="h-11 w-full cursor-pointer rounded-[12px] border border-rally-border bg-rally-subtle pl-9 pr-3 font-mono text-xs font-bold text-rally-ink tabular-nums [&::-webkit-calendar-picker-indicator]:hidden transition hover:border-rally-accent focus:border-rally-accent focus:bg-rally-surface focus:outline-none sm:w-auto dark:[color-scheme:dark]"
                             >
                         </div>
 
@@ -156,13 +156,13 @@
                             wire:click="nextDate"
                             @disabled(! $canGoNext)
                             aria-label="Next date"
-                            class="inline-flex h-11 w-10 shrink-0 cursor-pointer items-center justify-center rounded-[12px] border border-rally-border bg-rally-subtle text-rally-ink transition hover:border-rally-accent hover:text-rally-accent disabled:cursor-not-allowed disabled:opacity-40"
+                            class="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[12px] border border-rally-border bg-rally-subtle text-rally-ink transition hover:border-rally-accent hover:text-rally-accent disabled:cursor-not-allowed disabled:opacity-40 sm:w-10"
                         >
                             <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 5l5 5-5 5"/></svg>
                         </button>
                     </div>
 
-                    <div class="flex items-center gap-1.5">
+                    <div class="grid grid-cols-2 gap-1.5 sm:flex sm:items-center">
                         <button
                             type="button"
                             wire:click="selectDate('{{ $todayDate }}')"
@@ -181,13 +181,13 @@
                 </div>
 
                 {{-- Integrated View Switcher (Replaces Obtrusive Floating Bottom Dock) --}}
-                <div class="inline-flex w-fit items-center gap-1 rounded-[14px] border border-rally-border bg-rally-subtle p-1" role="tablist" aria-label="Switch agenda view">
+                <div class="grid w-full grid-cols-2 items-center gap-1 rounded-[14px] border border-rally-border bg-rally-subtle p-1 sm:inline-flex sm:w-fit" role="tablist" aria-label="Switch agenda view">
                     <button
                         type="button"
                         role="tab"
                         wire:click="setViewMode('grid')"
                         aria-selected="{{ $viewMode === 'grid' ? 'true' : 'false' }}"
-                        class="min-h-10 cursor-pointer rounded-[10px] px-3.5 text-xs font-bold transition {{ $viewMode === 'grid' ? 'bg-rally-surface text-rally-ink shadow-xs ring-1 ring-rally-border' : 'text-rally-muted hover:text-rally-ink' }}"
+                        class="min-h-10 cursor-pointer truncate rounded-[10px] px-3 text-xs font-bold transition sm:px-3.5 {{ $viewMode === 'grid' ? 'bg-rally-surface text-rally-ink shadow-xs ring-1 ring-rally-border' : 'text-rally-muted hover:text-rally-ink' }}"
                     >
                         Single {{ $business->unit_label }}
                     </button>
@@ -196,7 +196,7 @@
                         role="tab"
                         wire:click="setViewMode('timeline')"
                         aria-selected="{{ $viewMode === 'timeline' ? 'true' : 'false' }}"
-                        class="min-h-10 cursor-pointer rounded-[10px] px-3.5 text-xs font-bold transition {{ $viewMode === 'timeline' ? 'bg-rally-surface text-rally-ink shadow-xs ring-1 ring-rally-border' : 'text-rally-muted hover:text-rally-ink' }}"
+                        class="min-h-10 cursor-pointer truncate rounded-[10px] px-3 text-xs font-bold transition sm:px-3.5 {{ $viewMode === 'timeline' ? 'bg-rally-surface text-rally-ink shadow-xs ring-1 ring-rally-border' : 'text-rally-muted hover:text-rally-ink' }}"
                     >
                         All-{{ $business->unitLabelPlural() }} Timeline
                     </button>
@@ -283,9 +283,9 @@
                                     <div wire:key="agenda-slot-{{ $slot['key'] }}">
                                         @if ($slot['status'] === 'available' && $isPast)
                                             {{-- Passed Unbooked Slot (Cleanly Muted — Prevents Invalid Past-Slot Walk-In Clicks) --}}
-                                            <div class="flex items-center justify-between gap-3 bg-rally-subtle/40 px-5 py-3 opacity-65">
-                                                <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
-                                                    <span class="w-36 shrink-0 font-mono text-xs font-bold text-rally-muted tabular-nums">{{ $slot['start_label'] }} – {{ $slot['end_label'] }}</span>
+                                            <div class="flex flex-wrap items-center justify-between gap-2 bg-rally-subtle/40 px-4 py-3 opacity-65 sm:px-5">
+                                                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 sm:gap-x-4">
+                                                    <span class="shrink-0 font-mono text-xs font-bold text-rally-muted tabular-nums sm:w-36">{{ $slot['start_label'] }} – {{ $slot['end_label'] }}</span>
                                                     <span class="rounded-full bg-slot-blocked-bg px-2.5 py-0.5 text-[11px] font-semibold text-slot-blocked-fg">Passed</span>
                                                 </div>
                                                 <span class="font-mono text-[11px] text-rally-muted">Window elapsed</span>
@@ -293,9 +293,9 @@
                                         @elseif ($slot['status'] === 'available' && $slot['waitlist_count'] > 0)
                                             {{-- Open Slot with Waitlist Ready --}}
                                             @php $next = $slot['waitlist'][0]; @endphp
-                                            <div class="flex flex-col justify-between gap-3 bg-rally-accent-soft/45 px-5 py-4 sm:flex-row sm:items-center">
+                                            <div class="flex flex-col justify-between gap-3 bg-rally-accent-soft/45 px-4 py-4 sm:flex-row sm:items-center sm:px-5">
                                                 <div class="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:gap-4">
-                                                    <div class="w-36 shrink-0">
+                                                    <div class="shrink-0 sm:w-36">
                                                         <div class="font-mono text-xs font-bold text-rally-ink tabular-nums">{{ $slot['start_label'] }} – {{ $slot['end_label'] }}</div>
                                                         <div class="mt-0.5 font-mono text-[11px] text-rally-muted tabular-nums">{{ $slot['formatted_rate'] }}</div>
                                                     </div>
@@ -310,7 +310,7 @@
                                                 </div>
                                                 <div class="flex shrink-0 flex-wrap items-center gap-2">
                                                     @if ($canManageWaitlists)
-                                                        <button type="button" wire:click="promoteWaitlist({{ $activeUnit['id'] }}, '{{ $slot['start_time'] }}')" class="min-h-11 cursor-pointer rounded-[12px] bg-rally-accent px-4 text-xs font-bold text-white transition hover:bg-rally-accent-hover">
+                                                        <button type="button" wire:click="promoteWaitlist({{ $activeUnit['id'] }}, '{{ $slot['start_time'] }}')" class="min-h-11 flex-1 cursor-pointer rounded-[12px] bg-rally-accent px-4 text-xs font-bold text-white transition hover:bg-rally-accent-hover sm:flex-none">
                                                             Promote #1 {{ $next['customer_name'] }}
                                                         </button>
                                                     @endif
@@ -323,23 +323,23 @@
                                             </div>
                                         @elseif ($slot['status'] === 'available')
                                             {{-- Active Open Available Slot --}}
-                                            <div class="flex flex-col justify-between gap-3 px-5 py-3.5 transition-colors duration-150 hover:bg-rally-subtle/50 sm:flex-row sm:items-center">
-                                                <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-                                                    <span class="w-36 shrink-0 font-mono text-xs font-bold text-rally-ink tabular-nums">{{ $slot['start_label'] }} – {{ $slot['end_label'] }}</span>
+                                            <div class="flex flex-col justify-between gap-3 px-4 py-3.5 transition-colors duration-150 hover:bg-rally-subtle/50 sm:flex-row sm:items-center sm:px-5">
+                                                <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 sm:gap-x-4">
+                                                    <span class="shrink-0 font-mono text-xs font-bold text-rally-ink tabular-nums sm:w-36">{{ $slot['start_label'] }} – {{ $slot['end_label'] }}</span>
                                                     <span class="rounded-full bg-slot-available-bg px-2.5 py-0.5 text-[11px] font-bold text-slot-available-fg">Available</span>
                                                     <span class="font-mono text-xs text-rally-muted tabular-nums">{{ $slot['formatted_rate'] }}</span>
                                                 </div>
                                                 @if ($canManageWalkIns)
-                                                    <button type="button" wire:click="blockWalkIn({{ $activeUnit['id'] }}, '{{ $slot['start_time'] }}')" class="min-h-11 shrink-0 cursor-pointer rounded-[12px] bg-rally-ink px-4 text-xs font-bold text-white transition hover:bg-[#1B3054] dark:bg-rally-accent dark:hover:bg-rally-accent-hover">
+                                                    <button type="button" wire:click="blockWalkIn({{ $activeUnit['id'] }}, '{{ $slot['start_time'] }}')" class="min-h-11 w-full shrink-0 cursor-pointer rounded-[12px] bg-rally-ink px-4 text-xs font-bold text-white transition hover:bg-[#1B3054] sm:w-auto dark:bg-rally-accent dark:hover:bg-rally-accent-hover">
                                                         + Walk-In Block
                                                     </button>
                                                 @endif
                                             </div>
                                         @elseif ($slot['status'] === 'group_session' && $ab)
                                             {{-- Group / Batch Session Block --}}
-                                            <div class="flex flex-col justify-between gap-3 bg-rally-accent-soft/55 px-5 py-4 sm:flex-row sm:items-center">
+                                            <div class="flex flex-col justify-between gap-3 bg-rally-accent-soft/55 px-4 py-4 sm:flex-row sm:items-center sm:px-5">
                                                 <div class="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:gap-4">
-                                                    <span class="w-36 shrink-0 font-mono text-xs font-bold text-rally-ink tabular-nums">{{ $slot['start_label'] }} – {{ $slot['end_label'] }}</span>
+                                                    <span class="shrink-0 font-mono text-xs font-bold text-rally-ink tabular-nums sm:w-36">{{ $slot['start_label'] }} – {{ $slot['end_label'] }}</span>
                                                     <div class="min-w-0">
                                                         <div class="flex flex-wrap items-center gap-2">
                                                             <x-rally.status-pill variant="accent">{{ $business->session_label ?: 'Group Session' }}</x-rally.status-pill>
@@ -349,16 +349,16 @@
                                                     </div>
                                                 </div>
                                                 @if ($ab['group_session_id'] && $canHostOpenPlay)
-                                                    <a href="{{ route('owner.sessions.show', ['session' => $ab['group_session_id']]) }}" class="inline-flex min-h-11 shrink-0 items-center justify-center rounded-[12px] bg-rally-accent px-4 text-xs font-bold text-white transition hover:bg-rally-accent-hover">
+                                                    <a href="{{ route('owner.sessions.show', ['session' => $ab['group_session_id']]) }}" class="inline-flex min-h-11 w-full shrink-0 items-center justify-center rounded-[12px] bg-rally-accent px-4 text-xs font-bold text-white transition hover:bg-rally-accent-hover sm:w-auto">
                                                         Host Console →
                                                     </a>
                                                 @endif
                                             </div>
                                         @elseif ($slot['status'] === 'walk_in_blocked' && $ab)
                                             {{-- Walk-In Blocked Slot --}}
-                                            <div class="flex flex-col justify-between gap-3 bg-slot-blocked-bg/75 px-5 py-3.5 sm:flex-row sm:items-center">
+                                            <div class="flex flex-col justify-between gap-3 bg-slot-blocked-bg/75 px-4 py-3.5 sm:flex-row sm:items-center sm:px-5">
                                                 <div class="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:gap-4">
-                                                    <span class="w-36 shrink-0 font-mono text-xs font-bold text-slot-blocked-fg tabular-nums">{{ $slot['start_label'] }} – {{ $slot['end_label'] }}</span>
+                                                    <span class="shrink-0 font-mono text-xs font-bold text-slot-blocked-fg tabular-nums sm:w-36">{{ $slot['start_label'] }} – {{ $slot['end_label'] }}</span>
                                                     <div class="min-w-0">
                                                         <div class="flex flex-wrap items-center gap-2">
                                                             <span class="rounded-full bg-rally-surface px-2.5 py-0.5 text-[11px] font-bold text-slot-blocked-fg ring-1 ring-rally-border">Walk-In Blocked</span>
@@ -368,23 +368,23 @@
                                                     </div>
                                                 </div>
                                                 @if ($canManageWalkIns)
-                                                    <button type="button" wire:click="unblockWalkIn({{ $ab['id'] }})" class="min-h-11 shrink-0 cursor-pointer rounded-[12px] border border-rally-border bg-rally-surface px-4 text-xs font-bold text-rally-charcoal transition hover:border-rally-accent hover:text-rally-accent">
+                                                    <button type="button" wire:click="unblockWalkIn({{ $ab['id'] }})" class="min-h-11 w-full shrink-0 cursor-pointer rounded-[12px] border border-rally-border bg-rally-surface px-4 text-xs font-bold text-rally-charcoal transition hover:border-rally-accent hover:text-rally-accent sm:w-auto">
                                                         Unblock
                                                     </button>
                                                 @endif
                                             </div>
                                         @elseif ($slot['status'] === 'pending_verification' && $ab)
                                             {{-- Pending QR Verification Hold --}}
-                                            <div class="bg-slot-waitlist-bg/45 px-5 py-4">
+                                            <div class="bg-slot-waitlist-bg/45 px-4 py-4 sm:px-5">
                                                 <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
                                                     <div class="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-start sm:gap-4">
-                                                        <span class="w-36 shrink-0 pt-0.5 font-mono text-xs font-bold text-rally-ink tabular-nums">{{ $slot['start_label'] }} – {{ $slot['end_label'] }}</span>
+                                                        <span class="shrink-0 pt-0.5 font-mono text-xs font-bold text-rally-ink tabular-nums sm:w-36">{{ $slot['start_label'] }} – {{ $slot['end_label'] }}</span>
                                                         <div class="min-w-0">
                                                             <div class="flex flex-wrap items-center gap-2">
                                                                 <x-rally.status-pill variant="pending_verification">Pending QR</x-rally.status-pill>
                                                                 <span class="text-sm font-bold text-rally-ink">{{ $ab['customer_name'] }}</span>
                                                             </div>
-                                                            <div class="mt-1 font-mono text-[11px] text-rally-muted">
+                                                            <div class="mt-1 break-all font-mono text-[11px] text-rally-muted">
                                                                 {{ $ab['booking_code'] }} · {{ $ab['phone'] }}
                                                                 @if ($ab['payment_reference_number'])
                                                                     · Ref: <strong class="text-rally-ink">{{ $ab['payment_reference_number'] }}</strong>
@@ -402,7 +402,7 @@
                                                                     Receipt ↗
                                                                 </a>
                                                             @endif
-                                                            <button type="button" wire:click="approvePayment({{ $ab['id'] }})" class="min-h-11 cursor-pointer rounded-[12px] bg-rally-accent px-4 text-xs font-bold text-white transition hover:bg-rally-accent-hover">
+                                                            <button type="button" wire:click="approvePayment({{ $ab['id'] }})" class="min-h-11 flex-1 cursor-pointer rounded-[12px] bg-rally-accent px-4 text-xs font-bold text-white transition hover:bg-rally-accent-hover sm:flex-none">
                                                                 Approve
                                                             </button>
                                                             <button type="button" wire:click="rejectPayment({{ $ab['id'] }})" class="min-h-11 cursor-pointer rounded-[12px] border border-slot-danger-fg/30 bg-rally-surface px-3.5 text-xs font-bold text-slot-danger-fg hover:bg-slot-danger-bg">
@@ -418,10 +418,10 @@
                                             </div>
                                         @elseif ($ab)
                                             {{-- Confirmed or Checked-In Booking --}}
-                                            <div class="px-5 py-4 {{ $isPast ? 'bg-rally-subtle/35' : '' }}">
+                                            <div class="px-4 py-4 sm:px-5 {{ $isPast ? 'bg-rally-subtle/35' : '' }}">
                                                 <div class="flex flex-col justify-between gap-3 xl:flex-row xl:items-center">
                                                     <div class="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-start sm:gap-4">
-                                                        <span class="w-36 shrink-0 pt-0.5 font-mono text-xs font-bold text-rally-ink tabular-nums">{{ $slot['start_label'] }} – {{ $slot['end_label'] }}</span>
+                                                        <span class="shrink-0 pt-0.5 font-mono text-xs font-bold text-rally-ink tabular-nums sm:w-36">{{ $slot['start_label'] }} – {{ $slot['end_label'] }}</span>
                                                         <div class="min-w-0">
                                                             <div class="flex flex-wrap items-center gap-1.5">
                                                                 <x-rally.status-pill :variant="$ab['status'] === 'checked_in' ? 'checked_in' : 'confirmed'">
@@ -677,7 +677,7 @@
         {{-- Owner Move / Reschedule Reservation Modal --}}
         @if ($showRescheduleModal)
             <div class="fixed inset-0 z-50 flex items-end justify-center bg-[#0F1A2E]/75 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" wire:click.self="closeRescheduleModal">
-                <div class="rally-sheet-enter w-full max-w-lg rounded-t-[28px] border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-float)] sm:rounded-[28px]" role="dialog" aria-modal="true" aria-labelledby="owner-resched-title">
+                <div class="rally-sheet-enter max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-[28px] border border-rally-border bg-rally-surface p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[var(--shadow-rally-float)] sm:rounded-[28px] sm:p-6" role="dialog" aria-modal="true" aria-labelledby="owner-resched-title">
                     <h3 id="owner-resched-title" class="font-display text-xl font-bold tracking-tight text-rally-ink">Reschedule Reservation</h3>
                     <p class="mt-1 text-xs text-rally-muted">{{ $rescheduleBookingLabel }} · Bypasses the 1-hour customer cutoff so you retain the booking.</p>
 
@@ -748,7 +748,7 @@
         {{-- Owner Disapprove / Cancel Confirmed Booking Modal --}}
         @if ($showDisapproveModal && $canManageBusiness)
             <div class="fixed inset-0 z-50 flex items-end justify-center bg-[#0F1A2E]/75 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" wire:click.self="closeDisapproveModal">
-                <div class="rally-sheet-enter w-full max-w-md rounded-t-[28px] border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-float)] sm:rounded-[28px]" role="dialog" aria-modal="true" aria-labelledby="owner-disapprove-title">
+                <div class="rally-sheet-enter max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-[28px] border border-rally-border bg-rally-surface p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[var(--shadow-rally-float)] sm:rounded-[28px] sm:p-6" role="dialog" aria-modal="true" aria-labelledby="owner-disapprove-title">
                     <h3 id="owner-disapprove-title" class="font-display text-xl font-bold tracking-tight text-rally-ink">Disapprove &amp; Release Slot</h3>
                     <p class="mt-1 text-xs text-rally-muted">{{ $disapproveBookingLabel }} · Cancels this booking and immediately opens the slot.</p>
                     <form wire:submit="confirmDisapproveBooking" class="mt-4 space-y-3.5">
@@ -769,7 +769,7 @@
         {{-- Owner Refund Resolution Modal --}}
         @if ($showRefundModal && $canManageBusiness)
             <div class="fixed inset-0 z-50 flex items-end justify-center bg-[#0F1A2E]/75 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" wire:click.self="closeRefundModal">
-                <div class="rally-sheet-enter w-full max-w-md rounded-t-[28px] border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-float)] sm:rounded-[28px]" role="dialog" aria-modal="true" aria-labelledby="owner-refund-title">
+                <div class="rally-sheet-enter max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-[28px] border border-rally-border bg-rally-surface p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[var(--shadow-rally-float)] sm:rounded-[28px] sm:p-6" role="dialog" aria-modal="true" aria-labelledby="owner-refund-title">
                     <h3 id="owner-refund-title" class="font-display text-xl font-bold tracking-tight text-rally-ink">Review Customer Refund Request</h3>
                     <p class="mt-1 font-mono text-xs text-rally-muted">{{ $refundBookingLabel }}</p>
 

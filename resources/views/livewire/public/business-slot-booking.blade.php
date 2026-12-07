@@ -168,12 +168,12 @@
                     </button>
                 </div>
 
-                <div class="flex flex-wrap items-center gap-2">
-                    <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter {{ $business->unitLabelPlural() }}">
+                <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+                    <div class="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0" role="group" aria-label="Filter {{ $business->unitLabelPlural() }}">
                         <button
                             type="button"
                             wire:click="setUnitFilter('all')"
-                            class="min-h-11 cursor-pointer rounded-full px-3.5 text-xs transition {{ $unitFilter === 'all' ? 'bg-rally-ink font-bold text-white' : 'border border-rally-border bg-rally-subtle font-semibold text-rally-charcoal hover:border-rally-accent' }}"
+                            class="min-h-11 shrink-0 cursor-pointer rounded-full px-3.5 text-xs transition {{ $unitFilter === 'all' ? 'bg-rally-ink font-bold text-white' : 'border border-rally-border bg-rally-subtle font-semibold text-rally-charcoal hover:border-rally-accent' }}"
                         >
                             All {{ $business->unitLabelPlural() }} ({{ count($matrix['units']) }})
                         </button>
@@ -182,20 +182,20 @@
                                 type="button"
                                 wire:key="unit-filter-{{ $unit['id'] }}"
                                 wire:click="setUnitFilter('{{ $unit['id'] }}')"
-                                class="min-h-11 cursor-pointer rounded-full px-3.5 text-xs transition {{ $unitFilter === (string) $unit['id'] ? 'bg-rally-ink font-bold text-white' : 'border border-rally-border bg-rally-subtle font-semibold text-rally-charcoal hover:border-rally-accent' }}"
+                                class="min-h-11 shrink-0 cursor-pointer rounded-full px-3.5 text-xs transition {{ $unitFilter === (string) $unit['id'] ? 'bg-rally-ink font-bold text-white' : 'border border-rally-border bg-rally-subtle font-semibold text-rally-charcoal hover:border-rally-accent' }}"
                             >
                                 {{ $unit['name'] }}
                             </button>
                         @endforeach
                     </div>
 
-                    <div class="flex items-center gap-1 rounded-full border border-rally-border bg-rally-subtle p-1" role="group" aria-label="Filter time of day">
+                    <div class="no-scrollbar flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-rally-border bg-rally-subtle p-1" role="group" aria-label="Filter time of day">
                         @foreach (['all' => 'All Day', 'morning' => 'AM', 'afternoon' => 'PM', 'evening' => 'Evening'] as $periodKey => $periodLabel)
                             <button
                                 type="button"
                                 wire:key="period-{{ $periodKey }}"
                                 wire:click="setPeriodFilter('{{ $periodKey }}')"
-                                class="min-h-9 cursor-pointer rounded-full px-3 text-xs font-semibold transition {{ $periodFilter === $periodKey ? 'bg-rally-surface font-bold text-rally-ink shadow-xs ring-1 ring-rally-border' : 'text-rally-muted hover:text-rally-ink' }}"
+                                class="min-h-9 shrink-0 cursor-pointer rounded-full px-3 text-xs font-semibold transition {{ $periodFilter === $periodKey ? 'bg-rally-surface font-bold text-rally-ink shadow-xs ring-1 ring-rally-border' : 'text-rally-muted hover:text-rally-ink' }}"
                             >
                                 {{ $periodLabel }}
                             </button>
@@ -396,20 +396,20 @@
                     {{-- Mobile Stacked Unit Cards --}}
                     <div class="space-y-5 md:hidden">
                         @foreach ($visibleUnits as $unit)
-                            <div wire:key="mobile-unit-{{ $unit['id'] }}" class="rounded-3xl border border-rally-border bg-rally-surface p-5 shadow-[var(--shadow-rally-card)]">
+                            <div wire:key="mobile-unit-{{ $unit['id'] }}" class="rounded-3xl border border-rally-border bg-rally-surface p-4 shadow-[var(--shadow-rally-card)] sm:p-5">
                                 <div class="flex items-center justify-between gap-2 pb-3.5">
-                                    <div>
-                                        <h2 class="text-lg font-bold tracking-tight text-rally-ink">{{ $unit['name'] }}</h2>
+                                    <div class="min-w-0">
+                                        <h2 class="truncate text-lg font-bold tracking-tight text-rally-ink">{{ $unit['name'] }}</h2>
                                         <p class="text-xs text-rally-muted">{{ $unit['formatted_rate'] }} · {{ $unit['slot_duration_minutes'] }} min</p>
                                     </div>
-                                    <span class="rounded-full bg-slot-available-bg px-3 py-1 font-mono text-xs font-bold text-slot-available-fg tabular-nums">
+                                    <span class="shrink-0 rounded-full bg-slot-available-bg px-3 py-1 font-mono text-xs font-bold text-slot-available-fg tabular-nums">
                                         {{ $unit['open_count'] }} open
                                     </span>
                                 </div>
 
                                 <x-rally.section-divider class="mb-4" />
 
-                                <div class="grid grid-cols-2 gap-2.5">
+                                <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
                                     @foreach ($visibleTimes as $timeDef)
                                         @php
                                             $slot = $unit['slots'][$timeDef['start_time']] ?? null;
@@ -667,7 +667,7 @@
 
         {{-- Mobile Floating Grouped Summary Bar --}}
         @if (count($selectedDetails) > 0)
-            <div class="fixed inset-x-0 bottom-0 z-30 border-t border-white/12 bg-rally-ink-deep px-4 py-3 text-rally-on-dark shadow-[var(--shadow-rally-float)] lg:hidden">
+            <div class="fixed inset-x-0 bottom-0 z-30 border-t border-white/12 bg-rally-ink-deep pt-3 pr-[max(1rem,env(safe-area-inset-right))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] text-rally-on-dark shadow-[var(--shadow-rally-float)] lg:hidden">
                 <div class="mx-auto flex max-w-lg items-center justify-between gap-3">
                     <div class="min-w-0">
                         <div class="text-xs font-bold text-rally-accent-light">
@@ -697,7 +697,7 @@
                 class="fixed inset-0 z-50 flex items-end justify-center bg-rally-ink-deep/75 p-0 backdrop-blur-[2px] lg:hidden"
                 wire:click.self="closeMobileBookingSheet"
             >
-                <div class="rally-sheet-enter w-full max-w-lg rounded-t-3xl border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-float)]" role="dialog" aria-modal="true" aria-labelledby="mobile-booking-sheet-title">
+                <div class="rally-sheet-enter max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-rally-border bg-rally-surface p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[var(--shadow-rally-float)] sm:p-6" role="dialog" aria-modal="true" aria-labelledby="mobile-booking-sheet-title">
                     <div class="mx-auto mb-4 h-1.5 w-12 rounded-full bg-rally-border" aria-hidden="true"></div>
                     <div class="flex items-start justify-between gap-4">
                         <div>
@@ -779,7 +779,7 @@
                 class="fixed inset-0 z-50 flex items-end justify-center bg-rally-ink-deep/75 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
                 wire:click.self="closeWaitlistSheet"
             >
-                <div class="rally-sheet-enter w-full max-w-md rounded-t-3xl border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-float)] sm:rounded-3xl" role="dialog" aria-modal="true" aria-labelledby="waitlist-modal-heading">
+                <div class="rally-sheet-enter max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-rally-border bg-rally-surface p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[var(--shadow-rally-float)] sm:rounded-3xl sm:p-6" role="dialog" aria-modal="true" aria-labelledby="waitlist-modal-heading">
                     <div class="mx-auto mb-4 h-1.5 w-12 rounded-full bg-rally-border sm:hidden" aria-hidden="true"></div>
                     <div class="flex items-start justify-between gap-4">
                         <div>

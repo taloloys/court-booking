@@ -28,15 +28,15 @@
 
         {{-- Unified SaaS & Operational Metric Bar --}}
         <dl class="mt-6 grid grid-cols-2 overflow-hidden rounded-2xl border border-rally-border bg-rally-surface shadow-[var(--shadow-rally-card)] lg:grid-cols-4">
-            <div class="p-5">
+            <div class="min-w-0 p-4 sm:p-5">
                 <dt class="text-xs font-medium text-rally-muted">Estimated Monthly MRR</dt>
-                <dd class="mt-1.5 font-mono text-2xl font-bold text-rally-ink tabular-nums sm:text-3xl">₱{{ number_format($estimatedMrr) }}</dd>
+                <dd class="mt-1.5 break-words font-mono text-xl font-bold text-rally-ink tabular-nums sm:text-3xl">₱{{ number_format($estimatedMrr) }}</dd>
                 <dd class="mt-1 text-xs text-rally-muted tabular-nums">{{ $paidCount }} paid · {{ $trialCount }} trial · {{ $suspendedCount }} suspended</dd>
             </div>
 
-            <div class="border-l border-rally-border p-5">
+            <div class="min-w-0 border-l border-rally-border p-4 sm:p-5">
                 <dt class="text-xs font-medium text-rally-muted">Expiring Within 7 Days</dt>
-                <dd class="mt-1.5 font-mono text-2xl font-bold tabular-nums sm:text-3xl {{ $expiringSoonBusinesses->isNotEmpty() ? 'text-slot-waitlist-fg' : 'text-rally-ink' }}">
+                <dd class="mt-1.5 font-mono text-xl font-bold tabular-nums sm:text-3xl {{ $expiringSoonBusinesses->isNotEmpty() ? 'text-slot-waitlist-fg' : 'text-rally-ink' }}">
                     {{ $expiringSoonBusinesses->count() }}
                 </dd>
                 <dd class="mt-1 text-xs">
@@ -50,15 +50,15 @@
                 </dd>
             </div>
 
-            <div class="border-t border-rally-border p-5 lg:border-t-0 lg:border-l">
+            <div class="min-w-0 border-t border-rally-border p-4 sm:p-5 lg:border-t-0 lg:border-l">
                 <dt class="text-xs font-medium text-rally-muted">Active Slot Locks</dt>
-                <dd class="mt-1.5 font-mono text-2xl font-bold text-rally-accent tabular-nums sm:text-3xl">{{ $activeLocksCount }}</dd>
+                <dd class="mt-1.5 font-mono text-xl font-bold text-rally-accent tabular-nums sm:text-3xl">{{ $activeLocksCount }}</dd>
                 <dd class="mt-1 text-xs text-rally-muted tabular-nums">{{ $pendingVerificationCount }} pending QR verification</dd>
             </div>
 
-            <div class="border-t border-l border-rally-border p-5 lg:border-t-0">
+            <div class="min-w-0 border-t border-l border-rally-border p-4 sm:p-5 lg:border-t-0">
                 <dt class="text-xs font-medium text-rally-muted">Network &amp; Queues</dt>
-                <dd class="mt-1.5 font-mono text-2xl font-bold text-rally-ink tabular-nums sm:text-3xl">{{ $totalBusinesses }} · {{ $totalUnits }}</dd>
+                <dd class="mt-1.5 font-mono text-xl font-bold text-rally-ink tabular-nums sm:text-3xl">{{ $totalBusinesses }} · {{ $totalUnits }}</dd>
                 <dd class="mt-1 text-xs text-rally-muted tabular-nums">Venues · active units ({{ $waitlistedCount }} waitlisted)</dd>
             </div>
         </dl>
@@ -166,15 +166,15 @@
                             >
                         </div>
 
-                        <div class="flex flex-wrap items-center gap-2 sm:shrink-0">
-                            <select wire:model.live="businessFilter" aria-label="Filter by business" class="min-h-11 min-w-40 rounded-xl border border-rally-border bg-rally-subtle px-3 pr-8 text-xs font-semibold text-rally-charcoal focus:border-rally-accent focus:outline-none">
+                        <div class="grid grid-cols-2 gap-2 sm:flex sm:shrink-0 sm:flex-wrap sm:items-center">
+                            <select wire:model.live="businessFilter" aria-label="Filter by business" class="min-h-11 w-full min-w-0 rounded-xl border border-rally-border bg-rally-subtle px-3 pr-8 text-xs font-semibold text-rally-charcoal focus:border-rally-accent focus:outline-none sm:w-auto sm:min-w-40">
                                 <option value="all">All Businesses</option>
                                 @foreach ($businesses as $biz)
                                     <option value="{{ $biz->id }}">{{ $biz->name }}</option>
                                 @endforeach
                             </select>
 
-                            <select wire:model.live="categoryFilter" aria-label="Filter by category" class="min-h-11 min-w-36 rounded-xl border border-rally-border bg-rally-subtle px-3 pr-8 text-xs font-semibold text-rally-charcoal focus:border-rally-accent focus:outline-none">
+                            <select wire:model.live="categoryFilter" aria-label="Filter by category" class="min-h-11 w-full min-w-0 rounded-xl border border-rally-border bg-rally-subtle px-3 pr-8 text-xs font-semibold text-rally-charcoal focus:border-rally-accent focus:outline-none sm:w-auto sm:min-w-36">
                                 <option value="all">All Categories</option>
                                 @foreach ($categories as $cat)
                                     <option value="{{ $cat->value }}">{{ $cat->label() }}</option>

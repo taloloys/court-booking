@@ -100,7 +100,7 @@
                             </div>
                         </div>
 
-                        <div class="grid grid-cols-3 gap-3">
+                        <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3">
                             <div>
                                 <label for="session-max" class="block text-xs font-semibold text-rally-charcoal">Max Players</label>
                                 <input
@@ -123,7 +123,7 @@
                                     class="mt-1 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-sm tabular-nums focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
                                 >
                             </div>
-                            <div>
+                            <div class="col-span-2 sm:col-span-1">
                                 <label for="session-batch" class="block text-xs font-semibold text-rally-charcoal">Per Round</label>
                                 <input
                                     id="session-batch"

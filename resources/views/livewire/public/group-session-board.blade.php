@@ -297,7 +297,7 @@
                 aria-modal="true"
                 aria-labelledby="openplay-modal-heading"
             >
-                <div class="rally-sheet-enter w-full max-w-md rounded-t-3xl border border-rally-border bg-rally-surface p-6 text-rally-charcoal shadow-[var(--shadow-rally-float)] sm:rounded-3xl">
+                <div class="rally-sheet-enter max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-rally-border bg-rally-surface p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-rally-charcoal shadow-[var(--shadow-rally-float)] sm:rounded-3xl sm:p-6">
                     <div class="mx-auto mb-4 h-1.5 w-12 rounded-full bg-rally-border sm:hidden" aria-hidden="true"></div>
                     <div class="flex items-start justify-between gap-3">
                         <div>

@@ -151,8 +151,8 @@
                     </div>
                 @endif
 
-                <div class="flex flex-col items-center rounded-[22px] border border-rally-border bg-rally-cream p-6 text-center transition {{ $isInactive ? 'opacity-45 grayscale' : '' }}">
-                    <div class="rounded-[18px] bg-white p-3.5 shadow-xs ring-1 ring-rally-border" role="img" aria-label="Scannable QR code for booking {{ $booking->booking_code }}">
+                <div class="flex flex-col items-center rounded-[22px] border border-rally-border bg-rally-cream p-5 text-center transition sm:p-6 {{ $isInactive ? 'opacity-45 grayscale' : '' }}">
+                    <div class="max-w-full rounded-[18px] bg-white p-3.5 shadow-xs ring-1 ring-rally-border [&>svg]:h-auto [&>svg]:max-w-full" role="img" aria-label="Scannable QR code for booking {{ $booking->booking_code }}">
                         {!! $qrSvg !!}
                     </div>
                     <p class="mt-3.5 font-mono text-base font-bold tracking-wider text-rally-ink">{{ $booking->booking_code }}</p>
@@ -231,36 +231,36 @@
 
                 <dl class="mt-6 divide-y divide-rally-border text-sm">
                     <div class="flex items-center justify-between gap-4 py-3.5">
-                        <dt class="text-xs font-medium text-rally-muted">Business</dt>
-                        <dd class="text-right font-bold text-rally-ink">{{ $booking->business?->name }}</dd>
+                        <dt class="shrink-0 text-xs font-medium text-rally-muted">Business</dt>
+                        <dd class="min-w-0 break-words text-right font-bold text-rally-ink">{{ $booking->business?->name }}</dd>
                     </div>
                     <div class="flex items-center justify-between gap-4 py-3.5">
-                        <dt class="text-xs font-medium text-rally-muted">Date</dt>
+                        <dt class="shrink-0 text-xs font-medium text-rally-muted">Date</dt>
                         <dd class="text-right font-mono text-xs font-bold text-rally-charcoal tabular-nums">{{ $displayDate }}</dd>
                     </div>
                     <div class="py-3.5">
                         <dt class="text-xs font-medium text-rally-muted">Reserved {{ $booking->business?->unitLabelPlural() ?? 'Slots' }}</dt>
                         <dd class="mt-2 space-y-2">
                             @foreach ($booking->slots as $bookedSlot)
-                                <div wire:key="pass-slot-{{ $bookedSlot->id }}" class="flex items-center justify-between rounded-xl border border-rally-border bg-rally-subtle px-3.5 py-2.5 text-xs">
-                                    <div>
+                                <div wire:key="pass-slot-{{ $bookedSlot->id }}" class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rally-border bg-rally-subtle px-3.5 py-2.5 text-xs">
+                                    <div class="min-w-0">
                                         <span class="font-bold text-rally-ink">{{ $bookedSlot->bookableUnit?->name ?? 'Unit' }}</span>
                                         <span class="ml-1.5 font-mono text-[11px] text-rally-muted">₱{{ number_format($bookedSlot->unit_rate, 0) }}</span>
                                     </div>
-                                    <span class="font-mono font-semibold text-rally-charcoal tabular-nums">{{ $bookedSlot->formattedTimeRange() }}</span>
+                                    <span class="shrink-0 font-mono font-semibold text-rally-charcoal tabular-nums">{{ $bookedSlot->formattedTimeRange() }}</span>
                                 </div>
                             @endforeach
                         </dd>
                     </div>
                     <div class="flex items-center justify-between gap-4 py-3.5">
-                        <dt class="text-xs font-medium text-rally-muted">Payment &amp; Total</dt>
+                        <dt class="shrink-0 text-xs font-medium text-rally-muted">Payment &amp; Total</dt>
                         <dd class="text-right font-mono text-xs font-bold text-rally-ink tabular-nums">
                             {{ $booking->payment_method->shortLabel() }} · {{ $booking->formattedTotalAmount() }}
                         </dd>
                     </div>
                     <div class="flex items-center justify-between gap-4 py-3.5">
-                        <dt class="text-xs font-medium text-rally-muted">Customer</dt>
-                        <dd class="text-right">
+                        <dt class="shrink-0 text-xs font-medium text-rally-muted">Customer</dt>
+                        <dd class="min-w-0 break-words text-right">
                             <span class="font-semibold text-rally-charcoal">{{ $booking->customer_name }}</span>
                             <span class="ml-1.5 font-mono text-xs text-rally-muted">{{ $formattedPhone }}</span>
                         </dd>
@@ -268,24 +268,24 @@
                 </dl>
 
                 <div class="no-print mt-6 flex flex-wrap gap-2.5 pt-4">
-                    <x-rally.button type="button" variant="ghost" onclick="window.print()" class="flex-1">
+                    <x-rally.button type="button" variant="ghost" onclick="window.print()" class="min-w-[140px] flex-1">
                         Print / Save Pass
                     </x-rally.button>
 
                     @if ($canGuestReschedule && ! $showReschedulePanel)
-                        <x-rally.button type="button" variant="secondary" wire:click="openReschedulePanel" class="flex-1">
+                        <x-rally.button type="button" variant="secondary" wire:click="openReschedulePanel" class="min-w-[140px] flex-1">
                             Move Schedule
                         </x-rally.button>
                     @endif
 
                     @if ($canRequestRefund && ! $showRefundPanel)
-                        <x-rally.button type="button" variant="secondary" wire:click="openRefundPanel" class="flex-1">
+                        <x-rally.button type="button" variant="secondary" wire:click="openRefundPanel" class="min-w-[140px] flex-1">
                             Request Refund
                         </x-rally.button>
                     @endif
 
                     @if ($canSelfCancel && ! $confirmingCancel)
-                        <x-rally.button type="button" variant="danger" wire:click="startCancel" class="flex-1">
+                        <x-rally.button type="button" variant="danger" wire:click="startCancel" class="min-w-[160px] flex-1">
                             {{ $booking->status === BookingStatus::Waitlisted ? 'Leave Waitlist Queue' : 'Cancel My Booking' }}
                         </x-rally.button>
                     @endif

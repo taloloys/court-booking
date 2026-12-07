@@ -30,7 +30,7 @@
                 </div>
 
                 {{-- Camera Viewport --}}
-                <div class="relative my-5 aspect-square w-full overflow-hidden rounded-2xl border-2 border-dashed border-rally-accent-light/55 bg-rally-ink-deep/90">
+                <div class="relative mx-auto my-5 aspect-square max-h-[55dvh] w-full max-w-[360px] overflow-hidden rounded-2xl border-2 border-dashed border-rally-accent-light/55 bg-rally-ink-deep/90 md:max-h-none md:max-w-none">
                     {{-- Idle State --}}
                     <div data-qr-idle class="flex h-full w-full flex-col items-center justify-center p-6 text-center">
                         <svg class="h-12 w-12 text-rally-accent-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -158,12 +158,12 @@
                     <h3 class="text-xs font-bold text-rally-ink">Recent Check-Ins</h3>
                     <ul class="mt-2.5 space-y-2 text-xs">
                         @forelse ($recentCheckIns as $checked)
-                            <li wire:key="recent-ci-{{ $checked->id }}" class="flex items-center justify-between rounded-xl border border-rally-border bg-rally-subtle px-3 py-2.5">
-                                <div>
+                            <li wire:key="recent-ci-{{ $checked->id }}" class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rally-border bg-rally-subtle px-3 py-2.5">
+                                <div class="min-w-0">
                                     <span class="font-semibold text-rally-charcoal">{{ $checked->customer_name }}</span>
                                     <span class="ml-1.5 font-mono text-rally-muted">{{ $checked->booking_code }}</span>
                                 </div>
-                                <x-rally.status-pill variant="checked_in">Checked In</x-rally.status-pill>
+                                <x-rally.status-pill variant="checked_in" class="shrink-0">Checked In</x-rally.status-pill>
                             </li>
                         @empty
                             <li class="rounded-xl border border-dashed border-rally-border bg-rally-subtle px-3 py-3 text-center text-rally-muted">

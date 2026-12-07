@@ -15,7 +15,7 @@
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>{{ $title }}</title>
     <x-rally.favicon-links />
     <x-rally.theme-boot />
@@ -49,10 +49,10 @@
     @endif
 
     {{-- Slim Velvet Slate Navy Top Navigation --}}
-    <header class="sticky top-0 z-40 border-b border-white/10 bg-[#0F1A2E]/95 text-rally-on-dark backdrop-blur-md">
-        <div class="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2 sm:px-6 lg:px-8">
-            <a href="{{ route('businesses.index') }}" class="rounded-lg focus-visible:outline-rally-accent-light">
-                <x-rally.brand-logo theme="dark" :compact="true" />
+    <header class="rally-public-header sticky top-0 z-40 border-b border-white/10 bg-[#0F1A2E]/95 text-rally-on-dark backdrop-blur-md">
+        <div class="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2 sm:gap-3 sm:px-6 lg:px-8">
+            <a href="{{ route('businesses.index') }}" class="min-w-0 max-w-full rounded-lg focus-visible:outline-rally-accent-light">
+                <x-rally.brand-logo theme="dark" :compact="true" class="max-w-full" />
             </a>
 
             <nav
@@ -88,7 +88,7 @@
                 </a>
             </nav>
 
-            <div class="flex items-center gap-2">
+            <div class="flex shrink-0 items-center gap-1.5 sm:gap-2">
                 <x-rally.theme-toggle tone="dark" :compact="true" />
                 <a
                     href="{{ $forOwnersHref }}"
@@ -110,7 +110,7 @@
                 <button
                     type="button"
                     data-mobile-nav-toggle
-                    class="inline-flex h-10 w-10 items-center justify-center rounded-[10px] border border-white/18 bg-white/6 text-white transition duration-200 hover:bg-white/14 md:hidden cursor-pointer"
+                    class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] border border-white/18 bg-white/6 text-white transition duration-200 hover:bg-white/14 md:hidden cursor-pointer"
                     aria-label="Open navigation menu"
                     aria-expanded="false"
                     aria-controls="public-mobile-nav"
@@ -126,22 +126,22 @@
     {{-- Full-Viewport Editorial Mobile Overlay Drawer --}}
     <div
         id="public-mobile-nav"
-        class="rally-overlay fixed inset-0 z-50 hidden flex-col justify-between bg-[#0F1A2E]/98 px-6 py-6 text-white backdrop-blur-md md:hidden"
+        class="rally-overlay fixed inset-0 z-50 hidden flex-col justify-between overflow-y-auto bg-[#0F1A2E]/98 px-5 py-5 text-white backdrop-blur-md sm:px-6 sm:py-6 md:hidden"
         role="dialog"
         aria-modal="true"
         aria-label="Mobile navigation drawer"
         aria-hidden="true"
     >
-        <div class="rally-overlay-panel flex h-full flex-col justify-between">
+        <div class="rally-overlay-panel flex min-h-full flex-col justify-between gap-6">
             <div>
-                <div class="flex items-center justify-between border-b border-white/12 pb-4">
-                    <a href="{{ route('businesses.index') }}" class="rounded-lg">
-                        <x-rally.brand-logo theme="dark" />
+                <div class="flex items-center justify-between gap-3 border-b border-white/12 pb-4">
+                    <a href="{{ route('businesses.index') }}" class="min-w-0 rounded-lg">
+                        <x-rally.brand-logo theme="dark" :compact="true" />
                     </a>
                     <button
                         type="button"
                         data-mobile-nav-close
-                        class="inline-flex h-11 w-11 items-center justify-center rounded-[12px] border border-white/18 bg-white/8 text-white transition hover:bg-white/14 cursor-pointer"
+                        class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] border border-white/18 bg-white/8 text-white transition hover:bg-white/14 cursor-pointer"
                         aria-label="Close navigation menu"
                     >
                         <svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
@@ -150,46 +150,46 @@
                     </button>
                 </div>
 
-                <nav class="mt-6 divide-y divide-white/12" aria-label="Mobile navigation">
+                <nav class="mt-4 divide-y divide-white/12 sm:mt-6" aria-label="Mobile navigation">
                     <a
                         href="{{ $bookSlotHref }}"
                         data-mobile-nav-link
                         data-mobile-nav-section="book-a-slot"
-                        class="font-display flex min-h-16 items-center justify-between text-2xl font-bold tracking-tight transition-colors duration-200 {{ request()->routeIs('businesses.*') ? 'text-rally-accent-light' : 'text-white' }}"
+                        class="font-display flex min-h-14 items-center justify-between text-xl font-bold tracking-tight transition-colors duration-200 sm:min-h-16 sm:text-2xl {{ request()->routeIs('businesses.*') ? 'text-rally-accent-light' : 'text-white' }}"
                     >
                         <span>Book a Slot</span>
-                        <svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5"/></svg>
+                        <svg class="h-5 w-5 shrink-0" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5"/></svg>
                     </a>
                     <a
                         href="{{ $bookingPassHref }}"
                         data-mobile-nav-link
                         data-mobile-nav-section="booking-pass"
-                        class="font-display flex min-h-16 items-center justify-between text-2xl font-bold tracking-tight transition-colors duration-200 {{ $isBookingPassRoute ? 'text-rally-accent-light' : 'text-white' }}"
+                        class="font-display flex min-h-14 items-center justify-between text-xl font-bold tracking-tight transition-colors duration-200 sm:min-h-16 sm:text-2xl {{ $isBookingPassRoute ? 'text-rally-accent-light' : 'text-white' }}"
                     >
                         <span>My Booking Pass</span>
-                        <svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5"/></svg>
+                        <svg class="h-5 w-5 shrink-0" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5"/></svg>
                     </a>
                     <a
                         href="{{ $forOwnersHref }}"
                         data-mobile-nav-link
                         data-mobile-nav-section="for-business-owners"
-                        class="font-display flex min-h-16 items-center justify-between text-2xl font-bold tracking-tight transition-colors duration-200 text-white"
+                        class="font-display flex min-h-14 items-center justify-between text-xl font-bold tracking-tight transition-colors duration-200 text-white sm:min-h-16 sm:text-2xl"
                     >
                         <span>For Business Owners</span>
-                        <svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5"/></svg>
+                        <svg class="h-5 w-5 shrink-0" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5"/></svg>
                     </a>
                     <a
                         href="{{ route('login') }}"
                         data-mobile-nav-link
-                        class="font-display flex min-h-16 items-center justify-between text-2xl font-bold tracking-tight text-rally-on-dark-muted transition-colors duration-200 hover:text-white"
+                        class="font-display flex min-h-14 items-center justify-between text-xl font-bold tracking-tight text-rally-on-dark-muted transition-colors duration-200 hover:text-white sm:min-h-16 sm:text-2xl"
                     >
                         <span>Owner / Admin Portal</span>
-                        <svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5"/></svg>
+                        <svg class="h-5 w-5 shrink-0" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5"/></svg>
                     </a>
                 </nav>
             </div>
 
-            <div class="flex flex-col gap-3 border-t border-white/12 pt-5">
+            <div class="flex shrink-0 flex-col gap-3 border-t border-white/12 pt-4 pb-[env(safe-area-inset-bottom)]">
                 <x-rally.button :href="$bookSlotHref" variant="primary" :arrow="true" data-mobile-nav-link class="w-full justify-between">
                     Find an Available Slot
                 </x-rally.button>
@@ -233,7 +233,7 @@
                             <li><a href="{{ route('login') }}" class="hover:text-rally-accent-light transition-colors duration-200">Owner / Staff Sign In</a></li>
                         </ul>
                     </div>
-                    <div>
+                    <div class="col-span-2 sm:col-span-1">
                         <div class="font-mono text-[11px] font-bold tracking-[0.12em] text-rally-on-dark-muted uppercase">Platform</div>
                         <ul class="mt-3 space-y-2.5 text-sm text-rally-on-dark-muted">
                             <li class="font-mono text-xs text-white/85">Asia/Manila (GMT+8)</li>

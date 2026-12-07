@@ -65,10 +65,10 @@
             </div>
 
             @if ($period === 'custom')
-                <div class="flex items-center gap-1.5 text-xs">
-                    <input type="date" wire:model.live="customFrom" aria-label="Start date" class="min-h-11 rounded-xl border border-rally-border bg-rally-subtle px-2.5 font-mono text-xs text-rally-charcoal focus:border-rally-accent focus:outline-none dark:[color-scheme:dark]">
+                <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                    <input type="date" wire:model.live="customFrom" aria-label="Start date" class="min-h-11 min-w-0 flex-1 rounded-xl border border-rally-border bg-rally-subtle px-2.5 font-mono text-xs text-rally-charcoal focus:border-rally-accent focus:outline-none sm:flex-none dark:[color-scheme:dark]">
                     <span class="text-rally-muted">to</span>
-                    <input type="date" wire:model.live="customTo" aria-label="End date" class="min-h-11 rounded-xl border border-rally-border bg-rally-subtle px-2.5 font-mono text-xs text-rally-charcoal focus:border-rally-accent focus:outline-none dark:[color-scheme:dark]">
+                    <input type="date" wire:model.live="customTo" aria-label="End date" class="min-h-11 min-w-0 flex-1 rounded-xl border border-rally-border bg-rally-subtle px-2.5 font-mono text-xs text-rally-charcoal focus:border-rally-accent focus:outline-none sm:flex-none dark:[color-scheme:dark]">
                 </div>
             @endif
         </div>
@@ -220,25 +220,27 @@
                             <span class="font-mono text-xs text-rally-muted">Asia/Manila daily earnings</span>
                         </div>
 
-                        <div class="mt-4 grid h-36 grid-cols-7 items-end gap-2 pt-2" role="img" aria-label="Daily bookings and peso earnings over the past 7 days">
-                            @foreach ($report['pulse'] as $day)
-                                <div wire:key="owner-pulse-{{ $day['date'] }}" class="flex h-full flex-col items-center justify-end gap-1">
-                                    <span class="font-mono text-[11px] font-bold text-rally-ink tabular-nums">{{ $day['bookings'] }}</span>
-                                    <div class="flex w-full flex-1 items-end justify-center">
-                                        <div
-                                            class="w-full max-w-10 rounded-t-lg transition-all duration-300 {{ $day['bookings'] > 0 ? 'bg-rally-accent' : 'bg-rally-border/70' }}"
-                                            style="height: {{ $day['height_pct'] }}%"
-                                            title="{{ $day['label'] }} {{ $day['short_date'] }}: {{ $day['bookings'] }} bookings · ₱{{ number_format((float) $day['income'], 0) }}"
-                                        ></div>
-                                    </div>
-                                    <div class="text-center leading-tight">
-                                        <div class="text-[11px] font-semibold text-rally-charcoal">{{ $day['label'] }}</div>
-                                        <div class="font-mono text-[10px] text-rally-muted tabular-nums">
-                                            {{ $day['income'] > 0 ? '₱'.number_format((float) $day['income'], 0) : $day['short_date'] }}
+                        <div class="no-scrollbar mt-4 overflow-x-auto">
+                            <div class="grid h-36 min-w-[300px] grid-cols-7 items-end gap-1 pt-2 sm:gap-2" role="img" aria-label="Daily bookings and peso earnings over the past 7 days">
+                                @foreach ($report['pulse'] as $day)
+                                    <div wire:key="owner-pulse-{{ $day['date'] }}" class="flex h-full min-w-0 flex-col items-center justify-end gap-1">
+                                        <span class="font-mono text-[11px] font-bold text-rally-ink tabular-nums">{{ $day['bookings'] }}</span>
+                                        <div class="flex w-full flex-1 items-end justify-center">
+                                            <div
+                                                class="w-full max-w-10 rounded-t-lg transition-all duration-300 {{ $day['bookings'] > 0 ? 'bg-rally-accent' : 'bg-rally-border/70' }}"
+                                                style="height: {{ $day['height_pct'] }}%"
+                                                title="{{ $day['label'] }} {{ $day['short_date'] }}: {{ $day['bookings'] }} bookings · ₱{{ number_format((float) $day['income'], 0) }}"
+                                            ></div>
+                                        </div>
+                                        <div class="w-full text-center leading-tight">
+                                            <div class="text-[11px] font-semibold text-rally-charcoal">{{ $day['label'] }}</div>
+                                            <div class="truncate font-mono text-[9px] text-rally-muted tabular-nums sm:text-[10px]">
+                                                {{ $day['income'] > 0 ? '₱'.number_format((float) $day['income'], 0) : $day['short_date'] }}
+                                            </div>
                                         </div>
                                     </div>
-                                </div>
-                            @endforeach
+                                @endforeach
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -337,8 +339,8 @@
                     <p class="mt-0.5 text-xs text-rally-muted">Search and reconcile every booking, payment reference, screenshot proof, reschedule, and refund.</p>
                 </div>
 
-                <div class="no-print flex flex-wrap items-center gap-2">
-                    <div class="relative min-w-52 flex-1 sm:flex-none">
+                <div class="no-print flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+                    <div class="relative w-full sm:w-auto sm:min-w-52 sm:flex-none">
                         <svg class="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-rally-muted" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <circle cx="9" cy="9" r="6"/><path d="M17 17l-3.5-3.5"/>
                         </svg>
@@ -351,28 +353,30 @@
                         >
                     </div>
 
-                    <select wire:model.live="paymentMethodFilter" aria-label="Filter by payment method" class="min-h-11 cursor-pointer rounded-xl border border-rally-border bg-rally-subtle px-3 py-2 pr-8 text-xs font-semibold text-rally-charcoal focus:border-rally-accent focus:outline-none">
-                        <option value="all">All Methods</option>
-                        @foreach ($paymentMethods as $method)
-                            <option value="{{ $method->value }}">{{ $method->shortLabel() }}</option>
-                        @endforeach
-                    </select>
+                    <div class="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+                        <select wire:model.live="paymentMethodFilter" aria-label="Filter by payment method" class="min-h-11 w-full min-w-0 cursor-pointer rounded-xl border border-rally-border bg-rally-subtle px-3 py-2 pr-8 text-xs font-semibold text-rally-charcoal focus:border-rally-accent focus:outline-none sm:w-auto">
+                            <option value="all">All Methods</option>
+                            @foreach ($paymentMethods as $method)
+                                <option value="{{ $method->value }}">{{ $method->shortLabel() }}</option>
+                            @endforeach
+                        </select>
 
-                    <select wire:model.live="ledgerFilter" aria-label="Filter transactions" class="min-h-11 cursor-pointer rounded-xl border border-rally-border bg-rally-subtle px-3 py-2 pr-8 text-xs font-semibold text-rally-charcoal focus:border-rally-accent focus:outline-none">
-                        <option value="all">All Transactions</option>
-                        <option value="successful">Successful (Confirmed / Checked-In)</option>
-                        <option value="pending_qr">Pending QR Verification</option>
-                        <option value="moved">Moved / Rescheduled</option>
-                        <option value="refunds">Refund Requests &amp; Refunded</option>
-                        <option value="cancelled">Cancelled / No-Show / Expired</option>
-                        <option value="walk_in">On-Site Walk-In Blocks</option>
-                    </select>
+                        <select wire:model.live="ledgerFilter" aria-label="Filter transactions" class="min-h-11 w-full min-w-0 cursor-pointer rounded-xl border border-rally-border bg-rally-subtle px-3 py-2 pr-8 text-xs font-semibold text-rally-charcoal focus:border-rally-accent focus:outline-none sm:w-auto">
+                            <option value="all">All Transactions</option>
+                            <option value="successful">Successful (Confirmed / Checked-In)</option>
+                            <option value="pending_qr">Pending QR Verification</option>
+                            <option value="moved">Moved / Rescheduled</option>
+                            <option value="refunds">Refund Requests &amp; Refunded</option>
+                            <option value="cancelled">Cancelled / No-Show / Expired</option>
+                            <option value="walk_in">On-Site Walk-In Blocks</option>
+                        </select>
+                    </div>
 
                     @if ($hasLedgerFilters)
                         <button
                             type="button"
                             wire:click="resetLedgerFilters"
-                            class="min-h-11 cursor-pointer rounded-xl px-2.5 text-xs font-bold text-rally-accent hover:underline"
+                            class="min-h-11 cursor-pointer rounded-xl px-2.5 text-left text-xs font-bold text-rally-accent hover:underline sm:text-center"
                         >
                             Reset
                         </button>

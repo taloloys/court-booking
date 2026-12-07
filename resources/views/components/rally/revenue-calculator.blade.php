@@ -121,21 +121,21 @@
             </div>
 
             <div class="mt-6 grid grid-cols-2 divide-x divide-white/14 rounded-[18px] border border-white/12 bg-[#0F1A2E]/75">
-                <div class="p-4 sm:p-5">
+                <div class="min-w-0 p-3.5 sm:p-5">
                     <div class="text-xs font-medium text-rally-on-dark-muted">Extra Income / Month</div>
                     <div
                         data-calc-monthly
                         data-num-value="{{ $defaultMonthly }}"
-                        class="font-display mt-1 text-2xl font-bold text-white tabular-nums sm:text-3xl"
+                        class="font-display mt-1 break-words text-xl font-bold text-white tabular-nums sm:text-3xl"
                     >
                         ₱{{ number_format($defaultMonthly) }}
                     </div>
                 </div>
-                <div class="p-4 sm:p-5">
+                <div class="min-w-0 p-3.5 sm:p-5">
                     <div class="text-xs font-medium text-rally-on-dark-muted">Pays for Itself In</div>
                     <div
                         data-calc-breakeven
-                        class="font-display mt-1 text-2xl font-bold text-white tabular-nums sm:text-3xl"
+                        class="font-display mt-1 break-words text-xl font-bold text-white tabular-nums sm:text-3xl"
                     >
                         {{ $defaultBreakEven }} {{ $defaultBreakEven === 1 ? 'booking' : 'bookings' }}
                     </div>

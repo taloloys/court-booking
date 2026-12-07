@@ -78,8 +78,8 @@
                 </div>
             </div>
 
-            <div class="grid grid-cols-3 gap-2.5">
-                <div class="group">
+            <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                <div class="group col-span-2 sm:col-span-1">
                     <label for="pa-unit-label" class="block text-xs font-bold text-rally-charcoal transition-colors duration-200 group-focus-within:text-rally-accent">
                         Unit Type <span class="text-slot-danger-fg" aria-hidden="true">*</span>
                     </label>

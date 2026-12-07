@@ -239,7 +239,7 @@
                             this.showPass = true;
                         },
                     }"
-                    class="rally-sheet-enter flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-[28px] border border-rally-border bg-rally-surface shadow-[var(--shadow-rally-float)] sm:max-h-[88vh] sm:rounded-[28px]"
+                    class="rally-sheet-enter flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-[28px] border border-rally-border bg-rally-surface shadow-[var(--shadow-rally-float)] sm:max-h-[88dvh] sm:rounded-[28px]"
                     role="dialog"
                     aria-modal="true"
                     aria-labelledby="create-staff-title"
@@ -595,7 +595,7 @@
                             return 'Custom Permissions';
                         },
                     }"
-                    class="rally-sheet-enter flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-[28px] border border-rally-border bg-rally-surface shadow-[var(--shadow-rally-float)] sm:max-h-[88vh] sm:rounded-[28px]"
+                    class="rally-sheet-enter flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-[28px] border border-rally-border bg-rally-surface shadow-[var(--shadow-rally-float)] sm:max-h-[88dvh] sm:rounded-[28px]"
                     role="dialog"
                     aria-modal="true"
                     aria-labelledby="edit-perms-title"
@@ -740,7 +740,7 @@
         {{-- MODAL 3: EDIT STAFF PROFILE --}}
         @if ($showEditModal)
             <div class="fixed inset-0 z-50 flex items-end justify-center bg-[#0F1A2E]/75 p-0 backdrop-blur-[3px] sm:items-center sm:p-4" wire:click.self="closeAllModals">
-                <div class="rally-sheet-enter w-full max-w-md overflow-hidden rounded-t-[28px] border border-rally-border bg-rally-surface shadow-[var(--shadow-rally-float)] sm:rounded-[28px]" role="dialog" aria-modal="true" aria-labelledby="edit-staff-title">
+                <div class="rally-sheet-enter max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-[28px] border border-rally-border bg-rally-surface shadow-[var(--shadow-rally-float)] sm:rounded-[28px]" role="dialog" aria-modal="true" aria-labelledby="edit-staff-title">
                     <div class="flex items-start justify-between gap-3 border-b border-rally-border px-6 py-4">
                         <div>
                             <h3 id="edit-staff-title" class="font-display text-lg font-bold tracking-tight text-rally-ink">Edit Staff Profile</h3>
@@ -786,7 +786,7 @@
                             this.showResetPass = true;
                         },
                     }"
-                    class="rally-sheet-enter w-full max-w-md overflow-hidden rounded-t-[28px] border border-rally-border bg-rally-surface shadow-[var(--shadow-rally-float)] sm:rounded-[28px]"
+                    class="rally-sheet-enter max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-[28px] border border-rally-border bg-rally-surface shadow-[var(--shadow-rally-float)] sm:rounded-[28px]"
                     role="dialog"
                     aria-modal="true"
                     aria-labelledby="reset-staff-pass-title"

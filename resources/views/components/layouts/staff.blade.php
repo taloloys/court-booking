@@ -42,7 +42,7 @@
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>{{ $title }}</title>
     <x-rally.favicon-links />
     <x-rally.theme-boot />
@@ -262,9 +262,9 @@
         {{-- Right Workspace Area --}}
         <div class="flex min-w-0 flex-1 flex-col">
             {{-- Mobile + Tablet Compact Top Context Header --}}
-            <header class="sticky top-0 z-40 border-b border-white/10 bg-[#0F1A2E] text-white lg:border-rally-border lg:bg-rally-surface/95 lg:text-rally-charcoal lg:backdrop-blur-md">
-                <div class="flex items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
-                    <div class="flex min-w-0 items-center gap-2.5">
+            <header class="rally-staff-header sticky top-0 z-40 border-b border-white/10 bg-[#0F1A2E] text-white lg:border-rally-border lg:bg-rally-surface/95 lg:text-rally-charcoal lg:backdrop-blur-md">
+                <div class="rally-staff-header-inner flex items-center justify-between gap-2 px-3 py-2.5 sm:px-5 lg:gap-3 lg:px-8 lg:py-3">
+                    <div class="flex min-w-0 flex-1 items-center gap-2 sm:gap-2.5">
                         <button
                             type="button"
                             data-staff-nav-toggle
@@ -277,22 +277,22 @@
                                 <path d="M4 8h16M4 16h16"/>
                             </svg>
                         </button>
-                        <a href="{{ $portal === 'admin' ? route('admin.dashboard') : route('owner.agenda') }}" class="lg:hidden">
-                            <x-rally.brand-logo theme="dark" :showSubtitle="false" />
+                        <a href="{{ $portal === 'admin' ? route('admin.dashboard') : route('owner.agenda') }}" class="min-w-0 max-w-full lg:hidden">
+                            <x-rally.brand-logo theme="dark" :showSubtitle="false" :compact="true" class="max-w-full" />
                         </a>
-                        <div class="hidden min-w-0 sm:block">
+                        <div class="hidden min-w-0 lg:block">
                             @if ($portal === 'admin')
                                 <div class="flex items-center gap-2 text-xs">
-                                    <span class="font-semibold text-rally-on-dark-muted lg:text-rally-muted">Super Admin</span>
-                                    <span class="text-rally-on-dark-muted/50 lg:text-rally-border" aria-hidden="true">/</span>
-                                    <span class="font-display truncate font-bold text-white lg:text-sm lg:text-rally-ink">{{ $adminPageCrumb }}</span>
+                                    <span class="font-semibold text-rally-muted">Super Admin</span>
+                                    <span class="text-rally-border" aria-hidden="true">/</span>
+                                    <span class="font-display truncate text-sm font-bold text-rally-ink">{{ $adminPageCrumb }}</span>
                                 </div>
                             @else
                                 <div class="flex items-center gap-2">
                                     <span class="rounded-full bg-rally-accent px-2.5 py-0.5 text-[10px] font-bold text-white uppercase">
                                         {{ $resolvedRoleLabel }}
                                     </span>
-                                    <span class="font-display truncate text-xs font-bold text-white lg:text-sm lg:text-rally-ink">
+                                    <span class="font-display truncate text-sm font-bold text-rally-ink">
                                         {{ $resolvedBusinessName }}
                                     </span>
                                 </div>
@@ -300,13 +300,13 @@
                         </div>
                     </div>
 
-                    <div class="flex items-center gap-2">
+                    <div class="flex shrink-0 items-center gap-1.5 sm:gap-2">
                         @if ($resolvedSubBadge)
                             <span class="hidden items-center rounded-full border border-rally-border bg-rally-accent-soft px-3 py-1 font-mono text-[11px] font-semibold text-rally-accent xl:inline-flex">
                                 {{ $resolvedSubBadge }}
                             </span>
                         @endif
-                        <span class="hidden items-center gap-1.5 rounded-full border border-rally-border bg-rally-subtle px-3 py-1 font-mono text-[11px] font-semibold text-rally-muted sm:inline-flex">
+                        <span class="hidden items-center gap-1.5 rounded-full border border-rally-border bg-rally-subtle px-3 py-1 font-mono text-[11px] font-semibold text-rally-muted lg:inline-flex">
                             <span class="h-1.5 w-1.5 rounded-full bg-slot-available-border"></span>
                             GMT+8 · Asia/Manila
                         </span>
@@ -319,10 +319,18 @@
                                 <span>Scan QR</span>
                             </a>
                         @endif
-                        <form method="POST" action="{{ route('logout') }}" class="lg:hidden">
+                        <form method="POST" action="{{ route('logout') }}" class="shrink-0 lg:hidden">
                             @csrf
-                            <button type="submit" class="inline-flex min-h-11 cursor-pointer items-center rounded-[12px] border border-white/18 bg-white/8 px-3 text-xs font-semibold text-white transition hover:bg-white/15">
-                                Sign Out
+                            <button
+                                type="submit"
+                                title="Sign Out"
+                                aria-label="Sign Out"
+                                class="inline-flex h-11 w-11 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-[12px] border border-white/18 bg-white/8 text-xs font-semibold text-white transition hover:bg-white/15 sm:w-auto sm:px-3.5"
+                            >
+                                <svg class="h-4 w-4 shrink-0" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M13 15l4-5-4-5M17 10H8M8 3H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h3"/>
+                                </svg>
+                                <span class="hidden sm:inline">Sign Out</span>
                             </button>
                         </form>
                     </div>
@@ -339,23 +347,23 @@
                 aria-label="Staff navigation drawer"
                 aria-hidden="true"
             >
-                <div class="rally-drawer-panel flex h-full w-80 max-w-[85vw] flex-col justify-between bg-[#0F1A2E] p-6 text-white shadow-[var(--shadow-rally-float)]">
-                    <div>
-                        <div class="flex items-center justify-between border-b border-white/12 pb-4">
-                            <x-rally.brand-logo theme="dark" />
-                            <button
-                                type="button"
-                                data-staff-nav-close
-                                class="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-[12px] border border-white/18 bg-white/8 text-white"
-                                aria-label="Close staff menu"
-                            >
-                                <svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-                                    <path d="M5 5l10 10M15 5L5 15"/>
-                                </svg>
-                            </button>
-                        </div>
+                <div class="rally-drawer-panel flex h-dvh max-h-dvh w-80 max-w-[85vw] flex-col bg-[#0F1A2E] p-5 text-white shadow-[var(--shadow-rally-float)] sm:p-6">
+                    <div class="flex shrink-0 items-center justify-between gap-2 border-b border-white/12 pb-4">
+                        <x-rally.brand-logo theme="dark" :compact="true" class="min-w-0" />
+                        <button
+                            type="button"
+                            data-staff-nav-close
+                            class="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[12px] border border-white/18 bg-white/8 text-white"
+                            aria-label="Close staff menu"
+                        >
+                            <svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                                <path d="M5 5l10 10M15 5L5 15"/>
+                            </svg>
+                        </button>
+                    </div>
 
-                        <div class="mt-4 rounded-2xl border border-white/12 bg-white/5 p-3.5">
+                    <div class="min-h-0 flex-1 overflow-y-auto py-4">
+                        <div class="rounded-2xl border border-white/12 bg-white/5 p-3.5">
                             <div class="text-xs font-bold text-rally-accent-light">{{ $resolvedRoleLabel }}</div>
                             <div class="font-display mt-0.5 truncate text-sm font-bold text-white">{{ $resolvedBusinessName }}</div>
                             @if ($resolvedSubBadge)
@@ -363,7 +371,7 @@
                             @endif
                         </div>
 
-                        <nav class="mt-5 space-y-1.5" aria-label="Mobile staff drawer links">
+                        <nav class="mt-4 space-y-1.5" aria-label="Mobile staff drawer links">
                             @if ($portal === 'owner')
                                 <a href="{{ route('owner.agenda') }}" data-staff-nav-link class="flex min-h-12 items-center rounded-[12px] px-3.5 text-sm font-bold {{ request()->routeIs('owner.agenda') ? 'bg-rally-accent text-white' : 'text-white hover:bg-white/10' }}">
                                     Today's Agenda
@@ -418,7 +426,7 @@
                         </nav>
                     </div>
 
-                    <form method="POST" action="{{ route('logout') }}" class="border-t border-white/12 pt-4">
+                    <form method="POST" action="{{ route('logout') }}" class="shrink-0 border-t border-white/12 pt-4">
                         @csrf
                         <button type="submit" class="flex min-h-12 w-full cursor-pointer items-center justify-center rounded-[12px] bg-white/10 px-4 text-sm font-bold text-white hover:bg-white/18">
                             Sign Out
@@ -430,13 +438,13 @@
             <x-rally.toast />
 
             {{-- Workspace Content Canvas --}}
-            <main class="rally-workspace-enter flex-1 pb-24 lg:pb-10">
+            <main class="rally-workspace-enter flex-1 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-10">
                 {{ $slot }}
             </main>
 
             {{-- Mobile Staff Bottom Tab Bar --}}
-            <nav class="fixed inset-x-0 bottom-0 z-40 border-t border-rally-border bg-rally-surface/95 px-2 py-1.5 backdrop-blur-md lg:hidden" aria-label="Mobile staff navigation">
-                <div class="mx-auto grid max-w-md {{ $portal === 'owner' ? $mobileOwnerGridClass : 'grid-cols-3' }} gap-1">
+            <nav class="rally-mobile-bottom-nav fixed inset-x-0 bottom-0 z-40 border-t border-rally-border bg-rally-surface/95 px-2 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] backdrop-blur-md lg:hidden" aria-label="Mobile staff navigation">
+                <div class="mx-auto grid max-w-md {{ $portal === 'owner' ? $mobileOwnerGridClass : 'grid-cols-3' }} gap-1 sm:max-w-xl">
                     @if ($portal === 'owner')
                         <a href="{{ route('owner.agenda') }}" class="flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-[12px] text-[11px] font-bold transition {{ request()->routeIs('owner.agenda') ? 'bg-rally-ink text-white dark:bg-rally-accent' : 'text-rally-muted' }}">
                             <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="14" height="13" rx="2"/><path d="M7 2v4M13 2v4M3 9h14"/></svg>

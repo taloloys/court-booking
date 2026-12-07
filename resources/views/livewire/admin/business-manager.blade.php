@@ -99,15 +99,15 @@
                 >
             </div>
 
-            <div class="flex flex-wrap items-center gap-2.5">
-                <select wire:model.live="categoryFilter" aria-label="Filter by category" class="min-h-11 rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs font-semibold text-rally-charcoal focus:border-rally-accent focus:outline-none">
+            <div class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-2.5">
+                <select wire:model.live="categoryFilter" aria-label="Filter by category" class="min-h-11 w-full min-w-0 rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs font-semibold text-rally-charcoal focus:border-rally-accent focus:outline-none sm:w-auto">
                     <option value="all">All Categories</option>
                     @foreach ($categories as $cat)
                         <option value="{{ $cat->value }}">{{ $cat->label() }}</option>
                     @endforeach
                 </select>
 
-                <select wire:model.live="subscriptionFilter" aria-label="Filter by subscription" class="min-h-11 rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs font-semibold text-rally-charcoal focus:border-rally-accent focus:outline-none">
+                <select wire:model.live="subscriptionFilter" aria-label="Filter by subscription" class="min-h-11 w-full min-w-0 rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs font-semibold text-rally-charcoal focus:border-rally-accent focus:outline-none sm:w-auto">
                     <option value="all">All Subscriptions</option>
                     <option value="active">Active (₱700/mo)</option>
                     <option value="trial">30-Day Trial</option>
@@ -119,7 +119,7 @@
                     <button
                         type="button"
                         wire:click="resetFilters"
-                        class="min-h-11 cursor-pointer rounded-xl px-3 text-xs font-bold text-rally-accent hover:underline"
+                        class="col-span-2 min-h-11 cursor-pointer rounded-xl px-3 text-xs font-bold text-rally-accent hover:underline sm:col-span-1"
                     >
                         Reset
                     </button>
@@ -337,7 +337,7 @@
         ================================================================== --}}
         @if ($showOnboardModal)
             <div class="fixed inset-0 z-50 flex items-end justify-center bg-rally-ink-deep/75 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" wire:click.self="closeOnboardModal">
-                <div class="rally-sheet-enter max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-t-3xl border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-float)] sm:rounded-3xl" role="dialog" aria-modal="true" aria-labelledby="onboard-modal-title">
+                <div class="rally-sheet-enter max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-t-3xl border border-rally-border bg-rally-surface p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[var(--shadow-rally-float)] sm:rounded-3xl sm:p-6" role="dialog" aria-modal="true" aria-labelledby="onboard-modal-title">
                     <div class="mx-auto mb-4 h-1.5 w-12 rounded-full bg-rally-border sm:hidden" aria-hidden="true"></div>
                     <div class="flex items-start justify-between gap-3">
                         <div>
@@ -379,7 +379,7 @@
                             </div>
                         </div>
 
-                        <div class="grid grid-cols-3 gap-2.5">
+                        <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
                             <div>
                                 <label for="new-open-time" class="block text-xs font-semibold text-rally-charcoal">Opens</label>
                                 <input id="new-open-time" type="time" wire:model="newOperatingOpen" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-sm">
@@ -389,7 +389,7 @@
                                 <input id="new-close-time" type="time" wire:model="newOperatingClose" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-sm">
                                 @error('newOperatingClose') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                             </div>
-                            <div>
+                            <div class="col-span-2 sm:col-span-1">
                                 <label for="new-daily-cap" class="block text-xs font-semibold text-rally-charcoal">Daily Cap</label>
                                 <input id="new-daily-cap" type="number" min="1" max="12" wire:model="newMaxDailyHours" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-sm">
                             </div>
@@ -459,7 +459,7 @@
         ================================================================== --}}
         @if ($showEditModal)
             <div class="fixed inset-0 z-50 flex items-end justify-center bg-rally-ink-deep/75 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" wire:click.self="closeEditModal">
-                <div class="rally-sheet-enter max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-t-3xl border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-float)] sm:rounded-3xl" role="dialog" aria-modal="true" aria-labelledby="edit-biz-modal-title">
+                <div class="rally-sheet-enter max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-t-3xl border border-rally-border bg-rally-surface p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[var(--shadow-rally-float)] sm:rounded-3xl sm:p-6" role="dialog" aria-modal="true" aria-labelledby="edit-biz-modal-title">
                     <div class="flex items-start justify-between gap-3">
                         <div>
                             <h3 id="edit-biz-modal-title" class="text-xl font-bold tracking-tight text-rally-ink">Edit Partner Venue</h3>
@@ -517,7 +517,7 @@
                             </div>
                         </div>
 
-                        <div class="grid grid-cols-3 gap-2.5">
+                        <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
                             <div>
                                 <label for="edit-open-time" class="block text-xs font-semibold text-rally-charcoal">Opens</label>
                                 <input id="edit-open-time" type="time" wire:model="editOperatingOpen" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-sm">
@@ -527,7 +527,7 @@
                                 <input id="edit-close-time" type="time" wire:model="editOperatingClose" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-sm">
                                 @error('editOperatingClose') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                             </div>
-                            <div>
+                            <div class="col-span-2 sm:col-span-1">
                                 <label for="edit-daily-cap" class="block text-xs font-semibold text-rally-charcoal">Daily Cap</label>
                                 <input id="edit-daily-cap" type="number" min="1" max="12" wire:model="editMaxDailyHours" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-sm">
                             </div>
@@ -552,7 +552,7 @@
         ================================================================== --}}
         @if ($showUnitModal)
             <div class="fixed inset-0 z-50 flex items-end justify-center bg-rally-ink-deep/75 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" wire:click.self="closeUnitModal">
-                <div class="rally-sheet-enter w-full max-w-md rounded-t-3xl border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-float)] sm:rounded-3xl" role="dialog" aria-modal="true" aria-labelledby="unit-modal-title">
+                <div class="rally-sheet-enter max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-rally-border bg-rally-surface p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[var(--shadow-rally-float)] sm:rounded-3xl sm:p-6" role="dialog" aria-modal="true" aria-labelledby="unit-modal-title">
                     <div class="flex items-start justify-between gap-3">
                         <div>
                             <h3 id="unit-modal-title" class="text-xl font-bold tracking-tight text-rally-ink">
@@ -577,7 +577,7 @@
                             <input id="unit-desc-input" type="text" wire:model="unitDescription" placeholder="e.g. Covered tournament court with LED lighting" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 text-sm">
                         </div>
 
-                        <div class="grid grid-cols-3 gap-2.5">
+                        <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
                             <div>
                                 <label for="unit-rate-input" class="block text-xs font-semibold text-rally-charcoal">Rate (₱)</label>
                                 <input id="unit-rate-input" type="number" min="0" step="10" wire:model="unitRate" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-sm">
@@ -592,7 +592,7 @@
                                     <option value="120">120 min</option>
                                 </select>
                             </div>
-                            <div>
+                            <div class="col-span-2 sm:col-span-1">
                                 <label for="unit-cap-input" class="block text-xs font-semibold text-rally-charcoal">Capacity</label>
                                 <input id="unit-cap-input" type="number" min="1" max="100" wire:model="unitCapacity" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-sm">
                             </div>
@@ -619,7 +619,7 @@
         ================================================================== --}}
         @if ($showOwnerModal)
             <div class="fixed inset-0 z-50 flex items-end justify-center bg-rally-ink-deep/75 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" wire:click.self="closeOwnerModal">
-                <div class="rally-sheet-enter max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-t-3xl border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-float)] sm:rounded-3xl" role="dialog" aria-modal="true" aria-labelledby="owner-modal-title">
+                <div class="rally-sheet-enter max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-t-3xl border border-rally-border bg-rally-surface p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[var(--shadow-rally-float)] sm:rounded-3xl sm:p-6" role="dialog" aria-modal="true" aria-labelledby="owner-modal-title">
                     <div class="flex items-start justify-between gap-3">
                         <div>
                             <h3 id="owner-modal-title" class="text-xl font-bold tracking-tight text-rally-ink">Team Profiles (Owners &amp; Staff)</h3>
@@ -810,7 +810,7 @@
         ================================================================== --}}
         @if ($showBillingModal)
             <div class="fixed inset-0 z-50 flex items-end justify-center bg-rally-ink-deep/75 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" wire:click.self="closeBillingModal">
-                <div class="rally-sheet-enter w-full max-w-md rounded-t-3xl border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-float)] sm:rounded-3xl" role="dialog" aria-modal="true" aria-labelledby="billing-modal-title">
+                <div class="rally-sheet-enter max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-rally-border bg-rally-surface p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[var(--shadow-rally-float)] sm:rounded-3xl sm:p-6" role="dialog" aria-modal="true" aria-labelledby="billing-modal-title">
                     <div class="flex items-start justify-between gap-3">
                         <div>
                             <h3 id="billing-modal-title" class="text-xl font-bold tracking-tight text-rally-ink">Billing &amp; Renewal</h3>
@@ -878,7 +878,7 @@
         ================================================================== --}}
         @if ($showSuspendModal)
             <div class="fixed inset-0 z-50 flex items-end justify-center bg-rally-ink-deep/75 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" wire:click.self="closeSuspendModal">
-                <div class="rally-sheet-enter w-full max-w-md rounded-t-3xl border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-float)] sm:rounded-3xl" role="dialog" aria-modal="true" aria-labelledby="suspend-modal-title">
+                <div class="rally-sheet-enter max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-rally-border bg-rally-surface p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[var(--shadow-rally-float)] sm:rounded-3xl sm:p-6" role="dialog" aria-modal="true" aria-labelledby="suspend-modal-title">
                     <h3 id="suspend-modal-title" class="text-xl font-bold tracking-tight text-rally-ink">Suspend {{ $suspendBusinessName }}?</h3>
                     <p class="mt-1 text-xs text-rally-muted">Owner routes will redirect to Billing Locked and public bookings will pause while preserving all records.</p>
 
@@ -901,7 +901,7 @@
         ================================================================== --}}
         @if ($showApproveAppModal)
             <div class="fixed inset-0 z-50 flex items-end justify-center bg-rally-ink-deep/75 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" wire:click.self="closeApproveApplicationModal">
-                <div class="rally-sheet-enter w-full max-w-md rounded-t-3xl border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-float)] sm:rounded-3xl" role="dialog" aria-modal="true" aria-labelledby="approve-app-modal-title">
+                <div class="rally-sheet-enter max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-rally-border bg-rally-surface p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[var(--shadow-rally-float)] sm:rounded-3xl sm:p-6" role="dialog" aria-modal="true" aria-labelledby="approve-app-modal-title">
                     <h3 id="approve-app-modal-title" class="text-xl font-bold tracking-tight text-rally-ink">Approve {{ $reviewingAppName }}?</h3>
                     <p class="mt-1 text-xs leading-relaxed text-rally-muted">
                         Creates the live storefront and requested units with a <strong>30-day free trial</strong>. Optionally set a temporary password to create the owner login for <span class="font-mono text-rally-charcoal">{{ $reviewingAppEmail }}</span> right now.
@@ -933,7 +933,7 @@
         ================================================================== --}}
         @if ($showRejectAppModal)
             <div class="fixed inset-0 z-50 flex items-end justify-center bg-rally-ink-deep/75 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" wire:click.self="closeRejectApplicationModal">
-                <div class="rally-sheet-enter w-full max-w-md rounded-t-3xl border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-float)] sm:rounded-3xl" role="dialog" aria-modal="true" aria-labelledby="reject-app-modal-title">
+                <div class="rally-sheet-enter max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-rally-border bg-rally-surface p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[var(--shadow-rally-float)] sm:rounded-3xl sm:p-6" role="dialog" aria-modal="true" aria-labelledby="reject-app-modal-title">
                     <h3 id="reject-app-modal-title" class="text-xl font-bold tracking-tight text-rally-ink">Decline {{ $reviewingAppName }}?</h3>
                     <p class="mt-1 text-xs text-rally-muted">Marks this application as declined and records the note in the audit log.</p>
 
