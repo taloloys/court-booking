@@ -24,8 +24,11 @@
     $adminPageCrumb = match (true) {
         request()->routeIs('admin.businesses') => 'Businesses & SaaS Cutoffs',
         request()->routeIs('admin.reports') => 'Reports & Billing',
+        request()->routeIs('admin.profile') => 'Account & Profile',
         default => 'Operations Monitor',
     };
+    $profileRoute = $portal === 'admin' ? route('admin.profile') : route('owner.profile');
+    $isProfileActive = request()->routeIs('admin.profile', 'owner.profile');
     $mobileOwnerNavCount = 1 + ($canCheckInNav ? 1 : 0) + ($isOwnerOrAdmin ? 2 : ($canOpenPlayNav ? 1 : 0));
     $mobileOwnerGridClass = match ($mobileOwnerNavCount) {
         1 => 'grid-cols-1',
@@ -228,7 +231,16 @@
                             </span>
                         </div>
                     @endif
-                    <div class="mt-3 border-t border-rally-border pt-2.5">
+                    <div class="mt-3 space-y-2 border-t border-rally-border pt-2.5">
+                        <a
+                            href="{{ $profileRoute }}"
+                            class="flex min-h-10 w-full items-center justify-center gap-2 rounded-[10px] border text-xs font-semibold transition duration-200 {{ $isProfileActive ? 'border-rally-accent bg-rally-accent text-white' : 'border-rally-border bg-rally-surface text-rally-charcoal hover:border-rally-accent hover:text-rally-accent' }}"
+                        >
+                            <svg class="h-3.5 w-3.5 {{ $isProfileActive ? 'text-white' : 'text-rally-muted' }}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="10" cy="6.5" r="3"/><path d="M4 16.5a6 6 0 0 1 12 0"/>
+                            </svg>
+                            <span>Profile Settings</span>
+                        </a>
                         <form method="POST" action="{{ route('logout') }}">
                             @csrf
                             <button type="submit" class="flex min-h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-rally-border bg-rally-surface text-xs font-semibold text-rally-charcoal transition duration-200 hover:border-rally-ink/35 hover:text-rally-ink">
@@ -379,6 +391,9 @@
                                         <span>↗</span>
                                     </a>
                                 @endif
+                                <a href="{{ route('owner.profile') }}" data-staff-nav-link class="flex min-h-12 items-center rounded-[12px] px-3.5 text-sm font-bold {{ request()->routeIs('owner.profile') ? 'bg-rally-accent text-white' : 'text-white hover:bg-white/10' }}">
+                                    Account &amp; Profile
+                                </a>
                             @else
                                 <a href="{{ route('admin.dashboard') }}" data-staff-nav-link class="flex min-h-12 items-center rounded-[12px] px-3.5 text-sm font-bold {{ request()->routeIs('admin.dashboard') ? 'bg-rally-accent text-white' : 'text-white hover:bg-white/10' }}">
                                     Operations Monitor
@@ -391,6 +406,9 @@
                                     @if ($pendingSubPaymentsCount > 0)
                                         <span class="rounded-full bg-slot-waitlist-bg px-2 py-0.5 font-mono text-[11px] font-bold text-slot-waitlist-fg tabular-nums">{{ $pendingSubPaymentsCount }}</span>
                                     @endif
+                                </a>
+                                <a href="{{ route('admin.profile') }}" data-staff-nav-link class="flex min-h-12 items-center rounded-[12px] px-3.5 text-sm font-bold {{ request()->routeIs('admin.profile') ? 'bg-rally-accent text-white' : 'text-white hover:bg-white/10' }}">
+                                    Account &amp; Profile
                                 </a>
                             @endif
                         </nav>

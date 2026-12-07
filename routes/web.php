@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\SubscriptionPaymentProofController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Owner\BookingPaymentProofController;
+use App\Livewire\Account\UserProfile;
 use App\Livewire\Admin\AdminDashboard;
 use App\Livewire\Admin\AdminReports;
 use App\Livewire\Admin\BusinessManager;
@@ -59,6 +60,7 @@ Route::prefix('owner')
 
         Route::middleware(['business.subscription'])->group(function () {
             Route::livewire('/', OwnerAgenda::class)->name('agenda');
+            Route::livewire('/profile', UserProfile::class)->name('profile');
             Route::livewire('/check-in', OwnerCheckIn::class)
                 ->middleware('staff.permission:check_in')
                 ->name('check-in');
@@ -88,6 +90,7 @@ Route::prefix('admin')
         Route::livewire('/', AdminDashboard::class)->name('dashboard');
         Route::livewire('/businesses', BusinessManager::class)->name('businesses');
         Route::livewire('/reports', AdminReports::class)->name('reports');
+        Route::livewire('/profile', UserProfile::class)->name('profile');
         Route::get('/subscription-payments/{payment}/proof', [SubscriptionPaymentProofController::class, 'show'])
             ->name('subscription-payments.proof');
         Route::redirect('/venues', '/admin/businesses', 301)->name('venues.legacy');
