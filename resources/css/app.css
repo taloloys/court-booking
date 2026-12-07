@@ -841,18 +841,123 @@ html.rally-entered .rally-hero-beat-3 {
     }
 }
 
-/* Toast smooth entry & exit */
-.rally-toast {
+/* Top-Left SweetAlert-Style Stacked Notification Cards */
+.rally-swal-toast {
+    position: relative;
+    overflow: hidden;
+    pointer-events: auto;
+    border-radius: 18px;
+    border: 1px solid rgb(232 197 184 / 0.22);
+    background: linear-gradient(145deg, rgb(32 23 20 / 0.96) 0%, rgb(22 16 14 / 0.98) 100%);
+    color: #FAF4F1;
+    box-shadow: 0 22px 48px -14px rgb(10 6 5 / 0.65), 0 0 0 1px rgb(166 117 100 / 0.14);
+    backdrop-filter: blur(14px);
     opacity: 0;
-    transform: translate3d(0, 12px, 0) scale(0.97);
+    transform: translate3d(-40px, -6px, 0) scale(0.92);
+    filter: blur(4px);
     transition:
-        opacity 220ms var(--ease-onda),
-        transform 260ms var(--ease-onda);
+        opacity 320ms var(--ease-onda),
+        transform 460ms var(--ease-spring),
+        filter 280ms var(--ease-onda);
 }
 
-.rally-toast[data-open='true'] {
+.rally-swal-toast[data-open='true'] {
     opacity: 1;
     transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0);
+}
+
+.rally-swal-toast[data-leaving='true'] {
+    opacity: 0;
+    transform: translate3d(-32px, -4px, 0) scale(0.94);
+    filter: blur(3px);
+    transition:
+        opacity 220ms var(--ease-exit),
+        transform 240ms var(--ease-exit),
+        filter 200ms var(--ease-exit);
+}
+
+.rally-swal-icon-ring {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 9999px;
+    flex-shrink: 0;
+    animation: rallySwalPop 480ms var(--ease-spring) both;
+}
+
+.rally-swal-icon-ring::after {
+    content: '';
+    position: absolute;
+    inset: -3px;
+    border-radius: inherit;
+    border: 1.5px solid currentColor;
+    opacity: 0;
+    animation: rallySwalRipple 780ms var(--ease-onda) 120ms both;
+}
+
+.rally-swal-check {
+    stroke-dasharray: 28;
+    stroke-dashoffset: 28;
+    animation: rallySwalCheckDraw 420ms var(--ease-onda) 140ms forwards;
+}
+
+.rally-swal-progress {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    height: 3px;
+    width: 100%;
+    transform-origin: left center;
+    animation: rallySwalProgress var(--toast-duration, 4600ms) linear forwards;
+}
+
+.rally-swal-toast:hover .rally-swal-progress {
+    animation-play-state: paused;
+}
+
+@keyframes rallySwalPop {
+    0% {
+        transform: scale(0.45) rotate(-14deg);
+        opacity: 0;
+    }
+    65% {
+        transform: scale(1.12) rotate(3deg);
+        opacity: 1;
+    }
+    100% {
+        transform: scale(1) rotate(0deg);
+        opacity: 1;
+    }
+}
+
+@keyframes rallySwalRipple {
+    0% {
+        transform: scale(0.85);
+        opacity: 0.55;
+    }
+    100% {
+        transform: scale(1.42);
+        opacity: 0;
+    }
+}
+
+@keyframes rallySwalCheckDraw {
+    to {
+        stroke-dashoffset: 0;
+    }
+}
+
+@keyframes rallySwalProgress {
+    from {
+        transform: scaleX(1);
+    }
+    to {
+        transform: scaleX(0);
+    }
 }
 
 /* Custom Range Slider (Revenue Calculator) */
@@ -997,9 +1102,17 @@ html.rally-entered .rally-hero-beat-3 {
     .rally-overlay,
     .rally-overlay-panel,
     .rally-drawer-panel,
-    .rally-toast {
+    .rally-swal-toast {
         transition: opacity 120ms linear;
         transform: none !important;
+        filter: none !important;
+    }
+
+    .rally-swal-icon-ring,
+    .rally-swal-icon-ring::after,
+    .rally-swal-check {
+        animation: none;
+        stroke-dashoffset: 0;
     }
 
     .rally-panel-enter,
@@ -1024,7 +1137,8 @@ html.rally-entered .rally-hero-beat-3 {
     nav,
     aside,
     .no-print,
-    #rally-toast {
+    #rally-toast,
+    #rally-toast-stack {
         display: none !important;
     }
 

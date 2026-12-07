@@ -33,6 +33,7 @@
     </style>
 </head>
 <body class="min-h-screen bg-rally-canvas text-rally-charcoal flex flex-col">
+    <x-rally.toast />
     <div class="rally-page-enter flex flex-1 flex-col lg:flex-row">
         {{-- Left Smoked Espresso & Champagne Brand Panel --}}
         <div data-hero-spotlight class="rally-hero-band relative flex flex-col justify-between overflow-hidden px-5 py-6 text-white sm:px-6 sm:py-8 lg:w-[46%] lg:px-12 lg:py-12">

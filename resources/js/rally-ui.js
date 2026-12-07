@@ -3,31 +3,261 @@ const prefersReducedMotion = () =>
 
 const OVERLAY_CLOSE_MS = 220;
 
-let toastTimer = null;
-let toastHideTimer = null;
+/* =====================================================================
+   Top-Left SweetAlert-Style Notification Stack + Web Audio Sound Chimes
+===================================================================== */
+let audioCtx = null;
 
-function showToast(message) {
-    const toast = document.getElementById('rally-toast');
-    const msg = document.getElementById('rally-toast-msg');
-    if (!toast || !msg) return;
+function isSoundMuted() {
+    try {
+        return localStorage.getItem('rally-sound-muted') === '1';
+    } catch {
+        return false;
+    }
+}
 
-    msg.textContent = message;
-    clearTimeout(toastTimer);
-    clearTimeout(toastHideTimer);
+function setSoundMuted(muted) {
+    try {
+        localStorage.setItem('rally-sound-muted', muted ? '1' : '0');
+    } catch {
+        // Ignore restricted storage
+    }
+}
 
-    toast.classList.remove('hidden');
+function getAudioContext() {
+    const AudioCtor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtor) return null;
+    if (!audioCtx) {
+        audioCtx = new AudioCtor();
+    }
+    if (audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+    }
+    return audioCtx;
+}
+
+function playNotificationSound(type = 'success') {
+    if (isSoundMuted()) return;
+
+    try {
+        const ctx = getAudioContext();
+        if (!ctx) return;
+
+        const now = ctx.currentTime + 0.015;
+        const notes =
+            type === 'welcome'
+                ? [
+                      { freq: 523.25, offset: 0.0, dur: 0.24, gain: 0.09, wave: 'triangle' },
+                      { freq: 659.25, offset: 0.08, dur: 0.26, gain: 0.09, wave: 'triangle' },
+                      { freq: 783.99, offset: 0.16, dur: 0.34, gain: 0.1, wave: 'sine' },
+                      { freq: 1046.5, offset: 0.24, dur: 0.45, gain: 0.08, wave: 'sine' },
+                  ]
+                : type === 'error'
+                  ? [
+                        { freq: 330.0, offset: 0.0, dur: 0.16, gain: 0.09, wave: 'triangle' },
+                        { freq: 246.94, offset: 0.13, dur: 0.28, gain: 0.09, wave: 'sine' },
+                    ]
+                  : type === 'warning'
+                    ? [
+                          { freq: 440.0, offset: 0.0, dur: 0.14, gain: 0.08, wave: 'triangle' },
+                          { freq: 392.0, offset: 0.12, dur: 0.24, gain: 0.08, wave: 'sine' },
+                      ]
+                    : type === 'info'
+                      ? [
+                            { freq: 659.25, offset: 0.0, dur: 0.24, gain: 0.08, wave: 'sine' },
+                            { freq: 880.0, offset: 0.09, dur: 0.3, gain: 0.06, wave: 'triangle' },
+                        ]
+                      : [
+                            // Default crisp success chime
+                            { freq: 587.33, offset: 0.0, dur: 0.2, gain: 0.085, wave: 'triangle' },
+                            { freq: 880.0, offset: 0.085, dur: 0.34, gain: 0.09, wave: 'sine' },
+                        ];
+
+        notes.forEach((n) => {
+            const osc = ctx.createOscillator();
+            const gainNode = ctx.createGain();
+            osc.type = n.wave;
+            osc.frequency.setValueAtTime(n.freq, now + n.offset);
+
+            gainNode.gain.setValueAtTime(0.0001, now + n.offset);
+            gainNode.gain.exponentialRampToValueAtTime(n.gain, now + n.offset + 0.018);
+            gainNode.gain.exponentialRampToValueAtTime(0.0001, now + n.offset + n.dur);
+
+            osc.connect(gainNode);
+            gainNode.connect(ctx.destination);
+            osc.start(now + n.offset);
+            osc.stop(now + n.offset + n.dur + 0.02);
+        });
+    } catch {
+        // Gracefully ignore if browser blocks autoplay before gesture
+    }
+}
+
+function inferNotificationMeta(message, explicitType = null, explicitTitle = null) {
+    const text = String(message || '').trim();
+    const lower = text.toLowerCase();
+
+    let type = explicitType;
+    if (!type) {
+        if (/\b(failed|invalid|error|unable|cannot|denied|blocked|duplicate|paused|no longer|max \d+)\b/.test(lower)) {
+            type = 'error';
+        } else if (/\b(suspended|rejected|declined|cancelled|canceled|removed|deleted|no-show|disapproved)\b/.test(lower)) {
+            type = 'warning';
+        } else if (/\b(welcome back|logged in|signed in)\b/.test(lower)) {
+            type = 'welcome';
+        } else if (/\b(copied|signed out|checking)\b/.test(lower)) {
+            type = 'info';
+        } else {
+            type = 'success';
+        }
+    }
+
+    let title = explicitTitle;
+    if (!title) {
+        if (type === 'welcome') title = 'Welcome Back';
+        else if (type === 'error') title = 'Action Needed';
+        else if (type === 'warning') title = 'Updated Status';
+        else if (type === 'info') title = 'Notification';
+        else if (/\b(onboarded|created|added|assigned)\b/.test(lower)) title = 'Added Successfully';
+        else if (/\b(updated|saved|moved|extended|recorded)\b/.test(lower)) title = 'Changes Saved';
+        else if (/\b(approved|confirmed|promoted|checked in|reactivated)\b/.test(lower)) title = 'Confirmed';
+        else title = 'Success';
+    }
+
+    return { type, title, message: text };
+}
+
+function buildSwalIconMarkup(type) {
+    if (type === 'error') {
+        return {
+            ringClass: 'bg-[#F43F5E]/18 text-[#FDA4AF]',
+            barClass: 'bg-gradient-to-r from-[#E11D48] to-[#FDA4AF]',
+            svg: '<svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 9l-6 6M9 9l6 6"/></svg>',
+        };
+    }
+    if (type === 'warning') {
+        return {
+            ringClass: 'bg-[#F59E0B]/18 text-[#FCD34D]',
+            barClass: 'bg-gradient-to-r from-[#D97706] to-[#FCD34D]',
+            svg: '<svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 8v5"/><circle cx="12" cy="16.5" r="1" fill="currentColor" stroke="none"/></svg>',
+        };
+    }
+    if (type === 'info') {
+        return {
+            ringClass: 'bg-[#A67564]/24 text-[#E8C5B8]',
+            barClass: 'bg-gradient-to-r from-[#A67564] to-[#E8C5B8]',
+            svg: '<svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>',
+        };
+    }
+    // success or welcome
+    return {
+        ringClass: type === 'welcome' ? 'bg-[#A67564]/28 text-[#E8C5B8]' : 'bg-[#10B981]/20 text-[#6EE7B7]',
+        barClass:
+            type === 'welcome'
+                ? 'bg-gradient-to-r from-[#A67564] via-[#D9A998] to-[#F2D7CD]'
+                : 'bg-gradient-to-r from-[#10B981] to-[#6EE7B7]',
+        svg: '<svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path class="rally-swal-check" d="M5 13l4.5 4.5L19 7.5"/></svg>',
+    };
+}
+
+function showToast(payload, options = {}) {
+    const stack = document.getElementById('rally-toast-stack');
+    if (!stack) return;
+
+    const raw = typeof payload === 'string' ? { message: payload, ...options } : { ...(payload || {}), ...options };
+    const { type, title, message } = inferNotificationMeta(raw.message, raw.type, raw.title);
+    if (!message) return;
+
+    const duration = Number(raw.duration) || (type === 'welcome' ? 5200 : 4400);
+    const visual = buildSwalIconMarkup(type);
+
+    // Keep max 4 stacked alerts visible
+    while (stack.children.length >= 4) {
+        stack.firstElementChild?.remove();
+    }
+
+    const card = document.createElement('div');
+    card.className = 'rally-swal-toast px-4 py-3.5';
+    card.style.setProperty('--toast-duration', `${duration}ms`);
+    card.setAttribute('role', type === 'error' ? 'alert' : 'status');
+
+    const mutedNow = isSoundMuted();
+    card.innerHTML = `
+        <div class="flex items-start gap-3">
+            <span class="rally-swal-icon-ring ${visual.ringClass}" aria-hidden="true">${visual.svg}</span>
+            <div class="min-w-0 flex-1 pt-0.5">
+                <div class="flex items-center justify-between gap-2">
+                    <p class="font-display text-xs font-bold tracking-wide text-[#FAF4F1] uppercase"></p>
+                    <div class="flex shrink-0 items-center gap-1">
+                        <button type="button" data-toast-mute class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-[#CEBBB4] transition hover:bg-white/10 hover:text-white" title="${mutedNow ? 'Unmute notification sound' : 'Mute notification sound'}" aria-label="${mutedNow ? 'Unmute notification sound' : 'Mute notification sound'}">
+                            <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                                ${mutedNow ? '<path d="M9 5 5.5 8H3v4h2.5L9 15V5Z"/><path d="m14 8 4 4m0-4-4 4"/>' : '<path d="M9 5 5.5 8H3v4h2.5L9 15V5Z"/><path d="M13 7.5a4 4 0 0 1 0 5M15.5 5a7.5 7.5 0 0 1 0 10"/>'}
+                            </svg>
+                        </button>
+                        <button type="button" data-toast-close class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-[#CEBBB4] transition hover:bg-white/10 hover:text-white" aria-label="Dismiss notification">
+                            <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l8 8M14 6l-8 8"/></svg>
+                        </button>
+                    </div>
+                </div>
+                <p data-toast-body class="mt-0.5 text-xs leading-relaxed text-[#E7D8D2]"></p>
+            </div>
+        </div>
+        <div class="rally-swal-progress ${visual.barClass}" aria-hidden="true"></div>
+    `;
+
+    card.querySelector('p.font-display').textContent = title;
+    card.querySelector('[data-toast-body]').textContent = message;
+
+    stack.appendChild(card);
+    playNotificationSound(type);
+
     requestAnimationFrame(() => {
-        toast.dataset.open = 'true';
+        card.dataset.open = 'true';
     });
 
-    toastTimer = setTimeout(() => {
-        toast.dataset.open = 'false';
-        toastHideTimer = setTimeout(() => {
-            if (toast.dataset.open !== 'true') {
-                toast.classList.add('hidden');
-            }
-        }, prefersReducedMotion() ? 60 : OVERLAY_CLOSE_MS);
-    }, 3200);
+    let remaining = duration;
+    let startTime = Date.now();
+    let timer = null;
+
+    const dismiss = () => {
+        if (card.dataset.leaving === 'true') return;
+        clearTimeout(timer);
+        card.dataset.leaving = 'true';
+        window.setTimeout(() => card.remove(), prefersReducedMotion() ? 60 : 250);
+    };
+
+    const startTimer = () => {
+        startTime = Date.now();
+        timer = window.setTimeout(dismiss, remaining);
+    };
+
+    card.addEventListener('mouseenter', () => {
+        clearTimeout(timer);
+        remaining = Math.max(400, remaining - (Date.now() - startTime));
+    });
+
+    card.addEventListener('mouseleave', () => {
+        if (card.dataset.leaving !== 'true') {
+            startTimer();
+        }
+    });
+
+    card.querySelector('[data-toast-close]')?.addEventListener('click', dismiss);
+    card.querySelector('[data-toast-mute]')?.addEventListener('click', (e) => {
+        const nextMuted = !isSoundMuted();
+        setSoundMuted(nextMuted);
+        const btn = e.currentTarget;
+        btn.title = nextMuted ? 'Unmute notification sound' : 'Mute notification sound';
+        btn.setAttribute('aria-label', btn.title);
+        btn.innerHTML = `<svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${
+            nextMuted
+                ? '<path d="M9 5 5.5 8H3v4h2.5L9 15V5Z"/><path d="m14 8 4 4m0-4-4 4"/>'
+                : '<path d="M9 5 5.5 8H3v4h2.5L9 15V5Z"/><path d="M13 7.5a4 4 0 0 1 0 5M15.5 5a7.5 7.5 0 0 1 0 10"/>'
+        }</svg>`;
+        if (!nextMuted) playNotificationSound('info');
+    });
+
+    startTimer();
 }
 
 function openOverlay(el) {
@@ -144,11 +374,33 @@ function initMobileNav() {
 }
 
 function initLivewireToastBridge() {
+    // Unlock Web Audio cleanly on first pointer/keyboard interaction
+    const unlockAudio = () => {
+        getAudioContext();
+        window.removeEventListener('pointerdown', unlockAudio);
+        window.removeEventListener('keydown', unlockAudio);
+    };
+    window.addEventListener('pointerdown', unlockAudio, { passive: true });
+    window.addEventListener('keydown', unlockAudio, { passive: true });
+
+    // Show any session-flashed SweetAlert (e.g., "Successfully Logged In — Welcome back!")
+    const stack = document.getElementById('rally-toast-stack');
+    if (stack?.dataset.initialAlert) {
+        try {
+            const parsed = JSON.parse(stack.dataset.initialAlert);
+            if (parsed && typeof parsed.message === 'string' && parsed.message.trim() !== '') {
+                window.setTimeout(() => showToast(parsed), 180);
+            }
+        } catch {
+            // Ignore malformed JSON
+        }
+        delete stack.dataset.initialAlert;
+    }
+
     window.addEventListener('rally-toast', (event) => {
-        const message =
-            event?.detail?.message ?? (Array.isArray(event?.detail) ? event.detail[0]?.message : null);
-        if (typeof message === 'string' && message.trim() !== '') {
-            showToast(message);
+        const detail = Array.isArray(event?.detail) ? event.detail[0] : event?.detail;
+        if (detail && typeof detail.message === 'string' && detail.message.trim() !== '') {
+            showToast(detail);
         }
     });
 }
