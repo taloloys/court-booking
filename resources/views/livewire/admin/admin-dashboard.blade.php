@@ -27,7 +27,7 @@
         </div>
 
         {{-- Unified SaaS & Operational Metric Bar --}}
-        <dl class="mt-6 grid grid-cols-2 overflow-hidden rounded-2xl border border-rally-border bg-rally-surface shadow-[var(--shadow-rally-card)] lg:grid-cols-4">
+        <dl data-reveal class="rally-kpi-card mt-6 grid grid-cols-2 overflow-hidden rounded-2xl border border-rally-border bg-rally-surface shadow-[var(--shadow-rally-card)] lg:grid-cols-4">
             <div class="min-w-0 p-4 sm:p-5">
                 <dt class="text-xs font-medium text-rally-muted">Estimated Monthly MRR</dt>
                 <dd class="mt-1.5 break-words font-mono text-xl font-bold text-rally-ink tabular-nums sm:text-3xl">₱{{ number_format($estimatedMrr) }}</dd>

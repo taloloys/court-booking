@@ -359,14 +359,14 @@ function initTopbarNavigation() {
 }
 
 /* =====================================================================
-   Progressive Scroll Reveal (Content Visible by Default Without JS)
+   Progressive Bidirectional Scroll Reveal (In & Out on Scroll)
+   Content stays visible by default when JS is absent or reduced motion is on.
 ===================================================================== */
 let revealObserver = null;
+const observedRevealNodes = new WeakSet();
 
 function observeRevealElements(root = document) {
-    const targets = Array.from(root.querySelectorAll('[data-reveal]')).filter(
-        (el) => el.dataset.reveal !== 'visible',
-    );
+    const targets = Array.from(root.querySelectorAll('[data-reveal]'));
     if (targets.length === 0) return;
 
     if (prefersReducedMotion() || typeof IntersectionObserver === 'undefined') {
@@ -380,26 +380,33 @@ function observeRevealElements(root = document) {
         revealObserver = new IntersectionObserver(
             (entries) => {
                 entries.forEach((entry) => {
+                    const el = entry.target;
                     if (entry.isIntersecting) {
-                        entry.target.dataset.reveal = 'visible';
-                        revealObserver.unobserve(entry.target);
+                        el.dataset.reveal = 'visible';
+                    } else {
+                        // Directional exit: out-up when scrolled past top, out-down when below viewport
+                        el.dataset.reveal = entry.boundingClientRect.top < 0 ? 'out-up' : 'out-down';
                     }
                 });
             },
             {
-                rootMargin: '0px 0px -8% 0px',
-                threshold: 0.04,
+                rootMargin: '0px 0px -4% 0px',
+                threshold: [0, 0.05],
             },
         );
     }
 
     targets.forEach((el) => {
+        if (observedRevealNodes.has(el)) return;
+        observedRevealNodes.add(el);
+
         const rect = el.getBoundingClientRect();
-        if (rect.top < window.innerHeight * 0.96) {
+        if (rect.top < window.innerHeight * 0.96 && rect.bottom > 0) {
             el.dataset.reveal = 'visible';
         } else {
-            revealObserver.observe(el);
+            el.dataset.reveal = rect.top < 0 ? 'out-up' : 'out-down';
         }
+        revealObserver.observe(el);
     });
 }
 

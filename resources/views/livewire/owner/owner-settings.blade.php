@@ -5,9 +5,21 @@
                 <h1 class="text-2xl font-bold tracking-tight text-rally-ink sm:text-3xl">Business Settings &amp; Direct Payments</h1>
                 <p class="mt-1 text-sm text-rally-muted">Configure operating hours, resource rates, and Auto-Accept vs. Manual QR Payment Approval for {{ $business->name }}.</p>
             </div>
-            <a href="{{ route('owner.agenda') }}" class="inline-flex min-h-11 items-center text-xs font-semibold text-rally-accent hover:underline">
-                ← Back to Today's Agenda
-            </a>
+            <div class="flex flex-wrap items-center gap-3">
+                <a
+                    href="{{ route('owner.manual') }}"
+                    download="myreservation-space-business-owner-manual.pdf"
+                    class="inline-flex min-h-11 items-center gap-2 rounded-xl border border-rally-border bg-rally-surface px-3.5 text-xs font-bold text-rally-ink transition duration-200 hover:border-rally-accent hover:text-rally-accent"
+                >
+                    <svg class="h-4 w-4 text-rally-accent" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M10 3v10m0 0-3.5-3.5M10 13l3.5-3.5M4 16h12"/>
+                    </svg>
+                    <span>Owner Manual (PDF)</span>
+                </a>
+                <a href="{{ route('owner.agenda') }}" class="inline-flex min-h-11 items-center text-xs font-semibold text-rally-accent hover:underline">
+                    ← Back to Today's Agenda
+                </a>
+            </div>
         </div>
 
         @if ($saveMessage)

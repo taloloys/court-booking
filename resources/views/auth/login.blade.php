@@ -34,19 +34,20 @@
 </head>
 <body class="min-h-screen bg-rally-canvas text-rally-charcoal flex flex-col">
     <div class="rally-page-enter flex flex-1 flex-col lg:flex-row">
-        {{-- Left Velvet Slate Navy Brand Panel --}}
-        <div class="relative flex flex-col justify-between overflow-hidden bg-gradient-to-b from-[#0F1A2E] via-[#13223B] to-[#162642] px-5 py-6 text-white sm:px-6 sm:py-8 lg:w-[46%] lg:px-12 lg:py-12">
+        {{-- Left Smoked Espresso & Champagne Brand Panel --}}
+        <div data-hero-spotlight class="rally-hero-band relative flex flex-col justify-between overflow-hidden px-5 py-6 text-white sm:px-6 sm:py-8 lg:w-[46%] lg:px-12 lg:py-12">
             <x-rally.court-backdrop variant="hero" class="absolute inset-0 h-full w-full opacity-75" />
+            <div data-hero-spotlight-layer class="hero-spotlight pointer-events-none absolute inset-0" aria-hidden="true"></div>
 
             <a href="{{ route('businesses.index') }}" class="relative w-fit rounded-lg focus-visible:outline-rally-accent-light">
                 <x-rally.brand-logo theme="dark" />
             </a>
 
             <div class="relative my-6 max-w-md sm:my-8 lg:my-0">
-                <h1 class="font-display text-2xl font-semibold tracking-[-0.025em] text-white uppercase leading-[0.95] sm:text-5xl">
+                <h1 class="rally-hero-beat-1 font-display text-2xl font-semibold tracking-[-0.025em] text-white uppercase leading-[0.95] sm:text-5xl">
                     Slots, queues &amp; direct payments in <em class="italic text-rally-accent-light">one tap.</em>
                 </h1>
-                <p class="mt-3 text-sm leading-relaxed text-rally-on-dark-muted sm:mt-4">
+                <p class="rally-hero-beat-2 mt-3 text-sm leading-relaxed text-rally-on-dark-muted sm:mt-4">
                     Sign in to manage daily bookings, verify direct GCash or Maya QR holds, lock walk-in slots, and promote waitlisted customers when spots open.
                 </p>
 
@@ -215,8 +216,8 @@
                                     {{-- ALTCHA Proof-of-Work Emblem --}}
                                     <div class="flex shrink-0 select-none flex-col items-center justify-center pl-1 text-center">
                                         <svg class="h-7 w-7" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                                            <path d="M12 2.5 4.5 5.8v5.6c0 4.7 3.2 8.9 7.5 10.1 4.3-1.2 7.5-5.4 7.5-10.1V5.8L12 2.5Z" stroke="#1D6FE2" stroke-width="1.8" fill="#EEF4FD"/>
-                                            <path d="M8.8 12.2 11 14.4l4.5-4.6" stroke="#12203B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                            <path d="M12 2.5 4.5 5.8v5.6c0 4.7 3.2 8.9 7.5 10.1 4.3-1.2 7.5-5.4 7.5-10.1V5.8L12 2.5Z" stroke="#9E7138" stroke-width="1.8" fill="#F6EBDC"/>
+                                            <path d="M8.8 12.2 11 14.4l4.5-4.6" stroke="#231D18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
                                         </svg>
                                         <span class="mt-0.5 text-[9px] font-bold tracking-wide leading-none text-slate-600 dark:text-rally-muted">ALTCHA</span>
                                         <span class="text-[8px] leading-tight text-slate-400">Proof-of-Work</span>

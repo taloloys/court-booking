@@ -57,6 +57,14 @@ Route::prefix('owner')
     ->middleware(['auth', 'user.active', 'role:business_owner,business_staff,super_admin', 'owner.business'])
     ->group(function () {
         Route::view('/billing-locked', 'owner.billing-locked')->name('billing-locked');
+        Route::get('/manual', function () {
+            $path = public_path('docs/business-owner-manual.pdf');
+            abort_unless(is_file($path), 404);
+
+            return response()->download($path, 'myreservation-space-business-owner-manual.pdf', [
+                'Content-Type' => 'application/pdf',
+            ]);
+        })->name('manual');
 
         Route::middleware(['business.subscription'])->group(function () {
             Route::livewire('/', OwnerAgenda::class)->name('agenda');

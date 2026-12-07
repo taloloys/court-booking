@@ -82,7 +82,7 @@
     {{-- =====================================================================
          BAND 4: VELVET SLATE NAVY MULTI-INDUSTRY RESERVATION TRACKING SHOWCASE
     ====================================================================== --}}
-    <section data-hero-spotlight class="relative overflow-hidden bg-[#0F1A2E] py-16 text-white sm:py-24">
+    <section data-hero-spotlight class="rally-showcase-band relative overflow-hidden bg-rally-ink-deep py-16 text-white sm:py-24">
         <div wire:ignore class="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
             <x-rally.court-backdrop variant="hero" class="h-full w-full opacity-60" />
             <div data-hero-spotlight-layer class="hero-spotlight absolute inset-0"></div>
@@ -90,7 +90,7 @@
 
         <div class="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div class="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:items-center">
-                <div class="lg:col-span-6" data-reveal>
+                <div class="lg:col-span-6" data-reveal data-reveal-variant="left">
                     <h2 class="font-display text-3xl font-semibold tracking-[-0.025em] text-white uppercase leading-[0.94] sm:text-5xl">
                         Track every reservation.
                         <span class="block text-white/65">Zero <em class="italic text-rally-accent-light">double-bookings.</em></span>
@@ -131,6 +131,7 @@
                     wire:ignore
                     class="lg:col-span-6"
                     data-reveal
+                    data-reveal-variant="right"
                     style="--reveal-delay: 90ms"
                     x-data="{
                         tab: 'all',
@@ -212,8 +213,8 @@
                                 >
                                     Reset Demo
                                 </button>
-                                <span class="inline-flex items-center gap-1.5 rounded-full bg-[#34D399]/16 px-3 py-1 font-mono text-[11px] font-bold text-[#6CE5D5]">
-                                    <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-[#34D399]"></span>
+                                <span class="inline-flex items-center gap-1.5 rounded-full bg-rally-signal/16 px-3 py-1 font-mono text-[11px] font-bold text-rally-accent-light">
+                                    <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-rally-signal"></span>
                                     Atomic Lock
                                 </span>
                             </div>
@@ -250,15 +251,15 @@
                                         $k = $row['key'];
                                         $m = $row['mode'];
                                         $rowClassExpr = match ($m) {
-                                            'open' => "booked['{$k}'] ? 'border-[#6CE5D5]/55 bg-[#1D6FE2]/22 shadow-[0_8px_22px_-12px_rgba(108,229,213,0.45)]' : 'border-[#34D399]/30 bg-[#34D399]/10 hover:border-[#34D399]/60 hover:bg-[#34D399]/16'",
-                                            'booked' => "waitlisted['{$k}'] ? 'border-[#6CE5D5]/45 bg-[#F59E0B]/18' : 'border-[#F59E0B]/30 bg-[#F59E0B]/10 hover:border-[#F59E0B]/55 hover:bg-[#F59E0B]/15'",
-                                            'verified' => "'border-[#3B96F7]/35 bg-[#1D6FE2]/14 hover:border-[#6CE5D5]/45 hover:bg-[#1D6FE2]/20'",
+                                            'open' => "booked['{$k}'] ? 'border-rally-accent-light/55 bg-rally-accent/25 shadow-[0_8px_22px_-12px_rgba(231,207,163,0.40)]' : 'border-[#34D399]/30 bg-[#34D399]/10 hover:border-[#34D399]/60 hover:bg-[#34D399]/16'",
+                                            'booked' => "waitlisted['{$k}'] ? 'border-rally-accent-light/50 bg-[#F59E0B]/18' : 'border-[#F59E0B]/30 bg-[#F59E0B]/10 hover:border-[#F59E0B]/55 hover:bg-[#F59E0B]/15'",
+                                            'verified' => "'border-rally-accent-light/35 bg-rally-accent/18 hover:border-rally-accent-light/55 hover:bg-rally-accent/24'",
                                             default => "unlockedWalkins['{$k}'] ? 'border-[#34D399]/35 bg-[#34D399]/10 hover:border-[#34D399]/60' : 'border-white/12 bg-white/[0.04] hover:border-white/28 hover:bg-white/[0.08]'",
                                         };
                                         $badgeClassExpr = match ($m) {
-                                            'open' => "booked['{$k}'] ? 'bg-[#1D6FE2] text-white' : 'bg-[#34D399]/20 text-[#6EE7B7]'",
-                                            'booked' => "waitlisted['{$k}'] ? 'bg-[#F59E0B] text-[#0F1A2E]' : 'bg-[#F59E0B]/20 text-[#FCD34D]'",
-                                            'verified' => "'bg-[#2B84F0]/25 text-[#93C5FD]'",
+                                            'open' => "booked['{$k}'] ? 'bg-rally-accent text-white' : 'bg-[#34D399]/20 text-[#6EE7B7]'",
+                                            'booked' => "waitlisted['{$k}'] ? 'bg-[#F59E0B] text-rally-ink-deep' : 'bg-[#F59E0B]/20 text-[#FCD34D]'",
+                                            'verified' => "'bg-rally-accent-light/20 text-rally-accent-light'",
                                             default => "unlockedWalkins['{$k}'] ? 'bg-[#34D399]/20 text-[#6EE7B7]' : 'bg-white/12 text-white/80'",
                                         };
                                     @endphp
@@ -306,7 +307,7 @@
                         @endforeach
 
                         {{-- Live Simulation Feedback Bar --}}
-                        <div class="mt-5 rounded-[16px] border border-white/10 bg-[#0F1A2E]/90 px-4 py-3 text-xs">
+                        <div class="mt-5 rounded-[16px] border border-white/10 bg-rally-ink-deep/90 px-4 py-3 text-xs">
                             <div
                                 x-show="!lastEvent"
                                 class="flex flex-wrap items-center justify-between gap-2"
@@ -327,7 +328,7 @@
                             >
                                 <div class="flex min-w-0 items-center gap-2.5">
                                     <span
-                                        x-bind:class="lastEvent?.tone === 'emerald' ? 'bg-[#34D399]/20 text-[#6EE7B7]' : (lastEvent?.tone === 'amber' ? 'bg-[#F59E0B]/20 text-[#FCD34D]' : (lastEvent?.tone === 'sky' ? 'bg-[#2B84F0]/25 text-[#93C5FD]' : 'bg-white/12 text-white/85'))"
+                                        x-bind:class="lastEvent?.tone === 'emerald' ? 'bg-[#34D399]/20 text-[#6EE7B7]' : (lastEvent?.tone === 'amber' ? 'bg-[#F59E0B]/20 text-[#FCD34D]' : (lastEvent?.tone === 'sky' ? 'bg-rally-accent-light/20 text-rally-accent-light' : 'bg-white/12 text-white/85'))"
                                         class="shrink-0 rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold tracking-wider"
                                         x-text="lastEvent?.code"
                                     ></span>
@@ -392,7 +393,7 @@
             </div>
 
             {{-- Interactive 2-Column Empty Slot Revenue Calculator --}}
-            <div class="mt-10" data-reveal style="--reveal-delay: 120ms">
+            <div class="mt-10" data-reveal data-reveal-variant="scale" style="--reveal-delay: 120ms">
                 <x-rally.revenue-calculator :id-prefix="$idPrefix" :trial-modal-id="$trialModalId" />
             </div>
         </div>
@@ -403,7 +404,7 @@
         id="{{ $trialModalId }}"
         wire:ignore.self
         data-modal-backdrop
-        class="rally-overlay fixed inset-0 z-50 hidden items-end justify-center bg-[#0F1A2E]/80 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+        class="rally-overlay fixed inset-0 z-50 hidden items-end justify-center bg-rally-ink-deep/80 p-0 backdrop-blur-xs sm:items-center sm:p-4"
         role="dialog"
         aria-modal="true"
         aria-hidden="true"
@@ -412,7 +413,7 @@
         <div
             class="rally-overlay-panel max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-t-[28px] border border-rally-border bg-rally-surface shadow-[var(--shadow-rally-float)] sm:rounded-[28px]"
         >
-            <div class="relative overflow-hidden bg-[#0F1A2E] px-6 py-6 text-white">
+            <div class="relative overflow-hidden bg-rally-ink-deep px-6 py-6 text-white">
                 <x-rally.court-backdrop variant="dark" class="absolute inset-0 h-full w-full opacity-70" />
                 <div class="relative flex items-start justify-between gap-4">
                     <div>
@@ -465,7 +466,7 @@
                             </button>
                             <a
                                 href="tel:09224689057"
-                                class="inline-flex min-h-11 items-center rounded-[12px] bg-rally-ink px-4 text-xs font-bold text-white transition duration-200 hover:bg-[#1B3054] dark:bg-rally-accent dark:hover:bg-rally-accent-hover"
+                                class="inline-flex min-h-11 items-center rounded-[12px] bg-rally-ink px-4 text-xs font-bold text-white transition duration-200 hover:opacity-90 dark:bg-rally-accent dark:hover:bg-rally-accent-hover"
                             >
                                 Call / Text
                             </a>

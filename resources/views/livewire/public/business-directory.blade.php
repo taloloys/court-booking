@@ -77,13 +77,14 @@
 
 <div>
     {{-- =====================================================================
-         BAND 1: VELVET SLATE NAVY EDITORIAL HERO & UNIFIED LIVE BOOKING BAR
+         BAND 1: EDITORIAL HERO & UNIFIED LIVE BOOKING BAR
     ====================================================================== --}}
-    <section id="book-a-slot" data-hero-spotlight class="relative z-30 bg-gradient-to-b from-[#0F1A2E] via-[#13223B] to-[#162642] text-white">
+    <section id="book-a-slot" data-hero-spotlight class="rally-hero-band relative z-30 bg-rally-ink-deep text-white">
         <div wire:ignore class="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
             <x-rally.court-backdrop variant="hero" class="h-full w-full opacity-75" />
             <div data-hero-spotlight-layer class="hero-spotlight absolute inset-0"></div>
-            <div class="absolute -top-24 right-1/4 h-72 w-72 rounded-full bg-[#2B84F0]/12 blur-3xl"></div>
+            <div class="absolute -top-24 right-1/4 h-72 w-72 rounded-full bg-rally-accent-vivid/16 blur-3xl"></div>
+            <div class="absolute -bottom-24 left-1/5 h-64 w-64 rounded-full bg-rally-accent-light/10 blur-3xl"></div>
         </div>
 
         <div class="relative mx-auto max-w-7xl px-4 pt-9 pb-10 sm:px-6 sm:pt-12 sm:pb-12 lg:px-8">
@@ -144,7 +145,7 @@
                             aria-autocomplete="list"
                             aria-controls="directory-search-dropdown"
                             x-bind:aria-expanded="open ? 'true' : 'false'"
-                            class="h-12 w-full rounded-[12px] border border-white/14 bg-[#0F1A2E]/90 pl-10 {{ trim($search) !== '' ? 'pr-10' : 'pr-4' }} text-sm text-white caret-rally-accent-light placeholder:text-rally-on-dark-muted [color-scheme:dark] transition duration-200 focus:border-rally-accent-light focus:outline-none"
+                            class="h-12 w-full rounded-[12px] border border-white/14 bg-rally-ink-deep/90 pl-10 {{ trim($search) !== '' ? 'pr-10' : 'pr-4' }} text-sm text-white caret-rally-accent-light placeholder:text-rally-on-dark-muted [color-scheme:dark] transition duration-200 focus:border-rally-accent-light focus:outline-none"
                         >
 
                         @if (trim($search) !== '')
@@ -323,7 +324,7 @@
                                 onclick="try { this.showPicker?.(); } catch {}"
                                 aria-label="Choose booking date"
                                 title="Choose booking date"
-                                class="h-12 w-full min-w-0 cursor-pointer rounded-[12px] border border-white/14 bg-[#0F1A2E]/90 pl-9 pr-2.5 font-mono text-xs font-semibold text-white tabular-nums [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:hidden transition duration-200 hover:border-white/30 focus:border-rally-accent-light focus:outline-none sm:w-auto sm:pr-3"
+                                class="h-12 w-full min-w-0 cursor-pointer rounded-[12px] border border-white/14 bg-rally-ink-deep/90 pl-9 pr-2.5 font-mono text-xs font-semibold text-white tabular-nums [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:hidden transition duration-200 hover:border-white/30 focus:border-rally-accent-light focus:outline-none sm:w-auto sm:pr-3"
                             >
                         </div>
 
@@ -332,7 +333,7 @@
                             id="directory-time-filter"
                             wire:model.live="timeFilter"
                             aria-label="Filter by time window"
-                            class="min-h-12 w-full min-w-0 cursor-pointer rounded-[12px] border border-white/14 bg-[#0F1A2E]/90 py-[15px] pl-3 pr-7 text-xs leading-4 font-semibold text-white transition duration-200 hover:border-white/30 focus:border-rally-accent-light focus:outline-none sm:w-auto sm:pl-3.5 sm:pr-8"
+                            class="min-h-12 w-full min-w-0 cursor-pointer rounded-[12px] border border-white/14 bg-rally-ink-deep/90 py-[15px] pl-3 pr-7 text-xs leading-4 font-semibold text-white transition duration-200 hover:border-white/30 focus:border-rally-accent-light focus:outline-none sm:w-auto sm:pl-3.5 sm:pr-8"
                         >
                             <option value="all">Any Time</option>
                             <option value="morning">Morning (6 AM – 12 PM)</option>
@@ -349,7 +350,7 @@
                             id="directory-category-filter"
                             wire:model.live="category"
                             aria-label="Filter by industry category"
-                            class="min-h-12 w-full min-w-0 cursor-pointer rounded-[12px] border border-white/14 bg-[#0F1A2E]/90 py-[15px] pl-3 pr-7 text-xs leading-4 font-semibold text-white transition duration-200 hover:border-white/30 focus:border-rally-accent-light focus:outline-none sm:w-auto sm:pl-3.5 sm:pr-8"
+                            class="min-h-12 w-full min-w-0 cursor-pointer rounded-[12px] border border-white/14 bg-rally-ink-deep/90 py-[15px] pl-3 pr-7 text-xs leading-4 font-semibold text-white transition duration-200 hover:border-white/30 focus:border-rally-accent-light focus:outline-none sm:w-auto sm:pl-3.5 sm:pr-8"
                         >
                             <option value="all">All Categories</option>
                             @foreach ($categories as $cat)
@@ -357,7 +358,7 @@
                             @endforeach
                         </select>
 
-                        <label class="inline-flex h-12 min-w-0 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-[12px] border border-white/14 bg-[#0F1A2E]/90 px-2.5 text-xs font-semibold text-white transition duration-200 hover:border-white/30 sm:px-3.5">
+                        <label class="inline-flex h-12 min-w-0 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-[12px] border border-white/14 bg-rally-ink-deep/90 px-2.5 text-xs font-semibold text-white transition duration-200 hover:border-white/30 sm:px-3.5">
                             <input
                                 type="checkbox"
                                 wire:model.live="onlyAvailable"
@@ -416,7 +417,7 @@
     ====================================================================== --}}
     <section id="partner-businesses" class="scroll-mt-24 bg-rally-surface py-12 sm:py-16">
         <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div class="flex flex-wrap items-end justify-between gap-3">
+            <div class="flex flex-wrap items-end justify-between gap-3" data-reveal>
                 <div>
                     <h2 class="font-display text-2xl font-semibold tracking-[-0.025em] text-rally-ink uppercase sm:text-4xl">
                         Partner Businesses
@@ -514,11 +515,14 @@
                             @endphp
                             <article
                                 wire:key="business-card-{{ $business->id }}"
+                                data-reveal
+                                data-reveal-variant="scale"
+                                style="--reveal-delay: {{ ($loop->index % 3) * 70 }}ms"
                                 class="rally-card-interactive group flex flex-col justify-between overflow-hidden rounded-[24px] border border-rally-border bg-rally-surface shadow-[var(--shadow-rally-card)] hover:border-rally-accent/45"
                             >
                                 <div>
-                                    {{-- Photo-Ready Velvet Slate Venue Header --}}
-                                    <div class="relative overflow-hidden bg-gradient-to-br from-[#0F1A2E] to-[#162642] px-6 {{ $coverUrl ? 'pt-24 pb-5' : 'py-5' }} text-white">
+                                    {{-- Photo-Ready Editorial Venue Header --}}
+                                    <div class="rally-card-header-band relative overflow-hidden bg-rally-ink-deep px-6 {{ $coverUrl ? 'pt-24 pb-5' : 'py-5' }} text-white">
                                         @if ($coverUrl)
                                             <img
                                                 src="{{ $coverUrl }}"
@@ -526,7 +530,7 @@
                                                 loading="lazy"
                                                 class="absolute inset-0 h-full w-full object-cover"
                                             >
-                                            <div class="absolute inset-0 bg-gradient-to-t from-[#0F1A2E]/95 via-[#0F1A2E]/55 to-[#0F1A2E]/20" aria-hidden="true"></div>
+                                            <div class="absolute inset-0 bg-gradient-to-t from-rally-ink-deep/95 via-rally-ink-deep/55 to-rally-ink-deep/20" aria-hidden="true"></div>
                                         @else
                                             <x-rally.court-backdrop variant="dark" class="absolute inset-0 h-full w-full opacity-70" />
                                         @endif
@@ -835,15 +839,15 @@
     {{-- =====================================================================
          BAND 8: VELVET SLATE NAVY PARTNER CLOSING CTA BAND
     ====================================================================== --}}
-    <section class="relative overflow-hidden bg-[#0F1A2E] py-16 text-white sm:py-24">
+    <section class="rally-cta-band relative overflow-hidden bg-rally-ink-deep py-16 text-white sm:py-24">
         <div class="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
             <x-rally.court-backdrop variant="hero" class="h-full w-full opacity-55" />
-            <div class="absolute right-0 bottom-0 h-80 w-80 rounded-full bg-[#2B84F0]/10 blur-3xl"></div>
+            <div class="absolute right-0 bottom-0 h-80 w-80 rounded-full bg-rally-accent-vivid/12 blur-3xl"></div>
         </div>
 
         <div class="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div class="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-center">
-                <div class="lg:col-span-6" data-reveal>
+                <div class="lg:col-span-6" data-reveal data-reveal-variant="left">
                     <h2 class="font-display text-3xl font-semibold tracking-[-0.025em] text-white uppercase leading-[0.94] sm:text-5xl">
                         Track every booking
                         <span class="block text-rally-accent-light italic">without the chaos.</span>
@@ -877,7 +881,7 @@
                     </ol>
                 </div>
 
-                <div class="lg:col-span-6" data-reveal style="--reveal-delay: 90ms">
+                <div class="lg:col-span-6" data-reveal data-reveal-variant="right" style="--reveal-delay: 90ms">
                     <div class="onda-dark-card rounded-[28px] p-6 sm:p-9">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <span class="font-mono text-xs font-bold tracking-[0.12em] text-rally-accent-light uppercase">
@@ -936,7 +940,7 @@
                                 </button>
                                 <a
                                     href="tel:09224689057"
-                                    class="inline-flex min-h-11 items-center rounded-[12px] bg-white px-4 text-xs font-bold text-[#12203B] transition duration-200 hover:bg-[#EEF4FD]"
+                                    class="inline-flex min-h-11 items-center rounded-[12px] bg-white px-4 text-xs font-bold text-rally-ink-deep transition duration-200 hover:bg-rally-accent-soft"
                                 >
                                     Call / Text
                                 </a>

@@ -70,7 +70,7 @@
         </div>
 
         {{-- Velvet Slate Navy Daily Command KPI Strip --}}
-        <dl class="mt-5 grid grid-cols-2 overflow-hidden rounded-[22px] border border-white/10 bg-[#0F1A2E] text-white shadow-[var(--shadow-rally-card)] lg:grid-cols-4">
+        <dl data-reveal class="mt-5 grid grid-cols-2 overflow-hidden rounded-[22px] border border-white/10 bg-rally-ink-deep text-white shadow-[var(--shadow-rally-card)] lg:grid-cols-4">
             <div class="min-w-0 p-3.5 sm:p-5">
                 <dt class="text-xs font-medium text-rally-on-dark-muted">Open Slots</dt>
                 <dd class="font-display mt-1 text-2xl font-bold text-rally-accent-light tabular-nums sm:text-3xl">
@@ -330,7 +330,7 @@
                                                     <span class="font-mono text-xs text-rally-muted tabular-nums">{{ $slot['formatted_rate'] }}</span>
                                                 </div>
                                                 @if ($canManageWalkIns)
-                                                    <button type="button" wire:click="blockWalkIn({{ $activeUnit['id'] }}, '{{ $slot['start_time'] }}')" class="min-h-11 w-full shrink-0 cursor-pointer rounded-[12px] bg-rally-ink px-4 text-xs font-bold text-white transition hover:bg-[#1B3054] sm:w-auto dark:bg-rally-accent dark:hover:bg-rally-accent-hover">
+                                                    <button type="button" wire:click="blockWalkIn({{ $activeUnit['id'] }}, '{{ $slot['start_time'] }}')" class="min-h-11 w-full shrink-0 cursor-pointer rounded-[12px] bg-rally-ink px-4 text-xs font-bold text-white transition duration-200 hover:opacity-90 active:scale-[0.98] sm:w-auto dark:bg-rally-accent dark:hover:bg-rally-accent-hover">
                                                         + Walk-In Block
                                                     </button>
                                                 @endif
@@ -602,7 +602,7 @@
                                             </div>
                                             <p class="mt-1 text-xs font-bold text-rally-ink">{{ $refundItem->customer_name }} · <span class="font-mono font-normal text-rally-muted">{{ $refundItem->booking_code }}</span></p>
                                             <p class="mt-1 line-clamp-2 text-[11px] text-rally-muted">{{ $refundItem->refund_reason }}</p>
-                                            <button type="button" wire:click="openRefundModal({{ $refundItem->id }})" class="mt-2.5 min-h-11 w-full cursor-pointer rounded-[12px] bg-rally-ink px-3 text-xs font-bold text-white hover:bg-[#1B3054] dark:bg-rally-accent dark:hover:bg-rally-accent-hover">
+                                            <button type="button" wire:click="openRefundModal({{ $refundItem->id }})" class="mt-2.5 min-h-11 w-full cursor-pointer rounded-[12px] bg-rally-ink px-3 text-xs font-bold text-white transition duration-200 hover:opacity-90 active:scale-[0.98] dark:bg-rally-accent dark:hover:bg-rally-accent-hover">
                                                 Review Refund Request
                                             </button>
                                         </div>
@@ -661,7 +661,7 @@
                                             </div>
                                             <p class="mt-1 text-xs font-bold text-rally-ink">{{ $item['booking']['customer_name'] }}</p>
                                             <p class="font-mono text-[11px] text-rally-muted">{{ $item['booking']['booking_code'] }}</p>
-                                            <button type="button" wire:click="checkInBooking({{ $item['booking']['id'] }})" class="mt-2.5 min-h-11 w-full cursor-pointer rounded-[12px] bg-rally-ink px-3 text-xs font-bold text-white hover:bg-[#1B3054] dark:bg-rally-accent dark:hover:bg-rally-accent-hover">
+                                            <button type="button" wire:click="checkInBooking({{ $item['booking']['id'] }})" class="mt-2.5 min-h-11 w-full cursor-pointer rounded-[12px] bg-rally-ink px-3 text-xs font-bold text-white transition duration-200 hover:opacity-90 active:scale-[0.98] dark:bg-rally-accent dark:hover:bg-rally-accent-hover">
                                                 1-Tap Check In
                                             </button>
                                         </div>
@@ -676,7 +676,7 @@
 
         {{-- Owner Move / Reschedule Reservation Modal --}}
         @if ($showRescheduleModal)
-            <div class="fixed inset-0 z-50 flex items-end justify-center bg-[#0F1A2E]/75 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" wire:click.self="closeRescheduleModal">
+            <div class="rally-modal-backdrop fixed inset-0 z-50 flex items-end justify-center bg-rally-ink-deep/75 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" wire:click.self="closeRescheduleModal">
                 <div class="rally-sheet-enter max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-[28px] border border-rally-border bg-rally-surface p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[var(--shadow-rally-float)] sm:rounded-[28px] sm:p-6" role="dialog" aria-modal="true" aria-labelledby="owner-resched-title">
                     <h3 id="owner-resched-title" class="font-display text-xl font-bold tracking-tight text-rally-ink">Reschedule Reservation</h3>
                     <p class="mt-1 text-xs text-rally-muted">{{ $rescheduleBookingLabel }} · Bypasses the 1-hour customer cutoff so you retain the booking.</p>
@@ -747,7 +747,7 @@
 
         {{-- Owner Disapprove / Cancel Confirmed Booking Modal --}}
         @if ($showDisapproveModal && $canManageBusiness)
-            <div class="fixed inset-0 z-50 flex items-end justify-center bg-[#0F1A2E]/75 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" wire:click.self="closeDisapproveModal">
+            <div class="rally-modal-backdrop fixed inset-0 z-50 flex items-end justify-center bg-rally-ink-deep/75 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" wire:click.self="closeDisapproveModal">
                 <div class="rally-sheet-enter max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-[28px] border border-rally-border bg-rally-surface p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[var(--shadow-rally-float)] sm:rounded-[28px] sm:p-6" role="dialog" aria-modal="true" aria-labelledby="owner-disapprove-title">
                     <h3 id="owner-disapprove-title" class="font-display text-xl font-bold tracking-tight text-rally-ink">Disapprove &amp; Release Slot</h3>
                     <p class="mt-1 text-xs text-rally-muted">{{ $disapproveBookingLabel }} · Cancels this booking and immediately opens the slot.</p>
@@ -768,7 +768,7 @@
 
         {{-- Owner Refund Resolution Modal --}}
         @if ($showRefundModal && $canManageBusiness)
-            <div class="fixed inset-0 z-50 flex items-end justify-center bg-[#0F1A2E]/75 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" wire:click.self="closeRefundModal">
+            <div class="rally-modal-backdrop fixed inset-0 z-50 flex items-end justify-center bg-rally-ink-deep/75 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" wire:click.self="closeRefundModal">
                 <div class="rally-sheet-enter max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-[28px] border border-rally-border bg-rally-surface p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[var(--shadow-rally-float)] sm:rounded-[28px] sm:p-6" role="dialog" aria-modal="true" aria-labelledby="owner-refund-title">
                     <h3 id="owner-refund-title" class="font-display text-xl font-bold tracking-tight text-rally-ink">Review Customer Refund Request</h3>
                     <p class="mt-1 font-mono text-xs text-rally-muted">{{ $refundBookingLabel }}</p>

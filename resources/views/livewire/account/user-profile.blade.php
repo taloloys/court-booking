@@ -33,7 +33,7 @@
             {{-- Left Column: Read-Only Identity, Business & Staff Permission Summary --}}
             <aside class="space-y-5 lg:col-span-4">
                 <div class="overflow-hidden rounded-[24px] border border-rally-border bg-rally-surface shadow-[var(--shadow-rally-card)]">
-                    <div class="bg-[#0F1A2E] px-5 py-6 text-white">
+                    <div class="rally-card-header-band px-5 py-6 text-white">
                         <div class="flex items-center gap-3.5">
                             <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-rally-accent font-mono text-sm font-bold text-white shadow-xs">
                                 {{ $initials }}

@@ -43,7 +43,7 @@
         </div>
 
         {{-- Period Selector --}}
-        <div class="no-print mt-5 flex flex-col gap-3 rounded-2xl border border-rally-border bg-rally-surface p-3.5 shadow-[var(--shadow-rally-card)] xl:flex-row xl:items-center xl:justify-between">
+        <div data-reveal class="no-print mt-5 flex flex-col gap-3 rounded-2xl border border-rally-border bg-rally-surface p-3.5 shadow-[var(--shadow-rally-card)] xl:flex-row xl:items-center xl:justify-between">
             <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Report date period">
                 @foreach ([
                     'today' => 'Today',

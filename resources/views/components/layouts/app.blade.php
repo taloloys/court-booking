@@ -25,12 +25,12 @@
 <body class="min-h-screen flex flex-col {{ $darkCanvas ? 'bg-rally-ink-deep text-rally-on-dark' : 'bg-rally-canvas text-rally-charcoal' }}">
     @if ($isHome)
         {{-- Compact Editorial Top Announcement Strip (Pure Factual Product Truth) --}}
-        <div class="no-print overflow-hidden border-b border-white/10 bg-[#0F1A2E] text-white">
+        <div class="no-print overflow-hidden border-b border-white/10 bg-rally-ink-deep text-white">
             <div class="onda-ticker-track items-center gap-8 py-1.5 text-[10px] font-semibold tracking-[0.06em] uppercase">
                 @for ($i = 0; $i < 4; $i++)
                     <div class="flex shrink-0 items-center gap-3.5 px-2">
-                        <span class="inline-flex items-center gap-1.5 rounded-full bg-[#34D399]/18 px-2 py-0.5 font-mono text-[9px] font-bold tracking-wider text-[#6CE5D5] ring-1 ring-[#34D399]/35">
-                            <span class="h-1.5 w-1.5 rounded-full bg-[#34D399]" aria-hidden="true"></span>
+                        <span class="inline-flex items-center gap-1.5 rounded-full bg-rally-accent-light/16 px-2 py-0.5 font-mono text-[9px] font-bold tracking-wider text-rally-accent-light ring-1 ring-rally-accent-light/35">
+                            <span class="h-1.5 w-1.5 rounded-full bg-rally-signal" aria-hidden="true"></span>
                             LIVE
                         </span>
                         <span class="text-white/90">ALL-IN-ONE RESERVATION TRACKING</span>
@@ -48,8 +48,8 @@
         </div>
     @endif
 
-    {{-- Slim Velvet Slate Navy Top Navigation --}}
-    <header class="rally-public-header sticky top-0 z-40 border-b border-white/10 bg-[#0F1A2E]/95 text-rally-on-dark backdrop-blur-md">
+    {{-- Slim Editorial Top Navigation --}}
+    <header class="rally-public-header sticky top-0 z-40 border-b border-white/10 bg-rally-ink-deep/95 text-rally-on-dark backdrop-blur-md">
         <div class="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2 sm:gap-3 sm:px-6 lg:px-8">
             <a href="{{ route('businesses.index') }}" class="min-w-0 max-w-full rounded-lg focus-visible:outline-rally-accent-light">
                 <x-rally.brand-logo theme="dark" :compact="true" class="max-w-full" />
@@ -98,10 +98,10 @@
                 </a>
                 <a
                     href="{{ route('login') }}"
-                    class="group hidden h-9 items-center gap-2 rounded-[10px] bg-rally-accent pl-3.5 pr-1.5 text-xs font-bold text-white shadow-[0_6px_18px_-6px_rgba(29,111,226,0.5)] transition duration-200 ease-[var(--ease-onda-snap)] hover:bg-rally-accent-hover active:scale-[0.98] sm:inline-flex"
+                    class="group hidden h-9 items-center gap-2 rounded-[10px] bg-rally-accent pl-3.5 pr-1.5 text-xs font-bold text-white shadow-[var(--shadow-rally-accent)] transition duration-200 ease-[var(--ease-onda-snap)] hover:bg-rally-accent-hover active:scale-[0.98] sm:inline-flex"
                 >
                     <span>Sign In</span>
-                    <span class="inline-flex h-6 w-6 items-center justify-center rounded-[6px] bg-white text-[#12203B] transition-transform duration-200 ease-[var(--ease-onda-snap)] group-hover:translate-x-0.5" aria-hidden="true">
+                    <span class="inline-flex h-6 w-6 items-center justify-center rounded-[6px] bg-white text-rally-ink-deep transition-transform duration-200 ease-[var(--ease-onda-snap)] group-hover:translate-x-0.5" aria-hidden="true">
                         <svg class="h-3 w-3" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M3.5 8h9M8.5 4l4 4-4 4"/>
                         </svg>
@@ -126,7 +126,7 @@
     {{-- Full-Viewport Editorial Mobile Overlay Drawer --}}
     <div
         id="public-mobile-nav"
-        class="rally-overlay fixed inset-0 z-50 hidden flex-col justify-between overflow-y-auto bg-[#0F1A2E]/98 px-5 py-5 text-white backdrop-blur-md sm:px-6 sm:py-6 md:hidden"
+        class="rally-overlay fixed inset-0 z-50 hidden flex-col justify-between overflow-y-auto bg-rally-ink-deep/98 px-5 py-5 text-white backdrop-blur-md sm:px-6 sm:py-6 md:hidden"
         role="dialog"
         aria-modal="true"
         aria-label="Mobile navigation drawer"
@@ -206,8 +206,8 @@
         {{ $slot }}
     </main>
 
-    {{-- Velvet Slate Navy Editorial Footer --}}
-    <footer class="mt-auto border-t border-white/10 bg-[#0F1A2E] text-white">
+    {{-- Editorial Footer --}}
+    <footer class="mt-auto border-t border-white/10 bg-rally-ink-deep text-white">
         <div class="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
             <div class="grid grid-cols-1 gap-8 pb-8 md:grid-cols-12">
                 <div class="md:col-span-5">

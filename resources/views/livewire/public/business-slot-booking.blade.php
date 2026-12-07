@@ -2,9 +2,10 @@
     wire:poll.8s
     x-on:keydown.escape.window="$wire.closeWaitlistSheet(); $wire.closeMobileBookingSheet();"
 >
-    {{-- Business Header Strip (Velvet Slate Navy) --}}
-    <section class="relative overflow-hidden bg-gradient-to-b from-[#0F1A2E] to-[#162642] text-white">
+    {{-- Business Header Strip (Smoked Espresso & Champagne) --}}
+    <section data-hero-spotlight class="rally-hero-band relative overflow-hidden text-white">
         <x-rally.court-backdrop variant="hero" class="absolute inset-0 h-full w-full opacity-70" />
+        <div data-hero-spotlight-layer class="hero-spotlight pointer-events-none absolute inset-0" aria-hidden="true"></div>
         <div class="relative mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
             <a href="{{ route('businesses.index') }}" class="inline-flex min-h-11 items-center gap-1.5 text-xs font-semibold text-rally-on-dark-muted transition hover:text-rally-accent-light">
                 <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -15,7 +16,7 @@
 
             <div class="mt-2.5 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
                 <div>
-                    <div class="flex flex-wrap items-center gap-2.5">
+                    <div class="rally-hero-beat-1 flex flex-wrap items-center gap-2.5">
                         <h1 class="font-display text-3xl font-semibold tracking-[-0.025em] text-white uppercase sm:text-4xl lg:text-5xl">
                             {{ $business->name }}
                         </h1>
@@ -23,7 +24,7 @@
                             {{ $business->category->label() }} · {{ count($matrix['units']) }} {{ count($matrix['units']) === 1 ? $business->unit_label : $business->unitLabelPlural() }}
                         </x-rally.status-pill>
                     </div>
-                    <p class="mt-2.5 text-sm text-rally-on-dark-muted">
+                    <p class="rally-hero-beat-2 mt-2.5 text-sm text-rally-on-dark-muted">
                         {{ $business->address }} · Open {{ $business->formattedOperatingHours() }} · Max {{ $business->max_daily_hours_per_customer }} slots/day · {{ $business->auto_confirm_bookings ? 'Instant confirmation' : "Direct QR verification ({$business->payment_hold_minutes}m hold)" }}
                     </p>
                 </div>
@@ -86,7 +87,7 @@
         @endif
 
         @if ($upcomingSessions->isNotEmpty())
-            <div class="mb-6 rounded-[24px] border border-white/12 bg-[#0F1A2E] p-5 text-white shadow-[var(--shadow-rally-card)] sm:p-6">
+            <div data-reveal data-reveal-variant="scale" class="mb-6 rounded-[24px] border border-white/12 bg-rally-ink-deep p-5 text-white shadow-[var(--shadow-rally-card)] sm:p-6">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div>
                         <span class="font-mono text-[11px] font-bold tracking-[0.12em] text-rally-accent-light uppercase">
