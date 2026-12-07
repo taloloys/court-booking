@@ -240,238 +240,269 @@
                 @if ($viewMode === 'grid')
                     @if ($activeUnit)
                         @php
-                            $visibleUnitSlots = $hidePassedSlots
-                                ? collect($activeUnit['slots'])->reject(fn ($s) => $s['is_past'] && $s['active_booking'] === null)->all()
-                                : $activeUnit['slots'];
+                            $allUnitSlots = collect($activeUnit['slots']);
+                            $baseSlots = $hidePassedSlots
+                                ? $allUnitSlots->reject(fn ($s) => $s['is_past'] && $s['active_booking'] === null)
+                                : $allUnitSlots;
+                            $periodCounts = [
+                                'all' => $baseSlots->count(),
+                                'morning' => $baseSlots->where('period', 'morning')->count(),
+                                'afternoon' => $baseSlots->where('period', 'afternoon')->count(),
+                                'evening' => $baseSlots->where('period', 'evening')->count(),
+                            ];
+                            $visibleUnitSlots = ($periodFilter === 'all'
+                                ? $baseSlots
+                                : $baseSlots->where('period', $periodFilter)
+                            )->all();
+                            $inspectedSlot = $inspectedSlotKey !== null
+                                ? $allUnitSlots->firstWhere('key', $inspectedSlotKey)
+                                : null;
                         @endphp
                         <div class="overflow-hidden rounded-[24px] border border-rally-border bg-rally-surface shadow-[var(--shadow-rally-card)]">
-                            {{-- Unit Board Header --}}
-                            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-rally-border bg-rally-subtle/75 px-5 py-4">
-                                <div>
-                                    <div class="flex flex-wrap items-center gap-2">
-                                        <h2 class="font-display text-lg font-bold text-rally-ink">{{ $activeUnit['name'] }}</h2>
-                                        <span class="rounded-full bg-rally-surface px-2.5 py-0.5 font-mono text-[11px] font-bold text-rally-charcoal ring-1 ring-rally-border tabular-nums">
-                                            {{ $activeUnit['formatted_rate'] }}
-                                        </span>
-                                        <span class="rounded-full px-2.5 py-0.5 font-mono text-[11px] font-bold tabular-nums {{ $activeUnit['open_count'] > 0 ? 'bg-slot-available-bg text-slot-available-fg' : 'bg-slot-waitlist-bg text-slot-waitlist-fg' }}">
-                                            {{ $activeUnit['open_count'] }} open
-                                        </span>
+                            {{-- Unit Board Header + Quick Time-Block Jumps --}}
+                            <div class="border-b border-rally-border bg-rally-subtle/75 px-5 py-4">
+                                <div class="flex flex-wrap items-center justify-between gap-3">
+                                    <div>
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <h2 class="font-display text-lg font-bold text-rally-ink">{{ $activeUnit['name'] }}</h2>
+                                            <span class="rounded-full bg-rally-surface px-2.5 py-0.5 font-mono text-[11px] font-bold text-rally-charcoal ring-1 ring-rally-border tabular-nums">
+                                                {{ $activeUnit['formatted_rate'] }}
+                                            </span>
+                                            <span class="rounded-full px-2.5 py-0.5 font-mono text-[11px] font-bold tabular-nums {{ $activeUnit['open_count'] > 0 ? 'bg-slot-available-bg text-slot-available-fg' : 'bg-slot-waitlist-bg text-slot-waitlist-fg' }}">
+                                                {{ $activeUnit['open_count'] }} open
+                                            </span>
+                                        </div>
+                                        <p class="mt-0.5 text-xs text-rally-muted">
+                                            {{ $selectedDateLabel }}@if ($activeUnit['description']) · {{ $activeUnit['description'] }}@endif · Tap any slot tile to act
+                                        </p>
                                     </div>
-                                    <p class="mt-0.5 text-xs text-rally-muted">
-                                        {{ $selectedDateLabel }}@if ($activeUnit['description']) · {{ $activeUnit['description'] }}@endif
-                                    </p>
+
+                                    @if ($passedSlotCount > 0)
+                                        <button
+                                            type="button"
+                                            wire:click="toggleHidePassedSlots"
+                                            class="min-h-10 cursor-pointer rounded-full border border-rally-border bg-rally-surface px-3.5 text-xs font-bold text-rally-charcoal transition hover:border-rally-accent hover:text-rally-accent"
+                                        >
+                                            {{ $hidePassedSlots ? "Show {$passedSlotCount} passed" : "Hide {$passedSlotCount} passed" }}
+                                        </button>
+                                    @endif
                                 </div>
 
-                                @if ($passedSlotCount > 0)
-                                    <button
-                                        type="button"
-                                        wire:click="toggleHidePassedSlots"
-                                        class="min-h-10 cursor-pointer rounded-full border border-rally-border bg-rally-surface px-3.5 text-xs font-bold text-rally-charcoal transition hover:border-rally-accent hover:text-rally-accent"
-                                    >
-                                        {{ $hidePassedSlots ? "Show {$passedSlotCount} passed" : "Hide {$passedSlotCount} passed" }}
-                                    </button>
-                                @endif
+                                {{-- Quick Time-Block Filter Pills --}}
+                                <div class="no-scrollbar mt-3 flex items-center gap-1.5 overflow-x-auto pb-0.5" role="group" aria-label="Jump to time block">
+                                    @foreach ([
+                                        'all' => 'All Day',
+                                        'morning' => 'Morning',
+                                        'afternoon' => 'Afternoon',
+                                        'evening' => 'Evening',
+                                    ] as $pKey => $pLabel)
+                                        <button
+                                            type="button"
+                                            wire:click="setPeriodFilter('{{ $pKey }}')"
+                                            class="inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[11px] font-bold transition {{ $periodFilter === $pKey ? 'bg-rally-ink text-white dark:bg-rally-accent' : 'border border-rally-border bg-rally-surface text-rally-charcoal hover:border-rally-accent hover:text-rally-accent' }}"
+                                        >
+                                            <span>{{ $pLabel }}</span>
+                                            <span class="font-mono text-[10px] opacity-80 tabular-nums">{{ $periodCounts[$pKey] }}</span>
+                                        </button>
+                                    @endforeach
+                                </div>
                             </div>
 
-                            {{-- Compact Hourly Agenda Rows --}}
-                            <div class="divide-y divide-rally-border">
-                                @forelse ($visibleUnitSlots as $slot)
-                                    @php
-                                        $ab = $slot['active_booking'];
-                                        $isPast = (bool) ($slot['is_past'] ?? false);
-                                    @endphp
-                                    <div wire:key="agenda-slot-{{ $slot['key'] }}">
-                                        @if ($slot['status'] === 'available' && $isPast)
-                                            {{-- Passed Unbooked Slot (Cleanly Muted — Prevents Invalid Past-Slot Walk-In Clicks) --}}
-                                            <div class="flex flex-wrap items-center justify-between gap-2 bg-rally-subtle/40 px-4 py-3 opacity-65 sm:px-5">
-                                                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 sm:gap-x-4">
-                                                    <span class="shrink-0 font-mono text-xs font-bold text-rally-muted tabular-nums sm:w-36">{{ $slot['start_label'] }} – {{ $slot['end_label'] }}</span>
-                                                    <span class="rounded-full bg-slot-blocked-bg px-2.5 py-0.5 text-[11px] font-semibold text-slot-blocked-fg">Passed</span>
+                            {{-- Compact At-a-Glance Calendar Tile Grid --}}
+                            <div class="p-4 sm:p-5">
+                                @if (count($visibleUnitSlots) > 0)
+                                    <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                                        @foreach ($visibleUnitSlots as $slot)
+                                            @php
+                                                $ab = $slot['active_booking'];
+                                                $isPast = (bool) ($slot['is_past'] ?? false);
+                                                $isSelected = $inspectedSlotKey === $slot['key'];
+                                                $isPassedOpen = $slot['status'] === 'available' && $isPast;
+
+                                                $tileClasses = match (true) {
+                                                    $isSelected => 'border-rally-accent bg-rally-accent-soft ring-2 ring-rally-accent/40',
+                                                    $isPassedOpen => 'border-rally-border/70 bg-rally-subtle/45 opacity-60',
+                                                    $slot['status'] === 'available' && $slot['waitlist_count'] > 0 => 'border-slot-waitlist-border bg-slot-waitlist-bg/60 hover:border-rally-accent',
+                                                    $slot['status'] === 'available' => 'border-slot-available-border/45 bg-slot-available-bg/55 hover:border-slot-available-border',
+                                                    $slot['status'] === 'group_session' => 'border-rally-accent/45 bg-rally-accent-soft/75 hover:border-rally-accent',
+                                                    $slot['status'] === 'walk_in_blocked' => 'border-rally-border bg-slot-blocked-bg/85 hover:border-rally-accent',
+                                                    $slot['status'] === 'pending_verification' => 'border-slot-waitlist-border bg-slot-waitlist-bg/70 hover:border-rally-accent',
+                                                    $ab && $ab['status'] === 'checked_in' => 'border-slot-checked-fg/35 bg-slot-checked-bg/75 hover:border-rally-accent',
+                                                    default => 'border-rally-accent/35 bg-rally-surface hover:border-rally-accent',
+                                                };
+                                            @endphp
+                                            <button
+                                                type="button"
+                                                wire:key="agenda-slot-{{ $slot['key'] }}"
+                                                wire:click="inspectSlot('{{ $slot['key'] }}')"
+                                                @disabled($isPassedOpen)
+                                                class="rally-slot-tile flex min-h-24 cursor-pointer flex-col justify-between rounded-[16px] border p-3 text-left disabled:cursor-not-allowed"
+                                                x-bind:class="''"
+                                                @class([$tileClasses])
+                                            >
+                                                <div class="flex items-start justify-between gap-1.5">
+                                                    <span class="font-mono text-xs font-bold text-rally-ink tabular-nums">
+                                                        {{ $slot['start_label'] }}
+                                                    </span>
+                                                    @if ($isPassedOpen)
+                                                        <span class="rounded-full bg-slot-blocked-bg px-2 py-0.5 text-[10px] font-bold text-slot-blocked-fg">Passed</span>
+                                                    @elseif ($slot['status'] === 'available' && $slot['waitlist_count'] > 0)
+                                                        <span class="rounded-full bg-slot-waitlist-bg px-2 py-0.5 font-mono text-[10px] font-bold text-slot-waitlist-fg">Q:{{ $slot['waitlist_count'] }}</span>
+                                                    @elseif ($slot['status'] === 'available')
+                                                        <span class="h-2.5 w-2.5 rounded-full bg-slot-available-border" aria-hidden="true"></span>
+                                                    @elseif ($slot['status'] === 'pending_verification')
+                                                        <span class="rounded-full bg-slot-waitlist-bg px-2 py-0.5 text-[10px] font-bold text-slot-waitlist-fg">QR Hold</span>
+                                                    @elseif ($slot['status'] === 'walk_in_blocked')
+                                                        <span class="rounded-full bg-rally-surface px-2 py-0.5 text-[10px] font-bold text-slot-blocked-fg ring-1 ring-rally-border">Walk-In</span>
+                                                    @elseif ($slot['status'] === 'group_session')
+                                                        <span class="rounded-full bg-rally-accent px-2 py-0.5 text-[10px] font-bold text-white">Session</span>
+                                                    @elseif ($ab && $ab['status'] === 'checked_in')
+                                                        <span class="rounded-full bg-slot-checked-bg px-2 py-0.5 text-[10px] font-bold text-slot-checked-fg">Checked In</span>
+                                                    @else
+                                                        <span class="rounded-full bg-slot-available-bg px-2 py-0.5 text-[10px] font-bold text-slot-available-fg">Booked</span>
+                                                    @endif
                                                 </div>
-                                                <span class="font-mono text-[11px] text-rally-muted">Window elapsed</span>
-                                            </div>
-                                        @elseif ($slot['status'] === 'available' && $slot['waitlist_count'] > 0)
-                                            {{-- Open Slot with Waitlist Ready --}}
-                                            @php $next = $slot['waitlist'][0]; @endphp
-                                            <div class="flex flex-col justify-between gap-3 bg-rally-accent-soft/45 px-4 py-4 sm:flex-row sm:items-center sm:px-5">
-                                                <div class="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:gap-4">
-                                                    <div class="shrink-0 sm:w-36">
-                                                        <div class="font-mono text-xs font-bold text-rally-ink tabular-nums">{{ $slot['start_label'] }} – {{ $slot['end_label'] }}</div>
-                                                        <div class="mt-0.5 font-mono text-[11px] text-rally-muted tabular-nums">{{ $slot['formatted_rate'] }}</div>
-                                                    </div>
-                                                    <div class="min-w-0">
-                                                        <div class="flex flex-wrap items-center gap-1.5">
-                                                            <span class="rounded-full bg-slot-waitlist-bg px-2.5 py-0.5 text-[11px] font-bold text-slot-waitlist-fg">Open · {{ $slot['waitlist_count'] }} in Waitlist</span>
+
+                                                <div class="mt-2 min-w-0">
+                                                    @if ($isPassedOpen)
+                                                        <div class="truncate text-[11px] font-medium text-rally-muted">Window elapsed</div>
+                                                    @elseif ($slot['status'] === 'available' && $slot['waitlist_count'] > 0)
+                                                        <div class="truncate text-xs font-bold text-rally-ink">#1 {{ $slot['waitlist'][0]['customer_name'] }}</div>
+                                                        <div class="mt-0.5 text-[10px] font-semibold text-slot-waitlist-fg">Ready to promote</div>
+                                                    @elseif ($slot['status'] === 'available')
+                                                        <div class="text-xs font-bold text-slot-available-fg">Available</div>
+                                                        <div class="mt-0.5 font-mono text-[10px] text-rally-muted tabular-nums">{{ $slot['formatted_rate'] }}</div>
+                                                    @elseif ($ab)
+                                                        <div class="truncate text-xs font-bold text-rally-ink">{{ $ab['customer_name'] }}</div>
+                                                        <div class="mt-0.5 flex items-center justify-between gap-1 font-mono text-[10px] text-rally-muted">
+                                                            <span class="truncate">{{ $ab['booking_code'] }}</span>
+                                                            @if ($slot['waitlist_count'] > 0)
+                                                                <span class="shrink-0 font-bold text-slot-waitlist-fg">+{{ $slot['waitlist_count'] }}Q</span>
+                                                            @endif
                                                         </div>
-                                                        <p class="mt-1 text-xs text-rally-charcoal">
-                                                            Next: <strong>#1 {{ $next['customer_name'] }}</strong> · <span class="font-mono text-rally-muted">{{ $next['phone'] }}</span>
-                                                        </p>
-                                                    </div>
+                                                    @endif
                                                 </div>
-                                                <div class="flex shrink-0 flex-wrap items-center gap-2">
-                                                    @if ($canManageWaitlists)
-                                                        <button type="button" wire:click="promoteWaitlist({{ $activeUnit['id'] }}, '{{ $slot['start_time'] }}')" class="min-h-11 flex-1 cursor-pointer rounded-[12px] bg-rally-accent px-4 text-xs font-bold text-white transition hover:bg-rally-accent-hover sm:flex-none">
-                                                            Promote #1 {{ $next['customer_name'] }}
+                                            </button>
+                                        @endforeach
+                                    </div>
+
+                                    {{-- Tap-to-Act Slot Inspection Drawer --}}
+                                    @if ($inspectedSlot)
+                                        @php
+                                            $iab = $inspectedSlot['active_booking'];
+                                        @endphp
+                                        <div class="rally-panel-enter mt-4 rounded-[20px] border border-rally-accent/45 bg-rally-cream/75 p-4 sm:p-5" role="region" aria-label="Selected slot actions">
+                                            <div class="flex flex-wrap items-start justify-between gap-3">
+                                                <div>
+                                                    <div class="flex flex-wrap items-center gap-2">
+                                                        <span class="font-mono text-xs font-bold text-rally-accent tabular-nums">
+                                                            {{ $inspectedSlot['start_label'] }} – {{ $inspectedSlot['end_label'] }}
+                                                        </span>
+                                                        <span class="font-mono text-xs font-semibold text-rally-muted tabular-nums">{{ $inspectedSlot['formatted_rate'] }}</span>
+                                                    </div>
+                                                    @if ($iab)
+                                                        <h3 class="font-display mt-1 text-base font-bold text-rally-ink">{{ $iab['customer_name'] }}</h3>
+                                                        <p class="mt-0.5 font-mono text-[11px] text-rally-muted">
+                                                            {{ $iab['booking_code'] }} · {{ $iab['phone'] }}
+                                                            @if ($iab['payment_reference_number'])
+                                                                · Ref: <strong class="text-rally-ink">{{ $iab['payment_reference_number'] }}</strong>
+                                                            @endif
+                                                        </p>
+                                                    @elseif ($inspectedSlot['waitlist_count'] > 0)
+                                                        <h3 class="font-display mt-1 text-base font-bold text-rally-ink">
+                                                            Open Slot · {{ $inspectedSlot['waitlist_count'] }} in Waitlist
+                                                        </h3>
+                                                        <p class="mt-0.5 text-xs text-rally-charcoal">
+                                                            Next in queue: <strong>#1 {{ $inspectedSlot['waitlist'][0]['customer_name'] }}</strong> (<span class="font-mono">{{ $inspectedSlot['waitlist'][0]['phone'] }}</span>)
+                                                        </p>
+                                                    @else
+                                                        <h3 class="font-display mt-1 text-base font-bold text-slot-available-fg">Open &amp; Available</h3>
+                                                        <p class="mt-0.5 text-xs text-rally-muted">Lock this slot for a physical walk-in guest with 1 tap.</p>
+                                                    @endif
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    wire:click="closeSlotDrawer"
+                                                    class="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-rally-border bg-rally-surface text-rally-muted hover:border-rally-accent hover:text-rally-ink"
+                                                    aria-label="Close slot actions"
+                                                >
+                                                    <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15"/></svg>
+                                                </button>
+                                            </div>
+
+                                            <div class="mt-4 flex flex-wrap items-center gap-2">
+                                                @if ($inspectedSlot['status'] === 'available')
+                                                    @if ($inspectedSlot['waitlist_count'] > 0 && $canManageWaitlists)
+                                                        <button type="button" wire:click="promoteWaitlist({{ $activeUnit['id'] }}, '{{ $inspectedSlot['start_time'] }}')" class="min-h-11 cursor-pointer rounded-[12px] bg-rally-accent px-4 text-xs font-bold text-white transition hover:bg-rally-accent-hover">
+                                                            Promote #1 {{ $inspectedSlot['waitlist'][0]['customer_name'] }}
                                                         </button>
                                                     @endif
                                                     @if ($canManageWalkIns)
-                                                        <button type="button" wire:click="blockWalkIn({{ $activeUnit['id'] }}, '{{ $slot['start_time'] }}')" class="min-h-11 cursor-pointer rounded-[12px] border border-rally-border bg-rally-surface px-3 text-xs font-semibold text-rally-charcoal hover:border-rally-accent hover:text-rally-accent">
-                                                            Walk-In
+                                                        <button type="button" wire:click="blockWalkIn({{ $activeUnit['id'] }}, '{{ $inspectedSlot['start_time'] }}')" class="min-h-11 cursor-pointer rounded-[12px] bg-rally-ink px-4 text-xs font-bold text-white transition hover:opacity-90 dark:bg-rally-accent dark:hover:bg-rally-accent-hover">
+                                                            + Walk-In Block
                                                         </button>
                                                     @endif
-                                                </div>
-                                            </div>
-                                        @elseif ($slot['status'] === 'available')
-                                            {{-- Active Open Available Slot --}}
-                                            <div class="flex flex-col justify-between gap-3 px-4 py-3.5 transition-colors duration-150 hover:bg-rally-subtle/50 sm:flex-row sm:items-center sm:px-5">
-                                                <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 sm:gap-x-4">
-                                                    <span class="shrink-0 font-mono text-xs font-bold text-rally-ink tabular-nums sm:w-36">{{ $slot['start_label'] }} – {{ $slot['end_label'] }}</span>
-                                                    <span class="rounded-full bg-slot-available-bg px-2.5 py-0.5 text-[11px] font-bold text-slot-available-fg">Available</span>
-                                                    <span class="font-mono text-xs text-rally-muted tabular-nums">{{ $slot['formatted_rate'] }}</span>
-                                                </div>
-                                                @if ($canManageWalkIns)
-                                                    <button type="button" wire:click="blockWalkIn({{ $activeUnit['id'] }}, '{{ $slot['start_time'] }}')" class="min-h-11 w-full shrink-0 cursor-pointer rounded-[12px] bg-rally-ink px-4 text-xs font-bold text-white transition duration-200 hover:opacity-90 active:scale-[0.98] sm:w-auto dark:bg-rally-accent dark:hover:bg-rally-accent-hover">
-                                                        + Walk-In Block
+                                                @elseif ($inspectedSlot['status'] === 'walk_in_blocked' && $iab && $canManageWalkIns)
+                                                    <button type="button" wire:click="unblockWalkIn({{ $iab['id'] }})" class="min-h-11 cursor-pointer rounded-[12px] border border-rally-border bg-rally-surface px-4 text-xs font-bold text-rally-ink hover:border-rally-accent hover:text-rally-accent">
+                                                        Unblock Walk-In
                                                     </button>
-                                                @endif
-                                            </div>
-                                        @elseif ($slot['status'] === 'group_session' && $ab)
-                                            {{-- Group / Batch Session Block --}}
-                                            <div class="flex flex-col justify-between gap-3 bg-rally-accent-soft/55 px-4 py-4 sm:flex-row sm:items-center sm:px-5">
-                                                <div class="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:gap-4">
-                                                    <span class="shrink-0 font-mono text-xs font-bold text-rally-ink tabular-nums sm:w-36">{{ $slot['start_label'] }} – {{ $slot['end_label'] }}</span>
-                                                    <div class="min-w-0">
-                                                        <div class="flex flex-wrap items-center gap-2">
-                                                            <x-rally.status-pill variant="accent">{{ $business->session_label ?: 'Group Session' }}</x-rally.status-pill>
-                                                            <span class="truncate text-sm font-bold text-rally-ink">{{ $ab['customer_name'] }}</span>
-                                                        </div>
-                                                        <div class="mt-0.5 font-mono text-[11px] text-rally-muted">{{ $ab['booking_code'] }}</div>
-                                                    </div>
-                                                </div>
-                                                @if ($ab['group_session_id'] && $canHostOpenPlay)
-                                                    <a href="{{ route('owner.sessions.show', ['session' => $ab['group_session_id']]) }}" class="inline-flex min-h-11 w-full shrink-0 items-center justify-center rounded-[12px] bg-rally-accent px-4 text-xs font-bold text-white transition hover:bg-rally-accent-hover sm:w-auto">
-                                                        Host Console →
+                                                @elseif ($inspectedSlot['status'] === 'group_session' && $iab && $iab['group_session_id'] && $canHostOpenPlay)
+                                                    <a href="{{ route('owner.sessions.show', ['session' => $iab['group_session_id']]) }}" class="inline-flex min-h-11 items-center rounded-[12px] bg-rally-accent px-4 text-xs font-bold text-white hover:bg-rally-accent-hover">
+                                                        Open Host Console →
                                                     </a>
+                                                @elseif ($inspectedSlot['status'] === 'pending_verification' && $iab)
+                                                    @if ($canVerifyQrPayments)
+                                                        @if ($iab['has_payment_proof'])
+                                                            <a href="{{ route('owner.bookings.payment-proof', ['booking' => $iab['id']]) }}" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-11 items-center rounded-[12px] border border-rally-border bg-rally-surface px-3.5 text-xs font-bold text-rally-ink hover:border-rally-accent">
+                                                                View Receipt ↗
+                                                            </a>
+                                                        @endif
+                                                        <button type="button" wire:click="approvePayment({{ $iab['id'] }})" class="min-h-11 cursor-pointer rounded-[12px] bg-rally-accent px-4 text-xs font-bold text-white hover:bg-rally-accent-hover">
+                                                            Approve Payment
+                                                        </button>
+                                                        <button type="button" wire:click="rejectPayment({{ $iab['id'] }})" class="min-h-11 cursor-pointer rounded-[12px] border border-slot-danger-fg/30 bg-rally-surface px-3.5 text-xs font-bold text-slot-danger-fg hover:bg-slot-danger-bg">
+                                                            Reject Hold
+                                                        </button>
+                                                    @else
+                                                        <span class="rounded-full bg-slot-waitlist-bg px-3 py-1.5 font-mono text-[11px] font-semibold text-slot-waitlist-fg">Awaiting Owner Verification</span>
+                                                    @endif
+                                                @elseif ($iab)
+                                                    @if ($iab['status'] !== 'checked_in')
+                                                        @if ($canCheckIn)
+                                                            <button type="button" wire:click="checkInBooking({{ $iab['id'] }})" class="min-h-11 cursor-pointer rounded-[12px] bg-rally-accent px-4 text-xs font-bold text-white hover:bg-rally-accent-hover">
+                                                                Check In Guest
+                                                            </button>
+                                                        @endif
+                                                        @if ($canReschedule)
+                                                            <button type="button" wire:click="openRescheduleModal({{ $iab['id'] }})" class="min-h-11 cursor-pointer rounded-[12px] border border-rally-border bg-rally-surface px-3.5 text-xs font-bold text-rally-charcoal hover:border-rally-accent hover:text-rally-accent">
+                                                                Reschedule
+                                                            </button>
+                                                        @endif
+                                                        @if ($canManageBusiness)
+                                                            <button type="button" wire:click="openDisapproveModal({{ $iab['id'] }})" class="min-h-11 cursor-pointer rounded-[12px] border border-slot-danger-fg/30 bg-rally-surface px-3.5 text-xs font-bold text-slot-danger-fg hover:bg-slot-danger-bg">
+                                                                Disapprove
+                                                            </button>
+                                                        @endif
+                                                    @endif
+                                                    @if ($canMarkNoShow)
+                                                        <button type="button" wire:click="markNoShow({{ $iab['id'] }})" class="min-h-11 cursor-pointer rounded-[12px] border border-slot-danger-fg/30 bg-slot-danger-bg px-3.5 text-xs font-bold text-slot-danger-fg hover:bg-slot-danger-fg hover:text-white">
+                                                            Mark No-Show
+                                                        </button>
+                                                    @endif
                                                 @endif
                                             </div>
-                                        @elseif ($slot['status'] === 'walk_in_blocked' && $ab)
-                                            {{-- Walk-In Blocked Slot --}}
-                                            <div class="flex flex-col justify-between gap-3 bg-slot-blocked-bg/75 px-4 py-3.5 sm:flex-row sm:items-center sm:px-5">
-                                                <div class="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:gap-4">
-                                                    <span class="shrink-0 font-mono text-xs font-bold text-slot-blocked-fg tabular-nums sm:w-36">{{ $slot['start_label'] }} – {{ $slot['end_label'] }}</span>
-                                                    <div class="min-w-0">
-                                                        <div class="flex flex-wrap items-center gap-2">
-                                                            <span class="rounded-full bg-rally-surface px-2.5 py-0.5 text-[11px] font-bold text-slot-blocked-fg ring-1 ring-rally-border">Walk-In Blocked</span>
-                                                            <span class="truncate text-xs font-semibold text-rally-charcoal">{{ $ab['customer_name'] }}</span>
-                                                        </div>
-                                                        <div class="mt-0.5 font-mono text-[11px] text-rally-muted">{{ $ab['booking_code'] }}</div>
-                                                    </div>
-                                                </div>
-                                                @if ($canManageWalkIns)
-                                                    <button type="button" wire:click="unblockWalkIn({{ $ab['id'] }})" class="min-h-11 w-full shrink-0 cursor-pointer rounded-[12px] border border-rally-border bg-rally-surface px-4 text-xs font-bold text-rally-charcoal transition hover:border-rally-accent hover:text-rally-accent sm:w-auto">
-                                                        Unblock
-                                                    </button>
-                                                @endif
-                                            </div>
-                                        @elseif ($slot['status'] === 'pending_verification' && $ab)
-                                            {{-- Pending QR Verification Hold --}}
-                                            <div class="bg-slot-waitlist-bg/45 px-4 py-4 sm:px-5">
-                                                <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
-                                                    <div class="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-start sm:gap-4">
-                                                        <span class="shrink-0 pt-0.5 font-mono text-xs font-bold text-rally-ink tabular-nums sm:w-36">{{ $slot['start_label'] }} – {{ $slot['end_label'] }}</span>
-                                                        <div class="min-w-0">
-                                                            <div class="flex flex-wrap items-center gap-2">
-                                                                <x-rally.status-pill variant="pending_verification">Pending QR</x-rally.status-pill>
-                                                                <span class="text-sm font-bold text-rally-ink">{{ $ab['customer_name'] }}</span>
-                                                            </div>
-                                                            <div class="mt-1 break-all font-mono text-[11px] text-rally-muted">
-                                                                {{ $ab['booking_code'] }} · {{ $ab['phone'] }}
-                                                                @if ($ab['payment_reference_number'])
-                                                                    · Ref: <strong class="text-rally-ink">{{ $ab['payment_reference_number'] }}</strong>
-                                                                @else
-                                                                    · Awaiting ref #
-                                                                @endif
-                                                            </div>
-                                                        </div>
-                                                    </div>
-
-                                                    <div class="flex shrink-0 flex-wrap items-center gap-2">
-                                                        @if ($canVerifyQrPayments)
-                                                            @if ($ab['has_payment_proof'])
-                                                                <a href="{{ route('owner.bookings.payment-proof', ['booking' => $ab['id']]) }}" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-11 items-center justify-center rounded-[12px] border border-rally-border bg-rally-surface px-3 text-xs font-bold text-rally-ink hover:border-rally-accent hover:text-rally-accent">
-                                                                    Receipt ↗
-                                                                </a>
-                                                            @endif
-                                                            <button type="button" wire:click="approvePayment({{ $ab['id'] }})" class="min-h-11 flex-1 cursor-pointer rounded-[12px] bg-rally-accent px-4 text-xs font-bold text-white transition hover:bg-rally-accent-hover sm:flex-none">
-                                                                Approve
-                                                            </button>
-                                                            <button type="button" wire:click="rejectPayment({{ $ab['id'] }})" class="min-h-11 cursor-pointer rounded-[12px] border border-slot-danger-fg/30 bg-rally-surface px-3.5 text-xs font-bold text-slot-danger-fg hover:bg-slot-danger-bg">
-                                                                Reject
-                                                            </button>
-                                                        @else
-                                                            <span class="rounded-full border border-slot-waitlist-border/50 bg-rally-surface px-3 py-1.5 font-mono text-[11px] font-semibold text-slot-waitlist-fg">
-                                                                Awaiting Owner Verification
-                                                            </span>
-                                                        @endif
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        @elseif ($ab)
-                                            {{-- Confirmed or Checked-In Booking --}}
-                                            <div class="px-4 py-4 sm:px-5 {{ $isPast ? 'bg-rally-subtle/35' : '' }}">
-                                                <div class="flex flex-col justify-between gap-3 xl:flex-row xl:items-center">
-                                                    <div class="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-start sm:gap-4">
-                                                        <span class="shrink-0 pt-0.5 font-mono text-xs font-bold text-rally-ink tabular-nums sm:w-36">{{ $slot['start_label'] }} – {{ $slot['end_label'] }}</span>
-                                                        <div class="min-w-0">
-                                                            <div class="flex flex-wrap items-center gap-1.5">
-                                                                <x-rally.status-pill :variant="$ab['status'] === 'checked_in' ? 'checked_in' : 'confirmed'">
-                                                                    {{ $ab['status'] === 'checked_in' ? 'Checked In' : 'Confirmed' }}
-                                                                </x-rally.status-pill>
-                                                                <span class="text-sm font-bold text-rally-ink">{{ $ab['customer_name'] }}</span>
-                                                                @if ($ab['reschedule_count'] > 0)
-                                                                    <span class="rounded-full bg-rally-accent-soft px-2 py-0.5 font-mono text-[10px] font-bold text-rally-accent">Moved {{ $ab['reschedule_count'] }}×</span>
-                                                                @endif
-                                                                @if ($slot['waitlist_count'] > 0)
-                                                                    <span class="rounded-full bg-slot-waitlist-bg px-2 py-0.5 font-mono text-[10px] font-bold text-slot-waitlist-fg">Queue: {{ $slot['waitlist_count'] }}</span>
-                                                                @endif
-                                                            </div>
-                                                            <div class="mt-1 font-mono text-[11px] text-rally-muted">{{ $ab['booking_code'] }} · {{ $ab['phone'] }}</div>
-                                                        </div>
-                                                    </div>
-
-                                                    <div class="flex shrink-0 flex-wrap items-center gap-1.5">
-                                                        @if ($ab['status'] !== 'checked_in')
-                                                            @if ($canCheckIn)
-                                                                <button type="button" wire:click="checkInBooking({{ $ab['id'] }})" class="min-h-11 cursor-pointer rounded-[12px] bg-rally-accent px-3.5 text-xs font-bold text-white transition hover:bg-rally-accent-hover">
-                                                                    Check In
-                                                                </button>
-                                                            @endif
-                                                            @if ($canReschedule)
-                                                                <button type="button" wire:click="openRescheduleModal({{ $ab['id'] }})" class="min-h-11 cursor-pointer rounded-[12px] border border-rally-border bg-rally-subtle px-3 text-xs font-bold text-rally-charcoal transition hover:border-rally-accent hover:text-rally-accent">
-                                                                    Reschedule
-                                                                </button>
-                                                            @endif
-                                                            @if ($canManageBusiness)
-                                                                <button type="button" wire:click="openDisapproveModal({{ $ab['id'] }})" class="min-h-11 cursor-pointer rounded-[12px] border border-slot-danger-fg/30 bg-rally-surface px-3 text-xs font-bold text-slot-danger-fg transition hover:bg-slot-danger-bg">
-                                                                    Disapprove
-                                                                </button>
-                                                            @endif
-                                                        @endif
-                                                        @if ($canMarkNoShow)
-                                                            <button type="button" wire:click="markNoShow({{ $ab['id'] }})" class="min-h-11 cursor-pointer rounded-[12px] border border-slot-danger-fg/30 bg-slot-danger-bg px-3 text-xs font-bold text-slot-danger-fg transition hover:bg-slot-danger-fg hover:text-white">
-                                                                No-Show
-                                                            </button>
-                                                        @endif
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        @endif
-                                    </div>
-                                @empty
+                                        </div>
+                                    @endif
+                                @else
                                     <div class="px-5 py-10 text-center">
-                                        <p class="font-display text-sm font-bold text-rally-ink">No remaining open slots for today</p>
-                                        <p class="mt-1 text-xs text-rally-muted">All earlier time windows have passed. Show passed slots or switch to Tomorrow.</p>
+                                        <p class="font-display text-sm font-bold text-rally-ink">No slots in this time block</p>
+                                        <p class="mt-1 text-xs text-rally-muted">Switch to All Day, show passed slots, or view Tomorrow.</p>
                                         <div class="mt-4 flex flex-wrap justify-center gap-2">
+                                            @if ($periodFilter !== 'all')
+                                                <button type="button" wire:click="setPeriodFilter('all')" class="min-h-11 cursor-pointer rounded-[12px] border border-rally-border bg-rally-subtle px-4 text-xs font-bold text-rally-ink hover:border-rally-accent">
+                                                    Show All Day
+                                                </button>
+                                            @endif
                                             @if ($hidePassedSlots)
                                                 <button type="button" wire:click="toggleHidePassedSlots" class="min-h-11 cursor-pointer rounded-[12px] border border-rally-border bg-rally-subtle px-4 text-xs font-bold text-rally-ink hover:border-rally-accent">
                                                     Show Passed Slots
@@ -482,7 +513,7 @@
                                             </button>
                                         </div>
                                     </div>
-                                @endforelse
+                                @endif
                             </div>
                         </div>
                     @else

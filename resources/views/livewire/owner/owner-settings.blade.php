@@ -185,11 +185,31 @@
                                     >
                                 </div>
                             </div>
-                            <div class="flex items-center justify-between gap-3">
-                                <label class="inline-flex min-h-10 cursor-pointer items-center gap-2 text-xs font-semibold text-rally-charcoal">
-                                    <input type="checkbox" wire:model="unitsState.{{ $index }}.is_active" class="h-5 w-5 accent-rally-accent">
-                                    <span>Active &amp; Bookable</span>
-                                </label>
+                            <div class="flex flex-wrap items-center justify-between gap-3">
+                                <div class="flex flex-wrap items-center gap-4">
+                                    <label class="inline-flex min-h-10 cursor-pointer items-center gap-2 text-xs font-semibold text-rally-charcoal">
+                                        <input type="checkbox" wire:model="unitsState.{{ $index }}.is_active" class="h-5 w-5 accent-rally-accent">
+                                        <span>Active &amp; Bookable</span>
+                                    </label>
+                                    <label class="inline-flex min-h-10 cursor-pointer items-center gap-2 text-xs font-semibold text-rally-charcoal">
+                                        <input type="checkbox" wire:model.live="unitsState.{{ $index }}.allow_half_hour" class="h-5 w-5 accent-rally-accent">
+                                        <span>Allow 30-Min Upsell</span>
+                                    </label>
+                                    @if (! empty($unitRow['allow_half_hour']))
+                                        <div class="inline-flex items-center gap-1.5">
+                                            <label class="text-[11px] font-semibold text-rally-muted">30m Rate (₱)</label>
+                                            <input
+                                                type="number"
+                                                min="0"
+                                                step="10"
+                                                wire:model="unitsState.{{ $index }}.half_hour_rate"
+                                                placeholder="e.g. 180"
+                                                aria-label="30-minute rate for {{ $unitRow['name'] }}"
+                                                class="min-h-9 w-24 rounded-lg border border-rally-border bg-rally-subtle px-2 font-mono text-xs font-bold text-rally-ink"
+                                            >
+                                        </div>
+                                    @endif
+                                </div>
                                 <button
                                     type="button"
                                     wire:click="deleteUnit({{ $unitRow['id'] }})"

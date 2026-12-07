@@ -1240,10 +1240,10 @@ html.rally-entered .rally-hero-beat-3 {
 
 /* Mobile Safe-Area, Touch & Narrow-Viewport Ergonomics */
 @media (max-width: 767px) {
-    /* Convert horizontal left/right reveals into clean vertical glides on narrow screens */
-    .rally-js [data-reveal],
-    .rally-js [data-reveal][data-reveal-variant='left'],
-    .rally-js [data-reveal][data-reveal-variant='right'],
+    /* Convert horizontal left/right reveals into clean vertical glides on narrow screens (only when NOT visible) */
+    .rally-js [data-reveal]:not([data-reveal='visible']),
+    .rally-js [data-reveal]:not([data-reveal='visible'])[data-reveal-variant='left'],
+    .rally-js [data-reveal]:not([data-reveal='visible'])[data-reveal-variant='right'],
     .rally-js [data-reveal='out-down'],
     .rally-js [data-reveal='out-down'][data-reveal-variant='left'],
     .rally-js [data-reveal='out-down'][data-reveal-variant='right'] {
@@ -1258,16 +1258,18 @@ html.rally-entered .rally-hero-beat-3 {
         filter: blur(2px);
     }
 
-    .rally-js [data-reveal][data-reveal-variant='curtain'],
+    .rally-js [data-reveal]:not([data-reveal='visible'])[data-reveal-variant='curtain'],
     .rally-js [data-reveal='out-down'][data-reveal-variant='curtain'] {
         clip-path: none;
         transform: translate3d(0, 20px, 0) scale(0.98);
     }
 
-    .rally-js [data-reveal='visible'] {
+    .rally-js [data-reveal='visible'],
+    .rally-js [data-reveal='visible'][data-reveal-variant] {
         opacity: 1;
         transform: translate3d(0, 0, 0) scale(1);
         filter: none;
+        clip-path: none;
     }
 
     /* Disable 3D tilt hover & parallax overhead on narrow mobile viewports */

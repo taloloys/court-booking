@@ -33,6 +33,10 @@ class OwnerAgenda extends Component
 
     public string $viewMode = 'grid';
 
+    public string $periodFilter = 'all';
+
+    public ?string $inspectedSlotKey = null;
+
     public bool $hidePassedSlots = false;
 
     // Pre-expiry Subscription Renewal Proof Drawer
@@ -96,11 +100,13 @@ class OwnerAgenda extends Component
     public function selectDate(string $date): void
     {
         $this->date = $this->resolveValidDate($date);
+        $this->inspectedSlotKey = null;
     }
 
     public function updatedDate(string $value): void
     {
         $this->date = $this->resolveValidDate($value);
+        $this->inspectedSlotKey = null;
     }
 
     public function previousDate(): void
@@ -131,19 +137,39 @@ class OwnerAgenda extends Component
     public function selectUnit(int $unitId): void
     {
         $this->activeUnitId = $unitId;
+        $this->inspectedSlotKey = null;
     }
 
     public function inspectUnit(int $unitId): void
     {
         $this->activeUnitId = $unitId;
         $this->viewMode = 'grid';
+        $this->inspectedSlotKey = null;
     }
 
     public function setViewMode(string $mode): void
     {
         if (in_array($mode, ['grid', 'timeline'], true)) {
             $this->viewMode = $mode;
+            $this->inspectedSlotKey = null;
         }
+    }
+
+    public function setPeriodFilter(string $period): void
+    {
+        if (in_array($period, ['all', 'morning', 'afternoon', 'evening'], true)) {
+            $this->periodFilter = $period;
+        }
+    }
+
+    public function inspectSlot(string $slotKey): void
+    {
+        $this->inspectedSlotKey = $this->inspectedSlotKey === $slotKey ? null : $slotKey;
+    }
+
+    public function closeSlotDrawer(): void
+    {
+        $this->inspectedSlotKey = null;
     }
 
     public function toggleRenewalForm(): void

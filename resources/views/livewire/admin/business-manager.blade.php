@@ -321,6 +321,12 @@
                         </article>
                     @endforeach
                 </div>
+
+                @if ($businesses->hasPages())
+                    <div class="mt-6">
+                        {{ $businesses->links() }}
+                    </div>
+                @endif
             @else
                 <div class="rounded-3xl border border-dashed border-rally-border bg-rally-surface p-10 text-center">
                     <p class="text-base font-bold text-rally-ink">No partner businesses match these filters</p>

@@ -248,6 +248,93 @@
                         <p class="mt-1 text-sm text-rally-muted">Check back shortly or browse another partner business.</p>
                     </div>
                 @else
+                    {{-- REQ-15: Optional 1-Hour (Best Value) vs. 30-Minute Upsell Duration Selector --}}
+                    @if ($anyHalfHourEnabled && $halfHourSampleUnit)
+                        <div class="mb-4 flex flex-col gap-3 rounded-2xl border border-rally-border bg-rally-surface p-3.5 shadow-[var(--shadow-rally-card)] sm:flex-row sm:items-center sm:justify-between">
+                            <div>
+                                <div class="text-xs font-bold text-rally-ink">Choose Booking Duration</div>
+                                <p class="mt-0.5 text-[11px] text-rally-muted">
+                                    Full 1-hour slots offer best value — extending a 30-min booking to a full hour caps at the standard 1-hour rate.
+                                </p>
+                            </div>
+                            <div class="grid grid-cols-2 gap-1.5 sm:inline-flex" role="group" aria-label="Booking duration selector">
+                                <button
+                                    type="button"
+                                    wire:click="setDurationMode(60)"
+                                    class="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3.5 text-xs font-bold transition {{ $durationMode === 60 ? 'bg-rally-accent text-white shadow-xs' : 'border border-rally-border bg-rally-subtle text-rally-charcoal hover:border-rally-accent' }}"
+                                >
+                                    <span>1 Hour</span>
+                                    @if (($halfHourSampleUnit['half_hour_savings'] ?? 0) > 0)
+                                        <span class="rounded-full px-1.5 py-0.5 font-mono text-[10px] {{ $durationMode === 60 ? 'bg-white/20 text-white' : 'bg-slot-available-bg text-slot-available-fg' }}">
+                                            Save ₱{{ number_format($halfHourSampleUnit['half_hour_savings'], 0) }}
+                                        </span>
+                                    @endif
+                                </button>
+                                <button
+                                    type="button"
+                                    wire:click="setDurationMode(30)"
+                                    class="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3.5 text-xs font-bold transition {{ $durationMode === 30 ? 'bg-rally-accent text-white shadow-xs' : 'border border-rally-border bg-rally-subtle text-rally-charcoal hover:border-rally-accent' }}"
+                                >
+                                    <span>30 Mins</span>
+                                    <span class="font-mono text-[10px] opacity-85">{{ $halfHourSampleUnit['formatted_half_hour_rate'] }}</span>
+                                </button>
+                            </div>
+                        </div>
+                    @endif
+
+                    @if ($durationMode === 30 && $anyHalfHourEnabled)
+                        {{-- 30-Minute Sub-Slot Picker Grid --}}
+                        <div class="space-y-4">
+                            @foreach ($visibleUnits as $unit)
+                                @if (! empty($unit['allow_half_hour']))
+                                    <div wire:key="half-unit-{{ $unit['id'] }}" class="rounded-3xl border border-rally-border bg-rally-surface p-4 shadow-[var(--shadow-rally-card)] sm:p-5">
+                                        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-rally-border pb-3">
+                                            <div>
+                                                <h3 class="font-display text-base font-bold text-rally-ink">{{ $unit['name'] }}</h3>
+                                                <p class="text-xs text-rally-muted">
+                                                    30 mins: <strong class="font-mono text-rally-ink">{{ $unit['formatted_half_hour_rate'] }}</strong> · Full 1 hr cap: <strong class="font-mono text-rally-accent">{{ $unit['formatted_rate'] }}</strong>
+                                                </p>
+                                            </div>
+                                            <span class="rounded-full bg-rally-accent-soft px-3 py-1 font-mono text-[11px] font-bold text-rally-accent">30-Min Slots</span>
+                                        </div>
+                                        <div class="mt-3.5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+                                            @foreach ($unit['half_hour_slots'] as $hSlot)
+                                                @if ($periodFilter === 'all' || $hSlot['period'] === $periodFilter)
+                                                    @php
+                                                        $isSelectedHalf = in_array($hSlot['key'], $selectedSlots, true);
+                                                    @endphp
+                                                    @if ($hSlot['is_past'])
+                                                        <div class="rounded-xl border border-rally-border/70 bg-rally-subtle/60 px-3 py-2.5 opacity-60">
+                                                            <div class="font-mono text-xs font-bold text-rally-muted">{{ $hSlot['start_label'] }}</div>
+                                                            <div class="text-[10px] text-rally-muted">Passed</div>
+                                                        </div>
+                                                    @elseif ($hSlot['status'] === 'available')
+                                                        <button
+                                                            type="button"
+                                                            @disabled($isPaused)
+                                                            wire:click="toggleSlot({{ $unit['id'] }}, '{{ $hSlot['start_time'] }}')"
+                                                            class="rally-slot-tile flex min-h-16 cursor-pointer flex-col justify-between rounded-xl px-3 py-2.5 text-left disabled:cursor-not-allowed disabled:opacity-50 {{ $isSelectedHalf ? 'border-2 border-rally-accent-hover bg-rally-accent text-white' : 'border border-slot-available-border bg-slot-available-bg text-slot-available-fg hover:border-rally-accent' }}"
+                                                        >
+                                                            <div class="font-mono text-xs font-bold tabular-nums">{{ $hSlot['start_label'] }} – {{ $hSlot['end_label'] }}</div>
+                                                            <div class="flex items-center justify-between text-[11px] font-bold">
+                                                                <span>{{ $isSelectedHalf ? 'Selected' : 'Open' }}</span>
+                                                                <span class="font-mono tabular-nums">{{ $hSlot['formatted_rate'] }}</span>
+                                                            </div>
+                                                        </button>
+                                                    @else
+                                                        <div class="rounded-xl border border-rally-border bg-slot-blocked-bg/70 px-3 py-2.5">
+                                                            <div class="font-mono text-xs font-bold text-slot-blocked-fg">{{ $hSlot['start_label'] }} – {{ $hSlot['end_label'] }}</div>
+                                                            <div class="text-[10px] font-semibold text-slot-blocked-fg">Booked</div>
+                                                        </div>
+                                                    @endif
+                                                @endif
+                                            @endforeach
+                                        </div>
+                                    </div>
+                                @endif
+                            @endforeach
+                        </div>
+                    @else
                     {{-- Desktop Matrix --}}
                     <div class="hidden overflow-hidden rounded-3xl border border-rally-border bg-rally-surface shadow-[var(--shadow-rally-card)] md:block">
                         <div class="overflow-x-auto">
@@ -521,6 +608,7 @@
                             </div>
                         @endforeach
                     </div>
+                    @endif
                 @endif
 
                 {{-- Business Rules Card --}}

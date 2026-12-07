@@ -161,28 +161,33 @@ class SlotBookingService
 
                 $normalizedRequests = $this->normalizeAndValidateRequestedSlots($business, $requestedSlots, $lockedUnits);
 
-                $countsByDate = [];
+                $minutesByDate = [];
                 foreach ($normalizedRequests as $req) {
-                    $countsByDate[$req['date']] = ($countsByDate[$req['date']] ?? 0) + 1;
+                    $minutesByDate[$req['date']] = ($minutesByDate[$req['date']] ?? 0) + $req['duration_minutes'];
                 }
 
-                foreach ($countsByDate as $date => $requestedForDate) {
-                    $existingHours = $this->countDailyHoursForPhone($business->id, $normalizedPhone, $date);
-                    if ($existingHours + $requestedForDate > $business->max_daily_hours_per_customer) {
+                foreach ($minutesByDate as $date => $requestedMinutesForDate) {
+                    $existingMinutes = $this->countDailyMinutesForPhone($business->id, $normalizedPhone, $date);
+                    $maxMinutes = $business->max_daily_hours_per_customer * 60;
+                    if ($existingMinutes + $requestedMinutesForDate > $maxMinutes) {
                         throw new DailyBookingLimitExceededException(
                             limit: $business->max_daily_hours_per_customer,
-                            currentCount: $existingHours,
+                            currentCount: (int) ceil($existingMinutes / 60),
                         );
                     }
                 }
 
+                // Atomic range-overlap guard (covers both exact 1h/30m matches and partial 30m<->1h overlaps)
                 foreach ($normalizedRequests as $req) {
-                    $lockKey = BookingSlot::makeActiveLockKey($req['bookable_unit_id'], $req['date'], $req['start_time']);
-                    $alreadyLocked = BookingSlot::query()
-                        ->where('active_lock_key', $lockKey)
+                    $overlappingExists = BookingSlot::query()
+                        ->where('bookable_unit_id', $req['bookable_unit_id'])
+                        ->whereDate('date', $req['date'])
+                        ->whereNotNull('active_lock_key')
+                        ->where('start_time', '<', $req['end_time'])
+                        ->where('end_time', '>', $req['start_time'])
                         ->exists();
 
-                    if ($alreadyLocked) {
+                    if ($overlappingExists) {
                         throw new SlotAlreadyTakenException(
                             message: 'One of your selected slots was just reserved. You can join its waitlist queue instead.',
                             bookableUnitId: $req['bookable_unit_id'],
@@ -191,6 +196,13 @@ class SlotBookingService
                         );
                     }
                 }
+
+                $normalizedRequests = $this->applyHalfHourContinuationCap(
+                    business: $business,
+                    normalizedPhone: $normalizedPhone,
+                    normalizedRequests: $normalizedRequests,
+                    unitsMap: $lockedUnits,
+                );
 
                 if ($cleanRef !== null) {
                     $duplicateExists = Booking::query()
@@ -1217,10 +1229,15 @@ class SlotBookingService
      */
     public function countDailyHoursForPhone(int $businessId, string $phone, string $date): int
     {
+        return (int) ceil($this->countDailyMinutesForPhone($businessId, $phone, $date) / 60);
+    }
+
+    public function countDailyMinutesForPhone(int $businessId, string $phone, string $date): int
+    {
         $normalizedPhone = PhoneNormalizer::normalize($phone);
         $normalizedDate = CarbonImmutable::parse($date, 'Asia/Manila')->toDateString();
 
-        return BookingSlot::query()
+        $slots = BookingSlot::query()
             ->whereDate('date', $normalizedDate)
             ->whereHas('booking', fn ($q) => $q
                 ->where('business_id', $businessId)
@@ -1231,13 +1248,23 @@ class SlotBookingService
                     BookingStatus::CheckedIn->value,
                     BookingStatus::Waitlisted->value,
                 ]))
-            ->count();
+            ->get(['start_time', 'end_time']);
+
+        $totalMinutes = 0;
+        foreach ($slots as $slot) {
+            $start = CarbonImmutable::parse((string) $slot->start_time);
+            $end = CarbonImmutable::parse((string) $slot->end_time);
+            $diff = (int) $start->diffInMinutes($end, false);
+            $totalMinutes += $diff > 0 ? $diff : 60;
+        }
+
+        return $totalMinutes;
     }
 
     /**
-     * @param  array<int, array{bookable_unit_id: int, date: string, start_time: string}>  $requestedSlots
+     * @param  array<int, array{bookable_unit_id: int, date: string, start_time: string, duration_minutes?: int}>  $requestedSlots
      * @param  Collection<int, BookableUnit>  $unitsMap
-     * @return array<int, array{bookable_unit_id: int, date: string, start_time: string, end_time: string, unit_rate: float}>
+     * @return array<int, array{bookable_unit_id: int, date: string, start_time: string, end_time: string, duration_minutes: int, unit_rate: float}>
      */
     private function normalizeAndValidateRequestedSlots(Business $business, array $requestedSlots, $unitsMap): array
     {
@@ -1246,13 +1273,14 @@ class SlotBookingService
         $nowManila = CarbonImmutable::now('Asia/Manila');
         $maxBookableDate = $nowManila->startOfDay()->addDays(14);
 
-        $seen = [];
+        $seenRanges = [];
         $normalized = [];
 
         foreach ($requestedSlots as $slot) {
             $unitId = (int) ($slot['bookable_unit_id'] ?? 0);
             $rawDate = (string) ($slot['date'] ?? '');
             $rawStart = (string) ($slot['start_time'] ?? '');
+            $requestedDuration = isset($slot['duration_minutes']) ? (int) $slot['duration_minutes'] : null;
 
             if ($unitId <= 0 || $rawDate === '' || $rawStart === '') {
                 throw new InvalidSlotRequestException('Each slot must specify a unit, date, and start time.');
@@ -1260,7 +1288,19 @@ class SlotBookingService
 
             /** @var BookableUnit|null $unit */
             $unit = $unitsMap->get($unitId);
-            $duration = $unit ? max(15, $unit->slot_duration_minutes) : 60;
+            $defaultDuration = $unit ? max(15, $unit->slot_duration_minutes) : 60;
+
+            $isHalfHourRequest = $requestedDuration === 30 && $defaultDuration === 60;
+            if ($isHalfHourRequest) {
+                if (! $unit || ! $unit->supportsHalfHour()) {
+                    throw new InvalidSlotRequestException('Half-hour (30-minute) bookings are not enabled for this resource.');
+                }
+                $duration = 30;
+            } elseif ($requestedDuration !== null && $requestedDuration !== $defaultDuration) {
+                throw new InvalidSlotRequestException('Unsupported slot duration requested.');
+            } else {
+                $duration = $defaultDuration;
+            }
 
             try {
                 $parsedDate = CarbonImmutable::parse($rawDate, 'Asia/Manila')->startOfDay();
@@ -1272,8 +1312,16 @@ class SlotBookingService
             $date = $parsedDate->toDateString();
             $end = $start->addMinutes($duration);
 
-            if ($start->second !== 0 || ($duration === 60 && $start->minute !== 0)) {
+            if ($start->second !== 0) {
                 throw new InvalidSlotRequestException('Slots must align to valid schedule boundaries.');
+            }
+
+            if ($duration === 60 && $start->minute !== 0) {
+                throw new InvalidSlotRequestException('Slots must align to valid schedule boundaries.');
+            }
+
+            if ($duration === 30 && ! in_array($start->minute, [0, 30], true)) {
+                throw new InvalidSlotRequestException('Half-hour slots must start on :00 or :30.');
             }
 
             $startTime = $start->format('H:i:s');
@@ -1292,22 +1340,115 @@ class SlotBookingService
                 throw new InvalidSlotRequestException('Cannot reserve or waitlist a time slot that has already started.');
             }
 
-            $coordKey = "{$unitId}|{$date}|{$startTime}";
-            if (isset($seen[$coordKey])) {
-                throw new InvalidSlotRequestException('Duplicate time slots cannot be selected.');
+            foreach ($seenRanges as $prior) {
+                if (
+                    $prior['bookable_unit_id'] === $unitId
+                    && $prior['date'] === $date
+                    && $prior['start_time'] < $endTime
+                    && $prior['end_time'] > $startTime
+                ) {
+                    throw new InvalidSlotRequestException('Duplicate or overlapping time slots cannot be selected.');
+                }
             }
 
-            $seen[$coordKey] = true;
+            $seenRanges[] = [
+                'bookable_unit_id' => $unitId,
+                'date' => $date,
+                'start_time' => $startTime,
+                'end_time' => $endTime,
+            ];
+
+            $unitRate = $unit
+                ? ($isHalfHourRequest ? $unit->effectiveHalfHourRate() : (float) $unit->rate)
+                : 0.0;
+
             $normalized[] = [
                 'bookable_unit_id' => $unitId,
                 'date' => $date,
                 'start_time' => $startTime,
                 'end_time' => $endTime,
-                'unit_rate' => $unit ? (float) $unit->rate : 0.0,
+                'duration_minutes' => $duration,
+                'unit_rate' => $unitRate,
             ];
         }
 
         return $normalized;
+    }
+
+    /**
+     * REQ-15: When a 30-minute reservation extends into the adjacent 30 minutes of the same hour
+     * (either in the same request or continuing an existing active 30-min booking by the same phone),
+     * cap combined billing for that full hour at the unit's standard 1-hour rate.
+     *
+     * @param  array<int, array{bookable_unit_id: int, date: string, start_time: string, end_time: string, duration_minutes: int, unit_rate: float}>  $normalizedRequests
+     * @param  Collection<int, BookableUnit>  $unitsMap
+     * @return array<int, array{bookable_unit_id: int, date: string, start_time: string, end_time: string, duration_minutes: int, unit_rate: float}>
+     */
+    private function applyHalfHourContinuationCap(
+        Business $business,
+        string $normalizedPhone,
+        array $normalizedRequests,
+        $unitsMap,
+    ): array {
+        $pairedInBatch = [];
+
+        foreach ($normalizedRequests as $idx => $req) {
+            if ($req['duration_minutes'] !== 30) {
+                continue;
+            }
+
+            /** @var BookableUnit|null $unit */
+            $unit = $unitsMap->get($req['bookable_unit_id']);
+            if (! $unit || ! $unit->supportsHalfHour()) {
+                continue;
+            }
+
+            $start = CarbonImmutable::parse($req['start_time']);
+            $hourKey = "{$req['bookable_unit_id']}|{$req['date']}|{$start->format('H')}";
+            $partnerStart = $start->minute === 0
+                ? $start->addMinutes(30)->format('H:i:s')
+                : $start->subMinutes(30)->format('H:i:s');
+
+            // Case 1: Partner half-hour was already priced earlier in this same batch
+            if (isset($pairedInBatch[$hourKey])) {
+                $firstHalfRate = $pairedInBatch[$hourKey];
+                $normalizedRequests[$idx]['unit_rate'] = max(0.0, round((float) $unit->rate - $firstHalfRate, 2));
+
+                continue;
+            }
+
+            // Case 2: Same customer already holds an active 30-min slot for the adjacent half of this hour
+            $existingHalf = BookingSlot::query()
+                ->where('bookable_unit_id', $req['bookable_unit_id'])
+                ->whereDate('date', $req['date'])
+                ->where('start_time', $partnerStart)
+                ->whereNotNull('active_lock_key')
+                ->whereHas('booking', fn ($q) => $q
+                    ->where('business_id', $business->id)
+                    ->where('phone', $normalizedPhone)
+                    ->whereIn('status', [
+                        BookingStatus::PendingVerification->value,
+                        BookingStatus::Confirmed->value,
+                        BookingStatus::CheckedIn->value,
+                    ]))
+                ->first();
+
+            if ($existingHalf !== null) {
+                $existingDuration = (int) CarbonImmutable::parse((string) $existingHalf->start_time)
+                    ->diffInMinutes(CarbonImmutable::parse((string) $existingHalf->end_time), false);
+
+                if ($existingDuration === 30) {
+                    $normalizedRequests[$idx]['unit_rate'] = max(
+                        0.0,
+                        round((float) $unit->rate - (float) $existingHalf->unit_rate, 2),
+                    );
+                }
+            }
+
+            $pairedInBatch[$hourKey] = $normalizedRequests[$idx]['unit_rate'];
+        }
+
+        return $normalizedRequests;
     }
 
     private function resequenceWaitlist(int $unitId, string $date, string $startTime): void

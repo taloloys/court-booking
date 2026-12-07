@@ -98,6 +98,8 @@ class OwnerSettings extends Component
             'unitsState.*.name' => ['required', 'string', 'min:2', 'max:80'],
             'unitsState.*.description' => ['nullable', 'string', 'max:160'],
             'unitsState.*.rate' => ['required', 'numeric', 'min:0', 'max:100000'],
+            'unitsState.*.allow_half_hour' => ['boolean'],
+            'unitsState.*.half_hour_rate' => ['nullable', 'numeric', 'min:0', 'max:100000'],
             'unitsState.*.capacity' => ['required', 'integer', 'min:1', 'max:500'],
         ]);
 
@@ -141,6 +143,10 @@ class OwnerSettings extends Component
                     'name' => trim((string) $row['name']),
                     'description' => trim((string) ($row['description'] ?? '')) ?: null,
                     'rate' => (float) $row['rate'],
+                    'allow_half_hour' => (bool) ($row['allow_half_hour'] ?? false),
+                    'half_hour_rate' => isset($row['half_hour_rate']) && $row['half_hour_rate'] !== '' && $row['half_hour_rate'] !== null
+                        ? (float) $row['half_hour_rate']
+                        : null,
                     'capacity' => (int) $row['capacity'],
                     'is_active' => (bool) $row['is_active'],
                 ]);
@@ -378,6 +384,8 @@ class OwnerSettings extends Component
                 'name' => $unit->name,
                 'description' => (string) ($unit->description ?? ''),
                 'rate' => (float) $unit->rate,
+                'allow_half_hour' => (bool) $unit->allow_half_hour,
+                'half_hour_rate' => $unit->half_hour_rate !== null ? (float) $unit->half_hour_rate : null,
                 'capacity' => (int) $unit->capacity,
                 'is_active' => (bool) $unit->is_active,
             ])
