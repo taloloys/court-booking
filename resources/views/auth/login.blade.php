@@ -10,7 +10,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>Staff Sign In — myreservation.store</title>
+    <title>Staff Sign In — myreservation.space</title>
+    <x-rally.favicon-links />
     <x-rally.theme-boot />
     @fonts
     @vite(['resources/css/app.css', 'resources/js/app.js'])

@@ -420,7 +420,7 @@
                             30 DAYS FREE · ₱700/MO AFTER · 0% COMMISSION
                         </span>
                         <h3 id="{{ $idPrefix }}-trial-modal-title" class="font-display mt-3 text-2xl font-bold tracking-tight text-white">
-                            List Your Business on myreservation.store
+                            List Your Business on myreservation.space
                         </h3>
                     </div>
                     <button

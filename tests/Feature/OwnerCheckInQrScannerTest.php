@@ -110,7 +110,7 @@ class OwnerCheckInQrScannerTest extends TestCase
         }
 
         // Cross-tenant pass URL is rejected and foreign booking stays Confirmed
-        $component->call('scanQrPayload', 'https://myreservation.store/bookings/'.$foreignBooking->booking_code)
+        $component->call('scanQrPayload', 'https://myreservation.space/bookings/'.$foreignBooking->booking_code)
             ->assertSet('resultStatus', 'error')
             ->assertSee('No customer reservation matched');
         $this->assertSame(BookingStatus::Confirmed, $foreignBooking->fresh()->status);

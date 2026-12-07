@@ -66,7 +66,7 @@
             {{-- Direct-to-Owner Payment Verification & Auto-Accept Toggle --}}
             <div class="rounded-3xl border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-card)]">
                 <h2 class="text-base font-bold text-rally-ink">Direct-to-Owner Payment &amp; Approval Mode</h2>
-                <p class="mt-1 text-xs text-rally-muted">Customers pay directly to your GCash/Maya QR or on-site. myreservation.store takes 0% commission.</p>
+                <p class="mt-1 text-xs text-rally-muted">Customers pay directly to your GCash/Maya QR or on-site. myreservation.space takes 0% commission.</p>
 
                 <x-rally.section-divider class="my-5" />
 

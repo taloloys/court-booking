@@ -54,6 +54,7 @@ class FrontendRoutesTest extends TestCase
         $this->get('/')
             ->assertOk()
             ->assertSee('myreservation')
+            ->assertSee('myreservation.space')
             ->assertSee('No signup needed')
             ->assertSee('Ormoc Pickleball Hub')
             ->assertSee('Atelier Glow Salon & Spa')

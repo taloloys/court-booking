@@ -1,5 +1,5 @@
 @props([
-    'title' => 'myreservation.store — Book Courts, Rooms, Cafes & Spaces',
+    'title' => 'myreservation.space — Book Courts, Rooms, Cafes & Spaces',
     'darkCanvas' => false,
 ])
 
@@ -17,6 +17,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ $title }}</title>
+    <x-rally.favicon-links />
     <x-rally.theme-boot />
     @fonts
     @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -247,7 +248,7 @@
 
             <div class="mt-5 flex flex-wrap items-center justify-between gap-4 text-xs text-rally-on-dark-muted">
                 <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <span class="font-mono font-bold text-white/90">MYRESERVATION.STORE</span>
+                    <span class="font-mono font-bold text-white/90">MYRESERVATION.SPACE</span>
                     <span aria-hidden="true">·</span>
                     <span>
                         Powered by

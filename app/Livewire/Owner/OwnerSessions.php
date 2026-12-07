@@ -151,7 +151,7 @@ class OwnerSessions extends Component
             'canManageBusiness' => $canManageBusiness,
         ])->layoutData([
             'portal' => 'owner',
-            'title' => "{$sessionLabel} Manager — {$this->business->name} | myreservation.store",
+            'title' => "{$sessionLabel} Manager — {$this->business->name} | myreservation.space",
             'businessName' => $this->business->name,
         ]);
     }

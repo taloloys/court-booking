@@ -174,7 +174,7 @@ class OwnerSessionConsole extends Component
             'canManageBusiness' => $canManageBusiness,
         ])->layoutData([
             'portal' => 'owner',
-            'title' => "Host Console — {$this->session->title} | myreservation.store",
+            'title' => "Host Console — {$this->session->title} | myreservation.space",
             'businessName' => $this->business->name,
         ]);
     }

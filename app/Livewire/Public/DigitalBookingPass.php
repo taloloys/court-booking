@@ -397,7 +397,7 @@ class DigitalBookingPass extends Component
             'rescheduleDateOptions' => $rescheduleDateOptions,
             'availableRescheduleSlots' => $availableRescheduleSlots,
             'requiredSlotCount' => $requiredSlotCount,
-        ])->title("Booking Pass {$this->booking->booking_code} | myreservation.store");
+        ])->title("Booking Pass {$this->booking->booking_code} | myreservation.space");
     }
 
     private function resolveValidRescheduleDate(string $raw): string

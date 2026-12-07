@@ -150,7 +150,7 @@ class GroupSessionBoard extends Component
             'isPaused' => $isPaused,
             'canJoin' => $canJoin,
             'skillLevels' => GroupSessionRegistration::SKILL_LEVELS,
-        ])->title("{$this->session->title} — {$this->session->business?->name} | myreservation.store");
+        ])->title("{$this->session->title} — {$this->session->business?->name} | myreservation.space");
     }
 
     private function sessionKey(): string

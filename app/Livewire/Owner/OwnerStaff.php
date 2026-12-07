@@ -371,7 +371,7 @@ class OwnerStaff extends Component
             'permissionPresets' => StaffPermission::presets(),
         ])->layoutData([
             'portal' => 'owner',
-            'title' => "Staff & Permissions — {$this->business->name} | myreservation.store",
+            'title' => "Staff & Permissions — {$this->business->name} | myreservation.space",
             'businessName' => $this->business->name,
             'subscriptionBadge' => $this->business->subscriptionBadgeText(),
         ]);

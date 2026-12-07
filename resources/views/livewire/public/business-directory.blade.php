@@ -52,7 +52,7 @@
         [
             'category' => 'Payments & Fees',
             'question' => 'Do you take a cut from my GCash, Maya, or counter bookings?',
-            'answer' => 'Never — 0% booking commission at any volume. Customers pay directly to your own GCash QR, Maya QR, or front desk. myreservation.store never holds or splits your customer funds.',
+            'answer' => 'Never — 0% booking commission at any volume. Customers pay directly to your own GCash QR, Maya QR, or front desk. myreservation.space never holds or splits your customer funds.',
         ],
         [
             'category' => 'Walk-Ins & Queues',
@@ -749,7 +749,7 @@
                         <span class="block text-rally-accent-light italic">without the chaos.</span>
                     </h2>
                     <p class="mt-4 max-w-lg text-sm leading-relaxed text-rally-on-dark-muted sm:text-base">
-                        Try myreservation.store free for 30 days with your actual rooms, chairs, studios, desks, halls, or courts. Pay ₱700/month flat only when you decide to continue.
+                        Try myreservation.space free for 30 days with your actual rooms, chairs, studios, desks, halls, or courts. Pay ₱700/month flat only when you decide to continue.
                     </p>
 
                     <ol class="mt-8 space-y-4 text-sm">

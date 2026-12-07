@@ -1,5 +1,5 @@
 @props([
-    'title' => 'myreservation.store Staff Portal',
+    'title' => 'myreservation.space Staff Portal',
     'portal' => 'owner', // owner | admin
     'roleLabel' => null,
     'businessName' => null,
@@ -44,6 +44,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ $title }}</title>
+    <x-rally.favicon-links />
     <x-rally.theme-boot />
     @fonts
     @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -54,14 +55,17 @@
         <aside class="hidden w-64 shrink-0 border-r border-rally-border bg-rally-surface lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col">
             <div class="shrink-0 border-b border-rally-border px-4 py-4">
                 <a href="{{ $portal === 'admin' ? route('admin.dashboard') : route('owner.agenda') }}" class="flex items-center gap-2.5 rounded-lg">
-                    <svg class="h-9 w-9 shrink-0" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                        <rect width="36" height="36" rx="10" class="fill-rally-ink dark:fill-rally-accent"/>
-                        <rect x="8.5" y="8.5" width="19" height="19" rx="5" class="stroke-rally-accent-light dark:stroke-white" stroke-width="2.3"/>
-                        <path d="M13 18h10M18 13v10" class="stroke-rally-accent-light dark:stroke-white" stroke-width="2.3" stroke-linecap="round"/>
-                    </svg>
+                    <img
+                        src="{{ asset('images/brand-logo.png') }}"
+                        alt=""
+                        aria-hidden="true"
+                        width="36"
+                        height="36"
+                        class="h-9 w-9 shrink-0 rounded-[10px] object-cover ring-1 ring-rally-border shadow-xs dark:ring-white/15"
+                    >
                     <div class="min-w-0">
                         <div class="font-display truncate text-[15px] font-bold tracking-[-0.03em] leading-none text-rally-ink">
-                            myreservation<span class="text-rally-accent">.store</span>
+                            myreservation<span class="text-rally-accent">.space</span>
                         </div>
                         <div class="mt-1 inline-flex items-center gap-1.5 text-[11px] font-semibold text-rally-muted leading-none">
                             <span class="h-1.5 w-1.5 rounded-full bg-rally-accent" aria-hidden="true"></span>

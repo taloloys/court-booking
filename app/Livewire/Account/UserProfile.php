@@ -217,7 +217,7 @@ class UserProfile extends Component
             'staffPermissions' => $staffPermissions,
         ])->layoutData([
             'portal' => $this->portal,
-            'title' => 'Account & Profile Settings | myreservation.store',
+            'title' => 'Account & Profile Settings | myreservation.space',
             'businessName' => $this->portal === 'admin'
                 ? 'All Partner Businesses'
                 : ($business?->name ?? 'Partner Business'),

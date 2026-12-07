@@ -515,7 +515,7 @@ class BusinessSlotBooking extends Component
             'upcomingSessions' => $upcomingSessions,
             'activePromos' => $this->business->activePromos()->get(),
             'viewerCounts' => $viewerCounts,
-        ])->title("{$this->business->name} — Book {$this->business->unitLabelPlural()} | myreservation.store");
+        ])->title("{$this->business->name} — Book {$this->business->unitLabelPlural()} | myreservation.space");
     }
 
     private function resolveViewerToken(): string

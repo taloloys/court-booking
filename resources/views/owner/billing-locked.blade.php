@@ -4,7 +4,7 @@
     $isStaffUser = $authUser?->isBusinessStaff() ?? false;
 @endphp
 
-<x-layouts.app title="Workspace Paused | myreservation.store">
+<x-layouts.app title="Workspace Paused | myreservation.space">
     <section class="mx-auto max-w-2xl px-4 py-14 sm:px-6 lg:px-8">
         <div class="overflow-hidden rounded-[28px] border border-slot-danger-fg/30 bg-rally-surface shadow-[var(--shadow-rally-float)]">
             <div class="bg-slot-danger-bg px-6 py-7 text-slot-danger-fg sm:px-8">

@@ -384,7 +384,7 @@
                     <div class="no-print mt-4 rounded-2xl border border-slot-waitlist-border/60 bg-slot-waitlist-bg/45 p-5">
                         <h2 class="text-sm font-bold text-rally-ink">Request a Refund from {{ $booking->business?->name }}</h2>
                         <p class="mt-1 text-xs text-rally-charcoal">
-                            Refunds are reviewed and fulfilled directly by the business owner (not myreservation.store). State your reason below:
+                            Refunds are reviewed and fulfilled directly by the business owner (not myreservation.space). State your reason below:
                         </p>
                         <form wire:submit="submitRefundRequest" class="mt-3 space-y-3">
                             <div>

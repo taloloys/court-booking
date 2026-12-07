@@ -14,7 +14,7 @@ web
 
 ## Product Purpose
 
-**myreservation.store** (internal platform codename: **RALLY**) replaces slow Facebook Messenger/Viber booking threads, paper notebooks, and double-bookings with a live 24/7 multi-industry reservation, waitlist queuing, group-session, and direct-to-owner payment verification platform.
+**myreservation.space** (internal platform codename: **RALLY**) replaces slow Facebook Messenger/Viber booking threads, paper notebooks, and double-bookings with a live 24/7 multi-industry reservation, waitlist queuing, group-session, and direct-to-owner payment verification platform.
 
 Success means:
 - Customers find an open slot and leave with a scannable QR Booking Pass in seconds without signing up.
@@ -44,7 +44,7 @@ Success means:
 
 ## Brand Commitments
 
-- **Public Brand Name:** `myreservation.store` (`RALLY` is strictly the internal/codebase codename and must not replace `myreservation.store` as the customer-facing brand name).
+- **Public Brand Name:** `myreservation.space` (`RALLY` is strictly the internal/codebase codename and must not replace `myreservation.space` as the customer-facing brand name).
 - **Attribution:** Footer attribution to **KA-FE Electronics Software Systems** (`https://kafeelectronics.store`).
 - **Tone & Voice:** Direct, practical, trustworthy, industry-agnostic, and free of hype or inflated claims. Controls name their exact action; pricing and rules are stated plainly (`30 days free`, `₱700/mo flat`, `0% commission`, `No signup needed`).
 - **Binding Theme Authority:** Existing color palette rationale lives in `docs/rally_color_theme_rationale.md` (Midnight Slate `#111827` and Royal Indigo `#4338CA` with Cool Porcelain `#F6F7F9` canvas and semantic booking-status colors).

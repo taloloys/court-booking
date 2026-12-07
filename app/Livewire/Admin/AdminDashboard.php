@@ -197,7 +197,7 @@ class AdminDashboard extends Component
             'hasActiveBookingFilters' => $hasActiveBookingFilters,
         ])->layoutData([
             'portal' => 'admin',
-            'title' => 'Super Admin Operations Monitor | myreservation.store',
+            'title' => 'Super Admin Operations Monitor | myreservation.space',
             'businessName' => 'All Partner Businesses',
         ]);
     }

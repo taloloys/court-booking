@@ -157,7 +157,7 @@ class OwnerReports extends Component
             'paymentMethods' => PaymentMethod::cases(),
         ])->layoutData([
             'portal' => 'owner',
-            'title' => "Income & Activity Reports — {$this->business->name} | myreservation.store",
+            'title' => "Income & Activity Reports — {$this->business->name} | myreservation.space",
             'businessName' => $this->business->name,
             'subscriptionBadge' => $this->business->subscriptionBadgeText(),
         ]);

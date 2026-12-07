@@ -631,7 +631,7 @@ class OwnerAgenda extends Component
             'canHostOpenPlay' => $canHostOpenPlay,
         ])->layoutData([
             'portal' => 'owner',
-            'title' => "Today's Agenda — {$this->business->name} | myreservation.store",
+            'title' => "Today's Agenda — {$this->business->name} | myreservation.space",
             'businessName' => $this->business->name,
             'subscriptionBadge' => $canManageBusiness ? $this->business->subscriptionBadgeText() : null,
         ]);

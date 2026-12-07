@@ -1,4 +1,4 @@
-# System Requirements Reference — `myreservation.store` (RALLY Platform)
+# System Requirements Reference — `myreservation.space` (RALLY Platform)
 
 > **Purpose:** Authoritative product & stakeholder reference document derived from the **December 3, 2026 Software Team Online Meeting** and follow-up directives. Use this document alongside [AGENTS.md](../AGENTS.md) and [DEV_PLAN.md](../DEV_PLAN.md) when planning, prioritizing, and implementing the full system.
 
@@ -11,7 +11,7 @@
 | **Meeting Date** | December 3, 2026 (`12-3-2026`) |
 | **Participants** | Jude Alexes M. Ramas & Software Team |
 | **Subject** | Reservation App (Pickleball, Sports, and Any Business Needing Reservations) |
-| **Proposed Domain** | `myreservation.store` *(Priority: verify availability and register immediately)* |
+| **Proposed Domain** | `myreservation.space` *(updated from initial proposal `myreservation.store`)* |
 | **Attribution / Branding** | **Powered by KA-FE Electronics Software Systems** *(with clickable link to company site)* |
 | **Launch Priority** | **Phase 1: Pickleball Court Reservations & Open Play** → **Phase 2+: Pension Houses, Coffee Shops, Study Hubs, Function Halls & Other Businesses** |
 
@@ -79,7 +79,7 @@
 * **Reporting Visibility:** All refund requests and completed refunds must be recorded and visible in the **Business Owner Reports**.
 
 ### REQ-09 — Domain & Platform Branding
-* **Target Domain:** `myreservation.store` *(check and register immediately to secure the name)*.
+* **Target Domain:** `myreservation.space` *(updated from initial proposal `myreservation.store`)*.
 * **Platform Attribution:** Footer / branding badge reading **"Powered by KA-FE Electronics Software Systems"** with a link to the KA-FE Electronics website.
 
 ### REQ-10 — Visual Space, Table, Room & Function Hall Selection + Self-Service Unit Setup
@@ -171,7 +171,7 @@
 | **REQ-06** | Multi-Industry Support + "What Else We Have?" Section | **Partial (Showcase Done)** | **Done:** Multi-industry schema (`businesses`, `bookable_units`, `unit_label`, `session_label`) and **"What else we have"** discovery showcase on `/`. **Still needed:** expand `BusinessCategory` enum with dedicated `Pension House / Hotel`, `Coffee Shop`, and `Study Hub` cases. |
 | **REQ-07** | Move Schedule (1-Hr Customer Cutoff + Owner Rain Override) | **Done** | `SlotBookingService::rescheduleBooking` enforcing `>= 1 hour before start_time` for guests on `/bookings/{code}` and Owner Portal weather/rain override in `/owner` with atomic slot lock transfer and audit logging. |
 | **REQ-08** | Customer Refund Request + Reason + Owner Tracking | **Done** | Refund columns & `RefundStatus` enum on `bookings`, guest refund request form on `/bookings/{code}`, Owner Approve/Decline modal in `/owner` releasing slot locks on approval, and full visibility in `/owner/reports`. |
-| **REQ-09** | `myreservation.store` Domain & KA-FE Electronics Attribution | **Done (App Branding)** | **Done:** `myreservation.store` branding across all portals and clickable **"Powered by KA-FE Electronics Software Systems"** footer attribution (`https://kafeelectronics.store`). *Operational action remaining:* domain registration & DNS wiring to Laravel Cloud. |
+| **REQ-09** | `myreservation.space` Domain & KA-FE Electronics Attribution | **Done (App Branding)** | **Done:** `myreservation.space` branding across all portals and clickable **"Powered by KA-FE Electronics Software Systems"** footer attribution (`https://kafeelectronics.store`). *Operational action remaining:* domain registration & DNS wiring to Laravel Cloud. |
 | **REQ-10** | Visual Area/Table Photos, Room Types & Owner Unit CRUD | **Partial (Unit CRUD Done)** | **Done:** `bookable_units` schema, Super Admin full unit CRUD, and Owner self-service Add/Rename/Rate/Capacity/Pause/Delete-Unused unit management in `/owner/settings`. **Still needed:** area/table layout photo upload and structured room-type selector (*Single*, *Good for 2*, *Family*, *Function Hall*). |
 | **REQ-11** | KA-FE Electronics-Style Owner Income & Activity Reports | **Done** | `/owner/reports` (`OwnerReportService` + `OwnerReports`) with Day/Week/Month/Last-30/All-Time/Custom filters summarizing net income, successful bookings, moved schedules, cancelled/refunded bookings, on-site walk-ins, per-unit performance, formula-safe CSV export, and print view. |
 | **REQ-12** | Admin Business Creation + Simple Self-Registration + Hold | **Partial (Admin Side Complete)** | **Done:** Full Super Admin business onboarding, editing, owner assignment/password reset, and manual hold/suspension/reactivation in `/admin/businesses`. **Still needed:** public self-service business registration form (`/register-business`) with pending-approval status and Admin Approve / Disapprove workflow. |
@@ -187,7 +187,7 @@
 ## 5. Recommended Phased Execution Roadmap
 
 ### Phase 1 — Pickleball Launch MVP (Pitch-Ready for Court Owners)
-- [x] **Branding & Landing Consolidation (REQ-06, REQ-09):** Applied `myreservation.store` branding, **"Powered by KA-FE Electronics Software Systems"** footer link, **"What else we have"** showcase, unified `#booking-pass` + `#for-business-owners` smooth-scroll landing page, and system-wide Light/Dark mode. *(Domain registration & production DNS remain an ops task.)*
+- [x] **Branding & Landing Consolidation (REQ-06, REQ-09):** Applied `myreservation.space` branding, **"Powered by KA-FE Electronics Software Systems"** footer link, **"What else we have"** showcase, unified `#booking-pass` + `#for-business-owners` smooth-scroll landing page, and system-wide Light/Dark mode. *(Domain registration & production DNS remain an ops task.)*
 - [x] **Pickleball Open Play (REQ-14):** Completed `GroupSessionService`, public Open Play registration/waitlist board (`/sessions/{slug}`), and owner 1-tap 4-player paddle stack rotation console (`/owner/sessions/{session}`).
 - [x] **Super Admin Portal, Billing Ledger & Reports (REQ-03 Admin Side):** Built full Business/Unit/Owner CRUD (`/admin/businesses`), Day-1 Client CRM metadata, `subscription_payments` ledger, Pending Payment Approval Queue, and KA-FE style Admin Financial & Venue Performance Reports (`/admin/reports`, CSV + print).
 - [x] **Owner Subscription Alerts & Proof Upload (REQ-03 Owner Side):** Added pre-expiry countdown banner inside `/owner`, reusable `SubscriptionRenewalForm` (GCash/GoTyme/MariBank `09224689057 - Jude Alexes M. Ramas`) in `/owner`, `/owner/settings`, and `/owner/billing-locked`, and private Super Admin screenshot viewer on `/admin/reports`.

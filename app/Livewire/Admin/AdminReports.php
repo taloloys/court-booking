@@ -224,7 +224,7 @@ class AdminReports extends Component
             'hasLedgerFilters' => $hasLedgerFilters,
         ])->layoutData([
             'portal' => 'admin',
-            'title' => 'Reports & Billing — Super Admin | myreservation.store',
+            'title' => 'Reports & Billing — Super Admin | myreservation.space',
             'businessName' => 'All Partner Businesses',
         ]);
     }

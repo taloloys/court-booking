@@ -1002,7 +1002,7 @@ class BusinessManager extends Component
             'hasActiveFilters' => $trimmedSearch !== '' || $this->categoryFilter !== 'all' || $this->subscriptionFilter !== 'all',
         ])->layoutData([
             'portal' => 'admin',
-            'title' => 'Partner Businesses & SaaS Cutoffs — Super Admin | myreservation.store',
+            'title' => 'Partner Businesses & SaaS Cutoffs — Super Admin | myreservation.space',
             'businessName' => 'All Partner Businesses',
         ]);
     }

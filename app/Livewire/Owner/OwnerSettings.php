@@ -341,7 +341,7 @@ class OwnerSettings extends Component
             'promos' => $this->business->promos()->get(),
         ])->layoutData([
             'portal' => 'owner',
-            'title' => "Settings & Payments — {$this->business->name} | myreservation.store",
+            'title' => "Settings & Payments — {$this->business->name} | myreservation.space",
             'businessName' => $this->business->name,
             'subscriptionBadge' => $this->business->subscriptionBadgeText(),
         ]);

@@ -11,7 +11,7 @@ use Livewire\Attributes\Title;
 use Livewire\Component;
 
 #[Layout('components.layouts.app')]
-#[Title('Find My Booking Pass | myreservation.store')]
+#[Title('Find My Booking Pass | myreservation.space')]
 class BookingPassLookup extends Component
 {
     public string $bookingCode = '';
