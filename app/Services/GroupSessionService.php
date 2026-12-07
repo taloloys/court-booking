@@ -7,6 +7,7 @@ use App\Enums\BookingType;
 use App\Enums\GroupSessionStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\RegistrationStatus;
+use App\Enums\StaffPermission;
 use App\Exceptions\InvalidBookingStateException;
 use App\Exceptions\InvalidSlotRequestException;
 use App\Exceptions\SlotAlreadyTakenException;
@@ -46,7 +47,7 @@ class GroupSessionService
         float $ratePerParticipant = 150.0,
         int $batchSize = 4,
     ): GroupSession {
-        EnsureOwnerHasBusinessAccess::assertCanAccessBusiness($actor, $business->id);
+        EnsureOwnerHasBusinessAccess::assertCanManageBusiness($actor, $business->id);
 
         if ($unit->business_id !== $business->id) {
             throw new InvalidSlotRequestException('Selected unit does not belong to this business.');
@@ -208,7 +209,7 @@ class GroupSessionService
         bool $autoCheckIn = false,
     ): GroupSessionRegistration {
         if ($actor !== null) {
-            EnsureOwnerHasBusinessAccess::assertCanAccessBusiness($actor, $session->business_id);
+            EnsureOwnerHasBusinessAccess::assertCanPerformAction($actor, $session->business_id, StaffPermission::HostOpenPlay);
         }
 
         $cleanName = trim($participantName);
@@ -321,7 +322,7 @@ class GroupSessionService
     public function checkInParticipant(User $actor, GroupSessionRegistration $registration): GroupSessionRegistration
     {
         $session = $registration->session()->firstOrFail();
-        EnsureOwnerHasBusinessAccess::assertCanAccessBusiness($actor, $session->business_id);
+        EnsureOwnerHasBusinessAccess::assertCanPerformAction($actor, $session->business_id, StaffPermission::HostOpenPlay);
 
         return DB::transaction(function () use ($actor, $registration, $session): GroupSessionRegistration {
             $lockedSession = GroupSession::query()->whereKey($session->id)->lockForUpdate()->firstOrFail();
@@ -366,7 +367,7 @@ class GroupSessionService
      */
     public function rotateNextBatch(User $actor, GroupSession $session): GroupSession
     {
-        EnsureOwnerHasBusinessAccess::assertCanAccessBusiness($actor, $session->business_id);
+        EnsureOwnerHasBusinessAccess::assertCanPerformAction($actor, $session->business_id, StaffPermission::HostOpenPlay);
 
         return DB::transaction(function () use ($actor, $session): GroupSession {
             $lockedSession = GroupSession::query()->whereKey($session->id)->lockForUpdate()->firstOrFail();
@@ -447,7 +448,7 @@ class GroupSessionService
         $session = $registration->session()->firstOrFail();
 
         if ($actor !== null) {
-            EnsureOwnerHasBusinessAccess::assertCanAccessBusiness($actor, $session->business_id);
+            EnsureOwnerHasBusinessAccess::assertCanPerformAction($actor, $session->business_id, StaffPermission::HostOpenPlay);
         }
 
         return DB::transaction(function () use ($registration, $session, $actor, $reason): GroupSessionRegistration {
@@ -497,7 +498,7 @@ class GroupSessionService
      */
     public function promoteNextWaitlisted(User $actor, GroupSession $session): GroupSessionRegistration
     {
-        EnsureOwnerHasBusinessAccess::assertCanAccessBusiness($actor, $session->business_id);
+        EnsureOwnerHasBusinessAccess::assertCanPerformAction($actor, $session->business_id, StaffPermission::HostOpenPlay);
 
         return DB::transaction(function () use ($actor, $session): GroupSessionRegistration {
             $lockedSession = GroupSession::query()->whereKey($session->id)->lockForUpdate()->firstOrFail();
@@ -556,7 +557,7 @@ class GroupSessionService
      */
     public function completeSession(User $actor, GroupSession $session): GroupSession
     {
-        EnsureOwnerHasBusinessAccess::assertCanAccessBusiness($actor, $session->business_id);
+        EnsureOwnerHasBusinessAccess::assertCanPerformAction($actor, $session->business_id, StaffPermission::HostOpenPlay);
 
         return DB::transaction(function () use ($actor, $session): GroupSession {
             $lockedSession = GroupSession::query()->whereKey($session->id)->lockForUpdate()->firstOrFail();
@@ -601,7 +602,7 @@ class GroupSessionService
      */
     public function cancelSession(User $actor, GroupSession $session, ?string $reason = null): GroupSession
     {
-        EnsureOwnerHasBusinessAccess::assertCanAccessBusiness($actor, $session->business_id);
+        EnsureOwnerHasBusinessAccess::assertCanManageBusiness($actor, $session->business_id);
 
         return DB::transaction(function () use ($actor, $session, $reason): GroupSession {
             $lockedSession = GroupSession::query()->whereKey($session->id)->lockForUpdate()->firstOrFail();

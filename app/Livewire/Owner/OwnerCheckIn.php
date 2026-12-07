@@ -4,6 +4,7 @@ namespace App\Livewire\Owner;
 
 use App\Enums\BookingStatus;
 use App\Enums\BookingType;
+use App\Enums\StaffPermission;
 use App\Exceptions\InvalidBookingStateException;
 use App\Http\Middleware\EnsureOwnerHasBusinessAccess;
 use App\Models\Booking;
@@ -13,6 +14,7 @@ use App\Services\SlotBookingService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 #[Layout('components.layouts.staff')]
@@ -20,6 +22,7 @@ class OwnerCheckIn extends Component
 {
     private const MAX_INPUT_LENGTH = 256;
 
+    #[Locked]
     public Business $business;
 
     public string $bookingCode = '';
@@ -34,6 +37,7 @@ class OwnerCheckIn extends Component
     public function mount(): void
     {
         $this->business = $this->resolveBusiness();
+        $this->authorizeOwnerAction();
     }
 
     /**
@@ -185,7 +189,7 @@ class OwnerCheckIn extends Component
     {
         /** @var User $actor */
         $actor = auth()->user();
-        EnsureOwnerHasBusinessAccess::assertCanAccessBusiness($actor, $this->business->id);
+        EnsureOwnerHasBusinessAccess::assertCanPerformAction($actor, $this->business->id, StaffPermission::CheckIn);
 
         if (! $actor->isSuperAdmin() && $this->business->fresh()->isSubscriptionSuspended()) {
             abort(403, 'Subscription suspended.');

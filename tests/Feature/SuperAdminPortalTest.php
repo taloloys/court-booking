@@ -6,6 +6,7 @@ use App\Enums\BookingStatus;
 use App\Enums\BusinessStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\RefundStatus;
+use App\Enums\StaffPermission;
 use App\Enums\SubscriptionPaymentStatus;
 use App\Enums\SubscriptionStatus;
 use App\Enums\UserRole;
@@ -20,6 +21,7 @@ use App\Models\SubscriptionPayment;
 use App\Models\User;
 use App\Services\AdminReportService;
 use App\Services\BusinessAdminService;
+use App\Services\BusinessUserService;
 use App\Services\SubscriptionService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -443,5 +445,93 @@ class SuperAdminPortalTest extends TestCase
             ->assertDontSee('GC-FIN-100')
             ->call('exportLedgerCsv')
             ->assertFileDownloaded();
+    }
+
+    public function test_super_admin_can_manage_multi_profile_owner_and_staff_accounts_with_scoping_and_revocation(): void
+    {
+        $admin = User::factory()->superAdmin()->create();
+        $business = Business::factory()->activeSubscription(20)->create(['name' => 'Metro Sports Club']);
+        $otherBiz = Business::factory()->activeSubscription(20)->create(['name' => 'Other Venue']);
+        $this->actingAs($admin);
+
+        // Create Owner and Staff profiles via BusinessManager
+        Livewire::test(BusinessManager::class)
+            ->call('openOwnerModal', $business->id)
+            ->set('assignUserRole', UserRole::BusinessOwner->value)
+            ->set('assignOwnerName', 'Primary Owner')
+            ->set('assignOwnerEmail', 'owner1@metrosports.ph')
+            ->set('assignOwnerPassword', 'OwnerPass!2026')
+            ->call('assignOwner')
+            ->assertHasNoErrors()
+            ->set('assignUserRole', UserRole::BusinessStaff->value)
+            ->set('assignOwnerName', 'Front Desk Staff')
+            ->set('assignOwnerEmail', 'staff1@metrosports.ph')
+            ->set('assignOwnerPassword', 'StaffPass!2026')
+            ->set('assignStaffPermissions', [StaffPermission::CheckIn->value])
+            ->call('assignOwner')
+            ->assertHasNoErrors();
+
+        $owner1 = User::query()->where('email', 'owner1@metrosports.ph')->firstOrFail();
+        $staff1 = User::query()->where('email', 'staff1@metrosports.ph')->firstOrFail();
+
+        // Scoped Business::owners() excludes business_staff; Business::staff() includes only business_staff
+        $this->assertSame([$owner1->id], $business->owners()->pluck('id')->all());
+        $this->assertSame([$staff1->id], $business->staff()->pluck('id')->all());
+        $this->assertSame(2, $business->teamUsers()->count());
+
+        // Edit profile & demote Owner -> Staff (rotates remember_token & revokes sessions)
+        $owner1->forceFill(['remember_token' => 'stale-owner-token'])->save();
+        Livewire::test(BusinessManager::class)
+            ->call('openOwnerModal', $business->id)
+            ->call('startEditBusinessUser', $owner1->id)
+            ->set('editUserName', 'Demoted Staff')
+            ->set('editUserRole', UserRole::BusinessStaff->value)
+            ->set('editStaffPermissions', [StaffPermission::CheckIn->value, StaffPermission::ManageWalkIns->value])
+            ->call('saveBusinessUser')
+            ->assertHasNoErrors();
+
+        $owner1->refresh();
+        $this->assertSame(UserRole::BusinessStaff, $owner1->role);
+        $this->assertNotSame('stale-owner-token', $owner1->remember_token);
+        $this->assertTrue($owner1->hasStaffPermission(StaffPermission::ManageWalkIns));
+        $this->assertFalse($owner1->hasStaffPermission(StaffPermission::VerifyQrPayments));
+
+        // Reset staff password without logging secret
+        Livewire::test(BusinessManager::class)
+            ->call('openOwnerModal', $business->id)
+            ->call('startPasswordReset', $staff1->id)
+            ->set('resetOwnerPassword', 'AdminResetStaff!99')
+            ->call('confirmPasswordReset')
+            ->assertHasNoErrors();
+
+        $this->assertTrue(Hash::check('AdminResetStaff!99', $staff1->fresh()->password));
+        $audit = AuditLog::query()->where('action', 'staff.password_reset')->latest('id')->firstOrFail();
+        $this->assertStringNotContainsString('AdminResetStaff!99', json_encode($audit->toArray()));
+
+        // Deactivate & reactivate team profile
+        Livewire::test(BusinessManager::class)
+            ->call('openOwnerModal', $business->id)
+            ->call('toggleBusinessUserActive', $staff1->id);
+        $this->assertFalse($staff1->fresh()->isActive());
+
+        Livewire::test(BusinessManager::class)
+            ->call('openOwnerModal', $business->id)
+            ->call('toggleBusinessUserActive', $staff1->id);
+        $this->assertTrue($staff1->fresh()->isActive());
+
+        // Super Admin user or cross-business user cannot be mutated via BusinessUserService business team methods
+        $userService = app(BusinessUserService::class);
+        foreach ([
+            fn () => $userService->setBusinessUserActive($admin, $business, $admin, false),
+            fn () => $userService->updateBusinessUser($admin, $otherBiz, $staff1, 'Wrong Biz', $staff1->email, UserRole::BusinessStaff),
+            fn () => $userService->createBusinessUser($admin, $business, UserRole::SuperAdmin, 'Escalated', 'esc@rally.ph', 'EscPass!2026'),
+        ] as $call) {
+            try {
+                $call();
+                $this->fail('Expected AuthorizationException when targeting super_admin or cross-business user.');
+            } catch (AuthorizationException) {
+                $this->addToAssertionCount(1);
+            }
+        }
     }
 }

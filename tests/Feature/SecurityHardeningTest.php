@@ -9,8 +9,10 @@ use App\Enums\SubscriptionStatus;
 use App\Exceptions\InvalidBookingStateException;
 use App\Exceptions\InvalidSlotRequestException;
 use App\Http\Middleware\EnsureBusinessSubscriptionActive;
+use App\Http\Middleware\EnsureHasStaffPermission;
 use App\Http\Middleware\EnsureOwnerHasBusinessAccess;
 use App\Http\Middleware\EnsureUserHasRole;
+use App\Http\Middleware\EnsureUserIsActive;
 use App\Livewire\Owner\OwnerAgenda;
 use App\Livewire\Public\BookingPassLookup;
 use App\Livewire\Public\DigitalBookingPass;
@@ -70,9 +72,11 @@ class SecurityHardeningTest extends TestCase
     {
         $persistent = Livewire::getPersistentMiddleware();
 
+        $this->assertContains(EnsureUserIsActive::class, $persistent);
         $this->assertContains(EnsureUserHasRole::class, $persistent);
         $this->assertContains(EnsureOwnerHasBusinessAccess::class, $persistent);
         $this->assertContains(EnsureBusinessSubscriptionActive::class, $persistent);
+        $this->assertContains(EnsureHasStaffPermission::class, $persistent);
 
         $business = Business::factory()->activeSubscription(20)->create();
         BookableUnit::factory()->for($business)->create(['name' => 'Court 1']);

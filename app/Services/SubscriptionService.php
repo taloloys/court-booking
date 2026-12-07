@@ -111,7 +111,7 @@ class SubscriptionService
         ?string $proofPath = null,
         ?string $notes = null,
     ): SubscriptionPayment {
-        EnsureOwnerHasBusinessAccess::assertCanAccessBusiness($actor, $business->id);
+        EnsureOwnerHasBusinessAccess::assertCanManageBusiness($actor, $business->id);
 
         $allowedChannels = ['GCash', 'GoTyme', 'MariBank', 'Cash'];
         $cleanChannel = in_array(trim($paymentChannel), $allowedChannels, true)

@@ -61,9 +61,11 @@
                     <span>Public Storefront</span>
                     <span aria-hidden="true">↗</span>
                 </a>
-                <x-rally.button :href="route('owner.check-in')" variant="secondary" :arrow="true" class="shrink-0">
-                    Scan QR Check-In
-                </x-rally.button>
+                @if ($canCheckIn)
+                    <x-rally.button :href="route('owner.check-in')" variant="secondary" :arrow="true" class="shrink-0">
+                        Scan QR Check-In
+                    </x-rally.button>
+                @endif
             </div>
         </div>
 
@@ -95,7 +97,11 @@
                     {{ $attentionTotal }}
                 </dd>
                 <dd class="mt-0.5 text-[11px] text-rally-on-dark-muted tabular-nums">
-                    {{ count($pendingVerifications) }} QR hold · {{ $pendingRefundRequests->count() }} refund
+                    @if ($canManageBusiness)
+                        {{ $canVerifyQrPayments ? count($pendingVerifications).' QR hold · ' : '' }}{{ $pendingRefundRequests->count() }} refund
+                    @else
+                        {{ $canVerifyQrPayments ? count($pendingVerifications).' QR hold · ' : '' }}{{ count($promotableQueues) }} queue · {{ count($awaitingCheckIn) }} check-in
+                    @endif
                 </dd>
             </div>
 
@@ -303,12 +309,16 @@
                                                     </div>
                                                 </div>
                                                 <div class="flex shrink-0 flex-wrap items-center gap-2">
-                                                    <button type="button" wire:click="promoteWaitlist({{ $activeUnit['id'] }}, '{{ $slot['start_time'] }}')" class="min-h-11 cursor-pointer rounded-[12px] bg-rally-accent px-4 text-xs font-bold text-white transition hover:bg-rally-accent-hover">
-                                                        Promote #1 {{ $next['customer_name'] }}
-                                                    </button>
-                                                    <button type="button" wire:click="blockWalkIn({{ $activeUnit['id'] }}, '{{ $slot['start_time'] }}')" class="min-h-11 cursor-pointer rounded-[12px] border border-rally-border bg-rally-surface px-3 text-xs font-semibold text-rally-charcoal hover:border-rally-accent hover:text-rally-accent">
-                                                        Walk-In
-                                                    </button>
+                                                    @if ($canManageWaitlists)
+                                                        <button type="button" wire:click="promoteWaitlist({{ $activeUnit['id'] }}, '{{ $slot['start_time'] }}')" class="min-h-11 cursor-pointer rounded-[12px] bg-rally-accent px-4 text-xs font-bold text-white transition hover:bg-rally-accent-hover">
+                                                            Promote #1 {{ $next['customer_name'] }}
+                                                        </button>
+                                                    @endif
+                                                    @if ($canManageWalkIns)
+                                                        <button type="button" wire:click="blockWalkIn({{ $activeUnit['id'] }}, '{{ $slot['start_time'] }}')" class="min-h-11 cursor-pointer rounded-[12px] border border-rally-border bg-rally-surface px-3 text-xs font-semibold text-rally-charcoal hover:border-rally-accent hover:text-rally-accent">
+                                                            Walk-In
+                                                        </button>
+                                                    @endif
                                                 </div>
                                             </div>
                                         @elseif ($slot['status'] === 'available')
@@ -319,9 +329,11 @@
                                                     <span class="rounded-full bg-slot-available-bg px-2.5 py-0.5 text-[11px] font-bold text-slot-available-fg">Available</span>
                                                     <span class="font-mono text-xs text-rally-muted tabular-nums">{{ $slot['formatted_rate'] }}</span>
                                                 </div>
-                                                <button type="button" wire:click="blockWalkIn({{ $activeUnit['id'] }}, '{{ $slot['start_time'] }}')" class="min-h-11 shrink-0 cursor-pointer rounded-[12px] bg-rally-ink px-4 text-xs font-bold text-white transition hover:bg-[#1B3054] dark:bg-rally-accent dark:hover:bg-rally-accent-hover">
-                                                    + Walk-In Block
-                                                </button>
+                                                @if ($canManageWalkIns)
+                                                    <button type="button" wire:click="blockWalkIn({{ $activeUnit['id'] }}, '{{ $slot['start_time'] }}')" class="min-h-11 shrink-0 cursor-pointer rounded-[12px] bg-rally-ink px-4 text-xs font-bold text-white transition hover:bg-[#1B3054] dark:bg-rally-accent dark:hover:bg-rally-accent-hover">
+                                                        + Walk-In Block
+                                                    </button>
+                                                @endif
                                             </div>
                                         @elseif ($slot['status'] === 'group_session' && $ab)
                                             {{-- Group / Batch Session Block --}}
@@ -336,7 +348,7 @@
                                                         <div class="mt-0.5 font-mono text-[11px] text-rally-muted">{{ $ab['booking_code'] }}</div>
                                                     </div>
                                                 </div>
-                                                @if ($ab['group_session_id'])
+                                                @if ($ab['group_session_id'] && $canHostOpenPlay)
                                                     <a href="{{ route('owner.sessions.show', ['session' => $ab['group_session_id']]) }}" class="inline-flex min-h-11 shrink-0 items-center justify-center rounded-[12px] bg-rally-accent px-4 text-xs font-bold text-white transition hover:bg-rally-accent-hover">
                                                         Host Console →
                                                     </a>
@@ -355,9 +367,11 @@
                                                         <div class="mt-0.5 font-mono text-[11px] text-rally-muted">{{ $ab['booking_code'] }}</div>
                                                     </div>
                                                 </div>
-                                                <button type="button" wire:click="unblockWalkIn({{ $ab['id'] }})" class="min-h-11 shrink-0 cursor-pointer rounded-[12px] border border-rally-border bg-rally-surface px-4 text-xs font-bold text-rally-charcoal transition hover:border-rally-accent hover:text-rally-accent">
-                                                    Unblock
-                                                </button>
+                                                @if ($canManageWalkIns)
+                                                    <button type="button" wire:click="unblockWalkIn({{ $ab['id'] }})" class="min-h-11 shrink-0 cursor-pointer rounded-[12px] border border-rally-border bg-rally-surface px-4 text-xs font-bold text-rally-charcoal transition hover:border-rally-accent hover:text-rally-accent">
+                                                        Unblock
+                                                    </button>
+                                                @endif
                                             </div>
                                         @elseif ($slot['status'] === 'pending_verification' && $ab)
                                             {{-- Pending QR Verification Hold --}}
@@ -382,17 +396,23 @@
                                                     </div>
 
                                                     <div class="flex shrink-0 flex-wrap items-center gap-2">
-                                                        @if ($ab['has_payment_proof'])
-                                                            <a href="{{ route('owner.bookings.payment-proof', ['booking' => $ab['id']]) }}" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-11 items-center justify-center rounded-[12px] border border-rally-border bg-rally-surface px-3 text-xs font-bold text-rally-ink hover:border-rally-accent hover:text-rally-accent">
-                                                                Receipt ↗
-                                                            </a>
+                                                        @if ($canVerifyQrPayments)
+                                                            @if ($ab['has_payment_proof'])
+                                                                <a href="{{ route('owner.bookings.payment-proof', ['booking' => $ab['id']]) }}" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-11 items-center justify-center rounded-[12px] border border-rally-border bg-rally-surface px-3 text-xs font-bold text-rally-ink hover:border-rally-accent hover:text-rally-accent">
+                                                                    Receipt ↗
+                                                                </a>
+                                                            @endif
+                                                            <button type="button" wire:click="approvePayment({{ $ab['id'] }})" class="min-h-11 cursor-pointer rounded-[12px] bg-rally-accent px-4 text-xs font-bold text-white transition hover:bg-rally-accent-hover">
+                                                                Approve
+                                                            </button>
+                                                            <button type="button" wire:click="rejectPayment({{ $ab['id'] }})" class="min-h-11 cursor-pointer rounded-[12px] border border-slot-danger-fg/30 bg-rally-surface px-3.5 text-xs font-bold text-slot-danger-fg hover:bg-slot-danger-bg">
+                                                                Reject
+                                                            </button>
+                                                        @else
+                                                            <span class="rounded-full border border-slot-waitlist-border/50 bg-rally-surface px-3 py-1.5 font-mono text-[11px] font-semibold text-slot-waitlist-fg">
+                                                                Awaiting Owner Verification
+                                                            </span>
                                                         @endif
-                                                        <button type="button" wire:click="approvePayment({{ $ab['id'] }})" class="min-h-11 cursor-pointer rounded-[12px] bg-rally-accent px-4 text-xs font-bold text-white transition hover:bg-rally-accent-hover">
-                                                            Approve
-                                                        </button>
-                                                        <button type="button" wire:click="rejectPayment({{ $ab['id'] }})" class="min-h-11 cursor-pointer rounded-[12px] border border-slot-danger-fg/30 bg-rally-surface px-3.5 text-xs font-bold text-slot-danger-fg hover:bg-slot-danger-bg">
-                                                            Reject
-                                                        </button>
                                                     </div>
                                                 </div>
                                             </div>
@@ -421,19 +441,27 @@
 
                                                     <div class="flex shrink-0 flex-wrap items-center gap-1.5">
                                                         @if ($ab['status'] !== 'checked_in')
-                                                            <button type="button" wire:click="checkInBooking({{ $ab['id'] }})" class="min-h-11 cursor-pointer rounded-[12px] bg-rally-accent px-3.5 text-xs font-bold text-white transition hover:bg-rally-accent-hover">
-                                                                Check In
-                                                            </button>
-                                                            <button type="button" wire:click="openRescheduleModal({{ $ab['id'] }})" class="min-h-11 cursor-pointer rounded-[12px] border border-rally-border bg-rally-subtle px-3 text-xs font-bold text-rally-charcoal transition hover:border-rally-accent hover:text-rally-accent">
-                                                                Reschedule
-                                                            </button>
-                                                            <button type="button" wire:click="openDisapproveModal({{ $ab['id'] }})" class="min-h-11 cursor-pointer rounded-[12px] border border-slot-danger-fg/30 bg-rally-surface px-3 text-xs font-bold text-slot-danger-fg transition hover:bg-slot-danger-bg">
-                                                                Disapprove
+                                                            @if ($canCheckIn)
+                                                                <button type="button" wire:click="checkInBooking({{ $ab['id'] }})" class="min-h-11 cursor-pointer rounded-[12px] bg-rally-accent px-3.5 text-xs font-bold text-white transition hover:bg-rally-accent-hover">
+                                                                    Check In
+                                                                </button>
+                                                            @endif
+                                                            @if ($canReschedule)
+                                                                <button type="button" wire:click="openRescheduleModal({{ $ab['id'] }})" class="min-h-11 cursor-pointer rounded-[12px] border border-rally-border bg-rally-subtle px-3 text-xs font-bold text-rally-charcoal transition hover:border-rally-accent hover:text-rally-accent">
+                                                                    Reschedule
+                                                                </button>
+                                                            @endif
+                                                            @if ($canManageBusiness)
+                                                                <button type="button" wire:click="openDisapproveModal({{ $ab['id'] }})" class="min-h-11 cursor-pointer rounded-[12px] border border-slot-danger-fg/30 bg-rally-surface px-3 text-xs font-bold text-slot-danger-fg transition hover:bg-slot-danger-bg">
+                                                                    Disapprove
+                                                                </button>
+                                                            @endif
+                                                        @endif
+                                                        @if ($canMarkNoShow)
+                                                            <button type="button" wire:click="markNoShow({{ $ab['id'] }})" class="min-h-11 cursor-pointer rounded-[12px] border border-slot-danger-fg/30 bg-slot-danger-bg px-3 text-xs font-bold text-slot-danger-fg transition hover:bg-slot-danger-fg hover:text-white">
+                                                                No-Show
                                                             </button>
                                                         @endif
-                                                        <button type="button" wire:click="markNoShow({{ $ab['id'] }})" class="min-h-11 cursor-pointer rounded-[12px] border border-slot-danger-fg/30 bg-slot-danger-bg px-3 text-xs font-bold text-slot-danger-fg transition hover:bg-slot-danger-fg hover:text-white">
-                                                            No-Show
-                                                        </button>
                                                     </div>
                                                 </div>
                                             </div>
@@ -502,10 +530,16 @@
                                                             Passed
                                                         </div>
                                                     @elseif ($s && $s['status'] === 'available')
-                                                        <button type="button" wire:click="blockWalkIn({{ $u['id'] }}, '{{ $s['start_time'] }}')" class="flex min-h-11 w-full cursor-pointer items-center justify-between rounded-[10px] border border-slot-available-border/35 bg-slot-available-bg/70 px-3 py-2 text-[11px] font-bold text-slot-available-fg transition hover:border-rally-accent hover:bg-rally-accent-soft hover:text-rally-accent">
-                                                            <span>Open</span>
-                                                            <span>+ Walk-In</span>
-                                                        </button>
+                                                        @if ($canManageWalkIns)
+                                                            <button type="button" wire:click="blockWalkIn({{ $u['id'] }}, '{{ $s['start_time'] }}')" class="flex min-h-11 w-full cursor-pointer items-center justify-between rounded-[10px] border border-slot-available-border/35 bg-slot-available-bg/70 px-3 py-2 text-[11px] font-bold text-slot-available-fg transition hover:border-rally-accent hover:bg-rally-accent-soft hover:text-rally-accent">
+                                                                <span>Open</span>
+                                                                <span>+ Walk-In</span>
+                                                            </button>
+                                                        @else
+                                                            <div class="flex min-h-11 items-center rounded-[10px] border border-slot-available-border/25 bg-slot-available-bg/50 px-3 py-2 text-[11px] font-bold text-slot-available-fg">
+                                                                Open
+                                                            </div>
+                                                        @endif
                                                     @elseif ($s && $s['status'] === 'walk_in_blocked' && $s['active_booking'])
                                                         <button type="button" wire:click="inspectUnit({{ $u['id'] }})" class="w-full cursor-pointer rounded-[10px] border border-dashed border-rally-muted/40 bg-slot-blocked-bg px-3 py-2 text-left transition hover:border-rally-accent">
                                                             <div class="truncate font-bold text-slot-blocked-fg">Walk-In Blocked</div>
@@ -559,72 +593,80 @@
                             </div>
                         @else
                             <div class="space-y-3">
-                                @foreach ($pendingRefundRequests as $refundItem)
-                                    <div wire:key="att-rf-{{ $refundItem->id }}" class="rounded-[18px] border border-slot-danger-fg/30 bg-slot-danger-bg/45 p-3.5">
-                                        <div class="flex items-center justify-between gap-2 text-[11px]">
-                                            <span class="font-bold text-slot-danger-fg uppercase">Refund Request</span>
-                                            <span class="font-mono font-bold text-rally-ink tabular-nums">{{ $refundItem->formattedTotalAmount() }}</span>
-                                        </div>
-                                        <p class="mt-1 text-xs font-bold text-rally-ink">{{ $refundItem->customer_name }} · <span class="font-mono font-normal text-rally-muted">{{ $refundItem->booking_code }}</span></p>
-                                        <p class="mt-1 line-clamp-2 text-[11px] text-rally-muted">{{ $refundItem->refund_reason }}</p>
-                                        <button type="button" wire:click="openRefundModal({{ $refundItem->id }})" class="mt-2.5 min-h-11 w-full cursor-pointer rounded-[12px] bg-rally-ink px-3 text-xs font-bold text-white hover:bg-[#1B3054] dark:bg-rally-accent dark:hover:bg-rally-accent-hover">
-                                            Review Refund Request
-                                        </button>
-                                    </div>
-                                @endforeach
-
-                                @foreach ($pendingVerifications as $item)
-                                    <div wire:key="att-pv-{{ $item['booking']['id'] }}" class="rounded-[18px] border border-slot-waitlist-border bg-slot-waitlist-bg/60 p-3.5">
-                                        <div class="flex items-center justify-between gap-2 text-[11px]">
-                                            <span class="font-bold text-slot-waitlist-fg uppercase">Verify QR Payment</span>
-                                            <span class="font-mono font-bold text-rally-ink">{{ $item['unit_name'] }} · {{ $item['slot']['start_label'] }}</span>
-                                        </div>
-                                        <p class="mt-1 text-xs font-bold text-rally-ink">{{ $item['booking']['customer_name'] }}</p>
-                                        <div class="mt-0.5 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-rally-muted">
-                                            <span>{{ $item['booking']['payment_reference_number'] ? 'Ref: '.$item['booking']['payment_reference_number'] : 'No ref submitted yet' }}</span>
-                                            @if ($item['booking']['has_payment_proof'])
-                                                <a href="{{ route('owner.bookings.payment-proof', ['booking' => $item['booking']['id']]) }}" target="_blank" rel="noopener noreferrer" class="font-sans font-bold text-rally-accent hover:underline">
-                                                    Receipt ↗
-                                                </a>
-                                            @endif
-                                        </div>
-                                        <div class="mt-2.5 flex gap-2">
-                                            <button type="button" wire:click="approvePayment({{ $item['booking']['id'] }})" class="min-h-11 flex-1 cursor-pointer rounded-[12px] bg-rally-accent px-3 text-xs font-bold text-white hover:bg-rally-accent-hover">
-                                                Approve
-                                            </button>
-                                            <button type="button" wire:click="rejectPayment({{ $item['booking']['id'] }})" class="min-h-11 cursor-pointer rounded-[12px] border border-slot-danger-fg/30 bg-rally-surface px-3.5 text-xs font-bold text-slot-danger-fg hover:bg-slot-danger-bg">
-                                                Reject
+                                @if ($canManageBusiness)
+                                    @foreach ($pendingRefundRequests as $refundItem)
+                                        <div wire:key="att-rf-{{ $refundItem->id }}" class="rounded-[18px] border border-slot-danger-fg/30 bg-slot-danger-bg/45 p-3.5">
+                                            <div class="flex items-center justify-between gap-2 text-[11px]">
+                                                <span class="font-bold text-slot-danger-fg uppercase">Refund Request</span>
+                                                <span class="font-mono font-bold text-rally-ink tabular-nums">{{ $refundItem->formattedTotalAmount() }}</span>
+                                            </div>
+                                            <p class="mt-1 text-xs font-bold text-rally-ink">{{ $refundItem->customer_name }} · <span class="font-mono font-normal text-rally-muted">{{ $refundItem->booking_code }}</span></p>
+                                            <p class="mt-1 line-clamp-2 text-[11px] text-rally-muted">{{ $refundItem->refund_reason }}</p>
+                                            <button type="button" wire:click="openRefundModal({{ $refundItem->id }})" class="mt-2.5 min-h-11 w-full cursor-pointer rounded-[12px] bg-rally-ink px-3 text-xs font-bold text-white hover:bg-[#1B3054] dark:bg-rally-accent dark:hover:bg-rally-accent-hover">
+                                                Review Refund Request
                                             </button>
                                         </div>
-                                    </div>
-                                @endforeach
+                                    @endforeach
+                                @endif
 
-                                @foreach ($promotableQueues as $item)
-                                    <div wire:key="att-pr-{{ $item['slot']['key'] }}" class="rounded-[18px] border border-rally-accent/30 bg-rally-accent-soft/60 p-3.5">
-                                        <div class="flex items-center justify-between gap-2 text-[11px]">
-                                            <span class="font-bold text-rally-accent uppercase">Queue Ready</span>
-                                            <span class="font-mono font-bold text-rally-ink">{{ $item['unit_name'] }} · {{ $item['slot']['start_label'] }}</span>
+                                @if ($canVerifyQrPayments)
+                                    @foreach ($pendingVerifications as $item)
+                                        <div wire:key="att-pv-{{ $item['booking']['id'] }}" class="rounded-[18px] border border-slot-waitlist-border bg-slot-waitlist-bg/60 p-3.5">
+                                            <div class="flex items-center justify-between gap-2 text-[11px]">
+                                                <span class="font-bold text-slot-waitlist-fg uppercase">Verify QR Payment</span>
+                                                <span class="font-mono font-bold text-rally-ink">{{ $item['unit_name'] }} · {{ $item['slot']['start_label'] }}</span>
+                                            </div>
+                                            <p class="mt-1 text-xs font-bold text-rally-ink">{{ $item['booking']['customer_name'] }}</p>
+                                            <div class="mt-0.5 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-rally-muted">
+                                                <span>{{ $item['booking']['payment_reference_number'] ? 'Ref: '.$item['booking']['payment_reference_number'] : 'No ref submitted yet' }}</span>
+                                                @if ($item['booking']['has_payment_proof'])
+                                                    <a href="{{ route('owner.bookings.payment-proof', ['booking' => $item['booking']['id']]) }}" target="_blank" rel="noopener noreferrer" class="font-sans font-bold text-rally-accent hover:underline">
+                                                        Receipt ↗
+                                                    </a>
+                                                @endif
+                                            </div>
+                                            <div class="mt-2.5 flex gap-2">
+                                                <button type="button" wire:click="approvePayment({{ $item['booking']['id'] }})" class="min-h-11 flex-1 cursor-pointer rounded-[12px] bg-rally-accent px-3 text-xs font-bold text-white hover:bg-rally-accent-hover">
+                                                    Approve
+                                                </button>
+                                                <button type="button" wire:click="rejectPayment({{ $item['booking']['id'] }})" class="min-h-11 cursor-pointer rounded-[12px] border border-slot-danger-fg/30 bg-rally-surface px-3.5 text-xs font-bold text-slot-danger-fg hover:bg-slot-danger-bg">
+                                                    Reject
+                                                </button>
+                                            </div>
                                         </div>
-                                        <p class="mt-1 text-xs font-bold text-rally-ink">#1 {{ $item['next']['customer_name'] }} waiting</p>
-                                        <button type="button" wire:click="promoteWaitlist({{ $item['unit_id'] }}, '{{ $item['slot']['start_time'] }}')" class="mt-2.5 min-h-11 w-full cursor-pointer rounded-[12px] bg-rally-accent px-3 text-xs font-bold text-white hover:bg-rally-accent-hover">
-                                            Promote #1 {{ $item['next']['customer_name'] }}
-                                        </button>
-                                    </div>
-                                @endforeach
+                                    @endforeach
+                                @endif
 
-                                @foreach ($awaitingCheckIn as $item)
-                                    <div wire:key="att-ci-{{ $item['booking']['id'] }}" class="rounded-[18px] border border-rally-border bg-rally-subtle p-3.5">
-                                        <div class="flex items-center justify-between gap-2 text-[11px]">
-                                            <span class="font-bold text-rally-accent uppercase">Awaiting Check-In</span>
-                                            <span class="font-mono font-bold text-rally-ink">{{ $item['unit_name'] }} · {{ $item['slot']['start_label'] }}</span>
+                                @if ($canManageWaitlists)
+                                    @foreach ($promotableQueues as $item)
+                                        <div wire:key="att-pr-{{ $item['slot']['key'] }}" class="rounded-[18px] border border-rally-accent/30 bg-rally-accent-soft/60 p-3.5">
+                                            <div class="flex items-center justify-between gap-2 text-[11px]">
+                                                <span class="font-bold text-rally-accent uppercase">Queue Ready</span>
+                                                <span class="font-mono font-bold text-rally-ink">{{ $item['unit_name'] }} · {{ $item['slot']['start_label'] }}</span>
+                                            </div>
+                                            <p class="mt-1 text-xs font-bold text-rally-ink">#1 {{ $item['next']['customer_name'] }} waiting</p>
+                                            <button type="button" wire:click="promoteWaitlist({{ $item['unit_id'] }}, '{{ $item['slot']['start_time'] }}')" class="mt-2.5 min-h-11 w-full cursor-pointer rounded-[12px] bg-rally-accent px-3 text-xs font-bold text-white hover:bg-rally-accent-hover">
+                                                Promote #1 {{ $item['next']['customer_name'] }}
+                                            </button>
                                         </div>
-                                        <p class="mt-1 text-xs font-bold text-rally-ink">{{ $item['booking']['customer_name'] }}</p>
-                                        <p class="font-mono text-[11px] text-rally-muted">{{ $item['booking']['booking_code'] }}</p>
-                                        <button type="button" wire:click="checkInBooking({{ $item['booking']['id'] }})" class="mt-2.5 min-h-11 w-full cursor-pointer rounded-[12px] bg-rally-ink px-3 text-xs font-bold text-white hover:bg-[#1B3054] dark:bg-rally-accent dark:hover:bg-rally-accent-hover">
-                                            1-Tap Check In
-                                        </button>
-                                    </div>
-                                @endforeach
+                                    @endforeach
+                                @endif
+
+                                @if ($canCheckIn)
+                                    @foreach ($awaitingCheckIn as $item)
+                                        <div wire:key="att-ci-{{ $item['booking']['id'] }}" class="rounded-[18px] border border-rally-border bg-rally-subtle p-3.5">
+                                            <div class="flex items-center justify-between gap-2 text-[11px]">
+                                                <span class="font-bold text-rally-accent uppercase">Awaiting Check-In</span>
+                                                <span class="font-mono font-bold text-rally-ink">{{ $item['unit_name'] }} · {{ $item['slot']['start_label'] }}</span>
+                                            </div>
+                                            <p class="mt-1 text-xs font-bold text-rally-ink">{{ $item['booking']['customer_name'] }}</p>
+                                            <p class="font-mono text-[11px] text-rally-muted">{{ $item['booking']['booking_code'] }}</p>
+                                            <button type="button" wire:click="checkInBooking({{ $item['booking']['id'] }})" class="mt-2.5 min-h-11 w-full cursor-pointer rounded-[12px] bg-rally-ink px-3 text-xs font-bold text-white hover:bg-[#1B3054] dark:bg-rally-accent dark:hover:bg-rally-accent-hover">
+                                                1-Tap Check In
+                                            </button>
+                                        </div>
+                                    @endforeach
+                                @endif
                             </div>
                         @endif
                     </div>
@@ -658,7 +700,7 @@
                             <div>
                                 <label for="owner-resched-unit" class="block text-xs font-bold text-rally-charcoal">Target {{ $business->unit_label }}</label>
                                 <select id="owner-resched-unit" wire:model.live="rescheduleUnitId" class="mt-1 min-h-11 w-full rounded-[12px] border border-rally-border bg-rally-subtle px-3 text-xs font-semibold text-rally-charcoal">
-                                    @foreach ($units as $u)
+                                    @foreach ($rescheduleUnits as $u)
                                         <option value="{{ $u['id'] }}">{{ $u['name'] }}</option>
                                     @endforeach
                                 </select>
@@ -704,7 +746,7 @@
         @endif
 
         {{-- Owner Disapprove / Cancel Confirmed Booking Modal --}}
-        @if ($showDisapproveModal)
+        @if ($showDisapproveModal && $canManageBusiness)
             <div class="fixed inset-0 z-50 flex items-end justify-center bg-[#0F1A2E]/75 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" wire:click.self="closeDisapproveModal">
                 <div class="rally-sheet-enter w-full max-w-md rounded-t-[28px] border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-float)] sm:rounded-[28px]" role="dialog" aria-modal="true" aria-labelledby="owner-disapprove-title">
                     <h3 id="owner-disapprove-title" class="font-display text-xl font-bold tracking-tight text-rally-ink">Disapprove &amp; Release Slot</h3>
@@ -725,7 +767,7 @@
         @endif
 
         {{-- Owner Refund Resolution Modal --}}
-        @if ($showRefundModal)
+        @if ($showRefundModal && $canManageBusiness)
             <div class="fixed inset-0 z-50 flex items-end justify-center bg-[#0F1A2E]/75 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" wire:click.self="closeRefundModal">
                 <div class="rally-sheet-enter w-full max-w-md rounded-t-[28px] border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-float)] sm:rounded-[28px]" role="dialog" aria-modal="true" aria-labelledby="owner-refund-title">
                     <h3 id="owner-refund-title" class="font-display text-xl font-bold tracking-tight text-rally-ink">Review Customer Refund Request</h3>

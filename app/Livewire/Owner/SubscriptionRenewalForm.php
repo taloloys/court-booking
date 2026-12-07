@@ -9,6 +9,7 @@ use App\Services\SubscriptionService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Storage;
 use InvalidArgumentException;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 
@@ -16,6 +17,7 @@ class SubscriptionRenewalForm extends Component
 {
     use WithFileUploads;
 
+    #[Locked]
     public Business $business;
 
     public bool $compact = false;
@@ -38,7 +40,7 @@ class SubscriptionRenewalForm extends Component
     {
         /** @var User $actor */
         $actor = auth()->user();
-        EnsureOwnerHasBusinessAccess::assertCanAccessBusiness($actor, $business->id);
+        EnsureOwnerHasBusinessAccess::assertCanManageBusiness($actor, $business->id);
 
         $this->business = $business;
         $this->compact = $compact;
@@ -51,7 +53,7 @@ class SubscriptionRenewalForm extends Component
 
         /** @var User $actor */
         $actor = auth()->user();
-        EnsureOwnerHasBusinessAccess::assertCanAccessBusiness($actor, $this->business->id);
+        EnsureOwnerHasBusinessAccess::assertCanManageBusiness($actor, $this->business->id);
 
         $this->validate([
             'paymentChannel' => ['required', 'in:GCash,GoTyme,MariBank'],
@@ -94,7 +96,7 @@ class SubscriptionRenewalForm extends Component
     {
         /** @var User $actor */
         $actor = auth()->user();
-        EnsureOwnerHasBusinessAccess::assertCanAccessBusiness($actor, $this->business->id);
+        EnsureOwnerHasBusinessAccess::assertCanManageBusiness($actor, $this->business->id);
 
         $recentPayments = $this->business->subscriptionPayments()
             ->latest('id')

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\BookingStatus;
 use App\Enums\BookingType;
 use App\Enums\PaymentMethod;
+use App\Enums\StaffPermission;
 use App\Exceptions\InvalidBookingStateException;
 use App\Exceptions\InvalidSlotRequestException;
 use App\Exceptions\SlotAlreadyTakenException;
@@ -33,7 +34,7 @@ class WalkInBlockerService
         string $startTime,
         ?string $label = null,
     ): Booking {
-        EnsureOwnerHasBusinessAccess::assertCanAccessBusiness($actor, $unit->business_id);
+        EnsureOwnerHasBusinessAccess::assertCanPerformAction($actor, $unit->business_id, StaffPermission::ManageWalkIns);
 
         $business = $unit->business;
         $normalizedDate = CarbonImmutable::parse($date, 'Asia/Manila')->toDateString();
@@ -131,7 +132,7 @@ class WalkInBlockerService
      */
     public function unblockSlot(User $actor, Booking $walkInBooking): Booking
     {
-        EnsureOwnerHasBusinessAccess::assertCanAccessBusiness($actor, $walkInBooking->business_id);
+        EnsureOwnerHasBusinessAccess::assertCanPerformAction($actor, $walkInBooking->business_id, StaffPermission::ManageWalkIns);
 
         return DB::transaction(function () use ($actor, $walkInBooking): Booking {
             $locked = Booking::query()

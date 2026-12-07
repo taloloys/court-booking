@@ -15,6 +15,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -25,6 +26,7 @@ class OwnerReports extends Component
 {
     use WithPagination;
 
+    #[Locked]
     public Business $business;
 
     #[Url(except: 'month')]
@@ -242,7 +244,7 @@ class OwnerReports extends Component
     {
         /** @var User $user */
         $user = auth()->user();
-        EnsureOwnerHasBusinessAccess::assertCanAccessBusiness($user, $this->business->id);
+        EnsureOwnerHasBusinessAccess::assertCanManageBusiness($user, $this->business->id);
 
         if (! $user->isSuperAdmin() && $this->business->fresh()->isSubscriptionSuspended()) {
             abort(403, 'Subscription suspended. Renew at /owner/billing-locked.');

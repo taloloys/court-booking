@@ -8,10 +8,16 @@
 
 @php
     $authUser = auth()->user();
+    $isStaffUser = $authUser?->isBusinessStaff() ?? false;
+    $isOwnerOrAdmin = $authUser?->isBusinessOwner() || $authUser?->isSuperAdmin();
+    $canCheckInNav = $authUser?->hasStaffPermission(\App\Enums\StaffPermission::CheckIn) ?? false;
+    $canOpenPlayNav = $authUser?->hasStaffPermission(\App\Enums\StaffPermission::HostOpenPlay) ?? false;
     $resolvedRoleLabel = $roleLabel ?? ($authUser?->role?->label() ?? ($portal === 'admin' ? 'Super Admin' : 'Business Owner'));
     $resolvedBusiness = $authUser?->business;
     $resolvedBusinessName = $businessName ?? ($resolvedBusiness?->name ?? ($portal === 'admin' ? 'All Partner Businesses' : 'Partner Business'));
-    $resolvedSubBadge = $subscriptionBadge ?? ($portal === 'owner' && $resolvedBusiness ? $resolvedBusiness->subscriptionBadgeText() : null);
+    $resolvedSubBadge = $isOwnerOrAdmin
+        ? ($subscriptionBadge ?? ($portal === 'owner' && $resolvedBusiness ? $resolvedBusiness->subscriptionBadgeText() : null))
+        : null;
     $pendingSubPaymentsCount = $portal === 'admin'
         ? \App\Models\SubscriptionPayment::query()->where('status', \App\Enums\SubscriptionPaymentStatus::Pending->value)->count()
         : 0;
@@ -19,6 +25,13 @@
         request()->routeIs('admin.businesses') => 'Businesses & SaaS Cutoffs',
         request()->routeIs('admin.reports') => 'Reports & Billing',
         default => 'Operations Monitor',
+    };
+    $mobileOwnerNavCount = 1 + ($canCheckInNav ? 1 : 0) + ($isOwnerOrAdmin ? 2 : ($canOpenPlayNav ? 1 : 0));
+    $mobileOwnerGridClass = match ($mobileOwnerNavCount) {
+        1 => 'grid-cols-1',
+        2 => 'grid-cols-2',
+        3 => 'grid-cols-3',
+        default => 'grid-cols-4',
     };
 @endphp
 
@@ -49,7 +62,7 @@
                         </div>
                         <div class="mt-1 inline-flex items-center gap-1.5 text-[11px] font-semibold text-rally-muted leading-none">
                             <span class="h-1.5 w-1.5 rounded-full bg-rally-accent" aria-hidden="true"></span>
-                            <span>{{ $portal === 'admin' ? 'Super Admin Console' : 'Owner Companion' }}</span>
+                            <span>{{ $portal === 'admin' ? 'Super Admin Console' : ($isStaffUser ? 'Staff Companion' : 'Owner Companion') }}</span>
                         </div>
                     </div>
                 </a>
@@ -73,54 +86,70 @@
                                     <span class="rounded-full px-2 py-0.5 font-mono text-[10px] font-bold {{ request()->routeIs('owner.agenda') ? 'bg-white/15 text-rally-accent-light dark:text-white' : 'bg-slot-available-bg text-slot-available-fg' }}">Live</span>
                                 </a>
                             </li>
-                            <li>
-                                <a href="{{ route('owner.check-in') }}" class="relative flex min-h-11 items-center justify-between rounded-[12px] px-3 text-sm font-semibold transition {{ request()->routeIs('owner.check-in') ? 'bg-rally-ink text-white font-bold shadow-xs dark:bg-rally-accent' : 'text-rally-muted hover:bg-rally-subtle hover:text-rally-ink' }}">
-                                    <span class="inline-flex items-center gap-2.5">
-                                        <svg class="h-4 w-4 {{ request()->routeIs('owner.check-in') ? 'text-rally-accent-light dark:text-white' : 'text-rally-accent' }}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                            <path d="M3 7V4a1 1 0 0 1 1-1h3M17 7V4a1 1 0 0 0-1-1h-3M3 13v3a1 1 0 0 0 1 1h3M17 13v3a1 1 0 0 1-1 1h-3M7 10h6"/>
-                                        </svg>
-                                        <span>QR Check-In</span>
-                                    </span>
-                                </a>
-                            </li>
-                            <li>
-                                <a href="{{ route('owner.sessions') }}" class="relative flex min-h-11 items-center justify-between rounded-[12px] px-3 text-sm font-semibold transition {{ request()->routeIs('owner.sessions*') ? 'bg-rally-ink text-white font-bold shadow-xs dark:bg-rally-accent' : 'text-rally-muted hover:bg-rally-subtle hover:text-rally-ink' }}">
-                                    <span class="inline-flex items-center gap-2.5">
-                                        <svg class="h-4 w-4 {{ request()->routeIs('owner.sessions*') ? 'text-rally-accent-light dark:text-white' : 'text-rally-accent' }}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                            <path d="M17 10a7 7 0 1 1-2.05-4.95L17 7M17 3v4h-4"/>
-                                        </svg>
-                                        <span>{{ $resolvedBusiness?->session_label ?: 'Open Play' }}</span>
-                                    </span>
-                                </a>
-                            </li>
+                            @if ($canCheckInNav)
+                                <li>
+                                    <a href="{{ route('owner.check-in') }}" class="relative flex min-h-11 items-center justify-between rounded-[12px] px-3 text-sm font-semibold transition {{ request()->routeIs('owner.check-in') ? 'bg-rally-ink text-white font-bold shadow-xs dark:bg-rally-accent' : 'text-rally-muted hover:bg-rally-subtle hover:text-rally-ink' }}">
+                                        <span class="inline-flex items-center gap-2.5">
+                                            <svg class="h-4 w-4 {{ request()->routeIs('owner.check-in') ? 'text-rally-accent-light dark:text-white' : 'text-rally-accent' }}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                <path d="M3 7V4a1 1 0 0 1 1-1h3M17 7V4a1 1 0 0 0-1-1h-3M3 13v3a1 1 0 0 0 1 1h3M17 13v3a1 1 0 0 1-1 1h-3M7 10h6"/>
+                                            </svg>
+                                            <span>QR Check-In</span>
+                                        </span>
+                                    </a>
+                                </li>
+                            @endif
+                            @if ($canOpenPlayNav)
+                                <li>
+                                    <a href="{{ route('owner.sessions') }}" class="relative flex min-h-11 items-center justify-between rounded-[12px] px-3 text-sm font-semibold transition {{ request()->routeIs('owner.sessions*') ? 'bg-rally-ink text-white font-bold shadow-xs dark:bg-rally-accent' : 'text-rally-muted hover:bg-rally-subtle hover:text-rally-ink' }}">
+                                        <span class="inline-flex items-center gap-2.5">
+                                            <svg class="h-4 w-4 {{ request()->routeIs('owner.sessions*') ? 'text-rally-accent-light dark:text-white' : 'text-rally-accent' }}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                <path d="M17 10a7 7 0 1 1-2.05-4.95L17 7M17 3v4h-4"/>
+                                            </svg>
+                                            <span>{{ $resolvedBusiness?->session_label ?: 'Open Play' }}</span>
+                                        </span>
+                                    </a>
+                                </li>
+                            @endif
                         </ul>
                     </div>
 
                     <div>
                         <div class="px-3 font-mono text-[10px] font-bold tracking-[0.14em] text-rally-muted uppercase">
-                            Business Control
+                            {{ $isOwnerOrAdmin ? 'Business Control' : 'Storefront' }}
                         </div>
                         <ul class="mt-2 space-y-1">
-                            <li>
-                                <a href="{{ route('owner.reports') }}" class="relative flex min-h-11 items-center justify-between rounded-[12px] px-3 text-sm font-semibold transition {{ request()->routeIs('owner.reports') ? 'bg-rally-ink text-white font-bold shadow-xs dark:bg-rally-accent' : 'text-rally-muted hover:bg-rally-subtle hover:text-rally-ink' }}">
-                                    <span class="inline-flex items-center gap-2.5">
-                                        <svg class="h-4 w-4 {{ request()->routeIs('owner.reports') ? 'text-rally-accent-light dark:text-white' : 'text-rally-accent' }}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                            <path d="M3 3v14h14"/><path d="M7 13v2M11 9v6M15 6v9"/>
-                                        </svg>
-                                        <span>Income &amp; Reports</span>
-                                    </span>
-                                </a>
-                            </li>
-                            <li>
-                                <a href="{{ route('owner.settings') }}" class="relative flex min-h-11 items-center justify-between rounded-[12px] px-3 text-sm font-semibold transition {{ request()->routeIs('owner.settings') ? 'bg-rally-ink text-white font-bold shadow-xs dark:bg-rally-accent' : 'text-rally-muted hover:bg-rally-subtle hover:text-rally-ink' }}">
-                                    <span class="inline-flex items-center gap-2.5">
-                                        <svg class="h-4 w-4 {{ request()->routeIs('owner.settings') ? 'text-rally-accent-light dark:text-white' : 'text-rally-accent' }}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                            <circle cx="10" cy="10" r="3"/><path d="M10 2v2M10 16v2M2 10h2M16 10h2M4.3 4.3l1.4 1.4M14.3 14.3l1.4 1.4M15.7 4.3l-1.4 1.4M5.7 14.3l-1.4 1.4"/>
-                                        </svg>
-                                        <span>Settings &amp; Payments</span>
-                                    </span>
-                                </a>
-                            </li>
+                            @if ($isOwnerOrAdmin)
+                                <li>
+                                    <a href="{{ route('owner.reports') }}" class="relative flex min-h-11 items-center justify-between rounded-[12px] px-3 text-sm font-semibold transition {{ request()->routeIs('owner.reports') ? 'bg-rally-ink text-white font-bold shadow-xs dark:bg-rally-accent' : 'text-rally-muted hover:bg-rally-subtle hover:text-rally-ink' }}">
+                                        <span class="inline-flex items-center gap-2.5">
+                                            <svg class="h-4 w-4 {{ request()->routeIs('owner.reports') ? 'text-rally-accent-light dark:text-white' : 'text-rally-accent' }}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                <path d="M3 3v14h14"/><path d="M7 13v2M11 9v6M15 6v9"/>
+                                            </svg>
+                                            <span>Income &amp; Reports</span>
+                                        </span>
+                                    </a>
+                                </li>
+                                <li>
+                                    <a href="{{ route('owner.staff') }}" class="relative flex min-h-11 items-center justify-between rounded-[12px] px-3 text-sm font-semibold transition {{ request()->routeIs('owner.staff') ? 'bg-rally-ink text-white font-bold shadow-xs dark:bg-rally-accent' : 'text-rally-muted hover:bg-rally-subtle hover:text-rally-ink' }}">
+                                        <span class="inline-flex items-center gap-2.5">
+                                            <svg class="h-4 w-4 {{ request()->routeIs('owner.staff') ? 'text-rally-accent-light dark:text-white' : 'text-rally-accent' }}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                <circle cx="8" cy="7" r="3"/><path d="M2.5 17a5.5 5.5 0 0 1 11 0M14 8.5a2.5 2.5 0 1 0 0-5M15.5 12.5a4 4 0 0 1 2.5 3.7"/>
+                                            </svg>
+                                            <span>Staff &amp; Permissions</span>
+                                        </span>
+                                    </a>
+                                </li>
+                                <li>
+                                    <a href="{{ route('owner.settings') }}" class="relative flex min-h-11 items-center justify-between rounded-[12px] px-3 text-sm font-semibold transition {{ request()->routeIs('owner.settings') ? 'bg-rally-ink text-white font-bold shadow-xs dark:bg-rally-accent' : 'text-rally-muted hover:bg-rally-subtle hover:text-rally-ink' }}">
+                                        <span class="inline-flex items-center gap-2.5">
+                                            <svg class="h-4 w-4 {{ request()->routeIs('owner.settings') ? 'text-rally-accent-light dark:text-white' : 'text-rally-accent' }}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                <circle cx="10" cy="10" r="3"/><path d="M10 2v2M10 16v2M2 10h2M16 10h2M4.3 4.3l1.4 1.4M14.3 14.3l1.4 1.4M15.7 4.3l-1.4 1.4M5.7 14.3l-1.4 1.4"/>
+                                            </svg>
+                                            <span>Settings &amp; Payments</span>
+                                        </span>
+                                    </a>
+                                </li>
+                            @endif
                             @if ($resolvedBusiness)
                                 <li>
                                     <a href="{{ route('businesses.show', ['business' => $resolvedBusiness->slug]) }}" class="relative flex min-h-11 items-center justify-between rounded-[12px] px-3 text-sm font-semibold text-rally-muted transition hover:bg-rally-subtle hover:text-rally-ink">
@@ -185,7 +214,7 @@
                 <div class="rounded-2xl border border-rally-border bg-rally-cream p-3.5">
                     <div class="flex items-center gap-2.5">
                         <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-rally-ink font-mono text-xs font-bold text-rally-accent-light">
-                            {{ $portal === 'admin' ? 'SA' : 'BO' }}
+                            {{ $portal === 'admin' ? 'SA' : ($isStaffUser ? 'BS' : 'BO') }}
                         </span>
                         <div class="min-w-0">
                             <div class="truncate text-xs font-bold text-rally-ink">{{ $resolvedBusinessName }}</div>
@@ -266,7 +295,7 @@
                             GMT+8 · Asia/Manila
                         </span>
                         <x-rally.theme-toggle tone="auto" />
-                        @if ($portal === 'owner')
+                        @if ($portal === 'owner' && $canCheckInNav)
                             <a href="{{ route('owner.check-in') }}" class="hidden min-h-11 items-center gap-1.5 rounded-[12px] border border-rally-border bg-rally-surface px-3.5 text-xs font-bold text-rally-ink transition hover:border-rally-accent hover:text-rally-accent lg:inline-flex">
                                 <svg class="h-4 w-4 text-rally-accent" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                     <path d="M3 7V4a1 1 0 0 1 1-1h3M17 7V4a1 1 0 0 0-1-1h-3M3 13v3a1 1 0 0 0 1 1h3M17 13v3a1 1 0 0 1-1 1h-3M7 10h6"/>
@@ -323,18 +352,27 @@
                                 <a href="{{ route('owner.agenda') }}" data-staff-nav-link class="flex min-h-12 items-center rounded-[12px] px-3.5 text-sm font-bold {{ request()->routeIs('owner.agenda') ? 'bg-rally-accent text-white' : 'text-white hover:bg-white/10' }}">
                                     Today's Agenda
                                 </a>
-                                <a href="{{ route('owner.check-in') }}" data-staff-nav-link class="flex min-h-12 items-center rounded-[12px] px-3.5 text-sm font-bold {{ request()->routeIs('owner.check-in') ? 'bg-rally-accent text-white' : 'text-white hover:bg-white/10' }}">
-                                    QR &amp; Code Check-In
-                                </a>
-                                <a href="{{ route('owner.sessions') }}" data-staff-nav-link class="flex min-h-12 items-center rounded-[12px] px-3.5 text-sm font-bold {{ request()->routeIs('owner.sessions*') ? 'bg-rally-accent text-white' : 'text-white hover:bg-white/10' }}">
-                                    {{ $resolvedBusiness?->session_label ?: 'Open Play' }} Sessions
-                                </a>
-                                <a href="{{ route('owner.reports') }}" data-staff-nav-link class="flex min-h-12 items-center rounded-[12px] px-3.5 text-sm font-bold {{ request()->routeIs('owner.reports') ? 'bg-rally-accent text-white' : 'text-white hover:bg-white/10' }}">
-                                    Income &amp; Activity Reports
-                                </a>
-                                <a href="{{ route('owner.settings') }}" data-staff-nav-link class="flex min-h-12 items-center rounded-[12px] px-3.5 text-sm font-bold {{ request()->routeIs('owner.settings') ? 'bg-rally-accent text-white' : 'text-white hover:bg-white/10' }}">
-                                    Settings &amp; Direct QR Payments
-                                </a>
+                                @if ($canCheckInNav)
+                                    <a href="{{ route('owner.check-in') }}" data-staff-nav-link class="flex min-h-12 items-center rounded-[12px] px-3.5 text-sm font-bold {{ request()->routeIs('owner.check-in') ? 'bg-rally-accent text-white' : 'text-white hover:bg-white/10' }}">
+                                        QR &amp; Code Check-In
+                                    </a>
+                                @endif
+                                @if ($canOpenPlayNav)
+                                    <a href="{{ route('owner.sessions') }}" data-staff-nav-link class="flex min-h-12 items-center rounded-[12px] px-3.5 text-sm font-bold {{ request()->routeIs('owner.sessions*') ? 'bg-rally-accent text-white' : 'text-white hover:bg-white/10' }}">
+                                        {{ $resolvedBusiness?->session_label ?: 'Open Play' }} Sessions
+                                    </a>
+                                @endif
+                                @if ($isOwnerOrAdmin)
+                                    <a href="{{ route('owner.reports') }}" data-staff-nav-link class="flex min-h-12 items-center rounded-[12px] px-3.5 text-sm font-bold {{ request()->routeIs('owner.reports') ? 'bg-rally-accent text-white' : 'text-white hover:bg-white/10' }}">
+                                        Income &amp; Activity Reports
+                                    </a>
+                                    <a href="{{ route('owner.staff') }}" data-staff-nav-link class="flex min-h-12 items-center rounded-[12px] px-3.5 text-sm font-bold {{ request()->routeIs('owner.staff') ? 'bg-rally-accent text-white' : 'text-white hover:bg-white/10' }}">
+                                        Staff &amp; Permissions
+                                    </a>
+                                    <a href="{{ route('owner.settings') }}" data-staff-nav-link class="flex min-h-12 items-center rounded-[12px] px-3.5 text-sm font-bold {{ request()->routeIs('owner.settings') ? 'bg-rally-accent text-white' : 'text-white hover:bg-white/10' }}">
+                                        Settings &amp; Direct QR Payments
+                                    </a>
+                                @endif
                                 @if ($resolvedBusiness)
                                     <a href="{{ route('businesses.show', ['business' => $resolvedBusiness->slug]) }}" data-staff-nav-link class="flex min-h-12 items-center justify-between rounded-[12px] px-3.5 text-sm font-semibold text-rally-on-dark-muted hover:bg-white/10">
                                         <span>Public Booking Page</span>
@@ -376,24 +414,33 @@
 
             {{-- Mobile Staff Bottom Tab Bar --}}
             <nav class="fixed inset-x-0 bottom-0 z-40 border-t border-rally-border bg-rally-surface/95 px-2 py-1.5 backdrop-blur-md lg:hidden" aria-label="Mobile staff navigation">
-                <div class="mx-auto grid max-w-md {{ $portal === 'owner' ? 'grid-cols-4' : 'grid-cols-3' }} gap-1">
+                <div class="mx-auto grid max-w-md {{ $portal === 'owner' ? $mobileOwnerGridClass : 'grid-cols-3' }} gap-1">
                     @if ($portal === 'owner')
                         <a href="{{ route('owner.agenda') }}" class="flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-[12px] text-[11px] font-bold transition {{ request()->routeIs('owner.agenda') ? 'bg-rally-ink text-white dark:bg-rally-accent' : 'text-rally-muted' }}">
                             <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="14" height="13" rx="2"/><path d="M7 2v4M13 2v4M3 9h14"/></svg>
                             <span>Agenda</span>
                         </a>
-                        <a href="{{ route('owner.check-in') }}" class="flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-[12px] text-[11px] font-bold transition {{ request()->routeIs('owner.check-in') ? 'bg-rally-ink text-white dark:bg-rally-accent' : 'text-rally-muted' }}">
-                            <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V4a1 1 0 0 1 1-1h3M17 7V4a1 1 0 0 0-1-1h-3M3 13v3a1 1 0 0 0 1 1h3M17 13v3a1 1 0 0 1-1 1h-3M7 10h6"/></svg>
-                            <span>Check-In</span>
-                        </a>
-                        <a href="{{ route('owner.settings') }}" class="flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-[12px] text-[11px] font-bold transition {{ request()->routeIs('owner.settings') ? 'bg-rally-ink text-white dark:bg-rally-accent' : 'text-rally-muted' }}">
-                            <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="3"/><path d="M10 2v2M10 16v2M2 10h2M16 10h2"/></svg>
-                            <span>Settings</span>
-                        </a>
-                        <a href="{{ route('owner.reports') }}" class="flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-[12px] text-[11px] font-bold transition {{ request()->routeIs('owner.reports') ? 'bg-rally-ink text-white dark:bg-rally-accent' : 'text-rally-muted' }}">
-                            <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v14h14"/><path d="M7 13v2M11 9v6M15 6v9"/></svg>
-                            <span>Reports</span>
-                        </a>
+                        @if ($canCheckInNav)
+                            <a href="{{ route('owner.check-in') }}" class="flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-[12px] text-[11px] font-bold transition {{ request()->routeIs('owner.check-in') ? 'bg-rally-ink text-white dark:bg-rally-accent' : 'text-rally-muted' }}">
+                                <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V4a1 1 0 0 1 1-1h3M17 7V4a1 1 0 0 0-1-1h-3M3 13v3a1 1 0 0 0 1 1h3M17 13v3a1 1 0 0 1-1 1h-3M7 10h6"/></svg>
+                                <span>Check-In</span>
+                            </a>
+                        @endif
+                        @if ($isOwnerOrAdmin)
+                            <a href="{{ route('owner.settings') }}" class="flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-[12px] text-[11px] font-bold transition {{ request()->routeIs('owner.settings') ? 'bg-rally-ink text-white dark:bg-rally-accent' : 'text-rally-muted' }}">
+                                <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="3"/><path d="M10 2v2M10 16v2M2 10h2M16 10h2"/></svg>
+                                <span>Settings</span>
+                            </a>
+                            <a href="{{ route('owner.reports') }}" class="flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-[12px] text-[11px] font-bold transition {{ request()->routeIs('owner.reports') ? 'bg-rally-ink text-white dark:bg-rally-accent' : 'text-rally-muted' }}">
+                                <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v14h14"/><path d="M7 13v2M11 9v6M15 6v9"/></svg>
+                                <span>Reports</span>
+                            </a>
+                        @elseif ($canOpenPlayNav)
+                            <a href="{{ route('owner.sessions') }}" class="flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-[12px] text-[11px] font-bold transition {{ request()->routeIs('owner.sessions*') ? 'bg-rally-ink text-white dark:bg-rally-accent' : 'text-rally-muted' }}">
+                                <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 10a7 7 0 1 1-2.05-4.95L17 7M17 3v4h-4"/></svg>
+                                <span>Sessions</span>
+                            </a>
+                        @endif
                     @else
                         <a href="{{ route('admin.dashboard') }}" class="flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-[12px] text-[11px] font-bold transition {{ request()->routeIs('admin.dashboard') ? 'bg-rally-ink text-white dark:bg-rally-accent' : 'text-rally-muted' }}">
                             <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="11" y="3" width="6" height="6" rx="1.5"/><rect x="3" y="11" width="6" height="6" rx="1.5"/><rect x="11" y="11" width="6" height="6" rx="1.5"/></svg>

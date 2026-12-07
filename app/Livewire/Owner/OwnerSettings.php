@@ -11,11 +11,13 @@ use App\Models\User;
 use App\Services\AuditLogger;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 #[Layout('components.layouts.staff')]
 class OwnerSettings extends Component
 {
+    #[Locked]
     public Business $business;
 
     public string $operatingOpenTime = '06:00';
@@ -74,6 +76,7 @@ class OwnerSettings extends Component
     public function mount(): void
     {
         $this->business = $this->resolveBusiness();
+        $this->authorizeOwnerAction();
         $this->loadFromBusiness();
     }
 
@@ -385,7 +388,7 @@ class OwnerSettings extends Component
     {
         /** @var User $actor */
         $actor = auth()->user();
-        EnsureOwnerHasBusinessAccess::assertCanAccessBusiness($actor, $this->business->id);
+        EnsureOwnerHasBusinessAccess::assertCanManageBusiness($actor, $this->business->id);
 
         if (! $actor->isSuperAdmin() && $this->business->fresh()->isSubscriptionSuspended()) {
             abort(403, 'Subscription suspended.');

@@ -18,6 +18,7 @@ class BusinessAdminService
 {
     public function __construct(
         private readonly AuditLogger $auditLogger,
+        private readonly BusinessUserService $businessUserService,
     ) {}
 
     /**
@@ -287,31 +288,14 @@ class BusinessAdminService
      */
     public function assignOwner(User $actor, Business $business, string $name, string $email, string $password): User
     {
-        $this->assertSuperAdmin($actor, 'Only Super Admins can assign business owner accounts.');
-
-        return DB::transaction(function () use ($actor, $business, $name, $email, $password): User {
-            $owner = User::query()->create([
-                'name' => trim($name),
-                'email' => mb_strtolower(trim($email)),
-                'password' => $password,
-                'role' => UserRole::BusinessOwner,
-                'business_id' => $business->id,
-                'email_verified_at' => now(),
-            ]);
-
-            $this->auditLogger->log(
-                user: $actor,
-                business: $business,
-                action: 'owner.assigned',
-                subject: "{$owner->name} ({$owner->email})",
-                newValues: [
-                    'owner_user_id' => $owner->id,
-                    'email' => $owner->email,
-                ],
-            );
-
-            return $owner;
-        });
+        return $this->businessUserService->createBusinessUser(
+            actor: $actor,
+            business: $business,
+            role: UserRole::BusinessOwner,
+            name: $name,
+            email: $email,
+            password: $password,
+        );
     }
 
     /**
@@ -321,28 +305,16 @@ class BusinessAdminService
     {
         $this->assertSuperAdmin($actor, 'Only Super Admins can reset business owner passwords.');
 
-        if (! $owner->isBusinessOwner()) {
+        if (! $owner->isBusinessOwner() || $owner->business === null) {
             throw new AuthorizationException('Password resets here are restricted to Business Owner accounts.');
         }
 
-        return DB::transaction(function () use ($actor, $owner, $newPassword): User {
-            $locked = User::query()->whereKey($owner->id)->lockForUpdate()->firstOrFail();
-            $locked->update([
-                'password' => $newPassword,
-            ]);
-
-            $this->auditLogger->log(
-                user: $actor,
-                business: $locked->business_id,
-                action: 'owner.password_reset',
-                subject: "{$locked->name} ({$locked->email})",
-                newValues: [
-                    'owner_user_id' => $locked->id,
-                ],
-            );
-
-            return $locked->fresh();
-        });
+        return $this->businessUserService->resetBusinessUserPassword(
+            actor: $actor,
+            business: $owner->business,
+            target: $owner,
+            newPassword: $newPassword,
+        );
     }
 
     private function assertSuperAdmin(User $actor, string $message): void

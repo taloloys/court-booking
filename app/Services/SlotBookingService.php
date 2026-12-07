@@ -6,6 +6,7 @@ use App\Enums\BookingStatus;
 use App\Enums\BookingType;
 use App\Enums\PaymentMethod;
 use App\Enums\RefundStatus;
+use App\Enums\StaffPermission;
 use App\Exceptions\AlreadyWaitlistedException;
 use App\Exceptions\DailyBookingLimitExceededException;
 use App\Exceptions\DuplicatePaymentReferenceException;
@@ -368,7 +369,7 @@ class SlotBookingService
      */
     public function approvePendingBooking(User $actor, Booking $booking): Booking
     {
-        EnsureOwnerHasBusinessAccess::assertCanAccessBusiness($actor, $booking->business_id);
+        EnsureOwnerHasBusinessAccess::assertCanPerformAction($actor, $booking->business_id, StaffPermission::VerifyQrPayments);
 
         return DB::transaction(function () use ($actor, $booking): Booking {
             $locked = Booking::query()->whereKey($booking->id)->lockForUpdate()->firstOrFail();
@@ -408,7 +409,7 @@ class SlotBookingService
      */
     public function rejectPendingBooking(User $actor, Booking $booking, ?string $reason = null): Booking
     {
-        EnsureOwnerHasBusinessAccess::assertCanAccessBusiness($actor, $booking->business_id);
+        EnsureOwnerHasBusinessAccess::assertCanPerformAction($actor, $booking->business_id, StaffPermission::VerifyQrPayments);
 
         return DB::transaction(function () use ($actor, $booking, $reason): Booking {
             $locked = Booking::query()->whereKey($booking->id)->lockForUpdate()->firstOrFail();
@@ -599,7 +600,11 @@ class SlotBookingService
         }
 
         if ($actor !== null) {
-            EnsureOwnerHasBusinessAccess::assertCanAccessBusiness($actor, $booking->business_id);
+            if ($newStatus === BookingStatus::NoShow) {
+                EnsureOwnerHasBusinessAccess::assertCanPerformAction($actor, $booking->business_id, StaffPermission::MarkNoShow);
+            } else {
+                EnsureOwnerHasBusinessAccess::assertCanManageBusiness($actor, $booking->business_id);
+            }
         } elseif ($newStatus === BookingStatus::NoShow) {
             throw new InvalidBookingStateException('Only business staff can mark a booking as No-Show.');
         }
@@ -685,7 +690,7 @@ class SlotBookingService
         string $startTime,
         ?Booking $specificWaitlistBooking = null,
     ): Booking {
-        EnsureOwnerHasBusinessAccess::assertCanAccessBusiness($actor, $unit->business_id);
+        EnsureOwnerHasBusinessAccess::assertCanPerformAction($actor, $unit->business_id, StaffPermission::ManageWaitlists);
 
         $normalizedDate = CarbonImmutable::parse($date, 'Asia/Manila')->toDateString();
         $normalizedStart = BookingSlot::normalizeTime($startTime);
@@ -785,7 +790,7 @@ class SlotBookingService
      */
     public function checkIn(User $actor, Booking $booking): Booking
     {
-        EnsureOwnerHasBusinessAccess::assertCanAccessBusiness($actor, $booking->business_id);
+        EnsureOwnerHasBusinessAccess::assertCanPerformAction($actor, $booking->business_id, StaffPermission::CheckIn);
 
         return DB::transaction(function () use ($actor, $booking): Booking {
             $locked = Booking::query()
@@ -832,7 +837,7 @@ class SlotBookingService
         ?string $reason = null,
     ): Booking {
         if ($actor !== null) {
-            EnsureOwnerHasBusinessAccess::assertCanAccessBusiness($actor, $booking->business_id);
+            EnsureOwnerHasBusinessAccess::assertCanPerformAction($actor, $booking->business_id, StaffPermission::RescheduleBookings);
         }
 
         if ($targetUnit->business_id !== $booking->business_id) {
@@ -841,7 +846,7 @@ class SlotBookingService
 
         $cleanReason = $reason !== null && trim($reason) !== ''
             ? trim($reason)
-            : ($actor !== null ? 'Rescheduled by business owner' : 'Customer self-rescheduled via Digital Booking Pass');
+            : ($actor !== null ? "Rescheduled by {$actor->role->label()}" : 'Customer self-rescheduled via Digital Booking Pass');
 
         try {
             return DB::transaction(function () use ($booking, $targetUnit, $targetDate, $targetStartTimes, $actor, $cleanReason): Booking {
@@ -989,6 +994,12 @@ class SlotBookingService
                     );
                 }
 
+                if ($actor !== null && $actor->isBusinessStaff() && round($newTotalAmount, 2) !== round((float) $lockedBooking->total_amount, 2)) {
+                    throw new InvalidSlotRequestException(
+                        'Moving a reservation to a differently priced resource requires Business Owner approval.'
+                    );
+                }
+
                 BookingSlot::query()->where('booking_id', $lockedBooking->id)->delete();
 
                 foreach ($normalizedRequests as $req) {
@@ -1090,7 +1101,7 @@ class SlotBookingService
         RefundStatus $decision,
         ?string $notes = null,
     ): Booking {
-        EnsureOwnerHasBusinessAccess::assertCanAccessBusiness($actor, $booking->business_id);
+        EnsureOwnerHasBusinessAccess::assertCanManageBusiness($actor, $booking->business_id);
 
         if (! in_array($decision, [RefundStatus::Approved, RefundStatus::Rejected], true)) {
             throw new InvalidBookingStateException('Refund decision must be Approved or Rejected.');
@@ -1156,7 +1167,7 @@ class SlotBookingService
      */
     public function disapproveConfirmedBooking(User $actor, Booking $booking, string $reason): Booking
     {
-        EnsureOwnerHasBusinessAccess::assertCanAccessBusiness($actor, $booking->business_id);
+        EnsureOwnerHasBusinessAccess::assertCanManageBusiness($actor, $booking->business_id);
 
         $cleanReason = trim($reason) !== ''
             ? trim($reason)

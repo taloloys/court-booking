@@ -16,6 +16,10 @@ class EnsureUserHasRole
             return redirect()->route('login');
         }
 
+        if (! $user->isActive()) {
+            abort(403, 'Your account has been deactivated.');
+        }
+
         $userRole = $user->role?->value;
 
         if ($userRole === null || ! in_array($userRole, $roles, true)) {

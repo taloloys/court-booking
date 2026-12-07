@@ -23,7 +23,7 @@ class EnsureBusinessSubscriptionActive
         $business = $user->business;
 
         if ($business === null) {
-            abort(403, 'No business is assigned to this Business Owner account.');
+            abort(403, 'No business is assigned to this account.');
         }
 
         if ($business->isSubscriptionSuspended()) {

@@ -4,6 +4,7 @@ namespace App\Livewire\Owner;
 
 use App\Enums\BookingStatus;
 use App\Enums\RefundStatus;
+use App\Enums\StaffPermission;
 use App\Http\Middleware\EnsureOwnerHasBusinessAccess;
 use App\Models\BookableUnit;
 use App\Models\Booking;
@@ -15,12 +16,14 @@ use App\Services\WalkInBlockerService;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
 #[Layout('components.layouts.staff')]
 class OwnerAgenda extends Component
 {
+    #[Locked]
     public Business $business;
 
     #[Url(except: '')]
@@ -38,11 +41,16 @@ class OwnerAgenda extends Component
     // Owner Move / Reschedule Modal
     public bool $showRescheduleModal = false;
 
+    #[Locked]
     public ?int $rescheduleBookingId = null;
 
     public string $rescheduleBookingLabel = '';
 
+    #[Locked]
     public int $rescheduleRequiredSlots = 1;
+
+    #[Locked]
+    public float $rescheduleBookingTotalAmount = 0.0;
 
     public string $rescheduleDate = '';
 
@@ -51,13 +59,14 @@ class OwnerAgenda extends Component
     /** @var array<int, string> */
     public array $rescheduleStartTimes = [];
 
-    public string $rescheduleReason = 'Schedule adjustment by business owner';
+    public string $rescheduleReason = 'Schedule adjustment by business staff';
 
     public ?string $rescheduleError = null;
 
     // Owner Disapprove / Cancel Confirmed Booking Modal
     public bool $showDisapproveModal = false;
 
+    #[Locked]
     public ?int $disapproveBookingId = null;
 
     public string $disapproveBookingLabel = '';
@@ -67,6 +76,7 @@ class OwnerAgenda extends Component
     // Owner Refund Resolution Modal
     public bool $showRefundModal = false;
 
+    #[Locked]
     public ?int $refundBookingId = null;
 
     public string $refundBookingLabel = '';
@@ -78,6 +88,7 @@ class OwnerAgenda extends Component
     public function mount(): void
     {
         $this->business = $this->resolveBusiness();
+        $this->authorizeOperationalAction();
         $this->date = $this->resolveValidDate($this->date);
         $this->activeUnitId = $this->business->activeUnits()->value('id');
     }
@@ -137,13 +148,13 @@ class OwnerAgenda extends Component
 
     public function toggleRenewalForm(): void
     {
-        $this->authorizeBusinessAction();
+        $this->authorizeOwnerFinancialAction();
         $this->showRenewalForm = ! $this->showRenewalForm;
     }
 
     public function blockWalkIn(int $unitId, string $startTime, WalkInBlockerService $walkInService): void
     {
-        $actor = $this->authorizeBusinessAction();
+        $actor = $this->authorizeOperationalAction(StaffPermission::ManageWalkIns);
         $unit = BookableUnit::query()->where('business_id', $this->business->id)->findOrFail($unitId);
 
         try {
@@ -156,7 +167,7 @@ class OwnerAgenda extends Component
 
     public function unblockWalkIn(int $bookingId, WalkInBlockerService $walkInService): void
     {
-        $actor = $this->authorizeBusinessAction();
+        $actor = $this->authorizeOperationalAction(StaffPermission::ManageWalkIns);
         $booking = Booking::query()->where('business_id', $this->business->id)->findOrFail($bookingId);
 
         try {
@@ -169,7 +180,7 @@ class OwnerAgenda extends Component
 
     public function approvePayment(int $bookingId, SlotBookingService $bookingService): void
     {
-        $actor = $this->authorizeBusinessAction();
+        $actor = $this->authorizeOperationalAction(StaffPermission::VerifyQrPayments);
         $booking = Booking::query()->where('business_id', $this->business->id)->findOrFail($bookingId);
 
         try {
@@ -182,7 +193,7 @@ class OwnerAgenda extends Component
 
     public function rejectPayment(int $bookingId, SlotBookingService $bookingService): void
     {
-        $actor = $this->authorizeBusinessAction();
+        $actor = $this->authorizeOperationalAction(StaffPermission::VerifyQrPayments);
         $booking = Booking::query()->where('business_id', $this->business->id)->findOrFail($bookingId);
 
         try {
@@ -195,7 +206,7 @@ class OwnerAgenda extends Component
 
     public function checkInBooking(int $bookingId, SlotBookingService $bookingService): void
     {
-        $actor = $this->authorizeBusinessAction();
+        $actor = $this->authorizeOperationalAction(StaffPermission::CheckIn);
         $booking = Booking::query()->where('business_id', $this->business->id)->findOrFail($bookingId);
 
         try {
@@ -208,11 +219,16 @@ class OwnerAgenda extends Component
 
     public function markNoShow(int $bookingId, SlotBookingService $bookingService): void
     {
-        $actor = $this->authorizeBusinessAction();
+        $actor = $this->authorizeOperationalAction(StaffPermission::MarkNoShow);
         $booking = Booking::query()->where('business_id', $this->business->id)->findOrFail($bookingId);
 
         try {
-            $bookingService->cancelOrMarkNoShow($booking, $actor, BookingStatus::NoShow, 'Marked No-Show by owner');
+            $bookingService->cancelOrMarkNoShow(
+                $booking,
+                $actor,
+                BookingStatus::NoShow,
+                "Marked No-Show by {$actor->role->label()}",
+            );
             $this->dispatch('rally-toast', message: 'Marked No-Show and released slot.');
         } catch (\Throwable $e) {
             $this->dispatch('rally-toast', message: $e->getMessage());
@@ -221,7 +237,7 @@ class OwnerAgenda extends Component
 
     public function openRescheduleModal(int $bookingId): void
     {
-        $this->authorizeBusinessAction();
+        $actor = $this->authorizeOperationalAction(StaffPermission::RescheduleBookings);
         $booking = Booking::query()
             ->with('slots.bookableUnit')
             ->where('business_id', $this->business->id)
@@ -231,10 +247,11 @@ class OwnerAgenda extends Component
         $this->rescheduleBookingId = $booking->id;
         $this->rescheduleBookingLabel = "{$booking->customer_name} ({$booking->booking_code})";
         $this->rescheduleRequiredSlots = max(1, $booking->slots->count());
+        $this->rescheduleBookingTotalAmount = (float) $booking->total_amount;
         $this->rescheduleDate = $this->resolveValidDate($firstSlot?->date?->toDateString() ?? $this->date);
         $this->rescheduleUnitId = $firstSlot?->bookable_unit_id ?? $this->business->activeUnits()->value('id');
         $this->rescheduleStartTimes = [];
-        $this->rescheduleReason = 'Schedule adjustment by business owner';
+        $this->rescheduleReason = "Schedule adjustment by {$actor->role->label()}";
         $this->rescheduleError = null;
         $this->showRescheduleModal = true;
     }
@@ -243,6 +260,7 @@ class OwnerAgenda extends Component
     {
         $this->showRescheduleModal = false;
         $this->rescheduleBookingId = null;
+        $this->rescheduleBookingTotalAmount = 0.0;
         $this->rescheduleStartTimes = [];
         $this->rescheduleError = null;
     }
@@ -281,7 +299,7 @@ class OwnerAgenda extends Component
 
     public function confirmOwnerReschedule(SlotBookingService $bookingService): void
     {
-        $actor = $this->authorizeBusinessAction();
+        $actor = $this->authorizeOperationalAction(StaffPermission::RescheduleBookings);
         $this->rescheduleError = null;
 
         if ($this->rescheduleBookingId === null || $this->rescheduleUnitId === null || $this->rescheduleStartTimes === []) {
@@ -311,7 +329,7 @@ class OwnerAgenda extends Component
 
     public function openDisapproveModal(int $bookingId): void
     {
-        $this->authorizeBusinessAction();
+        $this->authorizeOwnerFinancialAction();
         $booking = Booking::query()->where('business_id', $this->business->id)->findOrFail($bookingId);
 
         $this->disapproveBookingId = $booking->id;
@@ -328,7 +346,7 @@ class OwnerAgenda extends Component
 
     public function confirmDisapproveBooking(SlotBookingService $bookingService): void
     {
-        $actor = $this->authorizeBusinessAction();
+        $actor = $this->authorizeOwnerFinancialAction();
 
         if ($this->disapproveBookingId === null) {
             return;
@@ -351,7 +369,7 @@ class OwnerAgenda extends Component
 
     public function openRefundModal(int $bookingId): void
     {
-        $this->authorizeBusinessAction();
+        $this->authorizeOwnerFinancialAction();
         $booking = Booking::query()->where('business_id', $this->business->id)->findOrFail($bookingId);
 
         $this->refundBookingId = $booking->id;
@@ -370,7 +388,7 @@ class OwnerAgenda extends Component
 
     public function approveRefundRequest(SlotBookingService $bookingService): void
     {
-        $actor = $this->authorizeBusinessAction();
+        $actor = $this->authorizeOwnerFinancialAction();
 
         if ($this->refundBookingId === null) {
             return;
@@ -389,7 +407,7 @@ class OwnerAgenda extends Component
 
     public function rejectRefundRequest(SlotBookingService $bookingService): void
     {
-        $actor = $this->authorizeBusinessAction();
+        $actor = $this->authorizeOwnerFinancialAction();
 
         if ($this->refundBookingId === null) {
             return;
@@ -408,7 +426,7 @@ class OwnerAgenda extends Component
 
     public function promoteWaitlist(int $unitId, string $startTime, SlotBookingService $bookingService): void
     {
-        $actor = $this->authorizeBusinessAction();
+        $actor = $this->authorizeOperationalAction(StaffPermission::ManageWaitlists);
         $unit = BookableUnit::query()->where('business_id', $this->business->id)->findOrFail($unitId);
 
         try {
@@ -421,7 +439,22 @@ class OwnerAgenda extends Component
 
     public function render(SlotAvailabilityService $availabilityService): View
     {
-        $this->authorizeBusinessAction();
+        $actor = $this->authorizeOperationalAction();
+        $canManageBusiness = $actor->canManageBusiness($this->business->id);
+        $canCheckIn = $actor->hasStaffPermission(StaffPermission::CheckIn);
+        $canManageWalkIns = $actor->hasStaffPermission(StaffPermission::ManageWalkIns);
+        $canManageWaitlists = $actor->hasStaffPermission(StaffPermission::ManageWaitlists);
+        $canReschedule = $actor->hasStaffPermission(StaffPermission::RescheduleBookings);
+        $canMarkNoShow = $actor->hasStaffPermission(StaffPermission::MarkNoShow);
+        $canVerifyQrPayments = $actor->hasStaffPermission(StaffPermission::VerifyQrPayments);
+        $canHostOpenPlay = $actor->hasStaffPermission(StaffPermission::HostOpenPlay);
+
+        if (! $canManageBusiness) {
+            $this->showRenewalForm = false;
+            $this->showRefundModal = false;
+            $this->showDisapproveModal = false;
+        }
+
         $this->business->refresh();
         $this->date = $this->resolveValidDate($this->date);
         $matrix = $availabilityService->getDailyMatrix($this->business, $this->date);
@@ -506,17 +539,27 @@ class OwnerAgenda extends Component
             ? collect($activeUnit['slots'])->where('is_past', true)->count()
             : 0;
 
-        $pendingRefundRequests = Booking::query()
-            ->with('slots.bookableUnit')
-            ->where('business_id', $this->business->id)
-            ->where('refund_status', RefundStatus::Requested->value)
-            ->latest('refund_requested_at')
-            ->limit(10)
-            ->get();
+        $pendingRefundRequests = $canManageBusiness
+            ? Booking::query()
+                ->with('slots.bookableUnit')
+                ->where('business_id', $this->business->id)
+                ->where('refund_status', RefundStatus::Requested->value)
+                ->latest('refund_requested_at')
+                ->limit(10)
+                ->get()
+            : collect();
 
         $rescheduleDateOptions = [];
         $availableRescheduleSlots = [];
-        if ($this->showRescheduleModal) {
+        $rescheduleUnits = $units;
+        if ($this->showRescheduleModal && $canReschedule) {
+            if ($actor->isBusinessStaff()) {
+                $rescheduleUnits = array_values(array_filter(
+                    $units,
+                    fn (array $u): bool => round((float) $u['rate'] * max(1, $this->rescheduleRequiredSlots), 2) === round($this->rescheduleBookingTotalAmount, 2),
+                ));
+            }
+
             for ($i = 0; $i < 15; $i++) {
                 $d = $today->addDays($i);
                 $rescheduleDateOptions[] = [
@@ -541,8 +584,13 @@ class OwnerAgenda extends Component
             }
         }
 
-        $isExpiringSoon = $this->business->isExpiringSoon(7);
-        $renewalExpiryDate = $this->business->renewalExpiryDate();
+        $isExpiringSoon = $canManageBusiness && $this->business->isExpiringSoon(7);
+        $renewalExpiryDate = $canManageBusiness ? $this->business->renewalExpiryDate() : null;
+
+        $attentionTotal = ($canVerifyQrPayments ? count($pendingVerifications) : 0)
+            + ($canManageWaitlists ? count($promotableQueues) : 0)
+            + ($canCheckIn ? count($awaitingCheckIn) : 0)
+            + ($canManageBusiness ? $pendingRefundRequests->count() : 0);
 
         return view('livewire.owner.owner-agenda', [
             'matrix' => $matrix,
@@ -561,22 +609,31 @@ class OwnerAgenda extends Component
             'promotableQueues' => $promotableQueues,
             'awaitingCheckIn' => $awaitingCheckIn,
             'pendingRefundRequests' => $pendingRefundRequests,
-            'attentionTotal' => count($pendingVerifications) + count($promotableQueues) + count($awaitingCheckIn) + $pendingRefundRequests->count(),
+            'attentionTotal' => $attentionTotal,
             'totalOpenSlots' => $totalOpenSlots,
             'bookedCount' => $bookedCount,
             'checkedInCount' => $checkedInCount,
             'queueCount' => $queueCount,
             'walkInCount' => $walkInCount,
             'isExpiringSoon' => $isExpiringSoon,
-            'daysUntilExpiry' => $this->business->daysUntilRenewalExpiry(),
+            'daysUntilExpiry' => $canManageBusiness ? $this->business->daysUntilRenewalExpiry() : null,
             'renewalExpiryLabel' => $renewalExpiryDate?->timezone('Asia/Manila')->format('M j, Y'),
             'rescheduleDateOptions' => $rescheduleDateOptions,
+            'rescheduleUnits' => $rescheduleUnits,
             'availableRescheduleSlots' => $availableRescheduleSlots,
+            'canManageBusiness' => $canManageBusiness,
+            'canCheckIn' => $canCheckIn,
+            'canManageWalkIns' => $canManageWalkIns,
+            'canManageWaitlists' => $canManageWaitlists,
+            'canReschedule' => $canReschedule,
+            'canMarkNoShow' => $canMarkNoShow,
+            'canVerifyQrPayments' => $canVerifyQrPayments,
+            'canHostOpenPlay' => $canHostOpenPlay,
         ])->layoutData([
             'portal' => 'owner',
             'title' => "Today's Agenda — {$this->business->name} | myreservation.store",
             'businessName' => $this->business->name,
-            'subscriptionBadge' => $this->business->subscriptionBadgeText(),
+            'subscriptionBadge' => $canManageBusiness ? $this->business->subscriptionBadgeText() : null,
         ]);
     }
 
@@ -590,17 +647,42 @@ class OwnerAgenda extends Component
         }
 
         if ($user->business === null) {
-            abort(403, 'No business is assigned to this owner account.');
+            abort(403, 'No business is assigned to this account.');
         }
 
         return $user->business;
     }
 
-    private function authorizeBusinessAction(): User
+    private function authorizeOperationalAction(?StaffPermission $permission = null): User
     {
-        /** @var User $user */
-        $user = auth()->user();
-        EnsureOwnerHasBusinessAccess::assertCanAccessBusiness($user, $this->business->id);
+        /** @var User|null $user */
+        $user = auth()->user()?->fresh();
+        if (! $user instanceof User) {
+            abort(403, 'Authentication required.');
+        }
+
+        if ($permission !== null) {
+            EnsureOwnerHasBusinessAccess::assertCanPerformAction($user, $this->business->id, $permission);
+        } else {
+            EnsureOwnerHasBusinessAccess::assertCanOperateBusiness($user, $this->business->id);
+        }
+
+        if (! $user->isSuperAdmin() && $this->business->fresh()->isSubscriptionSuspended()) {
+            abort(403, 'Subscription suspended. Renew at /owner/billing-locked.');
+        }
+
+        return $user;
+    }
+
+    private function authorizeOwnerFinancialAction(): User
+    {
+        /** @var User|null $user */
+        $user = auth()->user()?->fresh();
+        if (! $user instanceof User) {
+            abort(403, 'Authentication required.');
+        }
+
+        EnsureOwnerHasBusinessAccess::assertCanManageBusiness($user, $this->business->id);
 
         if (! $user->isSuperAdmin() && $this->business->fresh()->isSubscriptionSuspended()) {
             abort(403, 'Subscription suspended. Renew at /owner/billing-locked.');

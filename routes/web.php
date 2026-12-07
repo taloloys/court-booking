@@ -12,6 +12,7 @@ use App\Livewire\Owner\OwnerReports;
 use App\Livewire\Owner\OwnerSessionConsole;
 use App\Livewire\Owner\OwnerSessions;
 use App\Livewire\Owner\OwnerSettings;
+use App\Livewire\Owner\OwnerStaff;
 use App\Livewire\Public\BusinessDirectory;
 use App\Livewire\Public\BusinessSlotBooking;
 use App\Livewire\Public\DigitalBookingPass;
@@ -49,29 +50,40 @@ Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])
     ->middleware('auth')
     ->name('logout');
 
-// Portal 2 — Business Owner Companion (Role + Business Isolation + SaaS Subscription Cutoff Gate)
+// Portal 2 — Business Owner & Staff Companion (Role + Business Isolation + SaaS Subscription Cutoff Gate)
 Route::prefix('owner')
     ->name('owner.')
-    ->middleware(['auth', 'role:business_owner,super_admin', 'owner.business'])
+    ->middleware(['auth', 'user.active', 'role:business_owner,business_staff,super_admin', 'owner.business'])
     ->group(function () {
         Route::view('/billing-locked', 'owner.billing-locked')->name('billing-locked');
 
         Route::middleware(['business.subscription'])->group(function () {
             Route::livewire('/', OwnerAgenda::class)->name('agenda');
-            Route::livewire('/check-in', OwnerCheckIn::class)->name('check-in');
-            Route::livewire('/sessions', OwnerSessions::class)->name('sessions');
-            Route::livewire('/sessions/{session}', OwnerSessionConsole::class)->name('sessions.show');
-            Route::livewire('/reports', OwnerReports::class)->name('reports');
-            Route::livewire('/settings', OwnerSettings::class)->name('settings');
+            Route::livewire('/check-in', OwnerCheckIn::class)
+                ->middleware('staff.permission:check_in')
+                ->name('check-in');
+            Route::livewire('/sessions', OwnerSessions::class)
+                ->middleware('staff.permission:host_open_play')
+                ->name('sessions');
+            Route::livewire('/sessions/{session}', OwnerSessionConsole::class)
+                ->middleware('staff.permission:host_open_play')
+                ->name('sessions.show');
             Route::get('/bookings/{booking}/payment-proof', [BookingPaymentProofController::class, 'show'])
+                ->middleware('staff.permission:verify_qr_payments')
                 ->name('bookings.payment-proof');
+
+            Route::middleware(['role:business_owner,super_admin'])->group(function () {
+                Route::livewire('/reports', OwnerReports::class)->name('reports');
+                Route::livewire('/settings', OwnerSettings::class)->name('settings');
+                Route::livewire('/staff', OwnerStaff::class)->name('staff');
+            });
         });
     });
 
 // Portal 3 — Super Admin Console
 Route::prefix('admin')
     ->name('admin.')
-    ->middleware(['auth', 'role:super_admin'])
+    ->middleware(['auth', 'user.active', 'role:super_admin'])
     ->group(function () {
         Route::livewire('/', AdminDashboard::class)->name('dashboard');
         Route::livewire('/businesses', BusinessManager::class)->name('businesses');

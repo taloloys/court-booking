@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Owner;
 
+use App\Enums\StaffPermission;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\EnsureOwnerHasBusinessAccess;
 use App\Models\Booking;
@@ -16,7 +17,7 @@ class BookingPaymentProofController extends Controller
     {
         /** @var User $actor */
         $actor = $request->user();
-        EnsureOwnerHasBusinessAccess::assertCanAccessBusiness($actor, $booking->business_id);
+        EnsureOwnerHasBusinessAccess::assertCanPerformAction($actor, $booking->business_id, StaffPermission::VerifyQrPayments);
 
         $path = $booking->payment_proof_path;
         if (! is_string($path) || $path === '' || str_contains($path, '..')) {

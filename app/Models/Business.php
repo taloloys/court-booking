@@ -6,6 +6,7 @@ use App\Enums\BusinessCategory;
 use App\Enums\BusinessStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\SubscriptionStatus;
+use App\Enums\UserRole;
 use Carbon\CarbonImmutable;
 use Database\Factories\BusinessFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -143,7 +144,20 @@ class Business extends Model
 
     public function owners(): HasMany
     {
-        return $this->hasMany(User::class);
+        return $this->hasMany(User::class)->where('role', UserRole::BusinessOwner->value);
+    }
+
+    public function staff(): HasMany
+    {
+        return $this->hasMany(User::class)->where('role', UserRole::BusinessStaff->value);
+    }
+
+    public function teamUsers(): HasMany
+    {
+        return $this->hasMany(User::class)->whereIn('role', [
+            UserRole::BusinessOwner->value,
+            UserRole::BusinessStaff->value,
+        ]);
     }
 
     public function auditLogs(): HasMany

@@ -177,14 +177,16 @@
                             >
                                 Complete Session
                             </x-rally.button>
-                            <x-rally.button
-                                type="button"
-                                wire:click="cancelSession"
-                                wire:confirm="Cancel this session and release the locked court hours?"
-                                variant="danger"
-                            >
-                                Cancel &amp; Release Court
-                            </x-rally.button>
+                            @if ($canManageBusiness)
+                                <x-rally.button
+                                    type="button"
+                                    wire:click="cancelSession"
+                                    wire:confirm="Cancel this session and release the locked court hours?"
+                                    variant="danger"
+                                >
+                                    Cancel &amp; Release Court
+                                </x-rally.button>
+                            @endif
                         </div>
                     </div>
                 @endif

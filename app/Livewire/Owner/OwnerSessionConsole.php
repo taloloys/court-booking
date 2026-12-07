@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Owner;
 
+use App\Enums\StaffPermission;
 use App\Exceptions\InvalidBookingStateException;
 use App\Http\Middleware\EnsureOwnerHasBusinessAccess;
 use App\Models\Business;
@@ -11,13 +12,16 @@ use App\Models\User;
 use App\Services\GroupSessionService;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 #[Layout('components.layouts.staff')]
 class OwnerSessionConsole extends Component
 {
+    #[Locked]
     public GroupSession $session;
 
+    #[Locked]
     public Business $business;
 
     public string $walkInName = '';
@@ -34,10 +38,14 @@ class OwnerSessionConsole extends Component
     {
         /** @var User $user */
         $user = auth()->user();
-        EnsureOwnerHasBusinessAccess::assertCanAccessBusiness($user, $session->business_id);
+        EnsureOwnerHasBusinessAccess::assertCanPerformAction($user, $session->business_id, StaffPermission::HostOpenPlay);
 
         $this->session = $session->load(['business', 'bookableUnit']);
         $this->business = $this->session->business;
+
+        if (! $user->isSuperAdmin() && $this->business->isSubscriptionSuspended()) {
+            abort(403, 'Subscription suspended. Renew at /owner/billing-locked.');
+        }
     }
 
     public function rotateNextBatch(GroupSessionService $sessionService): void
@@ -145,7 +153,7 @@ class OwnerSessionConsole extends Component
 
     public function cancelSession(GroupSessionService $sessionService): void
     {
-        $actor = $this->authorizeAction();
+        $actor = $this->authorizeOwnerManagementAction();
         $this->actionError = null;
 
         $this->session = $sessionService->cancelSession($actor, $this->session, 'Cancelled by owner via host console');
@@ -154,7 +162,8 @@ class OwnerSessionConsole extends Component
 
     public function render(GroupSessionService $sessionService): View
     {
-        $this->authorizeAction();
+        $actor = $this->authorizeAction();
+        $canManageBusiness = $actor->canManageBusiness($this->session->business_id);
         $this->session->refresh()->load(['business', 'bookableUnit']);
         $board = $sessionService->getBoardState($this->session);
 
@@ -162,6 +171,7 @@ class OwnerSessionConsole extends Component
             'board' => $board,
             'publicUrl' => route('sessions.show', ['session' => $this->session->slug]),
             'skillLevels' => GroupSessionRegistration::SKILL_LEVELS,
+            'canManageBusiness' => $canManageBusiness,
         ])->layoutData([
             'portal' => 'owner',
             'title' => "Host Console — {$this->session->title} | myreservation.store",
@@ -173,7 +183,20 @@ class OwnerSessionConsole extends Component
     {
         /** @var User $user */
         $user = auth()->user();
-        EnsureOwnerHasBusinessAccess::assertCanAccessBusiness($user, $this->session->business_id);
+        EnsureOwnerHasBusinessAccess::assertCanPerformAction($user, $this->session->business_id, StaffPermission::HostOpenPlay);
+
+        if (! $user->isSuperAdmin() && $this->business->fresh()->isSubscriptionSuspended()) {
+            abort(403, 'Subscription suspended. Renew at /owner/billing-locked.');
+        }
+
+        return $user;
+    }
+
+    private function authorizeOwnerManagementAction(): User
+    {
+        /** @var User $user */
+        $user = auth()->user();
+        EnsureOwnerHasBusinessAccess::assertCanManageBusiness($user, $this->session->business_id);
 
         if (! $user->isSuperAdmin() && $this->business->fresh()->isSubscriptionSuspended()) {
             abort(403, 'Subscription suspended. Renew at /owner/billing-locked.');

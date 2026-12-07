@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Models\User;
 use App\Services\LoginCaptchaService;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Foundation\Http\FormRequest;
@@ -76,7 +77,7 @@ class LoginRequest extends FormRequest
             }
         }
 
-        if (! Auth::attempt($this->only('email', 'password'), $this->boolean('remember'))) {
+        if (! Auth::once($this->only('email', 'password'))) {
             RateLimiter::hit($this->throttleKey(), 60);
             RateLimiter::hit($this->ipThrottleKey(), 300);
 
@@ -85,6 +86,19 @@ class LoginRequest extends FormRequest
             ]);
         }
 
+        /** @var User|null $authenticated */
+        $authenticated = Auth::user();
+        if (! $authenticated instanceof User || ! $authenticated->isActive()) {
+            Auth::guard('web')->logout();
+            RateLimiter::hit($this->throttleKey(), 60);
+            RateLimiter::hit($this->ipThrottleKey(), 300);
+
+            throw ValidationException::withMessages([
+                'email' => __('auth.failed'),
+            ]);
+        }
+
+        Auth::login($authenticated, $this->boolean('remember'));
         RateLimiter::clear($this->throttleKey());
     }
 

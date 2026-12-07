@@ -3,6 +3,7 @@
 namespace App\Livewire\Owner;
 
 use App\Enums\RegistrationStatus;
+use App\Enums\StaffPermission;
 use App\Exceptions\InvalidSlotRequestException;
 use App\Exceptions\SlotAlreadyTakenException;
 use App\Http\Middleware\EnsureOwnerHasBusinessAccess;
@@ -14,11 +15,13 @@ use App\Services\SlotAvailabilityService;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 #[Layout('components.layouts.staff')]
 class OwnerSessions extends Component
 {
+    #[Locked]
     public Business $business;
 
     public ?int $bookableUnitId = null;
@@ -42,6 +45,7 @@ class OwnerSessions extends Component
     public function mount(SlotAvailabilityService $availabilityService): void
     {
         $this->business = $this->resolveBusiness();
+        $this->authorizeBusinessAction();
         $this->bookableUnitId = $this->business->activeUnits()->value('id');
         $this->title = ($this->business->session_label ?: 'Open Play').' Session';
         $this->sessionDate = CarbonImmutable::now('Asia/Manila')->addDay()->toDateString();
@@ -58,7 +62,7 @@ class OwnerSessions extends Component
 
     public function createSession(GroupSessionService $sessionService): mixed
     {
-        $actor = $this->authorizeBusinessAction();
+        $actor = $this->authorizeOwnerManagementAction();
         $this->formError = null;
 
         $this->validate([
@@ -106,7 +110,8 @@ class OwnerSessions extends Component
 
     public function render(SlotAvailabilityService $availabilityService): View
     {
-        $this->authorizeBusinessAction();
+        $actor = $this->authorizeBusinessAction();
+        $canManageBusiness = $actor->canManageBusiness($this->business->id);
         $this->business->refresh();
 
         $units = $this->business->activeUnits()->get();
@@ -143,6 +148,7 @@ class OwnerSessions extends Component
             'startOptions' => $startOptions,
             'endOptions' => $endOptions,
             'sessionLabel' => $sessionLabel,
+            'canManageBusiness' => $canManageBusiness,
         ])->layoutData([
             'portal' => 'owner',
             'title' => "{$sessionLabel} Manager — {$this->business->name} | myreservation.store",
@@ -160,7 +166,7 @@ class OwnerSessions extends Component
         }
 
         if ($user->business === null) {
-            abort(403, 'No business is assigned to this owner account.');
+            abort(403, 'No business is assigned to this account.');
         }
 
         return $user->business;
@@ -170,7 +176,20 @@ class OwnerSessions extends Component
     {
         /** @var User $user */
         $user = auth()->user();
-        EnsureOwnerHasBusinessAccess::assertCanAccessBusiness($user, $this->business->id);
+        EnsureOwnerHasBusinessAccess::assertCanPerformAction($user, $this->business->id, StaffPermission::HostOpenPlay);
+
+        if (! $user->isSuperAdmin() && $this->business->fresh()->isSubscriptionSuspended()) {
+            abort(403, 'Subscription suspended. Renew at /owner/billing-locked.');
+        }
+
+        return $user;
+    }
+
+    private function authorizeOwnerManagementAction(): User
+    {
+        /** @var User $user */
+        $user = auth()->user();
+        EnsureOwnerHasBusinessAccess::assertCanManageBusiness($user, $this->business->id);
 
         if (! $user->isSuperAdmin() && $this->business->fresh()->isSubscriptionSuspended()) {
             abort(403, 'Subscription suspended. Renew at /owner/billing-locked.');

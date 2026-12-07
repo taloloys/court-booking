@@ -1,8 +1,10 @@
 <?php
 
 use App\Http\Middleware\EnsureBusinessSubscriptionActive;
+use App\Http\Middleware\EnsureHasStaffPermission;
 use App\Http\Middleware\EnsureOwnerHasBusinessAccess;
 use App\Http\Middleware\EnsureUserHasRole;
+use App\Http\Middleware\EnsureUserIsActive;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -18,9 +20,11 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trustProxies(at: '*');
 
         $middleware->alias([
+            'user.active' => EnsureUserIsActive::class,
             'role' => EnsureUserHasRole::class,
             'owner.business' => EnsureOwnerHasBusinessAccess::class,
             'business.subscription' => EnsureBusinessSubscriptionActive::class,
+            'staff.permission' => EnsureHasStaffPermission::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

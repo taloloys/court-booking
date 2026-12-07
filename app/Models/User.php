@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\StaffPermission;
 use App\Enums\UserRole;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -12,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'password', 'role', 'business_id'])]
+#[Fillable(['name', 'email', 'password', 'role', 'business_id', 'is_active', 'deactivated_at', 'staff_permissions'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -30,6 +31,9 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'role' => UserRole::class,
+            'is_active' => 'boolean',
+            'deactivated_at' => 'datetime',
+            'staff_permissions' => 'array',
         ];
     }
 
@@ -43,6 +47,11 @@ class User extends Authenticatable
         return $this->hasMany(AuditLog::class);
     }
 
+    public function isActive(): bool
+    {
+        return $this->is_active !== false;
+    }
+
     public function isSuperAdmin(): bool
     {
         return $this->role === UserRole::SuperAdmin;
@@ -53,8 +62,22 @@ class User extends Authenticatable
         return $this->role === UserRole::BusinessOwner;
     }
 
-    public function canAccessBusiness(Business|int $business): bool
+    public function isBusinessStaff(): bool
     {
+        return $this->role === UserRole::BusinessStaff;
+    }
+
+    public function isBusinessMember(): bool
+    {
+        return $this->isBusinessOwner() || $this->isBusinessStaff();
+    }
+
+    public function canManageBusiness(Business|int $business): bool
+    {
+        if (! $this->isActive()) {
+            return false;
+        }
+
         if ($this->isSuperAdmin()) {
             return true;
         }
@@ -66,5 +89,74 @@ class User extends Authenticatable
         $targetBusinessId = $business instanceof Business ? $business->id : $business;
 
         return $this->business_id === $targetBusinessId;
+    }
+
+    public function canOperateBusiness(Business|int $business): bool
+    {
+        if (! $this->isActive()) {
+            return false;
+        }
+
+        if ($this->isSuperAdmin()) {
+            return true;
+        }
+
+        if (! $this->isBusinessMember() || $this->business_id === null) {
+            return false;
+        }
+
+        $targetBusinessId = $business instanceof Business ? $business->id : $business;
+
+        return $this->business_id === $targetBusinessId;
+    }
+
+    /**
+     * Fail-closed alias for administrative/financial business management.
+     */
+    public function canAccessBusiness(Business|int $business): bool
+    {
+        return $this->canManageBusiness($business);
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public function effectiveStaffPermissions(): array
+    {
+        if (! $this->isActive()) {
+            return [];
+        }
+
+        if ($this->isSuperAdmin() || $this->isBusinessOwner()) {
+            return StaffPermission::values();
+        }
+
+        if (! $this->isBusinessStaff()) {
+            return [];
+        }
+
+        if ($this->staff_permissions === null) {
+            return StaffPermission::defaultValues();
+        }
+
+        return StaffPermission::sanitize($this->staff_permissions);
+    }
+
+    public function hasStaffPermission(StaffPermission|string $permission): bool
+    {
+        $resolved = $permission instanceof StaffPermission
+            ? $permission
+            : StaffPermission::tryFrom($permission);
+
+        if ($resolved === null) {
+            return false;
+        }
+
+        return in_array($resolved->value, $this->effectiveStaffPermissions(), true);
+    }
+
+    public function canPerformBusinessAction(Business|int $business, StaffPermission|string $permission): bool
+    {
+        return $this->canOperateBusiness($business) && $this->hasStaffPermission($permission);
     }
 }

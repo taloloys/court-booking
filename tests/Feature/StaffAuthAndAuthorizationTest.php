@@ -188,4 +188,48 @@ class StaffAuthAndAuthorizationTest extends TestCase
             $this->addToAssertionCount(1);
         }
     }
+
+    public function test_business_staff_login_redirects_to_owner_and_is_isolated_to_assigned_business(): void
+    {
+        $bizA = Business::factory()->activeSubscription(20)->create(['name' => 'Alpha Pickleball']);
+        $bizB = Business::factory()->activeSubscription(20)->create(['name' => 'Beta Pickleball']);
+        BookableUnit::factory()->for($bizA)->create(['name' => 'Court A1']);
+        $unitB = BookableUnit::factory()->for($bizB)->create(['name' => 'Court B1']);
+
+        $staffA = User::factory()->businessStaff($bizA)->create([
+            'email' => 'staff@alpha.ph',
+            'password' => 'SecretStaff!2026',
+        ]);
+
+        $this->post('/login', [
+            'email' => 'staff@alpha.ph',
+            'password' => 'SecretStaff!2026',
+        ])->assertRedirect(route('owner.agenda'));
+
+        $this->assertAuthenticatedAs($staffA);
+
+        $this->get('/owner')->assertOk()->assertSee('Alpha Pickleball');
+        $this->get('/owner/check-in')->assertOk();
+        $this->get('/owner/reports')->assertForbidden();
+        $this->get('/owner/settings')->assertForbidden();
+        $this->get('/owner/staff')->assertForbidden();
+        $this->get('/admin')->assertForbidden();
+
+        // Cross-tenant mutation is denied
+        try {
+            app(WalkInBlockerService::class)->blockSlot($staffA, $unitB, now()->addDay()->toDateString(), '18:00:00');
+            $this->fail('Expected AuthorizationException when Staff A tries to block Business B slot.');
+        } catch (AuthorizationException) {
+            $this->addToAssertionCount(1);
+        }
+
+        // Unassigned staff cannot access /owner
+        $unassignedStaff = User::factory()->businessStaff(null)->create([
+            'business_id' => null,
+        ]);
+
+        $this->actingAs($unassignedStaff)
+            ->get('/owner')
+            ->assertForbidden();
+    }
 }

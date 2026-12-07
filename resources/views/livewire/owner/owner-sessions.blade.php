@@ -17,8 +17,9 @@
         </div>
 
         <div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
-            {{-- Create New Open Play Session --}}
-            <div class="lg:col-span-5">
+            {{-- Create New Open Play Session (Owner Only) --}}
+            @if ($canManageBusiness)
+                <div class="lg:col-span-5">
                 <div class="rounded-3xl border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-card)]">
                     <h2 class="text-base font-bold text-rally-ink">Schedule New {{ $sessionLabel }}</h2>
                     <p class="mt-1 text-xs text-rally-muted">
@@ -141,9 +142,10 @@
                     </form>
                 </div>
             </div>
+            @endif
 
             {{-- Sessions Roster List --}}
-            <div class="flex flex-col gap-4 lg:col-span-7">
+            <div class="flex flex-col gap-4 {{ $canManageBusiness ? 'lg:col-span-7' : 'lg:col-span-12' }}">
                 @forelse ($sessions as $session)
                     <article wire:key="owner-session-{{ $session->id }}" class="rounded-3xl border border-rally-border bg-rally-surface p-5 shadow-[var(--shadow-rally-card)]">
                         <div class="flex flex-wrap items-start justify-between gap-3">

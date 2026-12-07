@@ -4,17 +4,22 @@ namespace App\Livewire\Admin;
 
 use App\Enums\BusinessCategory;
 use App\Enums\BusinessStatus;
+use App\Enums\StaffPermission;
 use App\Enums\SubscriptionPaymentStatus;
+use App\Enums\UserRole;
 use App\Models\BookableUnit;
 use App\Models\Business;
 use App\Models\PartnerApplication;
 use App\Models\User;
 use App\Services\BusinessAdminService;
+use App\Services\BusinessUserService;
 use App\Services\PartnerApplicationService;
 use App\Services\SubscriptionService;
 use DomainException;
 use Illuminate\Contracts\View\View;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
@@ -109,12 +114,15 @@ class BusinessManager extends Component
 
     public bool $unitIsActive = true;
 
-    // Manage Owner Accounts Modal
+    // Manage Business Team Accounts Modal (Owners & Staff)
     public bool $showOwnerModal = false;
 
+    #[Locked]
     public ?int $ownerBusinessId = null;
 
     public string $ownerBusinessName = '';
+
+    public string $assignUserRole = 'business_owner';
 
     public string $assignOwnerName = '';
 
@@ -122,6 +130,22 @@ class BusinessManager extends Component
 
     public string $assignOwnerPassword = '';
 
+    /** @var array<int, string> */
+    public array $assignStaffPermissions = [];
+
+    #[Locked]
+    public ?int $editingUserId = null;
+
+    public string $editUserName = '';
+
+    public string $editUserEmail = '';
+
+    public string $editUserRole = 'business_owner';
+
+    /** @var array<int, string> */
+    public array $editStaffPermissions = [];
+
+    #[Locked]
     public ?int $resetOwnerId = null;
 
     public string $resetOwnerPassword = '';
@@ -183,8 +207,10 @@ class BusinessManager extends Component
         $this->reviewingAppId = null;
         $this->approveOwnerPassword = '';
         $this->rejectAppReason = '';
+        $this->editingUserId = null;
         $this->resetOwnerId = null;
         $this->resetOwnerPassword = '';
+        $this->assignOwnerPassword = '';
     }
 
     public function resetFilters(): void
@@ -452,7 +478,7 @@ class BusinessManager extends Component
     }
 
     /* =====================================================================
-       Manage Owner Accounts (Assign & Reset Password)
+       Manage Business Team Accounts (Owners & Staff Profiles)
     ===================================================================== */
     public function openOwnerModal(int $businessId): void
     {
@@ -462,9 +488,16 @@ class BusinessManager extends Component
         $business = Business::query()->findOrFail($businessId);
         $this->ownerBusinessId = $business->id;
         $this->ownerBusinessName = $business->name;
+        $this->assignUserRole = UserRole::BusinessOwner->value;
         $this->assignOwnerName = '';
         $this->assignOwnerEmail = '';
         $this->assignOwnerPassword = '';
+        $this->assignStaffPermissions = StaffPermission::defaultValues();
+        $this->editingUserId = null;
+        $this->editUserName = '';
+        $this->editUserEmail = '';
+        $this->editUserRole = UserRole::BusinessOwner->value;
+        $this->editStaffPermissions = StaffPermission::defaultValues();
         $this->resetOwnerId = null;
         $this->resetOwnerPassword = '';
         $this->showOwnerModal = true;
@@ -474,11 +507,13 @@ class BusinessManager extends Component
     {
         $this->showOwnerModal = false;
         $this->ownerBusinessId = null;
+        $this->editingUserId = null;
         $this->resetOwnerId = null;
         $this->resetOwnerPassword = '';
+        $this->assignOwnerPassword = '';
     }
 
-    public function assignOwner(BusinessAdminService $adminService): void
+    public function assignOwner(BusinessUserService $userService): void
     {
         /** @var User $actor */
         $actor = auth()->user();
@@ -489,28 +524,145 @@ class BusinessManager extends Component
         }
 
         $this->validate([
+            'assignUserRole' => ['required', 'string', Rule::in([UserRole::BusinessOwner->value, UserRole::BusinessStaff->value])],
             'assignOwnerName' => ['required', 'string', 'min:2', 'max:120'],
             'assignOwnerEmail' => ['required', 'email', 'unique:users,email'],
-            'assignOwnerPassword' => ['required', 'string', 'min:8'],
+            'assignOwnerPassword' => ['required', 'string', 'min:8', 'max:128'],
+            'assignStaffPermissions' => ['array'],
+            'assignStaffPermissions.*' => ['string', Rule::in(StaffPermission::values())],
         ]);
 
         $business = Business::query()->findOrFail($this->ownerBusinessId);
-        $owner = $adminService->assignOwner(
-            actor: $actor,
-            business: $business,
-            name: $this->assignOwnerName,
-            email: $this->assignOwnerEmail,
-            password: $this->assignOwnerPassword,
-        );
+        $role = UserRole::from($this->assignUserRole);
 
-        $this->reset(['assignOwnerName', 'assignOwnerEmail', 'assignOwnerPassword']);
-        $this->dispatch('rally-toast', message: "Assigned {$owner->email} as owner of {$business->name}.");
+        try {
+            $user = $userService->createBusinessUser(
+                actor: $actor,
+                business: $business,
+                role: $role,
+                name: $this->assignOwnerName,
+                email: $this->assignOwnerEmail,
+                password: $this->assignOwnerPassword,
+                permissions: $role === UserRole::BusinessStaff ? $this->assignStaffPermissions : null,
+            );
+
+            $this->reset(['assignOwnerName', 'assignOwnerEmail', 'assignOwnerPassword']);
+            $this->assignStaffPermissions = StaffPermission::defaultValues();
+            $roleLabel = $role === UserRole::BusinessStaff ? 'staff' : 'owner';
+            $this->dispatch('rally-toast', message: "Assigned {$user->email} as {$roleLabel} of {$business->name}.");
+        } catch (DomainException $e) {
+            $this->addError('assignOwnerEmail', $e->getMessage());
+        }
+    }
+
+    public function startEditBusinessUser(int $userId): void
+    {
+        abort_unless(auth()->user()?->isSuperAdmin(), 403);
+        if ($this->ownerBusinessId === null) {
+            return;
+        }
+
+        $this->resetValidation();
+        $this->resetOwnerId = null;
+        $this->resetOwnerPassword = '';
+
+        $target = User::query()
+            ->where('business_id', $this->ownerBusinessId)
+            ->whereIn('role', [UserRole::BusinessOwner->value, UserRole::BusinessStaff->value])
+            ->findOrFail($userId);
+
+        $this->editingUserId = $target->id;
+        $this->editUserName = $target->name;
+        $this->editUserEmail = $target->email;
+        $this->editUserRole = $target->role?->value ?? UserRole::BusinessOwner->value;
+        $this->editStaffPermissions = $target->isBusinessStaff()
+            ? $target->effectiveStaffPermissions()
+            : StaffPermission::defaultValues();
+    }
+
+    public function cancelEditBusinessUser(): void
+    {
+        $this->editingUserId = null;
+        $this->editUserName = '';
+        $this->editUserEmail = '';
+    }
+
+    public function saveBusinessUser(BusinessUserService $userService): void
+    {
+        /** @var User $actor */
+        $actor = auth()->user();
+        abort_unless($actor?->isSuperAdmin(), 403);
+
+        if ($this->editingUserId === null || $this->ownerBusinessId === null) {
+            return;
+        }
+
+        $this->validate([
+            'editUserName' => ['required', 'string', 'min:2', 'max:120'],
+            'editUserEmail' => ['required', 'email', 'max:255'],
+            'editUserRole' => ['required', 'string', Rule::in([UserRole::BusinessOwner->value, UserRole::BusinessStaff->value])],
+            'editStaffPermissions' => ['array'],
+            'editStaffPermissions.*' => ['string', Rule::in(StaffPermission::values())],
+        ]);
+
+        $business = Business::query()->findOrFail($this->ownerBusinessId);
+        $target = User::query()
+            ->where('business_id', $business->id)
+            ->whereIn('role', [UserRole::BusinessOwner->value, UserRole::BusinessStaff->value])
+            ->findOrFail($this->editingUserId);
+
+        $role = UserRole::from($this->editUserRole);
+
+        try {
+            $updated = $userService->updateBusinessUser(
+                actor: $actor,
+                business: $business,
+                target: $target,
+                name: $this->editUserName,
+                email: $this->editUserEmail,
+                role: $role,
+                permissions: $role === UserRole::BusinessStaff ? $this->editStaffPermissions : null,
+            );
+
+            $this->cancelEditBusinessUser();
+            $this->dispatch('rally-toast', message: "Updated profile for {$updated->name} ({$updated->role?->label()}).");
+        } catch (DomainException $e) {
+            $this->addError('editUserEmail', $e->getMessage());
+        }
+    }
+
+    public function toggleBusinessUserActive(int $userId, BusinessUserService $userService): void
+    {
+        /** @var User $actor */
+        $actor = auth()->user();
+        abort_unless($actor?->isSuperAdmin(), 403);
+
+        if ($this->ownerBusinessId === null) {
+            return;
+        }
+
+        $business = Business::query()->findOrFail($this->ownerBusinessId);
+        $target = User::query()
+            ->where('business_id', $business->id)
+            ->whereIn('role', [UserRole::BusinessOwner->value, UserRole::BusinessStaff->value])
+            ->findOrFail($userId);
+
+        $nextActive = ! $target->isActive();
+        $updated = $userService->setBusinessUserActive($actor, $business, $target, $nextActive);
+
+        $this->dispatch(
+            'rally-toast',
+            message: $nextActive
+                ? "Reactivated {$updated->email}."
+                : "Deactivated {$updated->email} and revoked active sessions.",
+        );
     }
 
     public function startPasswordReset(int $ownerUserId): void
     {
         abort_unless(auth()->user()?->isSuperAdmin(), 403);
         $this->resetValidation('resetOwnerPassword');
+        $this->editingUserId = null;
         $this->resetOwnerId = $ownerUserId;
         $this->resetOwnerPassword = '';
     }
@@ -521,7 +673,7 @@ class BusinessManager extends Component
         $this->resetOwnerPassword = '';
     }
 
-    public function confirmPasswordReset(BusinessAdminService $adminService): void
+    public function confirmPasswordReset(BusinessUserService $userService): void
     {
         /** @var User $actor */
         $actor = auth()->user();
@@ -532,18 +684,20 @@ class BusinessManager extends Component
         }
 
         $this->validate([
-            'resetOwnerPassword' => ['required', 'string', 'min:8'],
+            'resetOwnerPassword' => ['required', 'string', 'min:8', 'max:128'],
         ]);
 
-        $owner = User::query()
-            ->where('business_id', $this->ownerBusinessId)
+        $business = Business::query()->findOrFail($this->ownerBusinessId);
+        $target = User::query()
+            ->where('business_id', $business->id)
+            ->whereIn('role', [UserRole::BusinessOwner->value, UserRole::BusinessStaff->value])
             ->findOrFail($this->resetOwnerId);
 
-        $adminService->resetOwnerPassword($actor, $owner, $this->resetOwnerPassword);
+        $userService->resetBusinessUserPassword($actor, $business, $target, $this->resetOwnerPassword);
 
         $this->resetOwnerId = null;
         $this->resetOwnerPassword = '';
-        $this->dispatch('rally-toast', message: "Updated password for {$owner->email}.");
+        $this->dispatch('rally-toast', message: "Updated password for {$target->email}.");
     }
 
     /* =====================================================================
@@ -794,7 +948,11 @@ class BusinessManager extends Component
             ->get();
 
         $query = Business::query()
-            ->with(['bookableUnits' => fn ($q) => $q->orderBy('name'), 'owners' => fn ($q) => $q->orderBy('name')])
+            ->with([
+                'bookableUnits' => fn ($q) => $q->orderBy('name'),
+                'owners' => fn ($q) => $q->orderBy('name'),
+                'staff' => fn ($q) => $q->orderBy('name'),
+            ])
             ->withSum(
                 ['subscriptionPayments as lifetime_saas_paid' => fn ($q) => $q->where('status', SubscriptionPaymentStatus::Approved->value)],
                 'amount',
@@ -831,7 +989,7 @@ class BusinessManager extends Component
         }
 
         $managedOwnerBusiness = $this->ownerBusinessId !== null
-            ? Business::query()->with(['owners' => fn ($q) => $q->orderBy('name')])->find($this->ownerBusinessId)
+            ? Business::query()->with(['teamUsers' => fn ($q) => $q->orderBy('role')->orderByDesc('is_active')->orderBy('name')])->find($this->ownerBusinessId)
             : null;
 
         return view('livewire.admin.business-manager', [
@@ -839,7 +997,8 @@ class BusinessManager extends Component
             'pendingApplications' => $pendingApplications,
             'categories' => BusinessCategory::cases(),
             'statuses' => BusinessStatus::cases(),
-            'managedOwners' => $managedOwnerBusiness?->owners ?? collect(),
+            'managedOwners' => $managedOwnerBusiness?->teamUsers ?? collect(),
+            'staffPermissionsCatalog' => StaffPermission::cases(),
             'hasActiveFilters' => $trimmedSearch !== '' || $this->categoryFilter !== 'all' || $this->subscriptionFilter !== 'all',
         ])->layoutData([
             'portal' => 'admin',

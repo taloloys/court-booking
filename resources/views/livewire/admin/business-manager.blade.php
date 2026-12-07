@@ -140,6 +140,7 @@
                             $isSuspended = $business->isSubscriptionSuspended();
                             $isExpiring = $business->isExpiringSoon(7);
                             $ownerCount = $business->owners->count();
+                            $staffCount = $business->staff->count();
                             $primaryOwnerEmail = $business->owners->first()?->email ?? 'No owner assigned';
                         @endphp
                         <article
@@ -202,6 +203,11 @@
                                         @if ($ownerCount > 1)
                                             <span class="ml-1 font-mono text-[11px] text-rally-muted">+{{ $ownerCount - 1 }}</span>
                                         @endif
+                                        @if ($staffCount > 0)
+                                            <span class="ml-1.5 rounded-full bg-rally-subtle px-2 py-0.5 font-mono text-[10px] font-bold text-rally-muted ring-1 ring-rally-border">
+                                                {{ $staffCount }} staff
+                                            </span>
+                                        @endif
                                     </div>
                                     <div class="flex items-center gap-1.5">
                                         <button
@@ -209,7 +215,7 @@
                                             wire:click="openOwnerModal({{ $business->id }})"
                                             class="min-h-9 cursor-pointer rounded-lg border border-rally-border bg-rally-subtle px-2.5 text-[11px] font-bold text-rally-charcoal transition hover:border-rally-accent hover:text-rally-accent"
                                         >
-                                            Owners ({{ $ownerCount }})
+                                            Team ({{ $ownerCount + $staffCount }})
                                         </button>
                                         <button
                                             type="button"
@@ -609,51 +615,122 @@
         @endif
 
         {{-- =================================================================
-             MODAL 4: MANAGE OWNER ACCOUNTS (ASSIGN + RESET PASSWORD)
+             MODAL 4: MANAGE BUSINESS TEAM PROFILES (OWNERS & STAFF)
         ================================================================== --}}
         @if ($showOwnerModal)
             <div class="fixed inset-0 z-50 flex items-end justify-center bg-rally-ink-deep/75 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" wire:click.self="closeOwnerModal">
-                <div class="rally-sheet-enter max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-float)] sm:rounded-3xl" role="dialog" aria-modal="true" aria-labelledby="owner-modal-title">
+                <div class="rally-sheet-enter max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-t-3xl border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-float)] sm:rounded-3xl" role="dialog" aria-modal="true" aria-labelledby="owner-modal-title">
                     <div class="flex items-start justify-between gap-3">
                         <div>
-                            <h3 id="owner-modal-title" class="text-xl font-bold tracking-tight text-rally-ink">Owner Accounts</h3>
-                            <p class="mt-1 text-xs text-rally-muted">{{ $ownerBusinessName }} — tenant-scoped portal access</p>
+                            <h3 id="owner-modal-title" class="text-xl font-bold tracking-tight text-rally-ink">Team Profiles (Owners &amp; Staff)</h3>
+                            <p class="mt-1 text-xs text-rally-muted">{{ $ownerBusinessName }} — manage multi-profile roles, credentials, and operational permissions</p>
                         </div>
                         <button type="button" wire:click="closeOwnerModal" class="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-rally-border text-rally-charcoal hover:bg-rally-subtle" aria-label="Close owner modal">
                             <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15"/></svg>
                         </button>
                     </div>
 
-                    {{-- Existing Owners List --}}
+                    {{-- Existing Team Profiles List --}}
                     <div class="mt-4">
-                        <div class="text-xs font-bold text-rally-ink">Assigned Owners ({{ $managedOwners->count() }})</div>
+                        <div class="text-xs font-bold text-rally-ink">Assigned Profiles ({{ $managedOwners->count() }})</div>
                         <ul class="mt-2 divide-y divide-rally-border rounded-2xl border border-rally-border">
-                            @forelse ($managedOwners as $owner)
-                                <li wire:key="managed-owner-{{ $owner->id }}" class="p-3.5 text-xs">
-                                    <div class="flex items-center justify-between gap-2">
+                            @forelse ($managedOwners as $teamUser)
+                                @php $isTeamStaff = $teamUser->isBusinessStaff(); @endphp
+                                <li wire:key="managed-owner-{{ $teamUser->id }}" class="p-3.5 text-xs {{ $teamUser->isActive() ? '' : 'bg-rally-subtle/50 opacity-75' }}">
+                                    <div class="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
                                         <div class="min-w-0">
-                                            <div class="font-bold text-rally-ink">{{ $owner->name }}</div>
-                                            <div class="truncate font-mono text-[11px] text-rally-muted">{{ $owner->email }}</div>
+                                            <div class="flex flex-wrap items-center gap-1.5">
+                                                <span class="font-bold text-rally-ink">{{ $teamUser->name }}</span>
+                                                <span class="rounded-full px-2 py-0.5 font-mono text-[10px] font-bold {{ $isTeamStaff ? 'bg-rally-subtle text-rally-charcoal ring-1 ring-rally-border' : 'bg-rally-accent-soft text-rally-accent' }}">
+                                                    {{ $teamUser->role?->label() }}
+                                                </span>
+                                                @if (! $teamUser->isActive())
+                                                    <span class="rounded-full bg-slot-danger-bg px-2 py-0.5 font-mono text-[10px] font-bold text-slot-danger-fg">Deactivated</span>
+                                                @endif
+                                            </div>
+                                            <div class="mt-0.5 truncate font-mono text-[11px] text-rally-muted">{{ $teamUser->email }}</div>
+                                            @if ($isTeamStaff)
+                                                <div class="mt-1 font-mono text-[10px] text-rally-muted">
+                                                    {{ count($teamUser->effectiveStaffPermissions()) }}/{{ count($staffPermissionsCatalog) }} operational permissions enabled
+                                                </div>
+                                            @endif
                                         </div>
-                                        @if ($resetOwnerId !== $owner->id)
+
+                                        <div class="flex shrink-0 flex-wrap items-center gap-1.5">
                                             <button
                                                 type="button"
-                                                wire:click="startPasswordReset({{ $owner->id }})"
-                                                class="min-h-9 shrink-0 cursor-pointer rounded-lg border border-rally-border bg-rally-subtle px-2.5 text-[11px] font-bold text-rally-charcoal hover:border-rally-accent hover:text-rally-accent"
+                                                wire:click="startEditBusinessUser({{ $teamUser->id }})"
+                                                class="min-h-9 cursor-pointer rounded-lg border border-rally-border bg-rally-subtle px-2.5 text-[11px] font-bold text-rally-charcoal hover:border-rally-accent hover:text-rally-accent"
                                             >
-                                                Reset Password
+                                                Edit
                                             </button>
-                                        @endif
+                                            @if ($resetOwnerId !== $teamUser->id)
+                                                <button
+                                                    type="button"
+                                                    wire:click="startPasswordReset({{ $teamUser->id }})"
+                                                    class="min-h-9 cursor-pointer rounded-lg border border-rally-border bg-rally-subtle px-2.5 text-[11px] font-bold text-rally-charcoal hover:border-rally-accent hover:text-rally-accent"
+                                                >
+                                                    Reset Password
+                                                </button>
+                                            @endif
+                                            <button
+                                                type="button"
+                                                wire:click="toggleBusinessUserActive({{ $teamUser->id }})"
+                                                class="min-h-9 cursor-pointer rounded-lg border px-2.5 text-[11px] font-bold {{ $teamUser->isActive() ? 'border-slot-danger-fg/30 bg-slot-danger-bg text-slot-danger-fg' : 'border-slot-available-border/40 bg-slot-available-bg text-slot-available-fg' }}"
+                                            >
+                                                {{ $teamUser->isActive() ? 'Deactivate' : 'Reactivate' }}
+                                            </button>
+                                        </div>
                                     </div>
 
-                                    @if ($resetOwnerId === $owner->id)
+                                    @if ($editingUserId === $teamUser->id)
+                                        <form wire:submit="saveBusinessUser" class="mt-3 space-y-2.5 rounded-xl border border-rally-border bg-rally-subtle/70 p-3">
+                                            <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                                                <div>
+                                                    <label class="block text-[10px] font-bold text-rally-charcoal">Name</label>
+                                                    <input type="text" wire:model="editUserName" required class="mt-0.5 min-h-10 w-full rounded-lg border border-rally-border bg-rally-surface px-2.5 text-xs">
+                                                    @error('editUserName') <p class="mt-0.5 text-[11px] text-slot-danger-fg">{{ $message }}</p> @enderror
+                                                </div>
+                                                <div>
+                                                    <label class="block text-[10px] font-bold text-rally-charcoal">Email</label>
+                                                    <input type="email" wire:model="editUserEmail" required class="mt-0.5 min-h-10 w-full rounded-lg border border-rally-border bg-rally-surface px-2.5 text-xs">
+                                                    @error('editUserEmail') <p class="mt-0.5 text-[11px] text-slot-danger-fg">{{ $message }}</p> @enderror
+                                                </div>
+                                                <div>
+                                                    <label class="block text-[10px] font-bold text-rally-charcoal">Role</label>
+                                                    <select wire:model.live="editUserRole" class="mt-0.5 min-h-10 w-full rounded-lg border border-rally-border bg-rally-surface px-2.5 text-xs font-semibold">
+                                                        <option value="business_owner">Business Owner</option>
+                                                        <option value="business_staff">Business Staff</option>
+                                                    </select>
+                                                </div>
+                                            </div>
+
+                                            @if ($editUserRole === 'business_staff')
+                                                <div class="grid grid-cols-1 gap-1.5 pt-1 sm:grid-cols-2">
+                                                    @foreach ($staffPermissionsCatalog as $perm)
+                                                        <label class="flex cursor-pointer items-center gap-2 rounded-lg border border-rally-border bg-rally-surface px-2.5 py-1.5 text-[11px]">
+                                                            <input type="checkbox" value="{{ $perm->value }}" wire:model="editStaffPermissions" class="h-3.5 w-3.5 rounded accent-rally-accent">
+                                                            <span class="font-semibold text-rally-charcoal">{{ $perm->label() }}</span>
+                                                        </label>
+                                                    @endforeach
+                                                </div>
+                                            @endif
+
+                                            <div class="flex justify-end gap-1.5">
+                                                <button type="button" wire:click="cancelEditBusinessUser" class="min-h-9 cursor-pointer rounded-lg border border-rally-border px-3 text-xs font-semibold text-rally-muted hover:text-rally-ink">Cancel</button>
+                                                <button type="submit" class="min-h-9 cursor-pointer rounded-lg bg-rally-accent px-3 text-xs font-bold text-white hover:bg-rally-accent-hover">Save Profile</button>
+                                            </div>
+                                        </form>
+                                    @endif
+
+                                    @if ($resetOwnerId === $teamUser->id)
                                         <form wire:submit="confirmPasswordReset" class="mt-3 flex flex-col gap-2 sm:flex-row">
                                             <input
                                                 type="password"
                                                 wire:model="resetOwnerPassword"
                                                 required
                                                 placeholder="New password (min 8 chars)"
-                                                aria-label="New owner password"
+                                                aria-label="New user password"
                                                 class="min-h-10 flex-1 rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs"
                                             >
                                             <div class="flex gap-1.5">
@@ -669,25 +746,32 @@
                                     @endif
                                 </li>
                             @empty
-                                <li class="p-4 text-center text-xs text-rally-muted">No owner login assigned to this venue yet.</li>
+                                <li class="p-4 text-center text-xs text-rally-muted">No team logins assigned to this venue yet.</li>
                             @endforelse
                         </ul>
                     </div>
 
                     <x-rally.section-divider class="my-5" />
 
-                    {{-- Assign New Owner Form --}}
+                    {{-- Add New Team User Form (Owner or Staff) --}}
                     <form wire:submit="assignOwner" class="space-y-3">
-                        <div class="text-xs font-bold text-rally-ink">Add Owner Account</div>
-                        <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                        <div class="text-xs font-bold text-rally-ink">Add Team Account</div>
+                        <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                            <div>
+                                <label for="assign-user-role" class="block text-[11px] font-semibold text-rally-charcoal">Role</label>
+                                <select id="assign-user-role" wire:model.live="assignUserRole" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs font-semibold">
+                                    <option value="business_owner">Business Owner</option>
+                                    <option value="business_staff">Business Staff</option>
+                                </select>
+                            </div>
                             <div>
                                 <label for="assign-owner-name" class="block text-[11px] font-semibold text-rally-charcoal">Full Name</label>
-                                <input id="assign-owner-name" type="text" wire:model="assignOwnerName" required placeholder="Owner Name" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs">
+                                <input id="assign-owner-name" type="text" wire:model="assignOwnerName" required placeholder="Full Name" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs">
                                 @error('assignOwnerName') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                             </div>
                             <div>
                                 <label for="assign-owner-email" class="block text-[11px] font-semibold text-rally-charcoal">Work Email</label>
-                                <input id="assign-owner-email" type="email" wire:model="assignOwnerEmail" required placeholder="owner@venue.ph" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs">
+                                <input id="assign-owner-email" type="email" wire:model="assignOwnerEmail" required placeholder="user@venue.ph" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs">
                                 @error('assignOwnerEmail') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                             </div>
                         </div>
@@ -696,8 +780,25 @@
                             <input id="assign-owner-pass" type="password" wire:model="assignOwnerPassword" required placeholder="Minimum 8 characters" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs">
                             @error('assignOwnerPassword') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                         </div>
+
+                        @if ($assignUserRole === 'business_staff')
+                            <div class="rounded-2xl border border-rally-border bg-rally-subtle/70 p-3">
+                                <div class="text-[11px] font-bold text-rally-ink">Staff Operational Permissions</div>
+                                <div class="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                                    @foreach ($staffPermissionsCatalog as $perm)
+                                        <label class="flex cursor-pointer items-center gap-2 rounded-lg border border-rally-border bg-rally-surface px-2.5 py-2 text-[11px]">
+                                            <input type="checkbox" value="{{ $perm->value }}" wire:model="assignStaffPermissions" class="h-3.5 w-3.5 rounded accent-rally-accent">
+                                            <span class="font-semibold text-rally-charcoal">{{ $perm->label() }}</span>
+                                        </label>
+                                    @endforeach
+                                </div>
+                            </div>
+                        @endif
+
                         <div class="flex justify-end pt-1">
-                            <x-rally.button type="submit" variant="primary" :arrow="true">Assign Owner Account</x-rally.button>
+                            <x-rally.button type="submit" variant="primary" :arrow="true">
+                                {{ $assignUserRole === 'business_staff' ? 'Add Staff Account' : 'Assign Owner Account' }}
+                            </x-rally.button>
                         </div>
                     </form>
                 </div>

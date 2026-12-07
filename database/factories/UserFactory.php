@@ -25,6 +25,9 @@ class UserFactory extends Factory
             'password' => static::$password ??= Hash::make('password'),
             'role' => UserRole::BusinessOwner,
             'business_id' => null,
+            'is_active' => true,
+            'deactivated_at' => null,
+            'staff_permissions' => null,
             'remember_token' => Str::random(10),
         ];
     }
@@ -34,6 +37,7 @@ class UserFactory extends Factory
         return $this->state(fn () => [
             'role' => UserRole::SuperAdmin,
             'business_id' => null,
+            'staff_permissions' => null,
         ]);
     }
 
@@ -42,6 +46,27 @@ class UserFactory extends Factory
         return $this->state(fn () => [
             'role' => UserRole::BusinessOwner,
             'business_id' => $business?->id ?? Business::factory(),
+            'staff_permissions' => null,
+        ]);
+    }
+
+    /**
+     * @param  array<int, string>|null  $permissions
+     */
+    public function businessStaff(?Business $business = null, ?array $permissions = null): static
+    {
+        return $this->state(fn () => [
+            'role' => UserRole::BusinessStaff,
+            'business_id' => $business?->id ?? Business::factory(),
+            'staff_permissions' => $permissions,
+        ]);
+    }
+
+    public function deactivated(): static
+    {
+        return $this->state(fn () => [
+            'is_active' => false,
+            'deactivated_at' => now(),
         ]);
     }
 
