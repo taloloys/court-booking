@@ -1,10 +1,10 @@
 <div
     data-anchor-surface
-    class="rounded-[24px] border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-card)] sm:p-8"
+    class="rounded-[22px] border border-rally-border bg-rally-surface p-5 shadow-[var(--shadow-rally-card)] sm:p-6"
 >
-    <div class="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between lg:gap-10">
-        <div class="flex items-start gap-4 max-w-lg">
-            <span class="mt-0.5 inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-rally-ink text-rally-accent-light shadow-xs dark:bg-rally-accent dark:text-white" aria-hidden="true">
+    <div class="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between lg:gap-8">
+        <div class="flex items-start gap-3.5 max-w-md">
+            <span class="mt-0.5 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] bg-rally-ink text-rally-accent-light shadow-xs dark:bg-rally-accent dark:text-white" aria-hidden="true">
                 <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <rect x="3" y="3" width="7" height="7" rx="1"/>
                     <rect x="14" y="3" width="7" height="7" rx="1"/>
@@ -13,11 +13,11 @@
                 </svg>
             </span>
             <div>
-                <h2 class="font-display text-2xl font-semibold tracking-[-0.02em] text-rally-ink sm:text-3xl">
+                <h2 class="font-display text-xl font-semibold tracking-[-0.02em] text-rally-ink sm:text-2xl">
                     Find My Booking Pass
                 </h2>
-                <p class="mt-1 text-sm leading-relaxed text-rally-muted">
-                    Already reserved a slot? Open your scannable QR pass, upload GCash/Maya payment proof, reschedule, or cancel.
+                <p class="mt-0.5 text-xs leading-relaxed text-rally-muted sm:text-sm">
+                    Open your QR pass, pay, or reschedule.
                 </p>
             </div>
         </div>

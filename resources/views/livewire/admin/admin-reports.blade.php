@@ -198,7 +198,7 @@
 
                     <div class="p-5 sm:border-t sm:border-white/10 lg:border-t-0 lg:border-l">
                         <dt class="text-xs font-medium text-rally-on-dark-muted">Pending &amp; Upcoming (7 Days)</dt>
-                        <dd class="mt-1.5 font-mono text-2xl font-bold tabular-nums sm:text-3xl {{ $report['saas']['pending_amount'] > 0 || $report['saas']['upcoming_renewal_amount'] > 0 ? 'text-amber-300' : 'text-rally-on-dark' }}">
+                        <dd class="mt-1.5 font-mono text-2xl font-bold tabular-nums sm:text-3xl {{ $report['saas']['pending_amount'] > 0 || $report['saas']['upcoming_renewal_amount'] > 0 ? 'text-[#D2AE78]' : 'text-rally-on-dark' }}">
                             ₱{{ number_format((float) ($report['saas']['pending_amount'] + $report['saas']['upcoming_renewal_amount']), 0) }}
                         </dd>
                         <dd class="mt-1.5 text-xs text-rally-on-dark-muted tabular-nums">
@@ -209,7 +209,7 @@
 
                     <div class="p-5 sm:border-t sm:border-l sm:border-white/10 lg:border-t-0">
                         <dt class="text-xs font-medium text-rally-on-dark-muted">At-Risk &amp; Rejected</dt>
-                        <dd class="mt-1.5 font-mono text-2xl font-bold tabular-nums sm:text-3xl {{ $report['saas']['at_risk_mrr'] > 0 || $report['saas']['rejected_amount'] > 0 ? 'text-rose-300' : 'text-rally-on-dark' }}">
+                        <dd class="mt-1.5 font-mono text-2xl font-bold tabular-nums sm:text-3xl {{ $report['saas']['at_risk_mrr'] > 0 || $report['saas']['rejected_amount'] > 0 ? 'text-[#CF9399]' : 'text-rally-on-dark' }}">
                             ₱{{ number_format((float) $report['saas']['at_risk_mrr'], 0) }}<span class="text-sm font-normal text-rally-on-dark-muted">/mo</span>
                         </dd>
                         <dd class="mt-1.5 text-xs text-rally-on-dark-muted tabular-nums">

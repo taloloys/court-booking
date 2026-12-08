@@ -48,8 +48,8 @@
                             <span class="rounded-full bg-white/12 px-2.5 py-1 font-mono text-[10px] font-bold tracking-wide text-rally-accent-light uppercase">
                                 {{ $actor->role?->label() }}
                             </span>
-                            <span class="inline-flex items-center gap-1.5 rounded-full bg-slot-available-bg/20 px-2.5 py-1 font-mono text-[10px] font-bold text-emerald-300">
-                                <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
+                            <span class="inline-flex items-center gap-1.5 rounded-full bg-slot-available-bg/20 px-2.5 py-1 font-mono text-[10px] font-bold text-[#8BBBA6]">
+                                <span class="h-1.5 w-1.5 rounded-full bg-[#5E9880]"></span>
                                 Active
                             </span>
                         </div>

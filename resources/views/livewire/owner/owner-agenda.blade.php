@@ -70,7 +70,7 @@
         </div>
 
         {{-- Velvet Slate Navy Daily Command KPI Strip --}}
-        <dl class="mt-5 grid grid-cols-2 overflow-hidden rounded-[22px] border border-white/10 bg-[#0F1A2E] text-white shadow-[var(--shadow-rally-card)] lg:grid-cols-4">
+        <dl class="mt-5 grid grid-cols-2 overflow-hidden rounded-[22px] border border-white/10 bg-[#141E2C] text-rally-on-dark shadow-[var(--shadow-rally-card)] lg:grid-cols-4">
             <div class="min-w-0 p-3.5 sm:p-5">
                 <dt class="text-xs font-medium text-rally-on-dark-muted">Open Slots</dt>
                 <dd class="font-display mt-1 text-2xl font-bold text-rally-accent-light tabular-nums sm:text-3xl">
@@ -83,7 +83,7 @@
 
             <div class="min-w-0 border-l border-white/10 p-3.5 sm:p-5">
                 <dt class="text-xs font-medium text-rally-on-dark-muted">Booked &amp; Checked In</dt>
-                <dd class="font-display mt-1 text-2xl font-bold text-white tabular-nums sm:text-3xl">
+                <dd class="font-display mt-1 text-2xl font-bold text-rally-on-dark tabular-nums sm:text-3xl">
                     {{ $bookedCount }}
                 </dd>
                 <dd class="mt-0.5 text-[11px] text-rally-on-dark-muted tabular-nums">
@@ -93,7 +93,7 @@
 
             <div class="min-w-0 border-t border-white/10 p-3.5 sm:p-5 lg:border-t-0 lg:border-l">
                 <dt class="text-xs font-medium text-rally-on-dark-muted">Needs Attention</dt>
-                <dd class="font-display mt-1 text-2xl font-bold tabular-nums sm:text-3xl {{ $attentionTotal > 0 ? 'text-amber-300' : 'text-white' }}">
+                <dd class="font-display mt-1 text-2xl font-bold tabular-nums sm:text-3xl {{ $attentionTotal > 0 ? 'text-[#D2AE78]' : 'text-rally-on-dark' }}">
                     {{ $attentionTotal }}
                 </dd>
                 <dd class="mt-0.5 text-[11px] text-rally-on-dark-muted tabular-nums">

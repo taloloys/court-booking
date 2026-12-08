@@ -2,32 +2,32 @@
     $whatElseItems = collect([
         [
             'title' => 'Salons & Spas',
-            'summary' => 'Styling chairs · Spa suites · Treatments',
+            'summary' => 'Chairs · Spa suites',
             'filter' => 'salon_spa',
         ],
         [
             'title' => 'Clinics & Wellness',
-            'summary' => 'Consult rooms · Dental & therapy bays',
+            'summary' => 'Consult & dental rooms',
             'filter' => 'clinic',
         ],
         [
-            'title' => 'Studios & Creative Spaces',
-            'summary' => 'Photo, podcast, audio & rehearsal rooms',
+            'title' => 'Studios & Creative',
+            'summary' => 'Photo · Audio · Rehearsal',
             'filter' => 'studio',
         ],
         [
-            'title' => 'Coffee Shops & Study Hubs',
-            'summary' => 'Study desks · Co-working tables · Pods',
+            'title' => 'Cafes & Study Hubs',
+            'summary' => 'Desks · Co-working pods',
             'filter' => null,
         ],
         [
-            'title' => 'Pension Houses & Function Halls',
-            'summary' => 'Rooms by type · Event & meeting halls',
+            'title' => 'Rooms & Event Halls',
+            'summary' => 'Pension rooms · Function halls',
             'filter' => null,
         ],
         [
-            'title' => 'Sports Courts & Facilities',
-            'summary' => 'Courts · Waitlists · Group sessions',
+            'title' => 'Sports Courts',
+            'summary' => 'Courts · Waitlists · Open play',
             'filter' => 'sports_court',
         ],
     ])->map(function (array $item) use ($activeCountsByCategory): array {
@@ -43,28 +43,28 @@
     $faqs = [
         [
             'category' => 'Any Business',
-            'question' => 'What types of businesses can track reservations here?',
-            'answer' => 'Any business that schedules by time slot, room, chair, desk, bay, table, hall, or court — including salons, clinics, dental practices, spas, creative studios, study hubs, pension houses, equipment rentals, event halls, and sports venues. You customize your own resource names, rates, durations, and hours.',
+            'question' => 'What businesses can use this?',
+            'answer' => 'Any venue that books by time slot, room, chair, studio, desk, hall, or court — with your own names, rates, and hours.',
         ],
         [
-            'category' => 'Your Customers',
-            'question' => 'Do customers need to download an app or create an account?',
-            'answer' => 'No. Guests pick an open slot, enter their name and mobile number, and immediately receive a scannable Digital QR Booking Pass link. They can upload payment proof, track their waitlist position, reschedule, or cancel right from their browser.',
+            'category' => 'Customers',
+            'question' => 'Do guests need an app or account?',
+            'answer' => 'No. Guests pick a slot, enter their name and mobile number, and instantly get a Digital QR Pass in their browser.',
         ],
         [
-            'category' => 'Payments & Fees',
-            'question' => 'Do you take a cut from my GCash, Maya, or counter bookings?',
-            'answer' => 'Never — 0% booking commission at any volume. Customers pay directly to your own GCash QR, Maya QR, or front desk. myreservation.space never holds or splits your customer funds.',
+            'category' => 'Payments',
+            'question' => 'Is there a cut on GCash or Maya bookings?',
+            'answer' => 'Zero commission. Customers pay straight to your GCash QR, Maya QR, or front desk.',
         ],
         [
-            'category' => 'Walk-Ins & Queues',
-            'question' => 'How do you handle physical walk-ins alongside online bookings?',
-            'answer' => 'Staff tap "1-Tap Walk-In Block" inside the Owner Companion portal. Database-level locks block that time slot online right away so a walk-in guest and an online customer can never double-book the same resource.',
+            'category' => 'Walk-Ins',
+            'question' => 'How are walk-ins handled alongside online slots?',
+            'answer' => 'Tap "1-Tap Walk-In Block" in the Owner portal — atomic locks immediately prevent double-bookings.',
         ],
         [
-            'category' => 'Trial & Pricing',
-            'question' => 'How does the 30-day free trial and ₱700/month plan work?',
-            'answer' => 'Every new partner business starts with 30 days free and no lock-in contract. Afterward, keep everything running for a flat ₱700/month regardless of how many bookings, rooms, chairs, studios, or units you manage. If you ever pause, all historical records stay safely preserved.',
+            'category' => 'Pricing',
+            'question' => 'How does the 30-day free trial and ₱700/mo plan work?',
+            'answer' => 'Start free for 30 days with no lock-in, then pay a flat ₱700/month for unlimited bookings and units.',
         ],
     ];
 
@@ -77,30 +77,30 @@
 
 <div>
     {{-- =====================================================================
-         BAND 1: VELVET SLATE NAVY EDITORIAL HERO & UNIFIED LIVE BOOKING BAR
+         BAND 1: MATTE SLATE HERO & COMPACT LIVE BOOKING BAR
     ====================================================================== --}}
-    <section id="book-a-slot" data-hero-spotlight class="relative z-30 bg-gradient-to-b from-[#0F1A2E] via-[#13223B] to-[#162642] text-white">
+    <section id="book-a-slot" data-hero-spotlight class="relative z-30 bg-gradient-to-b from-[#141E2C] via-[#172232] to-[#1A2637] text-rally-on-dark">
         <div wire:ignore class="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-            <x-rally.court-backdrop variant="hero" class="h-full w-full opacity-75" />
+            <x-rally.court-backdrop variant="hero" class="h-full w-full opacity-65" />
             <div data-hero-spotlight-layer class="hero-spotlight absolute inset-0"></div>
-            <div class="absolute -top-24 right-1/4 h-72 w-72 rounded-full bg-[#2B84F0]/12 blur-3xl"></div>
+            <div class="absolute -top-24 right-1/4 h-72 w-72 rounded-full bg-rally-accent/10 blur-3xl"></div>
         </div>
 
-        <div class="relative mx-auto max-w-7xl px-4 pt-9 pb-10 sm:px-6 sm:pt-12 sm:pb-12 lg:px-8">
-            <div class="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-                <div class="max-w-3xl">
-                    <h1 class="rally-hero-beat-1 font-display text-[1.65rem] font-semibold tracking-[-0.025em] text-white uppercase leading-[0.98] sm:text-4xl lg:text-5xl">
+        <div class="relative mx-auto max-w-7xl px-4 pt-6 pb-7 sm:px-6 sm:pt-8 sm:pb-9 lg:px-8">
+            <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+                <div class="max-w-2xl">
+                    <h1 class="rally-hero-beat-1 font-display text-[1.95rem] font-semibold tracking-[-0.025em] text-rally-on-dark uppercase leading-[0.94] sm:text-5xl lg:text-[3.75rem]">
                         Find a vacant slot.
-                        <span class="block text-white/70">Reserve in <em class="font-semibold italic text-rally-accent-light">seconds.</em></span>
+                        <span class="block text-white/65">Reserve in <em class="font-semibold italic text-rally-accent-light">seconds.</em></span>
                     </h1>
-                    <p class="rally-hero-beat-2 mt-4 max-w-xl text-sm leading-relaxed text-rally-on-dark-muted sm:text-base">
-                        Real-time availability across local salons, clinics, studios, rooms, study hubs, event spaces, and sports venues. <strong class="font-semibold text-white">No signup needed.</strong>
+                    <p class="rally-hero-beat-2 mt-2.5 text-sm text-rally-on-dark-muted">
+                        Live local availability. <strong class="font-semibold text-rally-on-dark">No signup needed.</strong>
                     </p>
                 </div>
 
-                <div class="rally-hero-beat-2 hidden shrink-0 items-center gap-2.5 lg:flex">
-                    <div class="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-2 text-xs font-semibold text-white/90">
-                        <span class="h-2 w-2 rounded-full bg-rally-accent-light"></span>
+                <div class="rally-hero-beat-2 hidden shrink-0 items-center gap-2 lg:flex">
+                    <div class="inline-flex items-center gap-2 rounded-full border border-white/14 bg-white/[0.05] px-3 py-1.5 text-xs font-semibold text-rally-on-dark">
+                        <span class="h-1.5 w-1.5 rounded-full bg-rally-accent-light"></span>
                         @if ($totalActiveBusinesses > 0)
                             <span class="font-mono tabular-nums">{{ $businesses->count() }} {{ $businesses->count() === 1 ? 'venue' : 'venues' }} live</span>
                         @else
@@ -109,16 +109,16 @@
                     </div>
                     <a
                         href="#booking-pass"
-                        class="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.04] px-4 text-xs font-bold text-rally-accent-light transition duration-200 hover:border-rally-accent-light/50 hover:bg-white/10"
+                        class="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-white/14 bg-white/[0.04] px-3.5 text-xs font-bold text-rally-accent-light transition duration-200 hover:border-rally-accent-light/45 hover:bg-white/8"
                     >
-                        <span>Already booked? Find Pass</span>
+                        <span>Find Pass</span>
                         <span aria-hidden="true">↓</span>
                     </a>
                 </div>
             </div>
 
-            {{-- Onda-Styled Elevated Dark Booking Bar (#0B1426 with top inset gleam) --}}
-            <div class="rally-hero-beat-3 onda-dark-card mt-7 rounded-[20px] p-3 sm:p-4">
+            {{-- Elevated Dark Booking Bar --}}
+            <div class="rally-hero-beat-3 onda-dark-card mt-5 rounded-[18px] p-2.5 sm:p-3.5">
                 <div class="flex flex-col gap-2.5 lg:flex-row lg:items-center">
                     {{-- Search Input + Instant Live Results Dropdown --}}
                     <div
@@ -139,12 +139,12 @@
                             x-on:input="open = true"
                             x-on:keydown.enter.prevent="open = false; document.getElementById('partner-businesses')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })"
                             autocomplete="off"
-                            placeholder="Search salon, clinic, studio, room, court, or e.g. '2pm tomorrow'…"
+                            placeholder="Search salon, clinic, studio, court, or '2pm tomorrow'…"
                             aria-label="Search businesses and services"
                             aria-autocomplete="list"
                             aria-controls="directory-search-dropdown"
                             x-bind:aria-expanded="open ? 'true' : 'false'"
-                            class="h-12 w-full rounded-[12px] border border-white/14 bg-[#0F1A2E]/90 pl-10 {{ trim($search) !== '' ? 'pr-10' : 'pr-4' }} text-sm text-white caret-rally-accent-light placeholder:font-normal placeholder:text-rally-on-dark-muted/55 [color-scheme:dark] transition duration-200 focus:border-rally-accent-light focus:outline-none"
+                            class="h-12 w-full rounded-[12px] border border-white/14 bg-[#121B28]/90 pl-10 {{ trim($search) !== '' ? 'pr-10' : 'pr-4' }} text-sm text-rally-on-dark caret-rally-accent-light placeholder:font-normal placeholder:text-rally-on-dark-muted/55 [color-scheme:dark] transition duration-200 focus:border-rally-accent-light focus:outline-none"
                         >
 
                         @if (trim($search) !== '')
@@ -323,7 +323,7 @@
                                 onclick="try { this.showPicker?.(); } catch {}"
                                 aria-label="Choose booking date"
                                 title="Choose booking date"
-                                class="h-12 w-full min-w-0 cursor-pointer rounded-[12px] border border-white/14 bg-[#0F1A2E]/90 pl-9 pr-2.5 font-mono text-xs font-semibold text-white tabular-nums [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:hidden transition duration-200 hover:border-white/30 focus:border-rally-accent-light focus:outline-none sm:w-auto sm:pr-3"
+                                class="h-12 w-full min-w-0 cursor-pointer rounded-[12px] border border-white/14 bg-[#121B28]/90 pl-9 pr-2.5 font-mono text-xs font-semibold text-rally-on-dark tabular-nums [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:hidden transition duration-200 hover:border-white/28 focus:border-rally-accent-light focus:outline-none sm:w-auto sm:pr-3"
                             >
                         </div>
 
@@ -332,7 +332,7 @@
                             id="directory-time-filter"
                             wire:model.live="timeFilter"
                             aria-label="Filter by time window"
-                            class="min-h-12 w-full min-w-0 cursor-pointer rounded-[12px] border border-white/14 bg-[#0F1A2E]/90 py-[15px] pl-3 pr-7 text-xs leading-4 font-semibold text-white transition duration-200 hover:border-white/30 focus:border-rally-accent-light focus:outline-none sm:w-auto sm:pl-3.5 sm:pr-8"
+                            class="min-h-12 w-full min-w-0 cursor-pointer rounded-[12px] border border-white/14 bg-[#121B28]/90 py-[15px] pl-3 pr-7 text-xs leading-4 font-semibold text-rally-on-dark transition duration-200 hover:border-white/28 focus:border-rally-accent-light focus:outline-none sm:w-auto sm:pl-3.5 sm:pr-8"
                         >
                             <option value="all">Any Time</option>
                             <option value="morning">Morning (6 AM – 12 PM)</option>
@@ -349,7 +349,7 @@
                             id="directory-category-filter"
                             wire:model.live="category"
                             aria-label="Filter by industry category"
-                            class="min-h-12 w-full min-w-0 cursor-pointer rounded-[12px] border border-white/14 bg-[#0F1A2E]/90 py-[15px] pl-3 pr-7 text-xs leading-4 font-semibold text-white transition duration-200 hover:border-white/30 focus:border-rally-accent-light focus:outline-none sm:w-auto sm:pl-3.5 sm:pr-8"
+                            class="min-h-12 w-full min-w-0 cursor-pointer rounded-[12px] border border-white/14 bg-[#121B28]/90 py-[15px] pl-3 pr-7 text-xs leading-4 font-semibold text-rally-on-dark transition duration-200 hover:border-white/28 focus:border-rally-accent-light focus:outline-none sm:w-auto sm:pl-3.5 sm:pr-8"
                         >
                             <option value="all">All Categories</option>
                             @foreach ($categories as $cat)
@@ -357,7 +357,7 @@
                             @endforeach
                         </select>
 
-                        <label class="inline-flex h-12 min-w-0 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-[12px] border border-white/14 bg-[#0F1A2E]/90 px-2.5 text-xs font-semibold text-white transition duration-200 hover:border-white/30 sm:px-3.5">
+                        <label class="inline-flex h-12 min-w-0 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-[12px] border border-white/14 bg-[#121B28]/90 px-2.5 text-xs font-semibold text-rally-on-dark transition duration-200 hover:border-white/28 sm:px-3.5">
                             <input
                                 type="checkbox"
                                 wire:model.live="onlyAvailable"
@@ -383,8 +383,8 @@
                         <div class="flex items-start gap-2.5 text-xs leading-relaxed text-rally-on-dark-muted sm:items-center">
                             <span class="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-rally-accent-light sm:mt-0" aria-hidden="true"></span>
                             <span>
-                                <strong class="font-semibold text-white">New venues are onboarding soon.</strong>
-                                Own a salon, clinic, studio, room, or court? Launch your live booking page with a 30-day free trial.
+                                <strong class="font-semibold text-rally-on-dark">New venues are onboarding soon.</strong>
+                                Run a venue? Try 30 days free.
                             </span>
                         </div>
                         <div class="flex flex-wrap items-center gap-2 sm:shrink-0">
@@ -412,20 +412,20 @@
     </section>
 
     {{-- =====================================================================
-         BAND 2: CRISP WHITE LIVE PARTNER BUSINESSES DIRECTORY
+         BAND 2: SOFT PAPER LIVE PARTNER BUSINESSES DIRECTORY
     ====================================================================== --}}
-    <section id="partner-businesses" class="scroll-mt-24 bg-rally-surface py-12 sm:py-16">
+    <section id="partner-businesses" class="scroll-mt-24 bg-rally-surface py-9 sm:py-12">
         <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div class="flex flex-wrap items-end justify-between gap-3">
                 <div>
-                    <h2 class="font-display text-2xl font-semibold tracking-[-0.025em] text-rally-ink uppercase sm:text-4xl">
+                    <h2 class="font-display text-2xl font-semibold tracking-[-0.025em] text-rally-ink uppercase sm:text-3xl">
                         Partner Businesses
                     </h2>
-                    <p class="mt-1.5 text-sm text-rally-muted">
+                    <p class="mt-1 text-xs text-rally-muted sm:text-sm">
                         @if ($totalActiveBusinesses > 0)
-                            Live open slots for <strong class="font-bold text-rally-ink">{{ $selectedDateLabel }}</strong> — pick a venue to reserve immediately.
+                            Open slots for <strong class="font-bold text-rally-ink">{{ $selectedDateLabel }}</strong>
                         @else
-                            First local partner venues are onboarding now — live booking slots will appear here as soon as they go live.
+                            Local partner venues onboarding soon.
                         @endif
                     </p>
                 </div>
@@ -517,8 +517,8 @@
                                 class="rally-card-interactive group flex flex-col justify-between overflow-hidden rounded-[24px] border border-rally-border bg-rally-surface shadow-[var(--shadow-rally-card)] hover:border-rally-accent/45"
                             >
                                 <div>
-                                    {{-- Photo-Ready Velvet Slate Venue Header --}}
-                                    <div class="relative overflow-hidden bg-gradient-to-br from-[#0F1A2E] to-[#162642] px-6 {{ $coverUrl ? 'pt-24 pb-5' : 'py-5' }} text-white">
+                                    {{-- Photo-Ready Matte Slate Venue Header --}}
+                                    <div class="relative overflow-hidden bg-gradient-to-br from-[#141E2C] to-[#1D2A3D] px-5 {{ $coverUrl ? 'pt-20 pb-4' : 'py-4' }} text-rally-on-dark">
                                         @if ($coverUrl)
                                             <img
                                                 src="{{ $coverUrl }}"
@@ -526,9 +526,9 @@
                                                 loading="lazy"
                                                 class="absolute inset-0 h-full w-full object-cover"
                                             >
-                                            <div class="absolute inset-0 bg-gradient-to-t from-[#0F1A2E]/95 via-[#0F1A2E]/55 to-[#0F1A2E]/20" aria-hidden="true"></div>
+                                            <div class="absolute inset-0 bg-gradient-to-t from-[#141E2C]/92 via-[#141E2C]/55 to-[#141E2C]/20" aria-hidden="true"></div>
                                         @else
-                                            <x-rally.court-backdrop variant="dark" class="absolute inset-0 h-full w-full opacity-70" />
+                                            <x-rally.court-backdrop variant="dark" class="absolute inset-0 h-full w-full opacity-65" />
                                         @endif
 
                                         <div class="relative flex items-start justify-between gap-3">
@@ -536,7 +536,7 @@
                                                 <div class="font-mono text-[11px] font-semibold tracking-wider text-rally-accent-light uppercase">
                                                     {{ $business->category->label() }} · {{ $units->count() }} {{ $units->count() === 1 ? $business->unit_label : $business->unitLabelPlural() }}
                                                 </div>
-                                                <h3 class="font-display mt-1.5 text-lg font-bold tracking-[-0.02em] text-white sm:text-xl">
+                                                <h3 class="font-display mt-1 text-xl font-bold tracking-[-0.02em] text-rally-on-dark sm:text-[1.4rem]">
                                                     {{ $business->name }}
                                                 </h3>
                                             </div>
@@ -605,18 +605,18 @@
                         @endforeach
                     </div>
                 @elseif ($totalActiveBusinesses === 0)
-                    <div class="mt-6 rounded-[24px] border border-rally-border bg-rally-cream p-8 text-center sm:p-10">
-                        <span class="inline-flex items-center gap-2 rounded-full border border-rally-accent/25 bg-rally-accent-soft px-3.5 py-1 font-mono text-[11px] font-bold tracking-[0.08em] text-rally-accent uppercase">
+                    <div class="mt-6 rounded-[22px] border border-rally-border bg-rally-cream p-7 text-center sm:p-8">
+                        <span class="inline-flex items-center gap-2 rounded-full border border-rally-accent/25 bg-rally-accent-soft px-3 py-1 font-mono text-[11px] font-bold tracking-[0.08em] text-rally-accent uppercase">
                             <span class="h-1.5 w-1.5 rounded-full bg-rally-accent" aria-hidden="true"></span>
                             <span>Now Onboarding Partners</span>
                         </span>
-                        <h3 class="font-display mt-4 text-xl font-bold tracking-tight text-rally-ink sm:text-2xl">
+                        <h3 class="font-display mt-3.5 text-xl font-bold tracking-tight text-rally-ink">
                             No partner businesses listed yet
                         </h3>
-                        <p class="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-rally-muted">
-                            We’re currently onboarding local salons, clinics, studios, rooms, study hubs, and sports courts. Run a bookable space? Launch your live schedule with a 30-day free trial and 0% booking commission.
+                        <p class="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-rally-muted sm:text-sm">
+                            Run a bookable space? Start with 30 days free and 0% booking commission.
                         </p>
-                        <div class="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
+                        <div class="mt-5 flex flex-col items-center justify-center gap-2.5 sm:flex-row">
                             <x-rally.button
                                 type="button"
                                 variant="primary"
@@ -636,9 +636,9 @@
                         </div>
                     </div>
                 @else
-                    <div class="mt-6 rounded-[24px] border border-dashed border-rally-border bg-rally-cream p-8 text-center">
+                    <div class="mt-6 rounded-[22px] border border-dashed border-rally-border bg-rally-cream p-7 text-center">
                         <p class="font-display text-lg font-bold text-rally-ink">No matching businesses found</p>
-                        <p class="mt-1 text-sm text-rally-muted">
+                        <p class="mt-1 text-xs text-rally-muted sm:text-sm">
                             @if (trim($search) !== '')
                                 No venues matched <strong class="font-semibold text-rally-ink">“{{ trim($search) }}”</strong> for {{ $selectedDateLabel }}.
                             @else
@@ -686,11 +686,11 @@
     </section>
 
     {{-- =====================================================================
-         BAND 3: WARM LINEN UTILITY BAND — ALREADY BOOKED? FIND MY BOOKING PASS
+         BAND 3: WARM STONE UTILITY BAND — FIND MY BOOKING PASS
     ====================================================================== --}}
     <section
         id="booking-pass"
-        class="scroll-mt-24 border-y border-rally-border bg-rally-cream py-12 sm:py-16"
+        class="scroll-mt-24 border-y border-rally-border bg-rally-cream py-8 sm:py-10"
     >
         <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8" data-reveal>
             <livewire:public.booking-pass-lookup />
@@ -698,22 +698,22 @@
     </section>
 
     {{-- =====================================================================
-         BAND 4 & 5: ONDA EDITORIAL B2B SHOWCASE, ₱700/MO PRICING & CALCULATOR
+         BAND 4 & 5: B2B SHOWCASE, ₱700/MO PRICING & CALCULATOR
     ====================================================================== --}}
     <x-rally.for-business-section id-prefix="home-calc" />
 
     {{-- =====================================================================
-         BAND 6: WARM LINEN SUPPORTED VERTICALS — WHAT ELSE WE HAVE
+         BAND 6: SUPPORTED VERTICALS — WHAT ELSE WE HAVE
     ====================================================================== --}}
-    <section class="border-y border-rally-border bg-rally-cream py-14 sm:py-20">
+    <section class="border-y border-rally-border bg-rally-cream py-10 sm:py-14">
         <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div class="flex flex-wrap items-end justify-between gap-4" data-reveal>
-                <div class="max-w-2xl">
-                    <h2 class="font-display text-2xl font-semibold tracking-[-0.025em] text-rally-ink uppercase sm:text-4xl">
+                <div class="max-w-xl">
+                    <h2 class="font-display text-2xl font-semibold tracking-[-0.025em] text-rally-ink uppercase sm:text-3xl">
                         What else we have
                     </h2>
-                    <p class="mt-2 text-sm leading-relaxed text-rally-muted sm:text-base">
-                        Any business that tracks reservations by hour, chair, room, desk, studio, bay, hall, or court can run here.
+                    <p class="mt-1 text-xs text-rally-muted sm:text-sm">
+                        Built for any slot, room, chair, or venue.
                     </p>
                 </div>
                 <button
@@ -726,7 +726,7 @@
                 </button>
             </div>
 
-            <div class="mt-7 overflow-hidden rounded-[24px] border border-rally-border bg-rally-surface shadow-[var(--shadow-rally-card)]" data-reveal style="--reveal-delay: 80ms">
+            <div class="mt-6 overflow-hidden rounded-[22px] border border-rally-border bg-rally-surface shadow-[var(--shadow-rally-card)]" data-reveal style="--reveal-delay: 80ms">
                 <div class="grid grid-cols-1 divide-y divide-rally-border sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-3">
                     @foreach ($whatElseItems as $index => $item)
                         @php
@@ -754,15 +754,15 @@
                                 type="button"
                                 wire:click="setCategory('{{ $item['filter'] }}')"
                                 onclick="document.getElementById('partner-businesses')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })"
-                                class="group flex min-h-20 w-full cursor-pointer items-center justify-between gap-3 px-6 py-5 text-left transition-colors duration-150 hover:bg-rally-subtle/80 {{ implode(' ', $cellBorders) }}"
+                                class="group flex min-h-18 w-full cursor-pointer items-center justify-between gap-3 px-5 py-4 text-left transition-colors duration-150 hover:bg-rally-subtle/80 {{ implode(' ', $cellBorders) }}"
                             >
                                 <div class="min-w-0">
-                                    <div class="font-display text-base font-bold text-rally-ink group-hover:text-rally-accent">
+                                    <div class="font-display text-sm font-bold text-rally-ink group-hover:text-rally-accent">
                                         {{ $item['title'] }}
                                     </div>
-                                    <div class="mt-1 text-xs text-rally-muted">{{ $item['summary'] }}</div>
+                                    <div class="mt-0.5 text-xs text-rally-muted">{{ $item['summary'] }}</div>
                                 </div>
-                                <span class="shrink-0 rounded-full bg-slot-available-bg px-3 py-1 text-[11px] font-bold text-slot-available-fg">
+                                <span class="shrink-0 rounded-full bg-slot-available-bg px-2.5 py-0.5 text-[11px] font-bold text-slot-available-fg">
                                     {{ $item['status'] }}
                                 </span>
                             </button>
@@ -770,15 +770,15 @@
                             <button
                                 type="button"
                                 data-trial-modal-open="home-calc-trial-modal"
-                                class="group flex min-h-20 w-full cursor-pointer items-center justify-between gap-3 px-6 py-5 text-left transition-colors duration-150 hover:bg-rally-subtle/80 {{ implode(' ', $cellBorders) }}"
+                                class="group flex min-h-18 w-full cursor-pointer items-center justify-between gap-3 px-5 py-4 text-left transition-colors duration-150 hover:bg-rally-subtle/80 {{ implode(' ', $cellBorders) }}"
                             >
                                 <div class="min-w-0">
-                                    <div class="font-display text-base font-bold text-rally-ink group-hover:text-rally-accent">
+                                    <div class="font-display text-sm font-bold text-rally-ink group-hover:text-rally-accent">
                                         {{ $item['title'] }}
                                     </div>
-                                    <div class="mt-1 text-xs text-rally-muted">{{ $item['summary'] }}</div>
+                                    <div class="mt-0.5 text-xs text-rally-muted">{{ $item['summary'] }}</div>
                                 </div>
-                                <span class="shrink-0 rounded-full bg-rally-accent-soft px-3 py-1 text-[11px] font-bold text-rally-accent">
+                                <span class="shrink-0 rounded-full bg-rally-accent-soft px-2.5 py-0.5 text-[11px] font-bold text-rally-accent">
                                     {{ $item['status'] }}
                                 </span>
                             </button>
@@ -790,39 +790,39 @@
     </section>
 
     {{-- =====================================================================
-         BAND 7: PURE WHITE FAQ ACCORDION ("COMMON QUESTIONS.")
+         BAND 7: COMPACT FAQ ACCORDION ("COMMON QUESTIONS.")
     ====================================================================== --}}
-    <section class="bg-rally-surface py-16 sm:py-24">
+    <section class="bg-rally-surface py-12 sm:py-16">
         <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div class="max-w-2xl" data-reveal>
-                <h2 class="font-display text-3xl font-semibold tracking-[-0.025em] text-rally-ink uppercase leading-[0.95] sm:text-5xl">
+            <div class="max-w-xl" data-reveal>
+                <h2 class="font-display text-2xl font-semibold tracking-[-0.025em] text-rally-ink uppercase leading-[0.98] sm:text-4xl">
                     Common questions.
                 </h2>
-                <p class="mt-3 text-sm leading-relaxed text-rally-muted sm:text-base">
-                    How multi-industry reservation tracking, direct payments, walk-ins, and the flat ₱700/month plan work.
+                <p class="mt-1.5 text-xs text-rally-muted sm:text-sm">
+                    Quick answers for venues &amp; guests.
                 </p>
             </div>
 
-            <div class="mt-10 divide-y divide-rally-border border-y border-rally-border" data-reveal style="--reveal-delay: 80ms">
-                @foreach ($faqs as $idx => $faq)
-                    <details class="onda-faq-item group" @if ($idx === 0) open @endif>
-                        <summary class="flex cursor-pointer items-start justify-between gap-3 py-5 sm:items-center sm:gap-6 sm:py-6">
-                            <div class="flex min-w-0 flex-1 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-6">
-                                <span class="shrink-0 font-mono text-xs font-semibold tracking-[0.12em] text-rally-muted uppercase transition-colors duration-200 group-open:text-rally-accent sm:w-44">
+            <div class="mt-7 divide-y divide-rally-border border-y border-rally-border" data-reveal style="--reveal-delay: 80ms">
+                @foreach ($faqs as $faq)
+                    <details class="onda-faq-item group">
+                        <summary class="flex cursor-pointer items-center justify-between gap-3 py-4 sm:gap-6">
+                            <div class="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:gap-5">
+                                <span class="shrink-0 font-mono text-[11px] font-semibold tracking-[0.1em] text-rally-muted uppercase transition-colors duration-200 group-open:text-rally-accent sm:w-36">
                                     {{ $faq['category'] }}
                                 </span>
-                                <span class="onda-faq-q font-display flex-1 text-lg font-semibold tracking-[-0.015em] text-rally-ink sm:text-2xl">
+                                <span class="onda-faq-q font-display flex-1 text-base font-semibold tracking-[-0.015em] text-rally-ink sm:text-lg">
                                     {{ $faq['question'] }}
                                 </span>
                             </div>
-                            <span class="onda-faq-plus inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-rally-border bg-rally-subtle text-rally-ink group-open:border-rally-accent group-open:bg-rally-accent group-open:text-white" aria-hidden="true">
+                            <span class="onda-faq-plus inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-rally-border bg-rally-subtle text-rally-ink group-open:border-rally-accent group-open:bg-rally-accent group-open:text-white" aria-hidden="true">
                                 <svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
                                     <path d="M8 3v10M3 8h10"/>
                                 </svg>
                             </span>
                         </summary>
-                        <div class="pb-6 sm:pl-50 sm:pr-16">
-                            <p class="max-w-2xl text-sm leading-relaxed text-rally-muted sm:text-base">
+                        <div class="pb-4 sm:pl-41 sm:pr-14">
+                            <p class="max-w-2xl text-xs leading-relaxed text-rally-muted sm:text-sm">
                                 {{ $faq['answer'] }}
                             </p>
                         </div>
@@ -833,69 +833,60 @@
     </section>
 
     {{-- =====================================================================
-         BAND 8: VELVET SLATE NAVY PARTNER CLOSING CTA BAND
+         BAND 8: MATTE SLATE PARTNER CLOSING CTA BAND
     ====================================================================== --}}
-    <section class="relative overflow-hidden bg-[#0F1A2E] py-16 text-white sm:py-24">
+    <section class="relative overflow-hidden bg-[#141E2C] py-12 text-rally-on-dark sm:py-16">
         <div class="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-            <x-rally.court-backdrop variant="hero" class="h-full w-full opacity-55" />
-            <div class="absolute right-0 bottom-0 h-80 w-80 rounded-full bg-[#2B84F0]/10 blur-3xl"></div>
+            <x-rally.court-backdrop variant="hero" class="h-full w-full opacity-50" />
+            <div class="absolute right-0 bottom-0 h-72 w-72 rounded-full bg-rally-accent/8 blur-3xl"></div>
         </div>
 
         <div class="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div class="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-center">
+            <div class="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-center">
                 <div class="lg:col-span-6" data-reveal>
-                    <h2 class="font-display text-3xl font-semibold tracking-[-0.025em] text-white uppercase leading-[0.94] sm:text-5xl">
+                    <h2 class="font-display text-3xl font-semibold tracking-[-0.025em] text-rally-on-dark uppercase leading-[0.95] sm:text-4xl">
                         Track every booking
                         <span class="block text-rally-accent-light italic">without the chaos.</span>
                     </h2>
-                    <p class="mt-4 max-w-lg text-sm leading-relaxed text-rally-on-dark-muted sm:text-base">
-                        Try myreservation.space free for 30 days with your actual rooms, chairs, studios, desks, halls, or courts. Pay ₱700/month flat only when you decide to continue.
+                    <p class="mt-3 max-w-md text-xs leading-relaxed text-rally-on-dark-muted sm:text-sm">
+                        Start free for 30 days. ₱700/month flat only if you continue.
                     </p>
 
-                    <ol class="mt-8 space-y-4 text-sm">
-                        <li class="flex items-start gap-3.5">
-                            <span class="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-rally-accent-light/40 bg-rally-accent-light/12 font-mono text-xs font-bold text-rally-accent-light">1</span>
-                            <div>
-                                <div class="font-bold text-white">Configure your bookable resources</div>
-                                <div class="mt-0.5 text-xs text-rally-on-dark-muted">Set up your rooms, chairs, desks, studios, bays, halls, or courts with your own rates and hours.</div>
-                            </div>
+                    <ol class="mt-6 space-y-2.5 text-sm">
+                        <li class="flex items-center gap-3">
+                            <span class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-rally-accent-light/35 bg-rally-accent-light/10 font-mono text-[11px] font-bold text-rally-accent-light">1</span>
+                            <span class="font-semibold text-rally-on-dark">Add your units, rates &amp; hours</span>
                         </li>
-                        <li class="flex items-start gap-3.5">
-                            <span class="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-rally-accent-light/40 bg-rally-accent-light/12 font-mono text-xs font-bold text-rally-accent-light">2</span>
-                            <div>
-                                <div class="font-bold text-white">Go live on your 30-day free trial</div>
-                                <div class="mt-0.5 text-xs text-rally-on-dark-muted">Receive your public booking page and dedicated Owner Companion portal.</div>
-                            </div>
+                        <li class="flex items-center gap-3">
+                            <span class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-rally-accent-light/35 bg-rally-accent-light/10 font-mono text-[11px] font-bold text-rally-accent-light">2</span>
+                            <span class="font-semibold text-rally-on-dark">Go live on your 30-day free trial</span>
                         </li>
-                        <li class="flex items-start gap-3.5">
-                            <span class="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-rally-accent-light/40 bg-rally-accent-light/12 font-mono text-xs font-bold text-rally-accent-light">3</span>
-                            <div>
-                                <div class="font-bold text-white">Collect 100% directly to your wallet</div>
-                                <div class="mt-0.5 text-xs text-rally-on-dark-muted">Direct GCash, Maya, or front-desk payments with zero booking commissions.</div>
-                            </div>
+                        <li class="flex items-center gap-3">
+                            <span class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-rally-accent-light/35 bg-rally-accent-light/10 font-mono text-[11px] font-bold text-rally-accent-light">3</span>
+                            <span class="font-semibold text-rally-on-dark">Keep 100% — direct GCash, Maya, or cash</span>
                         </li>
                     </ol>
                 </div>
 
                 <div class="lg:col-span-6" data-reveal style="--reveal-delay: 90ms">
-                    <div class="onda-dark-card rounded-[28px] p-6 sm:p-9">
+                    <div class="onda-dark-card rounded-[24px] p-5 sm:p-7">
                         <div class="flex flex-wrap items-center justify-between gap-2">
-                            <span class="font-mono text-xs font-bold tracking-[0.12em] text-rally-accent-light uppercase">
-                                Direct Partner Onboarding
+                            <span class="font-mono text-[11px] font-bold tracking-[0.1em] text-rally-accent-light uppercase">
+                                Partner Onboarding
                             </span>
-                            <span class="rounded-full bg-white/10 px-3 py-1 font-mono text-[11px] font-bold text-white">
+                            <span class="rounded-full bg-white/10 px-2.5 py-0.5 font-mono text-[11px] font-bold text-rally-on-dark">
                                 30 Days Free
                             </span>
                         </div>
 
-                        <h3 class="font-display mt-3 text-2xl font-semibold tracking-tight text-white sm:text-3xl">
-                            Apply online or talk directly with onboarding.
+                        <h3 class="font-display mt-2.5 text-xl font-semibold tracking-tight text-rally-on-dark sm:text-2xl">
+                            Apply online or contact us directly.
                         </h3>
-                        <p class="mt-2 text-sm leading-relaxed text-rally-on-dark-muted">
-                            No automated sales maze. Submit your venue details directly to our Super Admin queue or reach out via SMS, call, GCash, GoTyme, or MariBank.
+                        <p class="mt-1 text-xs leading-relaxed text-rally-on-dark-muted sm:text-sm">
+                            Submit your venue details or message our onboarding team.
                         </p>
 
-                        <div class="mt-6 flex flex-col gap-3 sm:flex-row">
+                        <div class="mt-5 flex flex-col gap-2.5 sm:flex-row">
                             <x-rally.button
                                 type="button"
                                 variant="primary"
@@ -915,13 +906,13 @@
                             </x-rally.button>
                         </div>
 
-                        <x-rally.section-divider theme="dark" class="my-6" />
+                        <x-rally.section-divider theme="dark" class="my-5" />
 
-                        <div class="flex flex-wrap items-center justify-between gap-4">
+                        <div class="flex flex-wrap items-center justify-between gap-3">
                             <div>
-                                <div class="font-mono text-[11px] font-semibold tracking-wider text-rally-on-dark-muted uppercase">Direct Contact</div>
+                                <div class="font-mono text-[10px] font-semibold tracking-wider text-rally-on-dark-muted uppercase">Direct Contact</div>
                                 <div class="mt-1 flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-                                    <span class="text-base font-bold text-white">Jude Alexes M. Ramas</span>
+                                    <span class="text-sm font-bold text-rally-on-dark">Jude Alexes M. Ramas</span>
                                     <span class="font-mono text-sm font-bold text-rally-accent-light tabular-nums">09224689057</span>
                                 </div>
                                 <div class="mt-0.5 text-xs text-rally-on-dark-muted">SMS / Call · GCash · GoTyme · MariBank</div>
@@ -930,13 +921,13 @@
                                 <button
                                     type="button"
                                     data-copy-text="09224689057"
-                                    class="min-h-11 cursor-pointer rounded-[12px] border border-white/18 bg-white/8 px-3.5 text-xs font-bold text-white transition duration-200 hover:border-rally-accent-light/60 hover:text-rally-accent-light"
+                                    class="min-h-11 cursor-pointer rounded-[12px] border border-white/16 bg-white/8 px-3.5 text-xs font-bold text-rally-on-dark transition duration-200 hover:border-rally-accent-light/50 hover:text-rally-accent-light"
                                 >
                                     Copy Number
                                 </button>
                                 <a
                                     href="tel:09224689057"
-                                    class="inline-flex min-h-11 items-center rounded-[12px] bg-white px-4 text-xs font-bold text-[#12203B] transition duration-200 hover:bg-[#EEF4FD]"
+                                    class="inline-flex min-h-11 items-center rounded-[12px] bg-[#E8EDF3] px-4 text-xs font-bold text-[#1C2838] transition duration-200 hover:bg-[#DCE4EE]"
                                 >
                                     Call / Text
                                 </a>

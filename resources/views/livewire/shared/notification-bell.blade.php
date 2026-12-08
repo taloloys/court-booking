@@ -10,9 +10,9 @@
         : 'h-11 w-11 rounded-xl';
 
     $badgeRingClasses = match ($tone) {
-        'dark' => 'ring-[#0F1A2E]',
+        'dark' => 'ring-[#141E2C]',
         'surface' => 'ring-rally-surface',
-        default => 'ring-[#0F1A2E] lg:ring-rally-surface',
+        default => 'ring-[#141E2C] lg:ring-rally-surface',
     };
 
     $badgeLabel = $unreadCount > 99 ? '99+' : (string) $unreadCount;
@@ -43,7 +43,7 @@
         </svg>
 
         @if ($unreadCount > 0)
-            <span class="pointer-events-none absolute -top-1 -right-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-slot-cancelled-text px-1 text-[10px] font-bold leading-none text-white ring-2 {{ $badgeRingClasses }}">
+            <span class="pointer-events-none absolute -top-1 -right-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-slot-danger-fg px-1 text-[10px] font-bold leading-none text-white ring-2 {{ $badgeRingClasses }}">
                 {{ $badgeLabel }}
             </span>
         @endif
@@ -126,9 +126,9 @@
                 @php
                     $isUnread = $item->isUnread();
                     $iconClasses = match ($item->severity) {
-                        \App\Models\UserNotification::SEVERITY_SUCCESS => 'bg-slot-available-bg text-slot-available-text border-slot-available-border/35',
-                        \App\Models\UserNotification::SEVERITY_WARNING => 'bg-slot-booked-bg text-slot-booked-text border-slot-booked-border/35',
-                        \App\Models\UserNotification::SEVERITY_DANGER => 'bg-slot-cancelled-bg text-slot-cancelled-text border-slot-cancelled-border/35',
+                        \App\Models\UserNotification::SEVERITY_SUCCESS => 'bg-slot-available-bg text-slot-available-fg border-slot-available-border/35',
+                        \App\Models\UserNotification::SEVERITY_WARNING => 'bg-slot-waitlist-bg text-slot-waitlist-fg border-slot-waitlist-border/35',
+                        \App\Models\UserNotification::SEVERITY_DANGER => 'bg-slot-danger-bg text-slot-danger-fg border-slot-danger-fg/25',
                         default => 'bg-rally-accent-soft text-rally-accent border-rally-accent/20',
                     };
                 @endphp
@@ -259,7 +259,7 @@
                 <button
                     type="button"
                     wire:click="clearRead"
-                    class="cursor-pointer font-semibold text-rally-muted transition hover:text-slot-cancelled-text"
+                    class="cursor-pointer font-semibold text-rally-muted transition hover:text-slot-danger-fg"
                 >
                     Clear read ({{ $readCount }})
                 </button>

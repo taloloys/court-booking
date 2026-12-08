@@ -25,7 +25,7 @@
     {{-- Court Blueprint Container --}}
     <div class="relative rounded-2xl border border-rally-accent-light/30 bg-rally-ink-deep/85 p-4 sm:p-5">
         <svg class="pointer-events-none absolute inset-0 h-full w-full opacity-25" viewBox="0 0 600 220" fill="none" preserveAspectRatio="none" aria-hidden="true">
-            <rect x="14" y="14" width="572" height="192" rx="8" stroke="#6CE5D5" stroke-width="1.25"/>
+            <rect x="14" y="14" width="572" height="192" rx="8" stroke="#94B4CC" stroke-width="1.25"/>
             <line x1="210" y1="14" x2="210" y2="206" stroke="#F8FAFC" stroke-width="1" stroke-dasharray="4 4"/>
             <line x1="390" y1="14" x2="390" y2="206" stroke="#F8FAFC" stroke-width="1" stroke-dasharray="4 4"/>
             <line x1="14" y1="110" x2="210" y2="110" stroke="#F8FAFC" stroke-width="1"/>

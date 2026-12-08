@@ -13,70 +13,46 @@
     --font-sans: 'Manrope', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-    /* Compact Site-Wide Type Scale (Preserves rem-based 44px Touch Targets & Spacing) */
-    --text-xs: 0.71875rem;
-    --text-xs--line-height: 1.4;
-    --text-sm: 0.8125rem;
-    --text-sm--line-height: 1.45;
-    --text-base: 0.875rem;
-    --text-base--line-height: 1.5;
-    --text-lg: 1rem;
-    --text-lg--line-height: 1.45;
-    --text-xl: 1.125rem;
-    --text-xl--line-height: 1.35;
-    --text-2xl: 1.25rem;
-    --text-2xl--line-height: 1.3;
-    --text-3xl: 1.5rem;
-    --text-3xl--line-height: 1.2;
-    --text-4xl: 1.875rem;
-    --text-4xl--line-height: 1.12;
-    --text-5xl: 2.25rem;
-    --text-5xl--line-height: 1.05;
-    --text-6xl: 2.625rem;
-    --text-6xl--line-height: 1.02;
-    --text-7xl: 3rem;
-    --text-7xl--line-height: 1;
+    /* Calm Low-Glare Editorial Palette (Matte Slate Navy, Alabaster Paper, Muted Steel-Sapphire & Misty Sky)
+       Low-saturation, soft-contrast tokens designed to eliminate glare in both Light & Dark Mode */
+    --color-rally-ink: #1C2838;
+    --color-rally-ink-deep: #141E2C;
+    --color-rally-dark-card: #1C293B;
+    --color-rally-accent: #3A5A8A;
+    --color-rally-accent-vivid: #4B6E9E;
+    --color-rally-accent-hover: #2E4973;
+    --color-rally-accent-soft: #E8EEF5;
+    --color-rally-accent-light: #94B4CC;
+    --color-rally-signal: #5B9A82;
+    --color-rally-cream: #F1EFEA;
+    --color-rally-canvas: #ECEFF3;
+    --color-rally-surface: #F7F8FA;
+    --color-rally-subtle: #E6EBF1;
+    --color-rally-border: #D4DCE6;
+    --color-rally-charcoal: #2B394A;
+    --color-rally-muted: #5C6B7E;
+    --color-rally-on-dark: #E6ECF3;
+    --color-rally-on-dark-muted: #99A7BA;
 
-    /* Eye-Pleasant Refined Palette (Velvet Slate Navy, Warm Linen, Ocean Sapphire & Mist Aqua)
-       Tuned to 75–85% saturation with soft tinted neutrals for comfortable extended viewing */
-    --color-rally-ink: #12203B;
-    --color-rally-ink-deep: #0F1A2E;
-    --color-rally-dark-card: #16243D;
-    --color-rally-accent: #1D6FE2;
-    --color-rally-accent-vivid: #2B84F0;
-    --color-rally-accent-hover: #165BC0;
-    --color-rally-accent-soft: #EEF4FD;
-    --color-rally-accent-light: #6CE5D5;
-    --color-rally-signal: #34D399;
-    --color-rally-cream: #F9F6F1;
-    --color-rally-canvas: #F5F7FA;
-    --color-rally-surface: #FFFFFF;
-    --color-rally-subtle: #F1F5FA;
-    --color-rally-border: #E1E7F0;
-    --color-rally-charcoal: #243552;
-    --color-rally-muted: #5A6B85;
-    --color-rally-on-dark: #F4F7FC;
-    --color-rally-on-dark-muted: #A3B3CA;
-
-    /* Semantic Booking Matrix & Status Tokens (Softened, Calm & High-Contrast) */
-    --color-slot-available-bg: #ECFDF5;
-    --color-slot-available-border: #10B981;
-    --color-slot-available-fg: #047857;
-    --color-slot-waitlist-bg: #FEF7E6;
-    --color-slot-waitlist-fg: #9A550A;
-    --color-slot-waitlist-border: #E29B2B;
-    --color-slot-blocked-bg: #EEF2F7;
-    --color-slot-blocked-fg: #4D5E78;
-    --color-slot-checked-bg: #EFF3FE;
-    --color-slot-checked-fg: #3B4FC4;
-    --color-slot-danger-bg: #FEF1F2;
-    --color-slot-danger-fg: #BE2634;
+    /* Semantic Booking Matrix & Status Tokens (Desaturated, Earthy & High-Contrast) */
+    --color-slot-available-bg: #E8F1EC;
+    --color-slot-available-border: #5E9880;
+    --color-slot-available-fg: #265D47;
+    --color-slot-waitlist-bg: #F4EEE2;
+    --color-slot-waitlist-fg: #7D531B;
+    --color-slot-waitlist-border: #BD8E48;
+    --color-slot-blocked-bg: #E5EAF0;
+    --color-slot-blocked-fg: #4F5E72;
+    --color-slot-checked-bg: #E8EDF5;
+    --color-slot-checked-fg: #3B5482;
+    --color-slot-danger-bg: #F4E9EA;
+    --color-slot-danger-fg: #973B44;
 
     /* Diffused, Calm Architectural Depth */
-    --shadow-rally-card: 0 2px 10px -4px rgb(18 32 59 / 0.05), 0 1px 2px -1px rgb(18 32 59 / 0.03);
-    --shadow-rally-card-hover: 0 16px 32px -16px rgb(18 32 59 / 0.13), 0 4px 12px -6px rgb(18 32 59 / 0.05);
-    --shadow-rally-float: 0 22px 48px -18px rgb(15 26 46 / 0.26), 0 6px 16px -6px rgb(15 26 46 / 0.12);
-    --shadow-onda-dark-card: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 32px 72px -34px rgb(5 12 28 / 0.58);
+    --shadow-rally-card: 0 2px 10px -4px rgb(20 30 44 / 0.05), 0 1px 2px -1px rgb(20 30 44 / 0.03);
+    --shadow-rally-card-hover: 0 14px 28px -16px rgb(20 30 44 / 0.12), 0 4px 10px -6px rgb(20 30 44 / 0.05);
+    --shadow-rally-float: 0 20px 44px -18px rgb(15 23 36 / 0.24), 0 6px 14px -6px rgb(15 23 36 / 0.1);
+    --shadow-onda-dark-card: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 26px 56px -30px rgb(8 14 24 / 0.5);
 
     /* Smooth Natural Motion Language */
     --ease-onda: cubic-bezier(0.16, 1, 0.3, 1);
@@ -88,64 +64,64 @@
 }
 
 /* =====================================================================
-   Eye-Pleasant System-Wide Dark Mode (Soft Velvet Navy & Calm Sky/Aqua)
-   Zero stark OLED glare; comfortable for all-day Owner & Admin sessions.
+   Low-Glare System-Wide Dark Mode (Matte Slate & Muted Steel-Sky)
+   Zero neon glare or harsh pure-white contrast for comfortable viewing.
 ===================================================================== */
 html.dark {
     color-scheme: dark;
 
-    --color-rally-canvas: #0D1627;
-    --color-rally-surface: #131F35;
-    --color-rally-cream: #16243D;
-    --color-rally-subtle: #182742;
-    --color-rally-border: #253857;
-    --color-rally-charcoal: #DCE6F4;
-    --color-rally-muted: #98AAC4;
+    --color-rally-canvas: #121821;
+    --color-rally-surface: #18202C;
+    --color-rally-cream: #1B2432;
+    --color-rally-subtle: #1F2A3A;
+    --color-rally-border: #2C394C;
+    --color-rally-charcoal: #CCD5E1;
+    --color-rally-muted: #8E9CAF;
 
     /* Elevated dark brand bands remain calmly separated from canvas */
-    --color-rally-ink: #162642;
-    --color-rally-ink-deep: #0A1120;
-    --color-rally-dark-card: #192947;
+    --color-rally-ink: #1D2838;
+    --color-rally-ink-deep: #0F151E;
+    --color-rally-dark-card: #1C2736;
 
-    /* Calm Luminous Sapphire & Mist Aqua for comfortable dark contrast */
-    --color-rally-accent: #2A80EB;
-    --color-rally-accent-vivid: #4A9BFF;
-    --color-rally-accent-hover: #1E6ED4;
-    --color-rally-accent-soft: rgb(74 155 255 / 0.14);
-    --color-rally-accent-light: #6CE5D5;
+    /* Muted Steel-Sapphire & Misty Sky for glare-free dark contrast */
+    --color-rally-accent: #4B6E9E;
+    --color-rally-accent-vivid: #6185B5;
+    --color-rally-accent-hover: #3D5C88;
+    --color-rally-accent-soft: rgb(97 133 181 / 0.14);
+    --color-rally-accent-light: #94B4CC;
 
-    /* Semantic Booking Matrix & Status Tokens (Soft Dark Contrast Verified) */
-    --color-slot-available-bg: rgb(16 185 129 / 0.13);
-    --color-slot-available-border: #34D399;
-    --color-slot-available-fg: #7CEAC0;
-    --color-slot-waitlist-bg: rgb(245 158 11 / 0.14);
-    --color-slot-waitlist-fg: #FBD37A;
-    --color-slot-waitlist-border: #F0AE3C;
-    --color-slot-blocked-bg: #1B2C4A;
-    --color-slot-blocked-fg: #9BAEC8;
-    --color-slot-checked-bg: rgb(129 140 248 / 0.16);
-    --color-slot-checked-fg: #B4BEFC;
-    --color-slot-danger-bg: rgb(244 63 94 / 0.14);
-    --color-slot-danger-fg: #FDA4AF;
+    /* Semantic Booking Matrix & Status Tokens (Muted & Restful Dark Contrast) */
+    --color-slot-available-bg: rgb(94 152 128 / 0.14);
+    --color-slot-available-border: #5E9880;
+    --color-slot-available-fg: #8BBBA6;
+    --color-slot-waitlist-bg: rgb(189 142 72 / 0.14);
+    --color-slot-waitlist-fg: #D2AE78;
+    --color-slot-waitlist-border: #AD8242;
+    --color-slot-blocked-bg: #1E2939;
+    --color-slot-blocked-fg: #93A2B6;
+    --color-slot-checked-bg: rgb(97 133 181 / 0.15);
+    --color-slot-checked-fg: #A1B9D6;
+    --color-slot-danger-bg: rgb(176 88 97 / 0.15);
+    --color-slot-danger-fg: #CF9399;
 
-    --shadow-rally-card: 0 2px 12px -4px rgb(0 0 0 / 0.36), 0 0 0 1px rgb(255 255 255 / 0.03);
-    --shadow-rally-card-hover: 0 16px 32px -12px rgb(0 0 0 / 0.56), 0 4px 12px -4px rgb(0 0 0 / 0.34);
-    --shadow-rally-float: 0 22px 48px -14px rgb(0 0 0 / 0.62), 0 0 0 1px rgb(255 255 255 / 0.06);
+    --shadow-rally-card: 0 2px 12px -4px rgb(0 0 0 / 0.34), 0 0 0 1px rgb(255 255 255 / 0.03);
+    --shadow-rally-card-hover: 0 14px 28px -12px rgb(0 0 0 / 0.5), 0 4px 10px -4px rgb(0 0 0 / 0.3);
+    --shadow-rally-float: 0 20px 44px -14px rgb(0 0 0 / 0.58), 0 0 0 1px rgb(255 255 255 / 0.05);
 }
 
-/* Preserve soft readable headings & sky links in dark mode without turning bg-rally-ink white */
+/* Preserve soft readable headings & calm steel links in dark mode without turning bg-rally-ink white */
 html.dark .text-rally-ink,
 html.dark .hover\:text-rally-ink:hover {
-    color: #F1F5FB;
+    color: #DCE3EC;
 }
 
 html.dark .text-rally-accent {
-    color: #6DB3FF;
+    color: #8CAFD3;
 }
 
 html.dark .hover\:text-rally-accent:hover,
 html.dark .hover\:text-rally-accent-hover:hover {
-    color: #6CE5D5;
+    color: #A7C2DC;
 }
 
 html.dark .rally-divider::before,
@@ -195,8 +171,6 @@ html.dark .rally-theme-icon-moon {
 
     body {
         font-family: var(--font-sans);
-        font-size: var(--text-base);
-        line-height: var(--text-base--line-height);
         caret-color: var(--color-rally-accent-vivid);
         -webkit-font-smoothing: antialiased;
         -moz-osx-font-smoothing: grayscale;
@@ -305,13 +279,13 @@ html.dark .rally-theme-icon-moon {
 
 .rally-divider-dark::before,
 .rally-divider-dark::after {
-    background-color: rgb(108 229 213 / 0.36);
+    background-color: rgb(148 180 204 / 0.28);
 }
 
 /* Calm elevated dark editorial card */
 .onda-dark-card {
     background-color: var(--color-rally-dark-card);
-    border: 1px solid rgb(255 255 255 / 0.1);
+    border: 1px solid rgb(255 255 255 / 0.09);
     box-shadow: var(--shadow-onda-dark-card);
 }
 
@@ -319,8 +293,8 @@ html.dark .rally-theme-icon-moon {
 .onda-preview-frame {
     position: relative;
     border-radius: 26px;
-    background: linear-gradient(180deg, #172742 0%, #101D33 100%);
-    box-shadow: 0 24px 56px -26px rgb(5 12 28 / 0.62);
+    background: linear-gradient(180deg, #1B2738 0%, #141E2C 100%);
+    box-shadow: 0 22px 48px -26px rgb(8 14 24 / 0.54);
 }
 
 .onda-preview-frame::after {
@@ -329,19 +303,19 @@ html.dark .rally-theme-icon-moon {
     inset: 0;
     border-radius: inherit;
     padding: 1px;
-    background: linear-gradient(180deg, rgb(255 255 255 / 0.2) 0%, rgb(108 229 213 / 0.15) 48%, rgb(255 255 255 / 0.04) 100%);
+    background: linear-gradient(180deg, rgb(255 255 255 / 0.14) 0%, rgb(148 180 204 / 0.12) 48%, rgb(255 255 255 / 0.03) 100%);
     -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
     -webkit-mask-composite: xor;
     mask-composite: exclude;
     pointer-events: none;
 }
 
-/* Interactive Hero Ambient Pointer Spotlight (Soft, Bounded, GPU-Friendly) */
+/* Interactive Hero Ambient Pointer Spotlight (Subtle, Low-Glare) */
 .hero-spotlight {
     background: radial-gradient(
-        520px circle at var(--spot-x, 72%) var(--spot-y, 28%),
-        rgb(43 132 240 / 0.18),
-        rgb(108 229 213 / 0.06) 42%,
+        480px circle at var(--spot-x, 72%) var(--spot-y, 28%),
+        rgb(148 180 204 / 0.09),
+        rgb(75 110 158 / 0.04) 44%,
         transparent 72%
     );
     transition: opacity 420ms var(--ease-onda);
@@ -449,7 +423,7 @@ html.dark .rally-theme-icon-moon {
     left: 0;
     border-radius: 9999px;
     background-color: var(--color-rally-accent);
-    box-shadow: 0 3px 12px -4px rgb(29 111 226 / 0.5);
+    box-shadow: 0 2px 8px -4px rgb(15 23 36 / 0.35);
     pointer-events: none;
     opacity: 0;
     transform: translate3d(var(--indicator-x, 0px), 0, 0);
@@ -499,13 +473,13 @@ html.dark .rally-theme-icon-moon {
 
 @keyframes rallyAnchorPulse {
     0% {
-        box-shadow: 0 0 0 0 rgb(43 132 240 / 0);
+        box-shadow: 0 0 0 0 rgb(75 110 158 / 0);
     }
     30% {
-        box-shadow: 0 0 0 3px rgb(43 132 240 / 0.24);
+        box-shadow: 0 0 0 3px rgb(75 110 158 / 0.2);
     }
     100% {
-        box-shadow: 0 0 0 0 rgb(43 132 240 / 0);
+        box-shadow: 0 0 0 0 rgb(75 110 158 / 0);
     }
 }
 
@@ -692,7 +666,7 @@ html.rally-entered .rally-hero-beat-3 {
 
 .rally-range::-webkit-slider-thumb:hover {
     transform: scale(1.08);
-    box-shadow: 0 0 0 5px rgb(29 111 226 / 0.14), 0 2px 8px rgb(18 32 59 / 0.18);
+    box-shadow: 0 0 0 5px rgb(58 90 138 / 0.14), 0 2px 8px rgb(20 30 44 / 0.16);
 }
 
 .rally-range::-moz-range-thumb {
@@ -701,13 +675,13 @@ html.rally-entered .rally-hero-beat-3 {
     border-radius: 9999px;
     background-color: var(--color-rally-surface);
     border: 2.5px solid var(--color-rally-accent);
-    box-shadow: 0 2px 8px rgb(18 32 59 / 0.18);
+    box-shadow: 0 2px 8px rgb(20 30 44 / 0.16);
     cursor: pointer;
     transition: transform 150ms var(--ease-onda), box-shadow 150ms ease-out;
 }
 
 .rally-range:focus-visible::-webkit-slider-thumb {
-    box-shadow: 0 0 0 4px rgb(29 111 226 / 0.28);
+    box-shadow: 0 0 0 4px rgb(58 90 138 / 0.24);
 }
 
 /* Mobile Safe-Area & Landscape Orientation Ergonomics (Mobile Only — Desktop Untouched) */
@@ -830,11 +804,11 @@ html.rally-entered .rally-hero-beat-3 {
     }
 
     html.dark .text-rally-ink {
-        color: #12203B !important;
+        color: #1C2838 !important;
     }
 
     html.dark .text-rally-accent {
-        color: #1D6FE2 !important;
+        color: #3A5A8A !important;
     }
 
     #digital-pass-card {

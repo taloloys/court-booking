@@ -43,8 +43,12 @@ class NotificationBellTest extends TestCase
         $staff = User::factory()->businessStaff($business)->create();
         $suspendedOwner = User::factory()->businessOwner($suspendedBusiness)->create();
 
-        // Public guest landing page
+        // Landing page hides the notification bell; venue booking page shows it for guests
         $this->get('/')
+            ->assertOk()
+            ->assertDontSee('aria-label="Notifications"', false);
+
+        $this->get("/b/{$business->slug}")
             ->assertOk()
             ->assertSee('aria-label="Notifications"', false);
 

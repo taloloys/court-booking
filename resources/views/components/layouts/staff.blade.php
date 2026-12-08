@@ -64,7 +64,7 @@
                         class="h-9 w-9 shrink-0 rounded-[10px] object-cover ring-1 ring-rally-border shadow-xs dark:ring-white/15"
                     >
                     <div class="min-w-0">
-                        <div class="font-display truncate text-sm font-bold tracking-[-0.03em] leading-none text-rally-ink">
+                        <div class="font-display truncate text-[15px] font-bold tracking-[-0.03em] leading-none text-rally-ink">
                             myreservation<span class="text-rally-accent">.space</span>
                         </div>
                         <div class="mt-1 inline-flex items-center gap-1.5 text-[11px] font-semibold text-rally-muted leading-none">
@@ -262,7 +262,7 @@
         {{-- Right Workspace Area --}}
         <div class="flex min-w-0 flex-1 flex-col">
             {{-- Mobile + Tablet Compact Top Context Header --}}
-            <header class="rally-staff-header sticky top-0 z-40 border-b border-white/10 bg-[#0F1A2E] text-white lg:border-rally-border lg:bg-rally-surface/95 lg:text-rally-charcoal lg:backdrop-blur-md">
+            <header class="rally-staff-header sticky top-0 z-40 border-b border-white/10 bg-[#141E2C] text-rally-on-dark lg:border-rally-border lg:bg-rally-surface/95 lg:text-rally-charcoal lg:backdrop-blur-md">
                 <div class="rally-staff-header-inner flex items-center justify-between gap-2 px-3 py-2.5 sm:px-5 lg:gap-3 lg:px-8 lg:py-3">
                     <div class="flex min-w-0 flex-1 items-center gap-2 sm:gap-2.5">
                         <button

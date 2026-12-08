@@ -3,10 +3,10 @@
 ])
 
 @php
-    $stroke = $variant === 'card' ? 'rgba(18, 32, 59, 0.06)' : 'rgba(108, 229, 213, 0.16)';
-    $secondaryStroke = $variant === 'card' ? 'rgba(29, 111, 226, 0.07)' : 'rgba(99, 165, 250, 0.13)';
-    $slotFill = $variant === 'card' ? 'rgba(29, 111, 226, 0.04)' : 'rgba(43, 132, 240, 0.11)';
-    $highlightFill = $variant === 'card' ? 'rgba(18, 32, 59, 0.04)' : 'rgba(108, 229, 213, 0.09)';
+    $stroke = $variant === 'card' ? 'rgba(28, 40, 56, 0.05)' : 'rgba(148, 180, 204, 0.12)';
+    $secondaryStroke = $variant === 'card' ? 'rgba(58, 90, 138, 0.06)' : 'rgba(148, 180, 204, 0.08)';
+    $slotFill = $variant === 'card' ? 'rgba(58, 90, 138, 0.035)' : 'rgba(75, 110, 158, 0.09)';
+    $highlightFill = $variant === 'card' ? 'rgba(28, 40, 56, 0.035)' : 'rgba(148, 180, 204, 0.07)';
 @endphp
 
 <svg

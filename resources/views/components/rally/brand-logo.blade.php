@@ -6,8 +6,8 @@
 
 @php
     $isDark = $theme === 'dark';
-    $iconClass = $compact ? 'h-7 w-7' : 'h-8 w-8';
-    $titleClass = $compact ? 'text-[13px] sm:text-sm' : 'text-sm sm:text-[15px]';
+    $iconClass = $compact ? 'h-7 w-7' : 'h-9 w-9';
+    $titleClass = $compact ? 'text-sm sm:text-[15px]' : 'text-[15px] sm:text-[17px]';
 @endphp
 
 <span {{ $attributes->merge(['class' => 'inline-flex min-w-0 items-center '.($compact ? 'gap-1.5 sm:gap-2' : 'gap-2.5')]) }}>
