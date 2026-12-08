@@ -43,38 +43,38 @@ class NotificationBellTest extends TestCase
         $staff = User::factory()->businessStaff($business)->create();
         $suspendedOwner = User::factory()->businessOwner($suspendedBusiness)->create();
 
-        // Public guest landing page & venue booking page
+        // Landing page hides the notification bell; venue booking page shows it for guests
         $this->get('/')
             ->assertOk()
-            ->assertSee('aria-label="Notifications"', false);
+            ->assertDontSee('aria-label="Notification center"', false);
 
         $this->get("/b/{$business->slug}")
             ->assertOk()
-            ->assertSee('aria-label="Notifications"', false);
+            ->assertSee('aria-label="Notification center"', false);
 
         // Super Admin dashboard
         $this->actingAs($superAdmin)
             ->get('/admin')
             ->assertOk()
-            ->assertSee('aria-label="Notifications"', false);
+            ->assertSee('aria-label="Notification center"', false);
 
         // Business Owner portal
         $this->actingAs($owner)
             ->get('/owner')
             ->assertOk()
-            ->assertSee('aria-label="Notifications"', false);
+            ->assertSee('aria-label="Notification center"', false);
 
         // Business Staff portal
         $this->actingAs($staff)
             ->get('/owner')
             ->assertOk()
-            ->assertSee('aria-label="Notifications"', false);
+            ->assertSee('aria-label="Notification center"', false);
 
         // Suspended Business Owner on billing-locked screen still has their live notification bell
         $this->actingAs($suspendedOwner)
             ->get('/owner/billing-locked')
             ->assertOk()
-            ->assertSee('aria-label="Notifications"', false);
+            ->assertSee('aria-label="Notification center"', false);
     }
 
     public function test_super_admins_and_owners_receive_partner_application_and_subscription_notifications(): void

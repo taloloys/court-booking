@@ -731,7 +731,7 @@
             </div>
 
             <div class="mt-7 overflow-hidden rounded-[24px] border border-rally-border bg-rally-surface shadow-[var(--shadow-rally-card)]" data-reveal data-reveal-variant="scale" style="--reveal-delay: 80ms">
-                <div data-stagger="65" data-stagger-variant="scale" class="grid grid-cols-1 divide-y divide-rally-border sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-3">
+                <div class="grid grid-cols-1 divide-y divide-rally-border sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-3">
                     @foreach ($whatElseItems as $index => $item)
                         @php
                             $cellBorders = [];

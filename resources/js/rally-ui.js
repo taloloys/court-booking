@@ -671,8 +671,8 @@ function observeRevealElements(root = document) {
     }
 
     targets.forEach((el) => {
-        if (observedRevealNodes.has(el)) return;
-        observedRevealNodes.add(el);
+        const alreadyObserved = observedRevealNodes.has(el);
+        if (alreadyObserved && el.dataset.reveal) return;
 
         const rect = el.getBoundingClientRect();
         if (rect.top < window.innerHeight * 0.96 && rect.bottom > 0) {
@@ -680,7 +680,11 @@ function observeRevealElements(root = document) {
         } else {
             el.dataset.reveal = rect.top < 0 ? 'out-up' : 'out-down';
         }
-        revealObserver.observe(el);
+
+        if (!alreadyObserved) {
+            observedRevealNodes.add(el);
+            revealObserver.observe(el);
+        }
     });
 }
 

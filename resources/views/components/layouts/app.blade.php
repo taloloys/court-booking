@@ -90,7 +90,9 @@
             </nav>
 
             <div class="flex shrink-0 items-center gap-1.5 sm:gap-2">
-                <livewire:shared.notification-bell tone="dark" :compact="true" />
+                @if (! $isHome)
+                    <livewire:shared.notification-bell tone="dark" :compact="true" />
+                @endif
                 <x-rally.theme-toggle tone="dark" :compact="true" />
                 <a
                     href="{{ $forOwnersHref }}"
