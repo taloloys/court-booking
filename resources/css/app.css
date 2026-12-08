@@ -197,6 +197,20 @@ html.dark .rally-theme-icon-moon {
         text-underline-offset: 3px;
     }
 
+    input::placeholder,
+    textarea::placeholder {
+        color: color-mix(in srgb, var(--color-rally-muted) 45%, transparent);
+        font-weight: 400;
+        opacity: 1;
+    }
+
+    html.dark input::placeholder,
+    html.dark textarea::placeholder {
+        color: color-mix(in srgb, var(--color-rally-muted) 42%, transparent);
+        font-weight: 400;
+        opacity: 1;
+    }
+
     ::-webkit-scrollbar {
         width: 8px;
         height: 8px;

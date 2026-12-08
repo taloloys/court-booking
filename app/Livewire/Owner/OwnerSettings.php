@@ -9,6 +9,7 @@ use App\Models\Business;
 use App\Models\BusinessPromo;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Support\PhoneNormalizer;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
@@ -93,7 +94,17 @@ class OwnerSettings extends Component
             'sessionLabel' => ['required', 'string', 'min:2', 'max:60'],
             'paymentHoldMinutes' => ['required', 'integer', 'min:5', 'max:120'],
             'gcashAccountName' => ['nullable', 'string', 'max:120'],
-            'gcashAccountNumber' => ['nullable', 'string', 'max:32'],
+            'gcashAccountNumber' => [
+                'nullable',
+                'string',
+                'max:32',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    $trimmed = trim((string) $value);
+                    if ($trimmed !== '' && ! PhoneNormalizer::isValid($trimmed)) {
+                        $fail('GCash / Maya mobile number must contain digits only (10–13 digits, e.g. 09178001122).');
+                    }
+                },
+            ],
             'acceptedPaymentMethods' => ['required', 'array', 'min:1'],
             'unitsState.*.name' => ['required', 'string', 'min:2', 'max:80'],
             'unitsState.*.description' => ['nullable', 'string', 'max:160'],

@@ -606,7 +606,7 @@
                                 wire:model="customerName"
                                 required
                                 placeholder="e.g. Camille Mendoza"
-                                class="mt-1.5 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 text-sm text-rally-charcoal placeholder:text-rally-muted focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                                class="mt-1.5 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 text-sm text-rally-charcoal placeholder:font-normal placeholder:text-rally-muted/45 focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
                             >
                             @error('customerName')
                                 <p class="mt-1 text-xs font-semibold text-slot-danger-fg">{{ $message }}</p>
@@ -618,10 +618,16 @@
                             <input
                                 id="desktop-customer-phone"
                                 type="tel"
+                                inputmode="numeric"
+                                pattern="[0-9]{10,13}"
+                                maxlength="13"
+                                data-digits-only
                                 wire:model="customerPhone"
                                 required
-                                placeholder="0917 555 0194"
-                                class="mt-1.5 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 font-mono text-sm text-rally-charcoal placeholder:text-rally-muted focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                                title="Enter 10 to 13 digits only (e.g. 09175550194)"
+                                placeholder="09175550194"
+                                oninput="this.value = this.value.replace(/\D/g, '').slice(0, 13);"
+                                class="mt-1.5 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 font-mono text-sm text-rally-charcoal placeholder:font-normal placeholder:text-rally-muted/45 focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
                             >
                             @error('customerPhone')
                                 <p class="mt-1 text-xs font-semibold text-slot-danger-fg">{{ $message }}</p>
@@ -745,10 +751,16 @@
                             <input
                                 id="mobile-customer-phone"
                                 type="tel"
+                                inputmode="numeric"
+                                pattern="[0-9]{10,13}"
+                                maxlength="13"
+                                data-digits-only
                                 wire:model="customerPhone"
                                 required
-                                placeholder="0917 555 0194"
-                                class="mt-1 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 font-mono text-sm text-rally-charcoal focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                                title="Enter 10 to 13 digits only (e.g. 09175550194)"
+                                placeholder="09175550194"
+                                oninput="this.value = this.value.replace(/\D/g, '').slice(0, 13);"
+                                class="mt-1 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 font-mono text-sm text-rally-charcoal placeholder:font-normal placeholder:text-rally-muted/45 focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
                             >
                             @error('customerPhone')
                                 <p class="mt-1 text-xs font-semibold text-slot-danger-fg">{{ $message }}</p>
@@ -831,10 +843,16 @@
                             <input
                                 id="wl-customer-phone"
                                 type="tel"
+                                inputmode="numeric"
+                                pattern="[0-9]{10,13}"
+                                maxlength="13"
+                                data-digits-only
                                 wire:model="waitlistPhone"
                                 required
-                                placeholder="0918 230 4411"
-                                class="mt-1 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 font-mono text-sm text-rally-charcoal focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                                title="Enter 10 to 13 digits only (e.g. 09182304411)"
+                                placeholder="09182304411"
+                                oninput="this.value = this.value.replace(/\D/g, '').slice(0, 13);"
+                                class="mt-1 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 font-mono text-sm text-rally-charcoal placeholder:font-normal placeholder:text-rally-muted/45 focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
                             >
                             @error('waitlistPhone')
                                 <p class="mt-1 text-xs font-semibold text-slot-danger-fg">{{ $message }}</p>

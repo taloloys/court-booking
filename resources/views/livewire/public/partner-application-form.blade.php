@@ -54,7 +54,7 @@
                         required
                         aria-required="true"
                         placeholder="e.g. Bayview Sports & Events"
-                        class="mt-1 h-12 w-full rounded-[12px] border border-rally-border bg-rally-subtle px-3.5 text-sm text-rally-charcoal placeholder:text-rally-muted focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                        class="mt-1 h-12 w-full rounded-[12px] border border-rally-border bg-rally-subtle px-3.5 text-sm text-rally-charcoal placeholder:font-normal placeholder:text-rally-muted/45 focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
                     >
                     @error('businessName') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                 </div>
@@ -149,7 +149,7 @@
                     required
                     aria-required="true"
                     placeholder="Street, Barangay, City"
-                    class="mt-1 h-12 w-full rounded-[12px] border border-rally-border bg-rally-subtle px-3.5 text-sm text-rally-charcoal placeholder:text-rally-muted focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                    class="mt-1 h-12 w-full rounded-[12px] border border-rally-border bg-rally-subtle px-3.5 text-sm text-rally-charcoal placeholder:font-normal placeholder:text-rally-muted/45 focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
                 >
                 @error('address') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
             </div>
@@ -166,7 +166,7 @@
                         required
                         aria-required="true"
                         placeholder="Full Name"
-                        class="mt-1 h-12 w-full rounded-[12px] border border-rally-border bg-rally-subtle px-3 text-sm text-rally-charcoal placeholder:text-rally-muted focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                        class="mt-1 h-12 w-full rounded-[12px] border border-rally-border bg-rally-subtle px-3 text-sm text-rally-charcoal placeholder:font-normal placeholder:text-rally-muted/45 focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
                     >
                     @error('contactName') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                 </div>
@@ -181,15 +181,16 @@
                         inputmode="numeric"
                         pattern="[0-9]{10,13}"
                         maxlength="13"
+                        data-digits-only
                         wire:model="contactPhone"
                         required
                         aria-required="true"
                         title="Enter 10 to 13 digits only (e.g. 09170000000)"
                         placeholder="09170000000"
                         oninput="this.value = this.value.replace(/\D/g, '').slice(0, 13);"
-                        class="mt-1 h-12 w-full rounded-[12px] border border-rally-border bg-rally-subtle px-3 font-mono text-sm text-rally-charcoal placeholder:text-rally-muted focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                        class="mt-1 h-12 w-full rounded-[12px] border border-rally-border bg-rally-subtle px-3 font-mono text-sm text-rally-charcoal placeholder:font-normal placeholder:text-rally-muted/45 focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
                     >
-                    <p class="mt-1 text-[11px] text-rally-muted">We'll follow up via SMS or call.</p>
+                    <p class="mt-1 text-[11px] text-rally-muted">Digits only · We'll follow up via SMS or call.</p>
                     @error('contactPhone') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                 </div>
 
@@ -204,7 +205,7 @@
                         required
                         aria-required="true"
                         placeholder="owner@company.ph"
-                        class="mt-1 h-12 w-full rounded-[12px] border border-rally-border bg-rally-subtle px-3 text-sm text-rally-charcoal placeholder:text-rally-muted focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                        class="mt-1 h-12 w-full rounded-[12px] border border-rally-border bg-rally-subtle px-3 text-sm text-rally-charcoal placeholder:font-normal placeholder:text-rally-muted/45 focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
                     >
                     @error('contactEmail') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                 </div>
@@ -217,7 +218,7 @@
                     type="text"
                     wire:model="notes"
                     placeholder="Operating hours, room types, or multiple branches"
-                    class="mt-1 h-12 w-full rounded-[12px] border border-rally-border bg-rally-subtle px-3.5 text-sm text-rally-charcoal placeholder:text-rally-muted focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                    class="mt-1 h-12 w-full rounded-[12px] border border-rally-border bg-rally-subtle px-3.5 text-sm text-rally-charcoal placeholder:font-normal placeholder:text-rally-muted/45 focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
                 >
                 @error('notes') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
             </div>

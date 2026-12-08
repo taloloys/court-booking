@@ -126,7 +126,7 @@
                             autofocus
                             autocomplete="email"
                             placeholder="owner@yourbusiness.ph"
-                            class="mt-1.5 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-4 text-sm text-rally-charcoal placeholder:text-rally-muted focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                            class="mt-1.5 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-4 text-sm text-rally-charcoal placeholder:font-normal placeholder:text-rally-muted/45 focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
                         >
                     </div>
 
@@ -140,7 +140,7 @@
                                 required
                                 autocomplete="current-password"
                                 placeholder="••••••••••••"
-                                class="min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-4 pr-12 text-sm text-rally-charcoal placeholder:text-rally-muted focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                                class="min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-4 pr-12 text-sm text-rally-charcoal placeholder:font-normal placeholder:text-rally-muted/45 focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
                             >
                             <button
                                 type="button"

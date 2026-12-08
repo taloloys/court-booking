@@ -350,10 +350,16 @@
                             <input
                                 id="op-player-phone"
                                 type="tel"
+                                inputmode="numeric"
+                                pattern="[0-9]{10,13}"
+                                maxlength="13"
+                                data-digits-only
                                 wire:model="contact"
                                 required
-                                placeholder="0917 888 2210"
-                                class="mt-1 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 font-mono text-sm focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                                title="Enter 10 to 13 digits only (e.g. 09178882210)"
+                                placeholder="09178882210"
+                                oninput="this.value = this.value.replace(/\D/g, '').slice(0, 13);"
+                                class="mt-1 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 font-mono text-sm placeholder:font-normal placeholder:text-rally-muted/45 focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
                             >
                             @error('contact')
                                 <p class="mt-1 text-xs font-medium text-slot-danger-fg">{{ $message }}</p>

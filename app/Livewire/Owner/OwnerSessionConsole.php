@@ -10,6 +10,7 @@ use App\Models\GroupSession;
 use App\Models\GroupSessionRegistration;
 use App\Models\User;
 use App\Services\GroupSessionService;
+use App\Support\PhoneNormalizer;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
@@ -113,7 +114,16 @@ class OwnerSessionConsole extends Component
 
         $this->validate([
             'walkInName' => ['required', 'string', 'min:2', 'max:120'],
-            'walkInPhone' => ['required', 'string', 'min:7', 'max:32'],
+            'walkInPhone' => [
+                'required',
+                'string',
+                'max:32',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if (! PhoneNormalizer::isValid((string) $value)) {
+                        $fail('Mobile number must contain digits only (10–13 digits, e.g. 09175559001).');
+                    }
+                },
+            ],
             'walkInSkill' => ['required', 'string', 'in:'.implode(',', array_keys(GroupSessionRegistration::SKILL_LEVELS))],
         ]);
 

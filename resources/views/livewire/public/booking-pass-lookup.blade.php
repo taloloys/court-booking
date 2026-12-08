@@ -34,7 +34,7 @@
                     required
                     autocomplete="off"
                     placeholder="e.g. RL-20261203-X8F2K9"
-                    class="mt-1.5 min-h-12 w-full rounded-[12px] border border-rally-border bg-rally-subtle px-4 font-mono text-sm font-semibold text-rally-ink uppercase placeholder:text-rally-muted transition-[border-color] duration-200 focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                    class="mt-1.5 min-h-12 w-full rounded-[12px] border border-rally-border bg-rally-subtle px-4 font-mono text-sm font-semibold text-rally-ink uppercase placeholder:font-normal placeholder:text-rally-muted/45 transition-[border-color] duration-200 focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
                 >
             </div>
 

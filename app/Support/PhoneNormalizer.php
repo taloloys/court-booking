@@ -34,13 +34,20 @@ class PhoneNormalizer
 
     public static function isValid(string $phone): bool
     {
-        $normalized = self::normalize($phone);
+        $trimmed = trim($phone);
+
+        // Strictly reject letters or unexpected symbols; allow digits with optional formatting (+, spaces, hyphens)
+        if ($trimmed === '' || preg_match('/^\+?[\d\s-]+$/', $trimmed) !== 1) {
+            return false;
+        }
+
+        $normalized = self::normalize($trimmed);
 
         if (preg_match('/^09\d{9}$/', $normalized) === 1) {
             return true;
         }
 
-        return preg_match('/^\d{7,15}$/', $normalized) === 1;
+        return preg_match('/^\d{10,13}$/', $normalized) === 1;
     }
 
     public static function format(string $phone): string

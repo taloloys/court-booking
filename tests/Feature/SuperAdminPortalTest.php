@@ -90,6 +90,51 @@ class SuperAdminPortalTest extends TestCase
         ]);
     }
 
+    public function test_super_admin_blocks_duplicate_business_names_and_non_numeric_contact_phones(): void
+    {
+        $admin = User::factory()->superAdmin()->create();
+        $existingA = Business::factory()->create(['name' => 'Solana Spa', 'contact_phone' => '09178001111']);
+        $existingB = Business::factory()->create(['name' => 'Metro Courts', 'contact_phone' => '09178002222']);
+        $this->actingAs($admin);
+
+        // Duplicate name (case/whitespace-insensitive) & non-numeric phone rejected on create
+        Livewire::test(BusinessManager::class)
+            ->call('openOnboardModal')
+            ->set('newName', '  solana   spa ')
+            ->set('newCategory', 'salon_spa')
+            ->set('newAddress', 'Ormoc City, Leyte')
+            ->set('newContactPhone', '0917-ABC-1234')
+            ->set('newOperatingOpen', '08:00')
+            ->set('newOperatingClose', '20:00')
+            ->set('newMaxDailyHours', 2)
+            ->set('newUnitLabel', 'Chair')
+            ->set('newUnitName', 'Chair 1')
+            ->set('newUnitRate', 400)
+            ->set('newSlotDuration', 60)
+            ->call('createBusiness')
+            ->assertHasErrors(['newName', 'newContactPhone']);
+
+        $this->assertSame(2, Business::query()->count());
+
+        // Renaming Business B to Business A's name or entering non-digits in phone is rejected on edit
+        Livewire::test(BusinessManager::class)
+            ->call('openEditModal', $existingB->id)
+            ->set('editName', 'SOLANA SPA')
+            ->set('editContactPhone', '0917 800 2222')
+            ->call('saveBusiness')
+            ->assertHasErrors(['editName', 'editContactPhone']);
+
+        // Saving Business B with its own unchanged name and digits-only phone succeeds
+        Livewire::test(BusinessManager::class)
+            ->call('openEditModal', $existingB->id)
+            ->set('editName', 'Metro Courts')
+            ->set('editContactPhone', '09178009999')
+            ->call('saveBusiness')
+            ->assertHasNoErrors();
+
+        $this->assertSame('09178009999', $existingB->fresh()->contact_phone);
+    }
+
     public function test_super_admin_can_add_edit_and_toggle_bookable_units(): void
     {
         $admin = User::factory()->superAdmin()->create();

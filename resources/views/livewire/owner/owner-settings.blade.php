@@ -97,7 +97,20 @@
                     </div>
                     <div>
                         <label for="gcash-number" class="block text-xs font-semibold text-rally-charcoal">GCash / Maya Mobile #</label>
-                        <input id="gcash-number" type="text" wire:model="gcashAccountNumber" class="mt-1.5 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 font-mono text-sm focus:border-rally-accent focus:bg-rally-surface focus:outline-none">
+                        <input
+                            id="gcash-number"
+                            type="tel"
+                            inputmode="numeric"
+                            pattern="[0-9]{10,13}"
+                            maxlength="13"
+                            data-digits-only
+                            wire:model="gcashAccountNumber"
+                            title="Enter 10 to 13 digits only (e.g. 09178001122)"
+                            placeholder="09178001122"
+                            oninput="this.value = this.value.replace(/\D/g, '').slice(0, 13);"
+                            class="mt-1.5 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 font-mono text-sm placeholder:font-normal placeholder:text-rally-muted/45 focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                        >
+                        @error('gcashAccountNumber') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                     </div>
                 </div>
 

@@ -91,7 +91,7 @@
                     wire:model.live.debounce.250ms="search"
                     placeholder="Search staff name or email…"
                     aria-label="Search staff accounts"
-                    class="min-h-11 w-full rounded-[12px] border border-rally-border bg-rally-subtle pl-9 pr-3 text-xs text-rally-charcoal placeholder:text-rally-muted focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                    class="min-h-11 w-full rounded-[12px] border border-rally-border bg-rally-subtle pl-9 pr-3 text-xs text-rally-charcoal placeholder:font-normal placeholder:text-rally-muted/45 focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
                 >
             </div>
 
@@ -309,7 +309,7 @@
                                                 required
                                                 autocomplete="name"
                                                 placeholder="e.g. Marco Cruz"
-                                                class="min-h-11 w-full rounded-[12px] border border-rally-border bg-rally-subtle pl-10 pr-3.5 text-sm text-rally-ink placeholder:text-rally-muted/75 transition focus:border-rally-accent focus:bg-rally-surface focus:ring-2 focus:ring-rally-accent/20 focus:outline-none"
+                                                class="min-h-11 w-full rounded-[12px] border border-rally-border bg-rally-subtle pl-10 pr-3.5 text-sm text-rally-ink placeholder:font-normal placeholder:text-rally-muted/45 transition focus:border-rally-accent focus:bg-rally-surface focus:ring-2 focus:ring-rally-accent/20 focus:outline-none"
                                             >
                                         </div>
                                         @error('newName') <p class="mt-1.5 text-xs font-medium text-slot-danger-fg">{{ $message }}</p> @enderror
@@ -330,7 +330,7 @@
                                                 required
                                                 autocomplete="email"
                                                 placeholder="staff@venue.ph"
-                                                class="min-h-11 w-full rounded-[12px] border border-rally-border bg-rally-subtle pl-10 pr-3.5 text-sm text-rally-ink placeholder:text-rally-muted/75 transition focus:border-rally-accent focus:bg-rally-surface focus:ring-2 focus:ring-rally-accent/20 focus:outline-none"
+                                                class="min-h-11 w-full rounded-[12px] border border-rally-border bg-rally-subtle pl-10 pr-3.5 text-sm text-rally-ink placeholder:font-normal placeholder:text-rally-muted/45 transition focus:border-rally-accent focus:bg-rally-surface focus:ring-2 focus:ring-rally-accent/20 focus:outline-none"
                                             >
                                         </div>
                                         @error('newEmail') <p class="mt-1.5 text-xs font-medium text-slot-danger-fg">{{ $message }}</p> @enderror
@@ -364,7 +364,7 @@
                                             required
                                             autocomplete="new-password"
                                             placeholder="Minimum 8 characters"
-                                            class="min-h-11 w-full rounded-[12px] border border-rally-border bg-rally-subtle pl-10 pr-12 font-mono text-sm text-rally-ink placeholder:font-sans placeholder:text-rally-muted/75 transition focus:border-rally-accent focus:bg-rally-surface focus:ring-2 focus:ring-rally-accent/20 focus:outline-none"
+                                            class="min-h-11 w-full rounded-[12px] border border-rally-border bg-rally-subtle pl-10 pr-12 font-mono text-sm text-rally-ink placeholder:font-sans placeholder:font-normal placeholder:text-rally-muted/45 transition focus:border-rally-accent focus:bg-rally-surface focus:ring-2 focus:ring-rally-accent/20 focus:outline-none"
                                         >
                                         <button
                                             type="button"

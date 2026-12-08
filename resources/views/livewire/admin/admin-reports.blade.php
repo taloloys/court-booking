@@ -519,7 +519,7 @@
                             wire:model.live.debounce.250ms="ledgerSearch"
                             placeholder="Search ref # or business…"
                             aria-label="Search payment ledger"
-                            class="min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle pl-8.5 pr-3 text-xs text-rally-charcoal placeholder:text-rally-muted focus:border-rally-accent focus:bg-rally-surface focus:outline-none sm:min-h-10"
+                            class="min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle pl-8.5 pr-3 text-xs text-rally-charcoal placeholder:font-normal placeholder:text-rally-muted/45 focus:border-rally-accent focus:bg-rally-surface focus:outline-none sm:min-h-10"
                         >
                     </div>
 

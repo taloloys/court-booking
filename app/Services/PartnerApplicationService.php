@@ -19,6 +19,20 @@ class PartnerApplicationService
         private readonly AuditLogger $auditLogger,
     ) {}
 
+    public static function pendingApplicationNameExists(string $name, ?int $ignoreApplicationId = null): bool
+    {
+        $normalized = BusinessAdminService::normalizeBusinessName($name);
+        if ($normalized === '') {
+            return false;
+        }
+
+        return PartnerApplication::query()
+            ->pending()
+            ->when($ignoreApplicationId !== null, fn ($q) => $q->whereKeyNot($ignoreApplicationId))
+            ->get(['id', 'business_name'])
+            ->contains(fn (PartnerApplication $app): bool => BusinessAdminService::normalizeBusinessName($app->business_name) === $normalized);
+    }
+
     /**
      * Record a public business onboarding application for Super Admin review.
      *
@@ -27,14 +41,23 @@ class PartnerApplicationService
     public function submitApplication(array $payload): PartnerApplication
     {
         $category = BusinessCategory::tryFrom((string) ($payload['category'] ?? '')) ?? BusinessCategory::Other;
+        $businessName = BusinessAdminService::cleanBusinessName((string) ($payload['business_name'] ?? ''));
         $unitLabel = trim((string) ($payload['unit_label'] ?? '')) ?: $category->defaultUnitLabel();
         $unitsCount = max(1, min(50, (int) ($payload['units_count'] ?? 1)));
         $startingRate = max(0.0, (float) ($payload['starting_rate'] ?? 0));
 
-        return DB::transaction(function () use ($payload, $category, $unitLabel, $unitsCount, $startingRate): PartnerApplication {
+        return DB::transaction(function () use ($payload, $category, $businessName, $unitLabel, $unitsCount, $startingRate): PartnerApplication {
+            if (BusinessAdminService::businessNameExists($businessName)) {
+                throw new DomainException("A business named \"{$businessName}\" is already listed. Please use a distinct business or branch name.");
+            }
+
+            if (self::pendingApplicationNameExists($businessName)) {
+                throw new DomainException("An application for \"{$businessName}\" is already pending review.");
+            }
+
             $application = PartnerApplication::query()->create([
                 'reference_code' => $this->generateReferenceCode(),
-                'business_name' => trim((string) ($payload['business_name'] ?? '')),
+                'business_name' => $businessName,
                 'category' => $category,
                 'unit_label' => $unitLabel,
                 'units_count' => $unitsCount,
@@ -82,6 +105,10 @@ class PartnerApplicationService
 
             if (! $locked->isPending()) {
                 throw new DomainException('This partner application has already been reviewed.');
+            }
+
+            if (BusinessAdminService::businessNameExists($locked->business_name)) {
+                throw new DomainException("Cannot approve: a business named \"{$locked->business_name}\" is already listed. Decline this duplicate application instead.");
             }
 
             $trimmedPassword = trim((string) $ownerPassword);

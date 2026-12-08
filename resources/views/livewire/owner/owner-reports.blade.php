@@ -349,7 +349,7 @@
                             wire:model.live.debounce.250ms="ledgerSearch"
                             placeholder="Search code, customer, phone, ref #…"
                             aria-label="Search reservation ledger"
-                            class="min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle pl-8.5 pr-3 text-xs text-rally-charcoal placeholder:text-rally-muted focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                            class="min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle pl-8.5 pr-3 text-xs text-rally-charcoal placeholder:font-normal placeholder:text-rally-muted/45 focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
                         >
                     </div>
 

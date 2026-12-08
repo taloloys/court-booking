@@ -144,7 +144,7 @@
                             aria-autocomplete="list"
                             aria-controls="directory-search-dropdown"
                             x-bind:aria-expanded="open ? 'true' : 'false'"
-                            class="h-12 w-full rounded-[12px] border border-white/14 bg-[#0F1A2E]/90 pl-10 {{ trim($search) !== '' ? 'pr-10' : 'pr-4' }} text-sm text-white caret-rally-accent-light placeholder:text-rally-on-dark-muted [color-scheme:dark] transition duration-200 focus:border-rally-accent-light focus:outline-none"
+                            class="h-12 w-full rounded-[12px] border border-white/14 bg-[#0F1A2E]/90 pl-10 {{ trim($search) !== '' ? 'pr-10' : 'pr-4' }} text-sm text-white caret-rally-accent-light placeholder:font-normal placeholder:text-rally-on-dark-muted/55 [color-scheme:dark] transition duration-200 focus:border-rally-accent-light focus:outline-none"
                         >
 
                         @if (trim($search) !== '')

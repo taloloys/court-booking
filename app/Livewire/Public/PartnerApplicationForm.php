@@ -3,7 +3,9 @@
 namespace App\Livewire\Public;
 
 use App\Enums\BusinessCategory;
+use App\Services\BusinessAdminService;
 use App\Services\PartnerApplicationService;
+use DomainException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\Rule;
@@ -72,7 +74,20 @@ class PartnerApplicationForm extends Component
 
         $this->validate(
             [
-                'businessName' => ['required', 'string', 'min:2', 'max:120'],
+                'businessName' => [
+                    'required',
+                    'string',
+                    'min:2',
+                    'max:120',
+                    function (string $attribute, mixed $value, \Closure $fail): void {
+                        $clean = BusinessAdminService::cleanBusinessName((string) $value);
+                        if (BusinessAdminService::businessNameExists($clean)) {
+                            $fail("A business named \"{$clean}\" is already listed. Please use a distinct business or branch name.");
+                        } elseif (PartnerApplicationService::pendingApplicationNameExists($clean)) {
+                            $fail("An application for \"{$clean}\" is already pending review.");
+                        }
+                    },
+                ],
                 'category' => ['required', 'string', Rule::in($validCategories)],
                 'unitLabel' => ['required', 'string', 'min:2', 'max:40'],
                 'unitsCount' => ['required', 'regex:/^\d+$/', 'integer', 'min:1', 'max:50'],
@@ -102,18 +117,24 @@ class PartnerApplicationForm extends Component
 
         RateLimiter::hit($rateKey, 600);
 
-        $application = $applicationService->submitApplication([
-            'business_name' => $this->businessName,
-            'category' => $this->category,
-            'unit_label' => $this->unitLabel,
-            'units_count' => (int) $this->unitsCount,
-            'starting_rate' => (float) $this->startingRate,
-            'address' => $this->address,
-            'contact_name' => $this->contactName,
-            'contact_phone' => $this->contactPhone,
-            'contact_email' => $this->contactEmail,
-            'notes' => $this->notes,
-        ]);
+        try {
+            $application = $applicationService->submitApplication([
+                'business_name' => $this->businessName,
+                'category' => $this->category,
+                'unit_label' => $this->unitLabel,
+                'units_count' => (int) $this->unitsCount,
+                'starting_rate' => (float) $this->startingRate,
+                'address' => $this->address,
+                'contact_name' => $this->contactName,
+                'contact_phone' => $this->contactPhone,
+                'contact_email' => $this->contactEmail,
+                'notes' => $this->notes,
+            ]);
+        } catch (DomainException $e) {
+            $this->addError('businessName', $e->getMessage());
+
+            return;
+        }
 
         $this->submittedReferenceCode = $application->reference_code;
         $this->submittedBusinessName = $application->business_name;

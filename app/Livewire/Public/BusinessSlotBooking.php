@@ -231,7 +231,7 @@ class BusinessSlotBooking extends Component
             'customerName' => ['required', 'string', 'min:2', 'max:100'],
             'customerPhone' => ['required', 'string', 'max:32', function (string $attribute, mixed $value, \Closure $fail): void {
                 if (! PhoneNormalizer::isValid((string) $value)) {
-                    $fail('Enter a valid mobile number (e.g. 0917 555 0194).');
+                    $fail('Mobile number must contain digits only (10–13 digits, e.g. 09175550194).');
                 }
             }],
             'paymentMethod' => ['required', 'string'],
@@ -368,7 +368,7 @@ class BusinessSlotBooking extends Component
             'waitlistName' => ['required', 'string', 'min:2', 'max:100'],
             'waitlistPhone' => ['required', 'string', 'max:32', function (string $attribute, mixed $value, \Closure $fail): void {
                 if (! PhoneNormalizer::isValid((string) $value)) {
-                    $fail('Enter a valid mobile number (e.g. 0918 230 4411).');
+                    $fail('Mobile number must contain digits only (10–13 digits, e.g. 09182304411).');
                 }
             }],
         ], [

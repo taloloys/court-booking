@@ -689,6 +689,45 @@ function initHeroSpotlight() {
     );
 }
 
+function initDigitsOnlyInputs() {
+    const allowedKeys = new Set([
+        'Backspace',
+        'Delete',
+        'Tab',
+        'Escape',
+        'Enter',
+        'ArrowLeft',
+        'ArrowRight',
+        'ArrowUp',
+        'ArrowDown',
+        'Home',
+        'End',
+    ]);
+
+    document.addEventListener('keydown', (e) => {
+        const input = e.target;
+        if (!(input instanceof HTMLInputElement) || !input.hasAttribute('data-digits-only')) return;
+        if (e.ctrlKey || e.metaKey || e.altKey || allowedKeys.has(e.key)) return;
+        if (e.key.length === 1 && !/^\d$/.test(e.key)) {
+            e.preventDefault();
+        }
+    });
+
+    document.addEventListener('input', (e) => {
+        const input = e.target;
+        if (!(input instanceof HTMLInputElement) || !input.hasAttribute('data-digits-only')) return;
+        const maxLen = Number(input.getAttribute('maxlength')) || 0;
+        let cleaned = input.value.replace(/\D/g, '');
+        if (maxLen > 0) {
+            cleaned = cleaned.slice(0, maxLen);
+        }
+        if (cleaned !== input.value) {
+            input.value = cleaned;
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+    });
+}
+
 function initPageEntranceLock() {
     window.setTimeout(() => {
         document.documentElement.classList.add('rally-entered');
@@ -705,4 +744,5 @@ export function initRallyUi() {
     initScrollReveals();
     initHeroSpotlight();
     initRevenueCalculators();
+    initDigitsOnlyInputs();
 }

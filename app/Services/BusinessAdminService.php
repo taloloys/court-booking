@@ -10,6 +10,7 @@ use App\Enums\UserRole;
 use App\Models\BookableUnit;
 use App\Models\Business;
 use App\Models\User;
+use DomainException;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -21,6 +22,29 @@ class BusinessAdminService
         private readonly BusinessUserService $businessUserService,
     ) {}
 
+    public static function cleanBusinessName(string $name): string
+    {
+        return trim((string) (preg_replace('/\s+/', ' ', trim($name)) ?? trim($name)));
+    }
+
+    public static function normalizeBusinessName(string $name): string
+    {
+        return mb_strtolower(self::cleanBusinessName($name));
+    }
+
+    public static function businessNameExists(string $name, ?int $ignoreBusinessId = null): bool
+    {
+        $normalized = self::normalizeBusinessName($name);
+        if ($normalized === '') {
+            return false;
+        }
+
+        return Business::query()
+            ->when($ignoreBusinessId !== null, fn ($q) => $q->whereKeyNot($ignoreBusinessId))
+            ->get(['id', 'name'])
+            ->contains(fn (Business $b): bool => self::normalizeBusinessName($b->name) === $normalized);
+    }
+
     /**
      * Onboard a new partner business with its first bookable unit and optional owner account.
      *
@@ -31,19 +55,21 @@ class BusinessAdminService
         $this->assertSuperAdmin($actor, 'Only Super Admins can onboard partner businesses.');
 
         $category = BusinessCategory::tryFrom((string) ($payload['category'] ?? '')) ?? BusinessCategory::Other;
-        $name = trim((string) ($payload['name'] ?? ''));
+        $name = self::cleanBusinessName((string) ($payload['name'] ?? ''));
         $unitLabel = trim((string) ($payload['unit_label'] ?? '')) ?: $category->defaultUnitLabel();
         $sessionLabel = trim((string) ($payload['session_label'] ?? '')) ?: $category->defaultSessionLabel();
 
-        $baseSlug = Str::slug($name) ?: 'business';
-        $slug = $baseSlug;
-        $suffix = 1;
-        while (Business::query()->where('slug', $slug)->exists()) {
-            $slug = "{$baseSlug}-{$suffix}";
-            $suffix++;
-        }
+        return DB::transaction(function () use ($actor, $payload, $category, $name, $unitLabel, $sessionLabel): Business {
+            $this->assertUniqueBusinessName($name);
 
-        return DB::transaction(function () use ($actor, $payload, $category, $name, $unitLabel, $sessionLabel, $slug): Business {
+            $baseSlug = Str::slug($name) ?: 'business';
+            $slug = $baseSlug;
+            $suffix = 1;
+            while (Business::query()->where('slug', $slug)->exists()) {
+                $slug = "{$baseSlug}-{$suffix}";
+                $suffix++;
+            }
+
             $business = Business::query()->create([
                 'name' => $name,
                 'slug' => $slug,
@@ -129,9 +155,12 @@ class BusinessAdminService
 
             $category = BusinessCategory::tryFrom((string) ($payload['category'] ?? '')) ?? $locked->category;
             $status = BusinessStatus::tryFrom((string) ($payload['status'] ?? '')) ?? $locked->status;
+            $nextName = self::cleanBusinessName((string) ($payload['name'] ?? $locked->name));
+
+            $this->assertUniqueBusinessName($nextName, $locked->id);
 
             $locked->update([
-                'name' => trim((string) ($payload['name'] ?? $locked->name)),
+                'name' => $nextName,
                 'category' => $category,
                 'status' => $status,
                 'unit_label' => trim((string) ($payload['unit_label'] ?? $locked->unit_label)),
@@ -315,6 +344,13 @@ class BusinessAdminService
             target: $owner,
             newPassword: $newPassword,
         );
+    }
+
+    private function assertUniqueBusinessName(string $name, ?int $ignoreBusinessId = null): void
+    {
+        if (self::businessNameExists($name, $ignoreBusinessId)) {
+            throw new DomainException("A business named \"{$name}\" is already listed on the platform.");
+        }
     }
 
     private function assertSuperAdmin(User $actor, string $message): void

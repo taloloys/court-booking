@@ -292,14 +292,23 @@
                                 class="min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 text-sm focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
                             >
                             <div class="grid grid-cols-2 gap-2.5">
-                                <input
-                                    type="tel"
-                                    wire:model="walkInPhone"
-                                    required
-                                    placeholder="0917..."
-                                    aria-label="Walk-in player phone"
-                                    class="min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-xs focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
-                                >
+                                <div>
+                                    <input
+                                        type="tel"
+                                        inputmode="numeric"
+                                        pattern="[0-9]{10,13}"
+                                        maxlength="13"
+                                        data-digits-only
+                                        wire:model="walkInPhone"
+                                        required
+                                        title="Enter 10 to 13 digits only (e.g. 09175559001)"
+                                        placeholder="09175559001"
+                                        oninput="this.value = this.value.replace(/\D/g, '').slice(0, 13);"
+                                        aria-label="Walk-in player phone"
+                                        class="min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-xs placeholder:font-normal placeholder:text-rally-muted/45 focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                                    >
+                                    @error('walkInPhone') <p class="mt-1 text-[11px] text-slot-danger-fg">{{ $message }}</p> @enderror
+                                </div>
                                 <select
                                     wire:model="walkInSkill"
                                     aria-label="Walk-in player skill level"

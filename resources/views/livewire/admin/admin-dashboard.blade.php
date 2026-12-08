@@ -162,7 +162,7 @@
                                 wire:model.live.debounce.250ms="search"
                                 placeholder="Search booking code, customer, phone, or GCash/Maya ref…"
                                 aria-label="Search bookings"
-                                class="min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle pl-9 pr-3 text-xs text-rally-charcoal placeholder:text-rally-muted focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                                class="min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle pl-9 pr-3 text-xs text-rally-charcoal placeholder:font-normal placeholder:text-rally-muted/45 focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
                             >
                         </div>
 
@@ -269,7 +269,7 @@
                             wire:model.live.debounce.250ms="auditSearch"
                             placeholder="Filter action, subject, actor…"
                             aria-label="Search audit logs"
-                            class="min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs text-rally-charcoal placeholder:text-rally-muted focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                            class="min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs text-rally-charcoal placeholder:font-normal placeholder:text-rally-muted/45 focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
                         >
                         <select
                             wire:model.live="auditBusinessFilter"

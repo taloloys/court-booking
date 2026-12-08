@@ -218,4 +218,79 @@ class PartnerApplicationFlowTest extends TestCase
 
         $this->assertDatabaseCount('partner_applications', 0);
     }
+
+    public function test_duplicate_business_name_is_blocked_on_submission_and_approval_but_still_declinable(): void
+    {
+        $admin = User::factory()->superAdmin()->create();
+        Business::factory()->create(['name' => 'Ormoc Pickleball Hub']);
+
+        // 1. Public application matching an already-listed venue (case/whitespace-insensitive) is rejected
+        Livewire::test(PartnerApplicationForm::class)
+            ->set('businessName', '  ormoc   pickleball hub  ')
+            ->set('category', BusinessCategory::SportsCourt->value)
+            ->set('unitLabel', 'Court')
+            ->set('unitsCount', '2')
+            ->set('startingRate', '350')
+            ->set('address', 'Real St., Ormoc City')
+            ->set('contactName', 'Maria Clara')
+            ->set('contactPhone', '09175551111')
+            ->set('contactEmail', 'maria@duplicate.ph')
+            ->call('submit')
+            ->assertHasErrors(['businessName']);
+
+        $this->assertDatabaseCount('partner_applications', 0);
+
+        // 2. First pending application succeeds; a second pending application with the same name is blocked
+        Livewire::test(PartnerApplicationForm::class)
+            ->set('businessName', 'Harbor Wellness Clinic')
+            ->set('category', BusinessCategory::Clinic->value)
+            ->set('unitLabel', 'Room')
+            ->set('unitsCount', '2')
+            ->set('startingRate', '600')
+            ->set('address', 'Aviles St., Ormoc City')
+            ->set('contactName', 'Dr. Reyes')
+            ->set('contactPhone', '09175552222')
+            ->set('contactEmail', 'dr@harbor.ph')
+            ->call('submit')
+            ->assertHasNoErrors();
+
+        Livewire::test(PartnerApplicationForm::class)
+            ->set('businessName', 'HARBOR WELLNESS CLINIC')
+            ->set('category', BusinessCategory::Clinic->value)
+            ->set('unitLabel', 'Room')
+            ->set('unitsCount', '1')
+            ->set('startingRate', '500')
+            ->set('address', 'Aviles St., Ormoc City')
+            ->set('contactName', 'Dr. Reyes Clone')
+            ->set('contactPhone', '09175553333')
+            ->set('contactEmail', 'clone@harbor.ph')
+            ->call('submit')
+            ->assertHasErrors(['businessName']);
+
+        $pendingApp = PartnerApplication::query()->firstOrFail();
+
+        // 3. If a business with that name becomes listed before review, approval is blocked while decline still works
+        Business::factory()->create(['name' => 'Harbor Wellness Clinic']);
+
+        $this->actingAs($admin);
+        Livewire::test(BusinessManager::class)
+            ->assertSee('Duplicate Name — Already Listed')
+            ->call('openApproveApplicationModal', $pendingApp->id)
+            ->assertSet('reviewingAppHasDuplicateName', true)
+            ->call('confirmApproveApplication')
+            ->assertSet('showApproveAppModal', true)
+            ->assertSee('already listed');
+
+        $this->assertSame(PartnerApplicationStatus::Pending, $pendingApp->fresh()->status);
+        $this->assertSame(1, Business::query()->where('name', 'Harbor Wellness Clinic')->count());
+
+        // Super Admin can still decline the duplicate application cleanly
+        Livewire::test(BusinessManager::class)
+            ->call('openRejectApplicationModal', $pendingApp->id)
+            ->set('rejectAppReason', 'Already listed under the same name')
+            ->call('confirmRejectApplication')
+            ->assertHasNoErrors();
+
+        $this->assertSame(PartnerApplicationStatus::Rejected, $pendingApp->fresh()->status);
+    }
 }

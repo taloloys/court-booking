@@ -37,13 +37,22 @@
 
                 <div class="divide-y divide-rally-border">
                     @foreach ($pendingApplications as $app)
-                        <div wire:key="partner-app-{{ $app->id }}" class="flex flex-col gap-4 p-5 lg:flex-row lg:items-center lg:justify-between">
+                        @php $isDuplicateListedName = isset($duplicateApplicationIds[$app->id]); @endphp
+                        <div wire:key="partner-app-{{ $app->id }}" class="flex flex-col gap-4 p-5 lg:flex-row lg:items-center lg:justify-between {{ $isDuplicateListedName ? 'bg-slot-danger-bg/35' : '' }}">
                             <div class="min-w-0">
                                 <div class="flex flex-wrap items-center gap-2">
                                     <span class="text-base font-bold text-rally-ink">{{ $app->business_name }}</span>
                                     <x-rally.status-pill variant="waitlisted">{{ $app->category->label() }}</x-rally.status-pill>
+                                    @if ($isDuplicateListedName)
+                                        <x-rally.status-pill variant="suspended">Duplicate Name — Already Listed</x-rally.status-pill>
+                                    @endif
                                     <span class="font-mono text-xs text-rally-muted tabular-nums">{{ $app->reference_code }}</span>
                                 </div>
+                                @if ($isDuplicateListedName)
+                                    <p class="mt-1.5 text-xs font-semibold text-slot-danger-fg">
+                                        A listed venue already uses this exact business name. Decline this duplicate application instead of approving it.
+                                    </p>
+                                @endif
                                 <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-rally-muted">
                                     <span>{{ $app->address }}</span>
                                     <span>·</span>
@@ -66,7 +75,9 @@
                                 <button
                                     type="button"
                                     wire:click="openApproveApplicationModal({{ $app->id }})"
-                                    class="min-h-11 cursor-pointer rounded-xl bg-rally-accent px-4 text-xs font-bold text-white transition duration-200 hover:bg-rally-accent-hover"
+                                    @disabled($isDuplicateListedName)
+                                    class="min-h-11 rounded-xl px-4 text-xs font-bold transition duration-200 {{ $isDuplicateListedName ? 'cursor-not-allowed border border-rally-border bg-rally-subtle text-rally-muted opacity-60' : 'cursor-pointer bg-rally-accent text-white hover:bg-rally-accent-hover' }}"
+                                    title="{{ $isDuplicateListedName ? 'Cannot approve because a venue with this business name is already listed.' : 'Approve and activate business' }}"
                                 >
                                     Approve &amp; Activate
                                 </button>
@@ -95,7 +106,7 @@
                     wire:model.live.debounce.250ms="search"
                     placeholder="Search venue name, address, phone, or owner email…"
                     aria-label="Search partner businesses"
-                    class="min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle pl-9 pr-3 text-xs text-rally-charcoal placeholder:text-rally-muted focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                    class="min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle pl-9 pr-3 text-xs text-rally-charcoal placeholder:font-normal placeholder:text-rally-muted/45 focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
                 >
             </div>
 
@@ -374,7 +385,20 @@
                             </div>
                             <div>
                                 <label for="new-biz-phone" class="block text-xs font-semibold text-rally-charcoal">Contact Phone</label>
-                                <input id="new-biz-phone" type="text" wire:model="newContactPhone" required placeholder="0917 800 1234" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 font-mono text-sm">
+                                <input
+                                    id="new-biz-phone"
+                                    type="tel"
+                                    inputmode="numeric"
+                                    pattern="[0-9]{10,13}"
+                                    maxlength="13"
+                                    data-digits-only
+                                    wire:model="newContactPhone"
+                                    required
+                                    title="Enter 10 to 13 digits only (e.g. 09178001234)"
+                                    placeholder="09178001234"
+                                    oninput="this.value = this.value.replace(/\D/g, '').slice(0, 13);"
+                                    class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 font-mono text-sm placeholder:font-normal placeholder:text-rally-muted/45"
+                                >
                                 @error('newContactPhone') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                             </div>
                         </div>
@@ -494,7 +518,21 @@
                             </div>
                             <div>
                                 <label for="edit-biz-phone" class="block text-xs font-semibold text-rally-charcoal">Contact Phone</label>
-                                <input id="edit-biz-phone" type="text" wire:model="editContactPhone" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 font-mono text-sm">
+                                <input
+                                    id="edit-biz-phone"
+                                    type="tel"
+                                    inputmode="numeric"
+                                    pattern="[0-9]{10,13}"
+                                    maxlength="13"
+                                    data-digits-only
+                                    wire:model="editContactPhone"
+                                    required
+                                    title="Enter 10 to 13 digits only (e.g. 09178001234)"
+                                    placeholder="09178001234"
+                                    oninput="this.value = this.value.replace(/\D/g, '').slice(0, 13);"
+                                    class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 font-mono text-sm placeholder:font-normal placeholder:text-rally-muted/45"
+                                >
+                                @error('editContactPhone') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                             </div>
                         </div>
 
@@ -907,6 +945,12 @@
                         Creates the live storefront and requested units with a <strong>30-day free trial</strong>. Optionally set a temporary password to create the owner login for <span class="font-mono text-rally-charcoal">{{ $reviewingAppEmail }}</span> right now.
                     </p>
 
+                    @if ($approveAppError)
+                        <div role="alert" class="mt-3 rounded-xl border border-slot-danger-fg/30 bg-slot-danger-bg px-3.5 py-2.5 text-xs font-semibold text-slot-danger-fg">
+                            {{ $approveAppError }}
+                        </div>
+                    @endif
+
                     <form wire:submit="confirmApproveApplication" class="mt-4 space-y-3.5">
                         <div>
                             <label for="approve-owner-pass" class="block text-xs font-semibold text-rally-charcoal">Initial Owner Password (Optional)</label>
@@ -921,7 +965,7 @@
                         </div>
                         <div class="flex gap-3">
                             <x-rally.button type="button" variant="ghost" wire:click="closeApproveApplicationModal" class="flex-1">Cancel</x-rally.button>
-                            <x-rally.button type="submit" variant="primary" :arrow="true" class="flex-1">Approve &amp; Go Live</x-rally.button>
+                            <x-rally.button type="submit" variant="primary" :arrow="true" :disabled="$reviewingAppHasDuplicateName" class="flex-1">Approve &amp; Go Live</x-rally.button>
                         </div>
                     </form>
                 </div>

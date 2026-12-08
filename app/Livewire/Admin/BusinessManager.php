@@ -187,6 +187,10 @@ class BusinessManager extends Component
 
     public string $approveOwnerPassword = '';
 
+    public ?string $approveAppError = null;
+
+    public bool $reviewingAppHasDuplicateName = false;
+
     public string $rejectAppReason = '';
 
     public function mount(): void
@@ -206,6 +210,8 @@ class BusinessManager extends Component
         $this->showRejectAppModal = false;
         $this->reviewingAppId = null;
         $this->approveOwnerPassword = '';
+        $this->approveAppError = null;
+        $this->reviewingAppHasDuplicateName = false;
         $this->rejectAppReason = '';
         $this->editingUserId = null;
         $this->resetOwnerId = null;
@@ -264,11 +270,22 @@ class BusinessManager extends Component
         abort_unless($actor?->isSuperAdmin(), 403);
 
         $this->validate([
-            'newName' => ['required', 'string', 'min:2', 'max:120'],
+            'newName' => [
+                'required',
+                'string',
+                'min:2',
+                'max:120',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    $clean = BusinessAdminService::cleanBusinessName((string) $value);
+                    if (BusinessAdminService::businessNameExists($clean)) {
+                        $fail("A business named \"{$clean}\" is already listed on the platform.");
+                    }
+                },
+            ],
             'newCategory' => ['required', 'string'],
             'newUnitLabel' => ['required', 'string', 'min:2', 'max:40'],
             'newAddress' => ['required', 'string', 'min:4', 'max:255'],
-            'newContactPhone' => ['required', 'string', 'min:7', 'max:32'],
+            'newContactPhone' => ['required', 'regex:/^[0-9]{10,13}$/'],
             'newOperatingOpen' => ['required', 'date_format:H:i'],
             'newOperatingClose' => ['required', 'date_format:H:i', 'after:newOperatingOpen'],
             'newMaxDailyHours' => ['required', 'integer', 'min:1', 'max:12'],
@@ -278,25 +295,33 @@ class BusinessManager extends Component
             'newOwnerName' => ['nullable', 'string', 'max:120'],
             'newOwnerEmail' => ['nullable', 'email', 'unique:users,email'],
             'newOwnerPassword' => ['nullable', 'required_with:newOwnerEmail', 'string', 'min:8'],
+        ], [
+            'newContactPhone.regex' => 'Contact number must contain digits only (10–13 digits, e.g. 09178001234).',
         ]);
 
-        $business = $adminService->onboardBusiness($actor, [
-            'name' => $this->newName,
-            'category' => $this->newCategory,
-            'unit_label' => $this->newUnitLabel,
-            'address' => $this->newAddress,
-            'contact_phone' => $this->newContactPhone,
-            'operating_open_time' => $this->newOperatingOpen,
-            'operating_close_time' => $this->newOperatingClose,
-            'max_daily_hours_per_customer' => $this->newMaxDailyHours,
-            'group_sessions_enabled' => $this->newGroupSessionsEnabled,
-            'unit_name' => $this->newUnitName,
-            'unit_rate' => $this->newUnitRate,
-            'slot_duration_minutes' => $this->newSlotDuration,
-            'owner_name' => $this->newOwnerName,
-            'owner_email' => $this->newOwnerEmail,
-            'owner_password' => $this->newOwnerPassword,
-        ]);
+        try {
+            $business = $adminService->onboardBusiness($actor, [
+                'name' => $this->newName,
+                'category' => $this->newCategory,
+                'unit_label' => $this->newUnitLabel,
+                'address' => $this->newAddress,
+                'contact_phone' => $this->newContactPhone,
+                'operating_open_time' => $this->newOperatingOpen,
+                'operating_close_time' => $this->newOperatingClose,
+                'max_daily_hours_per_customer' => $this->newMaxDailyHours,
+                'group_sessions_enabled' => $this->newGroupSessionsEnabled,
+                'unit_name' => $this->newUnitName,
+                'unit_rate' => $this->newUnitRate,
+                'slot_duration_minutes' => $this->newSlotDuration,
+                'owner_name' => $this->newOwnerName,
+                'owner_email' => $this->newOwnerEmail,
+                'owner_password' => $this->newOwnerPassword,
+            ]);
+        } catch (DomainException $e) {
+            $this->addError('newName', $e->getMessage());
+
+            return;
+        }
 
         $this->reset([
             'newName', 'newAddress', 'newContactPhone', 'newOwnerName', 'newOwnerEmail', 'newOwnerPassword',
@@ -323,7 +348,7 @@ class BusinessManager extends Component
         $this->editSessionLabel = $business->session_label;
         $this->editGroupSessionsEnabled = $business->group_sessions_enabled;
         $this->editAddress = $business->address;
-        $this->editContactPhone = $business->contact_phone;
+        $this->editContactPhone = preg_replace('/\D+/', '', (string) $business->contact_phone) ?? (string) $business->contact_phone;
         $this->editOperatingOpen = substr((string) $business->operating_open_time, 0, 5);
         $this->editOperatingClose = substr((string) $business->operating_close_time, 0, 5);
         $this->editMaxDailyHours = $business->max_daily_hours_per_customer;
@@ -346,33 +371,55 @@ class BusinessManager extends Component
             return;
         }
 
+        $editBusinessId = $this->editBusinessId;
+
         $this->validate([
-            'editName' => ['required', 'string', 'min:2', 'max:120'],
+            'editName' => [
+                'required',
+                'string',
+                'min:2',
+                'max:120',
+                function (string $attribute, mixed $value, \Closure $fail) use ($editBusinessId): void {
+                    $clean = BusinessAdminService::cleanBusinessName((string) $value);
+                    if (BusinessAdminService::businessNameExists($clean, $editBusinessId)) {
+                        $fail("A business named \"{$clean}\" is already listed on the platform.");
+                    }
+                },
+            ],
             'editCategory' => ['required', 'string'],
             'editStatus' => ['required', 'in:active,inactive'],
             'editUnitLabel' => ['required', 'string', 'min:2', 'max:40'],
             'editSessionLabel' => ['required', 'string', 'min:2', 'max:50'],
             'editAddress' => ['required', 'string', 'min:4', 'max:255'],
-            'editContactPhone' => ['required', 'string', 'min:7', 'max:32'],
+            'editContactPhone' => ['required', 'regex:/^[0-9]{10,13}$/'],
             'editOperatingOpen' => ['required', 'date_format:H:i'],
             'editOperatingClose' => ['required', 'date_format:H:i', 'after:editOperatingOpen'],
             'editMaxDailyHours' => ['required', 'integer', 'min:1', 'max:12'],
+        ], [
+            'editContactPhone.regex' => 'Contact number must contain digits only (10–13 digits, e.g. 09178001234).',
         ]);
 
         $business = Business::query()->findOrFail($this->editBusinessId);
-        $updated = $adminService->updateBusiness($actor, $business, [
-            'name' => $this->editName,
-            'category' => $this->editCategory,
-            'status' => $this->editStatus,
-            'unit_label' => $this->editUnitLabel,
-            'session_label' => $this->editSessionLabel,
-            'group_sessions_enabled' => $this->editGroupSessionsEnabled,
-            'address' => $this->editAddress,
-            'contact_phone' => $this->editContactPhone,
-            'operating_open_time' => $this->editOperatingOpen,
-            'operating_close_time' => $this->editOperatingClose,
-            'max_daily_hours_per_customer' => $this->editMaxDailyHours,
-        ]);
+
+        try {
+            $updated = $adminService->updateBusiness($actor, $business, [
+                'name' => $this->editName,
+                'category' => $this->editCategory,
+                'status' => $this->editStatus,
+                'unit_label' => $this->editUnitLabel,
+                'session_label' => $this->editSessionLabel,
+                'group_sessions_enabled' => $this->editGroupSessionsEnabled,
+                'address' => $this->editAddress,
+                'contact_phone' => $this->editContactPhone,
+                'operating_open_time' => $this->editOperatingOpen,
+                'operating_close_time' => $this->editOperatingClose,
+                'max_daily_hours_per_customer' => $this->editMaxDailyHours,
+            ]);
+        } catch (DomainException $e) {
+            $this->addError('editName', $e->getMessage());
+
+            return;
+        }
 
         $this->closeEditModal();
         $this->dispatch('rally-toast', message: "Updated {$updated->name}.");
@@ -847,6 +894,10 @@ class BusinessManager extends Component
         $this->reviewingAppName = $application->business_name;
         $this->reviewingAppEmail = $application->contact_email;
         $this->approveOwnerPassword = '';
+        $this->reviewingAppHasDuplicateName = BusinessAdminService::businessNameExists($application->business_name);
+        $this->approveAppError = $this->reviewingAppHasDuplicateName
+            ? "Cannot approve: a business named \"{$application->business_name}\" is already listed. Decline this duplicate application instead."
+            : null;
         $this->showApproveAppModal = true;
     }
 
@@ -855,6 +906,8 @@ class BusinessManager extends Component
         $this->showApproveAppModal = false;
         $this->reviewingAppId = null;
         $this->approveOwnerPassword = '';
+        $this->approveAppError = null;
+        $this->reviewingAppHasDuplicateName = false;
     }
 
     public function confirmApproveApplication(PartnerApplicationService $applicationService): void
@@ -866,6 +919,8 @@ class BusinessManager extends Component
         if ($this->reviewingAppId === null) {
             return;
         }
+
+        $this->approveAppError = null;
 
         $this->validate([
             'approveOwnerPassword' => ['nullable', 'string', 'min:8'],
@@ -880,7 +935,8 @@ class BusinessManager extends Component
                 ownerPassword: $this->approveOwnerPassword !== '' ? $this->approveOwnerPassword : null,
             );
         } catch (DomainException $e) {
-            $this->closeApproveApplicationModal();
+            $this->approveAppError = $e->getMessage();
+            $this->reviewingAppHasDuplicateName = BusinessAdminService::businessNameExists($application->business_name);
             $this->dispatch('rally-toast', message: $e->getMessage());
 
             return;
@@ -947,6 +1003,18 @@ class BusinessManager extends Component
             ->latest('id')
             ->get();
 
+        $listedBusinessNames = Business::query()
+            ->pluck('name')
+            ->map(static fn (string $name): string => BusinessAdminService::normalizeBusinessName($name))
+            ->flip()
+            ->all();
+
+        $duplicateApplicationIds = $pendingApplications
+            ->filter(fn (PartnerApplication $app): bool => isset($listedBusinessNames[BusinessAdminService::normalizeBusinessName($app->business_name)]))
+            ->pluck('id')
+            ->flip()
+            ->all();
+
         $query = Business::query()
             ->with([
                 'bookableUnits' => fn ($q) => $q->orderBy('name'),
@@ -995,6 +1063,7 @@ class BusinessManager extends Component
         return view('livewire.admin.business-manager', [
             'businesses' => $businesses,
             'pendingApplications' => $pendingApplications,
+            'duplicateApplicationIds' => $duplicateApplicationIds,
             'categories' => BusinessCategory::cases(),
             'statuses' => BusinessStatus::cases(),
             'managedOwners' => $managedOwnerBusiness?->teamUsers ?? collect(),

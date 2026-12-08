@@ -14,6 +14,7 @@ use App\Models\Business;
 use App\Models\User;
 use App\Services\DirectorySearchParser;
 use App\Services\SlotBookingService;
+use App\Support\PhoneNormalizer;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -336,5 +337,29 @@ class PublicPlayerPortalTest extends TestCase
 
         $this->assertLessThanOrEqual(DirectorySearchParser::MAX_RAW_LENGTH, mb_strlen($parsed['raw']));
         $this->assertCount(DirectorySearchParser::MAX_KEYWORDS, $parsed['keywords']);
+    }
+
+    public function test_phone_validation_strictly_rejects_letters_and_invalid_symbols(): void
+    {
+        $this->assertFalse(PhoneNormalizer::isValid('abc09175550194'));
+        $this->assertFalse(PhoneNormalizer::isValid('0917-ABC-1234'));
+        $this->assertFalse(PhoneNormalizer::isValid('0917!5550194'));
+        $this->assertFalse(PhoneNormalizer::isValid('12345'));
+        $this->assertTrue(PhoneNormalizer::isValid('09175550194'));
+        $this->assertTrue(PhoneNormalizer::isValid('+63 917 555 0194'));
+
+        $business = Business::factory()->create();
+        $unit = BookableUnit::factory()->for($business)->create(['name' => 'Court 1']);
+        $tomorrow = now('Asia/Manila')->addDay()->toDateString();
+
+        Livewire::test(BusinessSlotBooking::class, ['business' => $business])
+            ->call('selectDate', $tomorrow)
+            ->call('toggleSlot', $unit->id, '17:00:00')
+            ->set('customerName', 'Juan Tester')
+            ->set('customerPhone', 'abc09175550194')
+            ->call('confirmBooking')
+            ->assertHasErrors(['customerPhone']);
+
+        $this->assertDatabaseCount('bookings', 0);
     }
 }

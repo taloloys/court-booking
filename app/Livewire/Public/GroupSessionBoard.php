@@ -7,6 +7,7 @@ use App\Exceptions\InvalidBookingStateException;
 use App\Models\GroupSession;
 use App\Models\GroupSessionRegistration;
 use App\Services\GroupSessionService;
+use App\Support\PhoneNormalizer;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Attributes\Layout;
@@ -62,7 +63,16 @@ class GroupSessionBoard extends Component
 
         $this->validate([
             'participantName' => ['required', 'string', 'min:2', 'max:120'],
-            'contact' => ['required', 'string', 'min:7', 'max:32'],
+            'contact' => [
+                'required',
+                'string',
+                'max:32',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if (! PhoneNormalizer::isValid((string) $value)) {
+                        $fail('Mobile number must contain digits only (10–13 digits, e.g. 09178882210).');
+                    }
+                },
+            ],
             'skillLevel' => ['required', 'string', 'in:'.implode(',', array_keys(GroupSessionRegistration::SKILL_LEVELS))],
         ], [
             'participantName.required' => 'Enter your name so the host can call you on court.',
