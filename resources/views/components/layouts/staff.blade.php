@@ -64,7 +64,7 @@
                         class="h-9 w-9 shrink-0 rounded-[10px] object-cover ring-1 ring-rally-border shadow-xs dark:ring-white/15"
                     >
                     <div class="min-w-0">
-                        <div class="font-display truncate text-[15px] font-bold tracking-[-0.03em] leading-none text-rally-ink">
+                        <div class="font-display truncate text-sm font-bold tracking-[-0.03em] leading-none text-rally-ink">
                             myreservation<span class="text-rally-accent">.space</span>
                         </div>
                         <div class="mt-1 inline-flex items-center gap-1.5 text-[11px] font-semibold text-rally-muted leading-none">

@@ -89,7 +89,7 @@
         <div class="relative mx-auto max-w-7xl px-4 pt-9 pb-10 sm:px-6 sm:pt-12 sm:pb-12 lg:px-8">
             <div class="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
                 <div class="max-w-3xl">
-                    <h1 class="rally-hero-beat-1 font-display text-[1.95rem] font-semibold tracking-[-0.025em] text-white uppercase leading-[0.94] sm:text-5xl lg:text-[3.75rem]">
+                    <h1 class="rally-hero-beat-1 font-display text-[1.65rem] font-semibold tracking-[-0.025em] text-white uppercase leading-[0.98] sm:text-4xl lg:text-5xl">
                         Find a vacant slot.
                         <span class="block text-white/70">Reserve in <em class="font-semibold italic text-rally-accent-light">seconds.</em></span>
                     </h1>
@@ -536,7 +536,7 @@
                                                 <div class="font-mono text-[11px] font-semibold tracking-wider text-rally-accent-light uppercase">
                                                     {{ $business->category->label() }} · {{ $units->count() }} {{ $units->count() === 1 ? $business->unit_label : $business->unitLabelPlural() }}
                                                 </div>
-                                                <h3 class="font-display mt-1.5 text-xl font-bold tracking-[-0.02em] text-white sm:text-[1.4rem]">
+                                                <h3 class="font-display mt-1.5 text-lg font-bold tracking-[-0.02em] text-white sm:text-xl">
                                                     {{ $business->name }}
                                                 </h3>
                                             </div>

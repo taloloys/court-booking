@@ -13,6 +13,30 @@
     --font-sans: 'Manrope', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
+    /* Compact Site-Wide Type Scale (Preserves rem-based 44px Touch Targets & Spacing) */
+    --text-xs: 0.71875rem;
+    --text-xs--line-height: 1.4;
+    --text-sm: 0.8125rem;
+    --text-sm--line-height: 1.45;
+    --text-base: 0.875rem;
+    --text-base--line-height: 1.5;
+    --text-lg: 1rem;
+    --text-lg--line-height: 1.45;
+    --text-xl: 1.125rem;
+    --text-xl--line-height: 1.35;
+    --text-2xl: 1.25rem;
+    --text-2xl--line-height: 1.3;
+    --text-3xl: 1.5rem;
+    --text-3xl--line-height: 1.2;
+    --text-4xl: 1.875rem;
+    --text-4xl--line-height: 1.12;
+    --text-5xl: 2.25rem;
+    --text-5xl--line-height: 1.05;
+    --text-6xl: 2.625rem;
+    --text-6xl--line-height: 1.02;
+    --text-7xl: 3rem;
+    --text-7xl--line-height: 1;
+
     /* Eye-Pleasant Refined Palette (Velvet Slate Navy, Warm Linen, Ocean Sapphire & Mist Aqua)
        Tuned to 75–85% saturation with soft tinted neutrals for comfortable extended viewing */
     --color-rally-ink: #12203B;
@@ -171,6 +195,8 @@ html.dark .rally-theme-icon-moon {
 
     body {
         font-family: var(--font-sans);
+        font-size: var(--text-base);
+        line-height: var(--text-base--line-height);
         caret-color: var(--color-rally-accent-vivid);
         -webkit-font-smoothing: antialiased;
         -moz-osx-font-smoothing: grayscale;
