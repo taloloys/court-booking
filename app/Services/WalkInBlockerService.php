@@ -14,6 +14,7 @@ use App\Models\BookableUnit;
 use App\Models\Booking;
 use App\Models\BookingSlot;
 use App\Models\User;
+use App\Models\UserNotification;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -22,6 +23,7 @@ class WalkInBlockerService
 {
     public function __construct(
         private readonly AuditLogger $auditLogger,
+        private readonly NotificationService $notificationService,
     ) {}
 
     /**
@@ -110,6 +112,20 @@ class WalkInBlockerService
                     ],
                 );
 
+                if ($actor->isBusinessStaff()) {
+                    $startDisplay = CarbonImmutable::parse($normalizedStart)->format('g:i A');
+                    $this->notificationService->notifyBusinessOwners(
+                        business: $unit->business_id,
+                        type: 'walk_in.blocked',
+                        title: 'Walk-In Slot Blocked by Staff',
+                        body: "{$actor->name} blocked {$unit->name} on {$normalizedDate} at {$startDisplay} ({$booking->customer_name}).",
+                        actionUrl: "/owner?date={$normalizedDate}",
+                        severity: UserNotification::SEVERITY_INFO,
+                        excludeUserId: $actor->id,
+                        bookingCode: $booking->booking_code,
+                    );
+                }
+
                 return $booking->load(['business', 'slots.bookableUnit']);
             });
         } catch (QueryException $e) {
@@ -136,7 +152,7 @@ class WalkInBlockerService
 
         return DB::transaction(function () use ($actor, $walkInBooking): Booking {
             $locked = Booking::query()
-                ->with('slots')
+                ->with(['slots.bookableUnit'])
                 ->whereKey($walkInBooking->id)
                 ->lockForUpdate()
                 ->firstOrFail();
@@ -166,6 +182,22 @@ class WalkInBlockerService
                 oldValues: ['status' => BookingStatus::Confirmed->value],
                 newValues: ['status' => BookingStatus::Cancelled->value],
             );
+
+            if ($actor->isBusinessStaff()) {
+                $firstSlot = $locked->slots->first();
+                $slotDate = $firstSlot?->date?->toDateString() ?? now('Asia/Manila')->toDateString();
+                $unitName = $firstSlot?->bookableUnit?->name ?? 'a resource';
+                $this->notificationService->notifyBusinessOwners(
+                    business: $locked->business_id,
+                    type: 'walk_in.unblocked',
+                    title: 'Walk-In Block Released by Staff',
+                    body: "{$actor->name} reopened {$unitName} ({$locked->booking_code}) on {$slotDate}.",
+                    actionUrl: "/owner?date={$slotDate}",
+                    severity: UserNotification::SEVERITY_INFO,
+                    excludeUserId: $actor->id,
+                    bookingCode: $locked->booking_code,
+                );
+            }
 
             return $locked->fresh(['business', 'slots.bookableUnit']);
         });

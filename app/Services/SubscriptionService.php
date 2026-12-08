@@ -8,6 +8,7 @@ use App\Http\Middleware\EnsureOwnerHasBusinessAccess;
 use App\Models\Business;
 use App\Models\SubscriptionPayment;
 use App\Models\User;
+use App\Models\UserNotification;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -16,6 +17,7 @@ class SubscriptionService
 {
     public function __construct(
         private readonly AuditLogger $auditLogger,
+        private readonly NotificationService $notificationService,
     ) {}
 
     /**
@@ -93,6 +95,15 @@ class SubscriptionService
                     'payment_channel' => $cleanChannel,
                     'payment_reference' => $cleanReference,
                 ], static fn ($value): bool => $value !== null),
+            );
+
+            $this->notificationService->notifyBusinessOwners(
+                business: $locked,
+                type: 'subscription.payment_recorded',
+                title: "Subscription Renewed (+{$days} Days)",
+                body: '₱'.number_format($computedAmount, 0)." SaaS renewal recorded for {$locked->name}. Access active until ".$newEnd->timezone('Asia/Manila')->format('M j, Y').'.',
+                actionUrl: '/owner/settings',
+                severity: UserNotification::SEVERITY_SUCCESS,
             );
 
             return $locked->fresh();
@@ -183,6 +194,15 @@ class SubscriptionService
                 ],
             );
 
+            $this->notificationService->notifySuperAdmins(
+                type: 'subscription.proof_submitted',
+                title: 'SaaS Renewal Proof Submitted',
+                body: "{$lockedBusiness->name} submitted {$payment->formattedAmount()} ({$cleanChannel} · Ref {$cleanReference}) for +{$daysExtended} days.",
+                actionUrl: '/admin/reports',
+                severity: UserNotification::SEVERITY_WARNING,
+                business: $lockedBusiness,
+            );
+
             return $payment->fresh(['business', 'submittedBy']);
         });
     }
@@ -249,6 +269,15 @@ class SubscriptionService
                 ],
             );
 
+            $this->notificationService->notifyBusinessOwners(
+                business: $lockedBusiness,
+                type: 'subscription.payment_approved',
+                title: 'Renewal Payment Approved',
+                body: "{$lockedPayment->formattedAmount()} ({$lockedPayment->payment_channel}) was verified. {$lockedBusiness->name} is active until ".$newEnd->timezone('Asia/Manila')->format('M j, Y').'.',
+                actionUrl: '/owner/settings',
+                severity: UserNotification::SEVERITY_SUCCESS,
+            );
+
             return $lockedPayment->fresh(['business', 'reviewedBy']);
         });
     }
@@ -294,6 +323,17 @@ class SubscriptionService
                     'rejection_reason' => $cleanReason,
                 ],
             );
+
+            if ($lockedPayment->business !== null) {
+                $this->notificationService->notifyBusinessOwners(
+                    business: $lockedPayment->business,
+                    type: 'subscription.payment_rejected',
+                    title: 'Renewal Proof Declined',
+                    body: "Your {$lockedPayment->formattedAmount()} ({$lockedPayment->payment_channel}) renewal proof was declined: {$cleanReason}",
+                    actionUrl: '/owner/settings',
+                    severity: UserNotification::SEVERITY_DANGER,
+                );
+            }
 
             return $lockedPayment->fresh(['business', 'reviewedBy']);
         });
@@ -343,6 +383,15 @@ class SubscriptionService
                 ],
             );
 
+            $this->notificationService->notifyBusinessOwners(
+                business: $locked,
+                type: 'subscription.trial_extended',
+                title: "Free Trial Extended (+{$days} Days)",
+                body: "{$locked->name}'s free trial has been extended until ".$newTrialEnd->timezone('Asia/Manila')->format('M j, Y').'.',
+                actionUrl: '/owner/settings',
+                severity: UserNotification::SEVERITY_SUCCESS,
+            );
+
             return $locked->fresh();
         });
     }
@@ -384,6 +433,15 @@ class SubscriptionService
                     'is_manually_suspended' => true,
                     'suspension_reason' => $cleanReason,
                 ],
+            );
+
+            $this->notificationService->notifyBusinessOwners(
+                business: $locked,
+                type: 'subscription.manually_suspended',
+                title: 'Workspace Subscription Paused',
+                body: "{$locked->name} was paused: {$cleanReason}",
+                actionUrl: '/owner/billing-locked',
+                severity: UserNotification::SEVERITY_DANGER,
             );
 
             return $locked->fresh();
@@ -437,6 +495,15 @@ class SubscriptionService
                 ],
             );
 
+            $this->notificationService->notifyBusinessOwners(
+                business: $locked,
+                type: 'subscription.reactivated',
+                title: 'Workspace Access Reactivated',
+                body: "{$locked->name} is active again and accepting online reservations.",
+                actionUrl: '/owner',
+                severity: UserNotification::SEVERITY_SUCCESS,
+            );
+
             return $locked->fresh();
         });
     }
@@ -478,9 +545,29 @@ class SubscriptionService
                     ],
                 );
 
+                $this->notificationService->notifyBusinessOwners(
+                    business: $locked,
+                    type: 'subscription.auto_suspended',
+                    title: 'Subscription Expired — Access Paused',
+                    body: $reason,
+                    actionUrl: '/owner/billing-locked',
+                    severity: UserNotification::SEVERITY_DANGER,
+                );
+
+                $this->notificationService->notifySuperAdmins(
+                    type: 'subscription.auto_suspended',
+                    title: 'Business Auto-Suspended',
+                    body: "{$locked->name}'s ".($previousStatus === SubscriptionStatus::Trial ? 'free trial' : 'subscription').' expired and workspace access was paused.',
+                    actionUrl: '/admin/businesses?subscriptionFilter=suspended',
+                    severity: UserNotification::SEVERITY_WARNING,
+                    business: $locked,
+                );
+
                 $suspendedCount++;
             });
         }
+
+        $this->notificationService->notifyExpiringSubscriptionsSoon(3);
 
         return $suspendedCount;
     }

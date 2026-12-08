@@ -47,6 +47,11 @@ class User extends Authenticatable
         return $this->hasMany(AuditLog::class);
     }
 
+    public function appNotifications(): HasMany
+    {
+        return $this->hasMany(UserNotification::class);
+    }
+
     public function isActive(): bool
     {
         return $this->is_active !== false;

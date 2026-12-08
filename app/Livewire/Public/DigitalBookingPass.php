@@ -11,6 +11,7 @@ use App\Exceptions\InvalidSlotRequestException;
 use App\Exceptions\SlotAlreadyTakenException;
 use App\Models\BookableUnit;
 use App\Models\Booking;
+use App\Services\NotificationService;
 use App\Services\QrCodeGenerator;
 use App\Services\SlotAvailabilityService;
 use App\Services\SlotBookingService;
@@ -71,7 +72,7 @@ class DigitalBookingPass extends Component
         $this->rescheduleDate = $firstSlot?->date?->toDateString() ?? CarbonImmutable::now('Asia/Manila')->toDateString();
         $this->rescheduleUnitId = $firstSlot?->bookable_unit_id ?? $this->booking->business?->activeUnits->first()?->id;
 
-        session()->put('rally.last_booking_code', $this->booking->booking_code);
+        NotificationService::trackGuestBookingCode($this->booking->booking_code);
     }
 
     public function refreshPass(): void

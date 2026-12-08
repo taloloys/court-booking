@@ -4,6 +4,7 @@ namespace App\Livewire\Public;
 
 use App\Enums\BookingType;
 use App\Models\Booking;
+use App\Services\NotificationService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Attributes\Layout;
@@ -49,6 +50,8 @@ class BookingPassLookup extends Component
 
             return null;
         }
+
+        NotificationService::trackGuestBookingCode($booking->booking_code);
 
         return $this->redirectRoute('bookings.pass', ['booking' => $booking->booking_code]);
     }

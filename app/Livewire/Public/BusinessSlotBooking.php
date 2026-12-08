@@ -15,6 +15,7 @@ use App\Exceptions\SlotNotBookedException;
 use App\Models\BookableUnit;
 use App\Models\BookingSlot;
 use App\Models\Business;
+use App\Services\NotificationService;
 use App\Services\SlotAvailabilityService;
 use App\Services\SlotBookingService;
 use App\Services\SlotPresenceService;
@@ -272,7 +273,7 @@ class BusinessSlotBooking extends Component
             );
 
             $presenceService->clearViewer($this->business->id, $this->date, $this->resolveViewerToken());
-            session()->put('rally.last_booking_code', $booking->booking_code);
+            NotificationService::trackGuestBookingCode($booking->booking_code);
 
             return $this->redirectRoute('bookings.pass', ['booking' => $booking->booking_code]);
         } catch (DailyBookingLimitExceededException|InvalidSlotRequestException|DuplicatePaymentReferenceException $e) {
@@ -390,7 +391,7 @@ class BusinessSlotBooking extends Component
             );
 
             $presenceService->clearViewer($this->business->id, $this->date, $this->resolveViewerToken());
-            session()->put('rally.last_booking_code', $booking->booking_code);
+            NotificationService::trackGuestBookingCode($booking->booking_code);
 
             return $this->redirectRoute('bookings.pass', ['booking' => $booking->booking_code]);
         } catch (DailyBookingLimitExceededException|AlreadyWaitlistedException|SlotNotBookedException|InvalidSlotRequestException $e) {

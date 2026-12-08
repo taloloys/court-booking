@@ -7,6 +7,7 @@ use App\Enums\PartnerApplicationStatus;
 use App\Models\Business;
 use App\Models\PartnerApplication;
 use App\Models\User;
+use App\Models\UserNotification;
 use DomainException;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
@@ -17,6 +18,7 @@ class PartnerApplicationService
     public function __construct(
         private readonly BusinessAdminService $businessAdminService,
         private readonly AuditLogger $auditLogger,
+        private readonly NotificationService $notificationService,
     ) {}
 
     public static function pendingApplicationNameExists(string $name, ?int $ignoreApplicationId = null): bool
@@ -82,6 +84,14 @@ class PartnerApplicationService
                     'contact_phone' => $application->contact_phone,
                     'contact_email' => $application->contact_email,
                 ],
+            );
+
+            $this->notificationService->notifySuperAdmins(
+                type: 'partner_application.submitted',
+                title: 'New Partner Application',
+                body: "{$application->business_name} ({$category->label()}) applied for a 30-day free trial — Ref {$application->reference_code}.",
+                actionUrl: '/admin/businesses#pending-applications',
+                severity: UserNotification::SEVERITY_INFO,
             );
 
             return $application;
@@ -166,7 +176,30 @@ class PartnerApplicationService
                 ],
             );
 
-            return $business->fresh(['bookableUnits', 'owners']);
+            $freshBusiness = $business->fresh(['bookableUnits', 'owners']);
+
+            if ($createOwnerEmail !== '') {
+                $this->notificationService->notifyBusinessOwners(
+                    business: $freshBusiness,
+                    type: 'partner_application.welcome',
+                    title: "Welcome to {$freshBusiness->name}!",
+                    body: "Your 30-day free trial is live with {$extraUnits} configured ".($extraUnits === 1 ? strtolower($locked->unit_label) : strtolower(Str::plural($locked->unit_label))).'. Configure your payment QR and hours in Settings.',
+                    actionUrl: '/owner/settings',
+                    severity: UserNotification::SEVERITY_SUCCESS,
+                );
+            }
+
+            $this->notificationService->notifySuperAdmins(
+                type: 'partner_application.approved',
+                title: 'Partner Application Approved',
+                body: "{$actor->name} approved {$locked->business_name} ({$locked->reference_code}) on a 30-day free trial.",
+                actionUrl: '/admin/businesses',
+                severity: UserNotification::SEVERITY_SUCCESS,
+                business: $freshBusiness,
+                excludeUserId: $actor->id,
+            );
+
+            return $freshBusiness;
         });
     }
 

@@ -10,6 +10,7 @@ use App\Enums\UserRole;
 use App\Models\BookableUnit;
 use App\Models\Business;
 use App\Models\User;
+use App\Models\UserNotification;
 use DomainException;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
@@ -20,6 +21,7 @@ class BusinessAdminService
     public function __construct(
         private readonly AuditLogger $auditLogger,
         private readonly BusinessUserService $businessUserService,
+        private readonly NotificationService $notificationService,
     ) {}
 
     public static function cleanBusinessName(string $name): string
@@ -100,10 +102,11 @@ class BusinessAdminService
                 'is_active' => true,
             ]);
 
+            $newOwner = null;
             $ownerEmail = trim((string) ($payload['owner_email'] ?? ''));
             if ($ownerEmail !== '') {
                 $ownerName = trim((string) ($payload['owner_name'] ?? ''));
-                User::query()->create([
+                $newOwner = User::query()->create([
                     'name' => $ownerName !== '' ? $ownerName : "{$business->name} Owner",
                     'email' => $ownerEmail,
                     'password' => (string) ($payload['owner_password'] ?? ''),
@@ -123,6 +126,28 @@ class BusinessAdminService
                     'subscription_status' => SubscriptionStatus::Trial->value,
                     'group_sessions_enabled' => $business->group_sessions_enabled,
                 ],
+            );
+
+            if ($newOwner !== null) {
+                $this->notificationService->notifyUser(
+                    user: $newOwner,
+                    type: 'business.welcome',
+                    title: "Welcome to {$business->name}",
+                    body: 'Your partner business portal is live with a 30-day free trial. Configure your payment QR codes and operating hours in Settings.',
+                    actionUrl: '/owner/settings',
+                    severity: UserNotification::SEVERITY_SUCCESS,
+                    business: $business,
+                );
+            }
+
+            $this->notificationService->notifySuperAdmins(
+                type: 'business.onboarded',
+                title: 'New Partner Business Onboarded',
+                body: "{$actor->name} onboarded {$business->name} ({$category->label()}).",
+                actionUrl: '/admin/businesses',
+                severity: UserNotification::SEVERITY_INFO,
+                business: $business,
+                excludeUserId: $actor->id,
             );
 
             return $business->fresh(['bookableUnits', 'owners']);

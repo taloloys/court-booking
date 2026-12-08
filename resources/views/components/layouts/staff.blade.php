@@ -310,6 +310,7 @@
                             <span class="h-1.5 w-1.5 rounded-full bg-slot-available-border"></span>
                             GMT+8 · Asia/Manila
                         </span>
+                        <livewire:shared.notification-bell tone="auto" />
                         <x-rally.theme-toggle tone="auto" />
                         @if ($portal === 'owner' && $canCheckInNav)
                             <a href="{{ route('owner.check-in') }}" class="hidden min-h-11 items-center gap-1.5 rounded-[12px] border border-rally-border bg-rally-surface px-3.5 text-xs font-bold text-rally-ink transition hover:border-rally-accent hover:text-rally-accent lg:inline-flex">

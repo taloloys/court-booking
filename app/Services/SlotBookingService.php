@@ -21,6 +21,7 @@ use App\Models\Booking;
 use App\Models\BookingSlot;
 use App\Models\Business;
 use App\Models\User;
+use App\Models\UserNotification;
 use App\Support\PhoneNormalizer;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
@@ -31,6 +32,7 @@ class SlotBookingService
 {
     public function __construct(
         private readonly AuditLogger $auditLogger,
+        private readonly NotificationService $notificationService,
     ) {}
 
     /**
@@ -73,6 +75,26 @@ class SlotBookingService
                     subject: "Booking {$locked->booking_code}",
                     oldValues: ['status' => BookingStatus::PendingVerification->value],
                     newValues: ['status' => BookingStatus::Expired->value],
+                );
+
+                $this->notificationService->notifyBusinessTeam(
+                    business: $locked->business_id,
+                    type: 'booking.hold_expired',
+                    title: 'QR Payment Hold Expired',
+                    body: "Hold for {$locked->customer_name} ({$locked->booking_code}) expired and the slot returned to availability.",
+                    actionUrl: '/owner',
+                    severity: UserNotification::SEVERITY_WARNING,
+                    requiredStaffPermission: StaffPermission::VerifyQrPayments,
+                    bookingCode: $locked->booking_code,
+                );
+
+                $this->notificationService->notifyGuestBooking(
+                    bookingCode: $locked->booking_code,
+                    business: $locked->business_id,
+                    type: 'booking.hold_expired',
+                    title: 'Payment Hold Expired',
+                    body: "Your QR hold for {$locked->booking_code} expired before verification and the slot was released.",
+                    severity: UserNotification::SEVERITY_DANGER,
                 );
 
                 $released++;
@@ -264,7 +286,54 @@ class SlotBookingService
                     ],
                 );
 
-                return $booking->load(['business', 'slots.bookableUnit']);
+                $loadedBooking = $booking->load(['business', 'slots.bookableUnit']);
+                $firstUnitName = $loadedBooking->slots->first()?->bookableUnit?->name ?? $business->unit_label;
+                $firstTimeLabel = CarbonImmutable::parse($normalizedRequests[0]['start_time'])->format('g:i A');
+                $slotCountLabel = count($normalizedRequests) > 1 ? ' (+'.(count($normalizedRequests) - 1).' more)' : '';
+                $amountLabel = $totalAmount > 0 ? ' · ₱'.number_format($totalAmount, 0) : '';
+
+                if ($isInstantConfirm) {
+                    $this->notificationService->notifyBusinessTeam(
+                        business: $business,
+                        type: 'booking.confirmed',
+                        title: 'New Confirmed Reservation',
+                        body: "{$cleanName} booked {$firstUnitName} on {$firstDate} at {$firstTimeLabel}{$slotCountLabel}{$amountLabel} ({$booking->booking_code}).",
+                        actionUrl: "/owner?date={$firstDate}",
+                        severity: UserNotification::SEVERITY_SUCCESS,
+                        bookingCode: $booking->booking_code,
+                    );
+
+                    $this->notificationService->notifyGuestBooking(
+                        bookingCode: $booking->booking_code,
+                        business: $business,
+                        type: 'booking.confirmed',
+                        title: "Reservation Confirmed — {$business->name}",
+                        body: "{$firstUnitName} on {$firstDate} at {$firstTimeLabel}{$slotCountLabel} is locked. Present your Digital QR Pass at check-in.",
+                        severity: UserNotification::SEVERITY_SUCCESS,
+                    );
+                } else {
+                    $this->notificationService->notifyBusinessTeam(
+                        business: $business,
+                        type: 'booking.hold_created',
+                        title: 'New QR Payment Hold',
+                        body: "{$cleanName} placed a {$business->payment_hold_minutes}m QR hold on {$firstUnitName} ({$firstDate} {$firstTimeLabel}{$slotCountLabel}{$amountLabel}).",
+                        actionUrl: "/owner?date={$firstDate}",
+                        severity: UserNotification::SEVERITY_WARNING,
+                        requiredStaffPermission: StaffPermission::VerifyQrPayments,
+                        bookingCode: $booking->booking_code,
+                    );
+
+                    $this->notificationService->notifyGuestBooking(
+                        bookingCode: $booking->booking_code,
+                        business: $business,
+                        type: 'booking.hold_created',
+                        title: "Slot Held — Submit QR Proof ({$business->name})",
+                        body: "Submit your {$paymentMethod->shortLabel()} reference number within {$business->payment_hold_minutes} minutes to confirm {$firstUnitName} ({$firstTimeLabel}).",
+                        severity: UserNotification::SEVERITY_WARNING,
+                    );
+                }
+
+                return $loadedBooking;
             });
         } catch (DuplicatePaymentReferenceException $e) {
             $this->auditLogger->log(
@@ -273,6 +342,16 @@ class SlotBookingService
                 action: 'payment.duplicate_reference_blocked',
                 subject: 'Ref '.($e->referenceNumber ?? 'UNKNOWN'),
                 newValues: ['phone' => $normalizedPhone, 'reference_number' => $e->referenceNumber],
+            );
+
+            $this->notificationService->notifyBusinessTeam(
+                business: $business,
+                type: 'payment.duplicate_reference_blocked',
+                title: 'Duplicate Payment Reference Blocked',
+                body: 'Blocked reused payment reference '.($e->referenceNumber ?? 'UNKNOWN')." during booking by {$cleanName}.",
+                actionUrl: '/owner',
+                severity: UserNotification::SEVERITY_DANGER,
+                requiredStaffPermission: StaffPermission::VerifyQrPayments,
             );
 
             throw $e;
@@ -349,7 +428,21 @@ class SlotBookingService
                     ],
                 );
 
-                return $locked->fresh(['business', 'slots.bookableUnit']);
+                $freshBooking = $locked->fresh(['business', 'slots.bookableUnit']);
+                $slotDate = $freshBooking->slots->first()?->date?->toDateString();
+
+                $this->notificationService->notifyBusinessTeam(
+                    business: $locked->business_id,
+                    type: 'payment.proof_submitted',
+                    title: 'QR Payment Proof Ready for Review',
+                    body: "{$locked->customer_name} submitted ref {$cleanRef} for {$locked->booking_code} ({$freshBooking->formattedTotalAmount()}).",
+                    actionUrl: $slotDate ? "/owner?date={$slotDate}" : '/owner',
+                    severity: UserNotification::SEVERITY_WARNING,
+                    requiredStaffPermission: StaffPermission::VerifyQrPayments,
+                    bookingCode: $locked->booking_code,
+                );
+
+                return $freshBooking;
             });
         } catch (DuplicatePaymentReferenceException $e) {
             $this->auditLogger->log(
@@ -358,6 +451,17 @@ class SlotBookingService
                 action: 'payment.duplicate_reference_blocked',
                 subject: "Booking {$booking->booking_code}",
                 newValues: ['reference_number' => $cleanRef],
+            );
+
+            $this->notificationService->notifyBusinessTeam(
+                business: $booking->business_id,
+                type: 'payment.duplicate_reference_blocked',
+                title: 'Duplicate Payment Reference Blocked',
+                body: "Blocked reused payment reference {$cleanRef} submitted on booking {$booking->booking_code}.",
+                actionUrl: '/owner',
+                severity: UserNotification::SEVERITY_DANGER,
+                requiredStaffPermission: StaffPermission::VerifyQrPayments,
+                bookingCode: $booking->booking_code,
             );
 
             throw $e;
@@ -400,7 +504,32 @@ class SlotBookingService
                 ],
             );
 
-            return $locked->fresh(['business', 'slots.bookableUnit']);
+            $fresh = $locked->fresh(['business', 'slots.bookableUnit']);
+            $slotDate = $fresh->slots->first()?->date?->toDateString();
+
+            $this->notificationService->notifyGuestBooking(
+                bookingCode: $fresh->booking_code,
+                business: $fresh->business_id,
+                type: 'payment.approved',
+                title: 'Payment Verified & Booking Confirmed!',
+                body: "Your reservation {$fresh->booking_code} at ".($fresh->business?->name ?? 'the venue').' is confirmed. Present your QR pass at check-in.',
+                severity: UserNotification::SEVERITY_SUCCESS,
+            );
+
+            if ($actor->isBusinessStaff()) {
+                $this->notificationService->notifyBusinessOwners(
+                    business: $fresh->business_id,
+                    type: 'payment.approved',
+                    title: 'QR Payment Approved by Staff',
+                    body: "{$actor->name} approved QR payment for {$fresh->customer_name} ({$fresh->booking_code}).",
+                    actionUrl: $slotDate ? "/owner?date={$slotDate}" : '/owner',
+                    severity: UserNotification::SEVERITY_SUCCESS,
+                    excludeUserId: $actor->id,
+                    bookingCode: $fresh->booking_code,
+                );
+            }
+
+            return $fresh;
         });
     }
 
@@ -444,7 +573,32 @@ class SlotBookingService
                 ],
             );
 
-            return $locked->fresh(['business', 'slots.bookableUnit']);
+            $fresh = $locked->fresh(['business', 'slots.bookableUnit']);
+            $slotDate = $fresh->slots->first()?->date?->toDateString();
+
+            $this->notificationService->notifyGuestBooking(
+                bookingCode: $fresh->booking_code,
+                business: $fresh->business_id,
+                type: 'payment.rejected',
+                title: 'Payment Verification Rejected',
+                body: "Reservation {$fresh->booking_code} was released: {$cleanReason}.",
+                severity: UserNotification::SEVERITY_DANGER,
+            );
+
+            if ($actor->isBusinessStaff()) {
+                $this->notificationService->notifyBusinessOwners(
+                    business: $fresh->business_id,
+                    type: 'payment.rejected',
+                    title: 'QR Payment Rejected by Staff',
+                    body: "{$actor->name} rejected QR payment for {$fresh->customer_name} ({$fresh->booking_code}).",
+                    actionUrl: $slotDate ? "/owner?date={$slotDate}" : '/owner',
+                    severity: UserNotification::SEVERITY_WARNING,
+                    excludeUserId: $actor->id,
+                    bookingCode: $fresh->booking_code,
+                );
+            }
+
+            return $fresh;
         });
     }
 
@@ -582,6 +736,27 @@ class SlotBookingService
                 ],
             );
 
+            $waitlistTimeLabel = CarbonImmutable::parse($normalizedSlot['start_time'])->format('g:i A');
+            $this->notificationService->notifyBusinessTeam(
+                business: $business,
+                type: 'booking.waitlisted',
+                title: "New Waitlist Entry (#{$nextPosition})",
+                body: "{$cleanName} joined the waitlist for {$lockedUnit->name} on {$normalizedSlot['date']} at {$waitlistTimeLabel}.",
+                actionUrl: "/owner?date={$normalizedSlot['date']}",
+                severity: UserNotification::SEVERITY_INFO,
+                requiredStaffPermission: StaffPermission::ManageWaitlists,
+                bookingCode: $booking->booking_code,
+            );
+
+            $this->notificationService->notifyGuestBooking(
+                bookingCode: $booking->booking_code,
+                business: $business,
+                type: 'booking.waitlisted',
+                title: "Waitlisted (#{$nextPosition} in Queue) — {$business->name}",
+                body: "You're #{$nextPosition} in line for {$lockedUnit->name} on {$normalizedSlot['date']} at {$waitlistTimeLabel}. You'll be notified here if promoted.",
+                severity: UserNotification::SEVERITY_INFO,
+            );
+
             return $booking->load(['business', 'slots.bookableUnit']);
         });
     }
@@ -676,7 +851,48 @@ class SlotBookingService
                 ],
             );
 
-            return $lockedBooking->fresh(['business', 'slots.bookableUnit']);
+            $fresh = $lockedBooking->fresh(['business', 'slots.bookableUnit']);
+            $slotDate = $fresh->slots->first()?->date?->toDateString();
+
+            if ($actor === null) {
+                $this->notificationService->notifyBusinessTeam(
+                    business: $fresh->business_id,
+                    type: 'booking.cancelled',
+                    title: 'Customer Cancelled Booking',
+                    body: "{$fresh->customer_name} cancelled {$fresh->booking_code}. The slot is now open.",
+                    actionUrl: $slotDate ? "/owner?date={$slotDate}" : '/owner',
+                    severity: UserNotification::SEVERITY_WARNING,
+                    requiredStaffPermission: StaffPermission::ManageWaitlists,
+                    bookingCode: $fresh->booking_code,
+                );
+            } else {
+                $isNoShow = $newStatus === BookingStatus::NoShow;
+                $this->notificationService->notifyGuestBooking(
+                    bookingCode: $fresh->booking_code,
+                    business: $fresh->business_id,
+                    type: $isNoShow ? 'booking.no_show' : 'booking.cancelled',
+                    title: $isNoShow ? 'Booking Marked as No-Show' : 'Reservation Cancelled by Venue',
+                    body: $isNoShow
+                        ? "Booking {$fresh->booking_code} was marked No-Show and its slot was released."
+                        : "Booking {$fresh->booking_code} was cancelled".($fresh->cancelled_reason ? ": {$fresh->cancelled_reason}." : '.'),
+                    severity: UserNotification::SEVERITY_DANGER,
+                );
+
+                if ($actor->isBusinessStaff()) {
+                    $this->notificationService->notifyBusinessOwners(
+                        business: $fresh->business_id,
+                        type: $isNoShow ? 'booking.no_show' : 'booking.cancelled',
+                        title: $isNoShow ? 'Booking Marked No-Show by Staff' : 'Booking Cancelled by Staff',
+                        body: "{$actor->name} marked {$fresh->customer_name} ({$fresh->booking_code}) as {$newStatus->label()}.",
+                        actionUrl: $slotDate ? "/owner?date={$slotDate}" : '/owner',
+                        severity: UserNotification::SEVERITY_WARNING,
+                        excludeUserId: $actor->id,
+                        bookingCode: $fresh->booking_code,
+                    );
+                }
+            }
+
+            return $fresh;
         });
     }
 
@@ -769,7 +985,32 @@ class SlotBookingService
                     ],
                 );
 
-                return $promotedBooking->fresh(['business', 'slots.bookableUnit']);
+                $freshPromoted = $promotedBooking->fresh(['business', 'slots.bookableUnit']);
+                $promotedTimeLabel = CarbonImmutable::parse($normalizedStart)->format('g:i A');
+
+                $this->notificationService->notifyGuestBooking(
+                    bookingCode: $freshPromoted->booking_code,
+                    business: $unit->business_id,
+                    type: 'waitlist.promoted',
+                    title: 'You Were Promoted from the Waitlist!',
+                    body: "Great news! Your spot for {$unit->name} on {$normalizedDate} at {$promotedTimeLabel} is now Confirmed.",
+                    severity: UserNotification::SEVERITY_SUCCESS,
+                );
+
+                if ($actor->isBusinessStaff()) {
+                    $this->notificationService->notifyBusinessOwners(
+                        business: $unit->business_id,
+                        type: 'waitlist.promoted',
+                        title: 'Waitlist Promoted by Staff',
+                        body: "{$actor->name} promoted {$freshPromoted->customer_name} ({$freshPromoted->booking_code}) into {$unit->name} ({$promotedTimeLabel}).",
+                        actionUrl: "/owner?date={$normalizedDate}",
+                        severity: UserNotification::SEVERITY_INFO,
+                        excludeUserId: $actor->id,
+                        bookingCode: $freshPromoted->booking_code,
+                    );
+                }
+
+                return $freshPromoted;
             });
         } catch (QueryException $e) {
             if ($this->isUniqueConstraintViolation($e)) {
@@ -817,7 +1058,32 @@ class SlotBookingService
                 newValues: ['status' => BookingStatus::CheckedIn->value],
             );
 
-            return $locked->fresh(['business', 'slots.bookableUnit']);
+            $fresh = $locked->fresh(['business', 'slots.bookableUnit']);
+            $slotDate = $fresh->slots->first()?->date?->toDateString();
+
+            $this->notificationService->notifyGuestBooking(
+                bookingCode: $fresh->booking_code,
+                business: $fresh->business_id,
+                type: 'booking.checked_in',
+                title: 'Checked In — You\'re All Set!',
+                body: "Your Digital QR Pass {$fresh->booking_code} was verified at reception.",
+                severity: UserNotification::SEVERITY_SUCCESS,
+            );
+
+            if ($actor->isBusinessStaff()) {
+                $this->notificationService->notifyBusinessOwners(
+                    business: $fresh->business_id,
+                    type: 'booking.checked_in',
+                    title: 'Customer Checked In by Staff',
+                    body: "{$actor->name} checked in {$fresh->customer_name} ({$fresh->booking_code}).",
+                    actionUrl: $slotDate ? "/owner?date={$slotDate}" : '/owner',
+                    severity: UserNotification::SEVERITY_INFO,
+                    excludeUserId: $actor->id,
+                    bookingCode: $fresh->booking_code,
+                );
+            }
+
+            return $fresh;
         });
     }
 
@@ -1037,6 +1303,45 @@ class SlotBookingService
                     ],
                 );
 
+                $newDate = $normalizedRequests[0]['date'] ?? now('Asia/Manila')->toDateString();
+                $newStartDisplay = CarbonImmutable::parse($normalizedRequests[0]['start_time'] ?? '00:00:00')->format('g:i A');
+                $reasonSuffix = $cleanReason !== null ? " Note: {$cleanReason}" : '';
+
+                if ($actor === null) {
+                    $this->notificationService->notifyBusinessTeam(
+                        business: $business,
+                        type: 'booking.rescheduled',
+                        title: 'Booking Rescheduled by Customer',
+                        body: "{$lockedBooking->customer_name} moved {$lockedBooking->booking_code} to {$lockedTargetUnit->name} ({$newDate} · {$newStartDisplay}).{$reasonSuffix}",
+                        actionUrl: "/owner?date={$newDate}",
+                        severity: UserNotification::SEVERITY_INFO,
+                        requiredStaffPermission: StaffPermission::RescheduleBookings,
+                        bookingCode: $lockedBooking->booking_code,
+                    );
+                } else {
+                    $this->notificationService->notifyGuestBooking(
+                        bookingCode: $lockedBooking->booking_code,
+                        business: $business,
+                        type: 'booking.owner_rescheduled',
+                        title: 'Reservation Rescheduled',
+                        body: "{$business->name} moved your booking ({$lockedBooking->booking_code}) to {$lockedTargetUnit->name} on {$newDate} at {$newStartDisplay}.{$reasonSuffix}",
+                        severity: UserNotification::SEVERITY_INFO,
+                    );
+
+                    if ($actor->isBusinessStaff()) {
+                        $this->notificationService->notifyBusinessOwners(
+                            business: $business,
+                            type: 'booking.owner_rescheduled',
+                            title: 'Booking Rescheduled by Staff',
+                            body: "{$actor->name} moved {$lockedBooking->customer_name}'s booking ({$lockedBooking->booking_code}) to {$lockedTargetUnit->name} ({$newDate} · {$newStartDisplay}).",
+                            actionUrl: "/owner?date={$newDate}",
+                            severity: UserNotification::SEVERITY_INFO,
+                            excludeUserId: $actor->id,
+                            bookingCode: $lockedBooking->booking_code,
+                        );
+                    }
+                }
+
                 return $lockedBooking->fresh(['business', 'slots.bookableUnit']);
             });
         } catch (QueryException $e) {
@@ -1061,7 +1366,7 @@ class SlotBookingService
         }
 
         return DB::transaction(function () use ($booking, $cleanReason): Booking {
-            $locked = Booking::query()->with('business')->whereKey($booking->id)->lockForUpdate()->firstOrFail();
+            $locked = Booking::query()->with(['business', 'slots'])->whereKey($booking->id)->lockForUpdate()->firstOrFail();
 
             if (! $locked->canRequestRefund()) {
                 throw new InvalidBookingStateException('This reservation is not eligible for a refund request.');
@@ -1088,6 +1393,19 @@ class SlotBookingService
                 ],
             );
 
+            $slotDate = $locked->slots->first()?->date?->toDateString() ?? now('Asia/Manila')->toDateString();
+            $amountLabel = '₱'.number_format((float) $locked->total_amount, 2);
+
+            $this->notificationService->notifyBusinessOwners(
+                business: $locked->business_id,
+                type: 'booking.refund_requested',
+                title: 'Refund Request Received',
+                body: "{$locked->customer_name} requested a refund for {$locked->booking_code} ({$amountLabel}). Reason: {$cleanReason}",
+                actionUrl: "/owner?date={$slotDate}",
+                severity: UserNotification::SEVERITY_DANGER,
+                bookingCode: $locked->booking_code,
+            );
+
             return $locked->fresh(['business', 'slots.bookableUnit']);
         });
     }
@@ -1111,7 +1429,7 @@ class SlotBookingService
 
         return DB::transaction(function () use ($actor, $booking, $decision, $cleanNotes): Booking {
             $locked = Booking::query()
-                ->with('slots')
+                ->with(['business', 'slots'])
                 ->whereKey($booking->id)
                 ->lockForUpdate()
                 ->firstOrFail();
@@ -1158,6 +1476,29 @@ class SlotBookingService
                 ],
             );
 
+            $businessName = $locked->business?->name ?? 'the business';
+            $notesSuffix = $cleanNotes !== null ? " Note: {$cleanNotes}" : '';
+
+            if ($decision === RefundStatus::Approved) {
+                $this->notificationService->notifyGuestBooking(
+                    bookingCode: $locked->booking_code,
+                    business: $locked->business_id,
+                    type: 'booking.refund_approved',
+                    title: 'Refund Request Approved',
+                    body: "{$businessName} approved your refund request for {$locked->booking_code}.{$notesSuffix}",
+                    severity: UserNotification::SEVERITY_SUCCESS,
+                );
+            } else {
+                $this->notificationService->notifyGuestBooking(
+                    bookingCode: $locked->booking_code,
+                    business: $locked->business_id,
+                    type: 'booking.refund_rejected',
+                    title: 'Refund Request Declined',
+                    body: "{$businessName} declined your refund request for {$locked->booking_code}.{$notesSuffix}",
+                    severity: UserNotification::SEVERITY_WARNING,
+                );
+            }
+
             return $locked->fresh(['business', 'slots.bookableUnit']);
         });
     }
@@ -1175,7 +1516,7 @@ class SlotBookingService
 
         return DB::transaction(function () use ($actor, $booking, $cleanReason): Booking {
             $locked = Booking::query()
-                ->with('slots')
+                ->with(['business', 'slots'])
                 ->whereKey($booking->id)
                 ->lockForUpdate()
                 ->firstOrFail();
@@ -1206,6 +1547,16 @@ class SlotBookingService
                     'status' => BookingStatus::Cancelled->value,
                     'cancelled_reason' => $cleanReason,
                 ],
+            );
+
+            $businessName = $locked->business?->name ?? 'the business';
+            $this->notificationService->notifyGuestBooking(
+                bookingCode: $locked->booking_code,
+                business: $locked->business_id,
+                type: 'booking.owner_disapproved',
+                title: 'Booking Cancelled by Business',
+                body: "{$businessName} cancelled your reservation ({$locked->booking_code}). Reason: {$cleanReason}",
+                severity: UserNotification::SEVERITY_DANGER,
             );
 
             return $locked->fresh(['business', 'slots.bookableUnit']);
