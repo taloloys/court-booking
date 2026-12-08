@@ -41,7 +41,7 @@
             'pill' => 'Inactive',
         ],
         default => [
-            'class' => 'bg-gradient-to-br from-[#0F1A2E] to-[#162642] text-white',
+            'class' => 'rally-card-header-band text-white',
             'title' => 'Confirmed — Ready for Your Slot',
             'subtitle' => 'Present this QR code at the reception desk when checking in.',
             'pill' => 'Live Pass',

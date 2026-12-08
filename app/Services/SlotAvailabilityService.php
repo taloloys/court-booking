@@ -106,6 +106,7 @@ class SlotAvailabilityService
             ->get();
 
         $activeByCoord = [];
+        $activeRangesByUnit = [];
         $waitlistByCoord = [];
 
         foreach ($bookingSlots as $slot) {
@@ -114,10 +115,17 @@ class SlotAvailabilityService
                 continue;
             }
 
-            $coord = $slot->bookable_unit_id.'|'.BookingSlot::normalizeTime((string) $slot->start_time);
+            $normalizedStart = BookingSlot::normalizeTime((string) $slot->start_time);
+            $normalizedEnd = BookingSlot::normalizeTime((string) $slot->end_time);
+            $coord = $slot->bookable_unit_id.'|'.$normalizedStart;
 
             if ($booking->status->holdsSlotLock()) {
                 $activeByCoord[$coord] = $booking;
+                $activeRangesByUnit[$slot->bookable_unit_id][] = [
+                    'start_time' => $normalizedStart,
+                    'end_time' => $normalizedEnd,
+                    'booking' => $booking,
+                ];
             } elseif ($booking->status === BookingStatus::Waitlisted) {
                 $waitlistByCoord[$coord][] = [
                     'booking_id' => $booking->id,
@@ -155,6 +163,16 @@ class SlotAvailabilityService
             foreach ($unitTimes as $timeDef) {
                 $coord = $unit->id.'|'.$timeDef['start_time'];
                 $activeBooking = $activeByCoord[$coord] ?? null;
+
+                if ($activeBooking === null && isset($activeRangesByUnit[$unit->id])) {
+                    foreach ($activeRangesByUnit[$unit->id] as $range) {
+                        if ($range['start_time'] < $timeDef['end_time'] && $range['end_time'] > $timeDef['start_time']) {
+                            $activeBooking = $range['booking'];
+                            break;
+                        }
+                    }
+                }
+
                 $waitlist = $waitlistByCoord[$coord] ?? [];
 
                 $slotStart = CarbonImmutable::parse($normalizedDate.' '.$timeDef['start_time'], 'Asia/Manila');
@@ -214,18 +232,60 @@ class SlotAvailabilityService
                 ];
             }
 
+            $halfHourSlots = [];
+            if ($unit->supportsHalfHour()) {
+                $halfTimes = $this->generateSlotTimes($business, 30);
+                foreach ($halfTimes as $hDef) {
+                    $hBooking = null;
+                    if (isset($activeRangesByUnit[$unit->id])) {
+                        foreach ($activeRangesByUnit[$unit->id] as $range) {
+                            if ($range['start_time'] < $hDef['end_time'] && $range['end_time'] > $hDef['start_time']) {
+                                $hBooking = $range['booking'];
+                                break;
+                            }
+                        }
+                    }
+
+                    $hStart = CarbonImmutable::parse($normalizedDate.' '.$hDef['start_time'], 'Asia/Manila');
+                    $hIsPast = $hStart->lessThan($nowManila);
+
+                    $halfHourSlots[$hDef['start_time']] = [
+                        'key' => $unit->id.'|'.$normalizedDate.'|'.$hDef['start_time'].'|30',
+                        'bookable_unit_id' => $unit->id,
+                        'unit_name' => $unit->name,
+                        'unit_rate' => $unit->effectiveHalfHourRate(),
+                        'formatted_rate' => $unit->formattedHalfHourRate(),
+                        'duration_minutes' => 30,
+                        'date' => $normalizedDate,
+                        'start_time' => $hDef['start_time'],
+                        'end_time' => $hDef['end_time'],
+                        'start_label' => $hDef['start_label'],
+                        'end_label' => $hDef['end_label'],
+                        'hour' => $hDef['hour'],
+                        'period' => $hDef['period'],
+                        'status' => $hBooking === null ? 'available' : 'booked',
+                        'is_past' => $hIsPast,
+                    ];
+                }
+            }
+
             $unitMatrices[] = [
                 'id' => $unit->id,
                 'name' => $unit->name,
                 'description' => $unit->description,
                 'rate' => (float) $unit->rate,
                 'formatted_rate' => $unit->formattedRate(),
+                'allow_half_hour' => $unit->supportsHalfHour(),
+                'half_hour_rate' => $unit->effectiveHalfHourRate(),
+                'formatted_half_hour_rate' => $unit->formattedHalfHourRate(),
+                'half_hour_savings' => $unit->halfHourSavingsVsTwoHalves(),
                 'slot_duration_minutes' => $unit->slot_duration_minutes,
                 'capacity' => $unit->capacity,
                 'metadata' => $unit->metadata ?? [],
                 'open_count' => $openCount,
                 'total_count' => count($unitTimes),
                 'slots' => $unitSlots,
+                'half_hour_slots' => $halfHourSlots,
             ];
         }
 

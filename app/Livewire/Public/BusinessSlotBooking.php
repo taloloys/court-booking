@@ -41,6 +41,8 @@ class BusinessSlotBooking extends Component
 
     public string $periodFilter = 'all';
 
+    public int $durationMode = 60;
+
     /** @var array<int, string> */
     #[Locked]
     public array $selectedSlots = [];
@@ -144,6 +146,15 @@ class BusinessSlotBooking extends Component
         }
     }
 
+    public function setDurationMode(int $minutes): void
+    {
+        if (in_array($minutes, [30, 60], true) && $this->durationMode !== $minutes) {
+            $this->durationMode = $minutes;
+            $this->selectedSlots = [];
+            $this->bookingError = null;
+        }
+    }
+
     public function toggleSlot(int $unitId, string $startTime, SlotAvailabilityService $availabilityService): void
     {
         $this->bookingError = null;
@@ -156,7 +167,10 @@ class BusinessSlotBooking extends Component
         }
 
         $normalizedStart = BookingSlot::normalizeTime($startTime);
-        $slotKey = "{$unitId}|{$this->date}|{$normalizedStart}";
+        $isHalfHour = $this->durationMode === 30;
+        $slotKey = $isHalfHour
+            ? "{$unitId}|{$this->date}|{$normalizedStart}|30"
+            : "{$unitId}|{$this->date}|{$normalizedStart}";
 
         if (in_array($slotKey, $this->selectedSlots, true)) {
             $this->selectedSlots = array_values(array_diff($this->selectedSlots, [$slotKey]));
@@ -165,7 +179,9 @@ class BusinessSlotBooking extends Component
         }
 
         $matrix = $availabilityService->getDailyMatrix($this->business, $this->date);
-        $slotData = $this->findSlotInMatrix($matrix, $unitId, $normalizedStart);
+        $slotData = $isHalfHour
+            ? $this->findHalfHourSlotInMatrix($matrix, $unitId, $normalizedStart)
+            : $this->findSlotInMatrix($matrix, $unitId, $normalizedStart);
 
         if ($slotData === null || $slotData['is_past'] || $slotData['status'] !== 'available') {
             $this->bookingError = 'That slot is no longer available for booking.';
@@ -173,7 +189,14 @@ class BusinessSlotBooking extends Component
             return;
         }
 
-        if (count($this->selectedSlots) >= $this->business->max_daily_hours_per_customer) {
+        $selectedMinutes = array_reduce(
+            $this->selectedSlots,
+            static fn (int $sum, string $k): int => $sum + (count(explode('|', $k)) === 4 ? 30 : 60),
+            0,
+        );
+        $nextMinutes = $selectedMinutes + ($isHalfHour ? 30 : 60);
+
+        if ($nextMinutes > $this->business->max_daily_hours_per_customer * 60) {
             $this->bookingError = "Daily limit reached: you can select up to {$this->business->max_daily_hours_per_customer} slots per day at {$this->business->name}.";
             $this->dispatch('rally-toast', message: "Max {$this->business->max_daily_hours_per_customer} slots/day at this business.");
 
@@ -246,15 +269,23 @@ class BusinessSlotBooking extends Component
         $requestedSlots = [];
         foreach ($this->selectedSlots as $slotKey) {
             $parts = explode('|', $slotKey);
-            if (count($parts) !== 3) {
+            if (count($parts) !== 3 && count($parts) !== 4) {
                 continue;
             }
-            [$unitId, $slotDate, $startTime] = $parts;
-            $requestedSlots[] = [
-                'bookable_unit_id' => (int) $unitId,
+            $unitId = (int) $parts[0];
+            $slotDate = $parts[1];
+            $startTime = $parts[2];
+            $duration = count($parts) === 4 ? (int) $parts[3] : null;
+
+            $entry = [
+                'bookable_unit_id' => $unitId,
                 'date' => $slotDate,
                 'start_time' => $startTime,
             ];
+            if ($duration === 30) {
+                $entry['duration_minutes'] = 30;
+            }
+            $requestedSlots[] = $entry;
         }
 
         if ($requestedSlots === []) {
@@ -302,6 +333,21 @@ class BusinessSlotBooking extends Component
                         'time_label' => "{$slot['start_label']} – {$slot['end_label']}",
                     ];
                 }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $matrix
+     * @return array<string, mixed>|null
+     */
+    private function findHalfHourSlotInMatrix(array $matrix, int $unitId, string $startTime): ?array
+    {
+        foreach ($matrix['units'] as $unit) {
+            if ($unit['id'] === $unitId) {
+                return $unit['half_hour_slots'][$startTime] ?? null;
             }
         }
 
@@ -412,11 +458,18 @@ class BusinessSlotBooking extends Component
         $this->selectedSlots = array_values(array_filter(
             $this->selectedSlots,
             function (string $key) use ($matrix): bool {
-                [$uId, $sDate, $sTime] = explode('|', $key);
+                $parts = explode('|', $key);
+                if (count($parts) < 3) {
+                    return false;
+                }
+                [$uId, $sDate, $sTime] = $parts;
                 if ($sDate !== $this->date) {
                     return false;
                 }
-                $slot = $this->findSlotInMatrix($matrix, (int) $uId, $sTime);
+                $isHalf = count($parts) === 4 && (int) $parts[3] === 30;
+                $slot = $isHalf
+                    ? $this->findHalfHourSlotInMatrix($matrix, (int) $uId, $sTime)
+                    : $this->findSlotInMatrix($matrix, (int) $uId, $sTime);
 
                 return $slot !== null && $slot['status'] === 'available' && ! $slot['is_past'];
             },
@@ -439,22 +492,43 @@ class BusinessSlotBooking extends Component
         $groupedSummary = [];
         $selectedTotalAmount = 0.0;
 
+        $pairedHalfHours = [];
         foreach ($this->selectedSlots as $key) {
-            [$uId, , $sTime] = explode('|', $key);
-            $slot = $this->findSlotInMatrix($matrix, (int) $uId, $sTime);
+            $parts = explode('|', $key);
+            [$uId, , $sTime] = $parts;
+            $isHalf = count($parts) === 4 && (int) $parts[3] === 30;
+            $slot = $isHalf
+                ? $this->findHalfHourSlotInMatrix($matrix, (int) $uId, $sTime)
+                : $this->findSlotInMatrix($matrix, (int) $uId, $sTime);
+
             if ($slot !== null) {
+                $effectiveRate = (float) $slot['unit_rate'];
+                if ($isHalf) {
+                    $hourKey = $uId.'|'.substr($sTime, 0, 2);
+                    $unitInfo = collect($matrix['units'])->firstWhere('id', (int) $uId);
+                    if (isset($pairedHalfHours[$hourKey]) && $unitInfo !== null) {
+                        $effectiveRate = max(0.0, round((float) $unitInfo['rate'] - $pairedHalfHours[$hourKey], 2));
+                    } else {
+                        $pairedHalfHours[$hourKey] = $effectiveRate;
+                    }
+                }
+
                 $selectedDetails[] = [
                     'key' => $key,
                     'unit_name' => $slot['unit_name'],
                     'time_range' => "{$slot['start_label']} – {$slot['end_label']}",
                     'start_label' => $slot['start_label'],
-                    'formatted_rate' => $slot['formatted_rate'],
-                    'unit_rate' => $slot['unit_rate'],
+                    'formatted_rate' => $effectiveRate > 0 ? '₱'.number_format($effectiveRate, 0) : 'Free',
+                    'unit_rate' => $effectiveRate,
                 ];
                 $groupedSummary[$slot['unit_name']][] = $slot['start_label'];
-                $selectedTotalAmount += (float) $slot['unit_rate'];
+                $selectedTotalAmount += $effectiveRate;
             }
         }
+
+        $halfHourCapableUnits = collect($matrix['units'])->where('allow_half_hour', true)->values();
+        $anyHalfHourEnabled = $halfHourCapableUnits->isNotEmpty();
+        $halfHourSampleUnit = $halfHourCapableUnits->first();
 
         $today = CarbonImmutable::now('Asia/Manila')->startOfDay();
         $activeCarbon = CarbonImmutable::parse($this->date, 'Asia/Manila')->startOfDay();
@@ -516,6 +590,8 @@ class BusinessSlotBooking extends Component
             'upcomingSessions' => $upcomingSessions,
             'activePromos' => $this->business->activePromos()->get(),
             'viewerCounts' => $viewerCounts,
+            'anyHalfHourEnabled' => $anyHalfHourEnabled,
+            'halfHourSampleUnit' => $halfHourSampleUnit,
         ])->title("{$this->business->name} — Book {$this->business->unitLabelPlural()} | myreservation.space");
     }
 

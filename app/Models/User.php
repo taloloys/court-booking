@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\StaffPermission;
+use App\Enums\ThemePreset;
 use App\Enums\UserRole;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -13,7 +14,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'password', 'role', 'business_id', 'is_active', 'deactivated_at', 'staff_permissions'])]
+#[Fillable(['name', 'email', 'password', 'role', 'business_id', 'is_active', 'deactivated_at', 'staff_permissions', 'theme_preset', 'theme_mode'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -75,6 +76,22 @@ class User extends Authenticatable
     public function isBusinessMember(): bool
     {
         return $this->isBusinessOwner() || $this->isBusinessStaff();
+    }
+
+    public function resolvedThemePreset(): string
+    {
+        $preset = is_string($this->theme_preset) ? $this->theme_preset : '';
+
+        return in_array($preset, ThemePreset::values(), true)
+            ? $preset
+            : ThemePreset::Plum->value;
+    }
+
+    public function resolvedThemeMode(): ?string
+    {
+        return in_array($this->theme_mode, ['light', 'dark'], true)
+            ? $this->theme_mode
+            : null;
     }
 
     public function canManageBusiness(Business|int $business): bool

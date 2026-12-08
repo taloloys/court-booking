@@ -17,10 +17,13 @@ use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
+use Livewire\WithPagination;
 
 #[Layout('components.layouts.staff')]
 class OwnerSessions extends Component
 {
+    use WithPagination;
+
     #[Locked]
     public Business $business;
 
@@ -127,7 +130,7 @@ class OwnerSessions extends Component
             ])
             ->orderByDesc('session_date')
             ->orderByDesc('start_time')
-            ->get();
+            ->paginate(10, ['*'], 'sessionsPage');
 
         $slotTimes = $availabilityService->generateSlotTimes($this->business);
         $startOptions = array_map(static fn (array $s) => [

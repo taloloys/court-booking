@@ -24,7 +24,7 @@
 
         {{-- Pending Partner Self-Registration Applications Queue --}}
         @if ($pendingApplications->isNotEmpty())
-            <div id="pending-applications" class="mt-5 overflow-hidden rounded-3xl border border-rally-accent/35 bg-rally-surface shadow-[var(--shadow-rally-card)]">
+            <div id="pending-applications" data-reveal class="mt-5 overflow-hidden rounded-3xl border border-rally-accent/35 bg-rally-surface shadow-[var(--shadow-rally-card)]">
                 <div class="flex flex-wrap items-center justify-between gap-2 border-b border-rally-border bg-rally-accent-soft/70 px-5 py-3.5">
                     <div class="flex items-center gap-2.5">
                         <h2 class="text-sm font-bold text-rally-ink">Pending Partner Applications</h2>
@@ -332,6 +332,12 @@
                         </article>
                     @endforeach
                 </div>
+
+                @if ($businesses->hasPages())
+                    <div class="mt-6">
+                        {{ $businesses->links() }}
+                    </div>
+                @endif
             @else
                 <div class="rounded-3xl border border-dashed border-rally-border bg-rally-surface p-10 text-center">
                     <p class="text-base font-bold text-rally-ink">No partner businesses match these filters</p>

@@ -37,9 +37,9 @@ npm run build
 ## Current Priority Queue
 
 1. **Priority 1 — Server-Side Image Compression & EXIF Stripping (`ImageUploadService`):** Build native GD WebP/JPEG compression + EXIF stripping and wire it into `DigitalBookingPass` and `SubscriptionRenewalForm` uploads *(see Phase 5 → `ImageUploadService`)*.
-2. **Priority 2 — Owner Agenda Calendar / Compact Schedule View (`/owner`):** Replace the tall vertical hourly list in `/owner` with an at-a-glance calendar / compact time-grid view and tap-to-act drawers/popovers *(see Phase 4 → Owner Agenda Calendar)*.
-3. **Priority 3 — UI/UX Fixes (Light/Dark Mode Contrast & Missing Animations):** Fix light/dark text contrast regressions (e.g., `/owner` topbar business name) and restore absent UI transitions/micro-interactions across portals *(see Phase 4 → UI/UX Fixes)*.
-4. **Priority 4 — Half-Hour (30-Min) Upsell Pricing & Full-Hour Continuation Cap (`REQ-15`):** Implement 30-min upsell pricing & continuation cap *(see Phase 4 → `REQ-15`)*.
+2. **Priority 2 — Laravel Cloud Provisioning & Production Cutover:** Attach MySQL + Valkey + private Cloud Object Storage bucket, configure production secrets, verify `myreservation.space` DNS/SSL, and run Desktop/Mobile Light/Dark QA *(see Phase 5 → Laravel Cloud)*.
+3. **Priority 3 — Multi-Hour Rate Packages & Overnight Stays:** Add `unit_rate_packages` (3/6/12/24 hrs) and cross-midnight locking for lodging/inn businesses *(see Phase 5 → Multi-Hour Rate Packages)*.
+4. **Priority 4 — Expanded Categories, Layout Photos & Room Types (`REQ-01`, `REQ-06`, `REQ-10`).**
 
 ---
 
@@ -81,11 +81,11 @@ npm run build
 
 ### Phase 4 — Owner Portal & Pickleball Launch Features (See `docs/system_requirements_reference.md`)
 - [x] **Owner Subscription Alerts & Proof Upload (REQ-03):** Pre-expiry countdown banner in `/owner`, reusable `SubscriptionRenewalForm` on `/owner`, `/owner/settings`, and `/owner/billing-locked`, and private Super Admin screenshot proof viewer on `/admin/reports`.
-- [ ] **Half-Hour (30-Min) Upsell Pricing & Full-Hour Continuation Cap (REQ-15):**
-  - [ ] **Schema & Unit Config:** Add `allow_half_hour` toggle and `half_hour_rate` (e.g., ₱180/30 mins vs. ₱300/hr) to `bookable_units` and support 30-minute sub-slot atomic locking (`active_lock_key`) without breaking standard 1-hour defaults.
-  - [ ] **Pricing & Continuation Cap Engine (`SlotBookingService` / `SlotAvailabilityService`):** Price standalone 30-minute bookings at `half_hour_rate` and full 1-hour bookings at `rate`; when a 30-minute reservation extends into the adjacent 30 minutes, cap total billing at the standard 1-hour `rate` (e.g., ₱300 total / ₱120 additional balance).
-  - [ ] **Public Storefront & Owner Settings UI:** Surface 1-hour (best value) vs. 30-minute selection with savings callout on `/b/{slug}` and expose per-unit half-hour pricing controls in `/owner/settings`.
-  - [ ] **Automated Tests:** Verify 30-minute vs. 1-hour atomic overlap locking, upsell rate calculation, and 30-minute-to-1-hour continuation billing cap.
+- [x] **Half-Hour (30-Min) Upsell Pricing & Full-Hour Continuation Cap (REQ-15):**
+  - [x] **Schema & Unit Config:** Add `allow_half_hour` toggle and `half_hour_rate` (e.g., ₱180/30 mins vs. ₱300/hr) to `bookable_units` and support 30-minute sub-slot atomic locking (`active_lock_key`) without breaking standard 1-hour defaults.
+  - [x] **Pricing & Continuation Cap Engine (`SlotBookingService` / `SlotAvailabilityService`):** Price standalone 30-minute bookings at `half_hour_rate` and full 1-hour bookings at `rate`; when a 30-minute reservation extends into the adjacent 30 minutes, cap total billing at the standard 1-hour `rate` (e.g., ₱300 total / ₱120 additional balance).
+  - [x] **Public Storefront & Owner Settings UI:** Surface 1-hour (best value) vs. 30-minute selection with savings callout on `/b/{slug}` and expose per-unit half-hour pricing controls in `/owner/settings`.
+  - [x] **Automated Tests:** Verify 30-minute vs. 1-hour atomic overlap locking, upsell rate calculation, and 30-minute-to-1-hour continuation billing cap (`HalfHourUpsellAndPhase4Test`).
 - [x] **Two-Tier Business Accounts (`business_owner` vs. `business_staff`), Granular Staff Permissions & Owner/Admin Profile CRUD (REQ-16):**
   - [x] **Role & Granular Permission Model:** Added `UserRole::BusinessStaff`, `StaffPermission` enum (`check_in`, `manage_walk_ins`, `manage_waitlists`, `reschedule_bookings`, `mark_no_show`, `host_open_play`, plus opt-in `verify_qr_payments`), `EnsureUserIsActive` + 4-layer session revocation (`remember_token` rotation, DB session purge, `Auth::once()` non-enumerating login check, Livewire persistent middleware), and `EnsureHasStaffPermission`.
   - [x] **Super Admin Multi-Profile CRUD (`/admin/businesses`):** Upgraded Team Profiles modal (`BusinessManager` + `BusinessUserService`) to create, edit, change role (`Business Owner` ↔ `Business Staff`), manage granular permissions, reset passwords, and deactivate/reactivate multiple Owner and Staff accounts per business.
@@ -101,14 +101,14 @@ npm run build
 - [x] **Natural-Language Directory Search (REQ-01):** `DirectorySearchParser` supporting free-text category/date/time queries, match-reason badges, and typo-tolerant suggestions, bounded to max 120 chars / 6 keywords to prevent SQL/CPU amplification.
 - [x] **Login Bot & Brute-Force Protection — Self-Hosted ALTCHA Proof-of-Work + Optional Google reCAPTCHA v2 (REQ-18):** Replaced the static 3×3 SVG picture picker with a self-hosted **ALTCHA v1 SHA-256 Proof-of-Work** challenge (`LoginCaptchaService`, HMAC-signed salt with expiry, single-use replay protection via cache, Web Crypto + pure-JS SHA-256 solver in `login.blade.php`), strict optional Google reCAPTCHA v2 mode when keys are configured (zero downgrade bypass), bot honeypot (`website_hp`), and dual per-account + per-IP lockout throttling.
 - [x] **Owner Disapprove / Cancel for Auto-Confirmed Bookings (Stakeholder Note):** Owner modal & `SlotBookingService::disapproveConfirmedBooking` releasing slot locks anytime with reason and audit trail.
-- [ ] **Pagination Across Super Admin, Owner & Staff Portals:**
-  - [ ] **Super Admin & Owner Lists:** Add Livewire pagination (`WithPagination`) with clean reset-on-filter behavior to long tables and feeds across `/admin`, `/admin/businesses`, `/admin/reports`, `/owner/reports`, and `/owner/sessions`.
-  - [ ] **Staff Portal & Owner Staff Management (Conditional on Staff Creation):** Once owner-side staff creation and the `business_staff` role (REQ-16) are added, apply pagination to staff-facing operational lists and the owner's staff account list.
-- [ ] **UI/UX Fixes — Light/Dark Mode Text Contrast & Missing Animations:**
-  - [ ] **Light/Dark Mode Text Adaptation:** Audit and fix text elements that fail to switch colors cleanly between Light and Dark modes (e.g., dark text blending into dark headers/surfaces such as the business name in the `/owner` topbar) across public, owner, and admin portals.
-  - [ ] **Missing Animations & Transitions:** Audit and restore absent UI transitions/micro-interactions across landing, storefront, and staff workspaces while preserving `prefers-reduced-motion` support.
-- [ ] **Owner Agenda Calendar / Compact Schedule View (`/owner`):**
-  - [ ] **Replace Long Vertical Time List:** Redesign the single-unit hourly list in `/owner` into an at-a-glance calendar / compact time-grid view (e.g., day/week calendar or compact multi-unit schedule grid with quick time-block jumps and tap-to-inspect action drawers/popovers) so owners do not have to scroll through a long vertical list of times to locate or manage a slot.
+- [x] **Pagination Across Super Admin, Owner & Staff Portals:**
+  - [x] **Super Admin & Owner Lists:** Added Livewire pagination (`WithPagination`) with clean reset-on-filter behavior to long tables and feeds across `/admin`, `/admin/businesses`, `/admin/reports`, `/owner/reports`, and `/owner/sessions`.
+  - [x] **Staff Portal & Owner Staff Management:** Applied pagination to `/owner/staff` (`staffPage`) with filter resets.
+- [x] **UI/UX Fixes — Light/Dark Mode Text Contrast & Missing Animations:**
+  - [x] **Light/Dark Mode Text Adaptation:** Fixed Light/Dark text contrast across public, owner, and admin portals (including `/owner` & `/admin` topbars), added per-user Theme Customizer (`Deep & Light Plum` + 5 curated presets synced per login), and locked `/` to the signature Deep & Light Plum brand theme.
+  - [x] **Missing Animations & Transitions:** Added cinema-grade bidirectional scroll in/out reveals, scroll-progress ribbon, parallax, 3D card sheen, top-left SweetAlert sound notifications, and mobile-hardened transitions while preserving `prefers-reduced-motion` support.
+- [x] **Owner Agenda Calendar / Compact Schedule View (`/owner`):**
+  - [x] **Replace Long Vertical Time List:** Redesigned the single-unit hourly list in `/owner` into an at-a-glance compact 2–3 column calendar tile grid with `All Day` / `Morning` / `Afternoon` / `Evening` quick-jump pills and a tap-to-act slot inspection drawer.
 - [x] **Account & User Profile Settings (`super_admin`, `business_owner` & `business_staff`):**
   - [x] **Domain Service (`app/Services/UserProfileService.php`):** Centralized self-service `updateProfile()` (display name + normalized lowercase unique email) and `updatePassword()` strictly bound to the authenticated `$actor` (never accepting a client-supplied `user_id` to eliminate IDOR) with row-level `lockForUpdate()` inside `DB::transaction()`.
   - [x] **Security & Session Hardening:** Enforced current-password verification (`Hash::check`) for both email changes and password updates, strong password validation (`min:8, max:128`) and per-user rate limiting, `remember_token` rotation, revocation of all other active DB sessions (`id != current_session_id`), current session ID regeneration, strict immutability of `role`, `business_id`, `is_active`, and `staff_permissions`, and non-secret `audit_logs` recording.

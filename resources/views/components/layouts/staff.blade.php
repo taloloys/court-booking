@@ -43,6 +43,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $title }}</title>
     <x-rally.favicon-links />
     <x-rally.theme-boot />
@@ -83,7 +84,7 @@
                         </div>
                         <ul class="mt-2 space-y-1">
                             <li>
-                                <a href="{{ route('owner.agenda') }}" class="relative flex min-h-11 items-center justify-between rounded-[12px] px-3 text-sm font-semibold transition {{ request()->routeIs('owner.agenda') ? 'bg-rally-ink text-white font-bold shadow-xs dark:bg-rally-accent' : 'text-rally-muted hover:bg-rally-subtle hover:text-rally-ink' }}">
+                                <a href="{{ route('owner.agenda') }}" class="rally-sidebar-link relative flex min-h-11 items-center justify-between rounded-[12px] px-3 text-sm font-semibold {{ request()->routeIs('owner.agenda') ? 'bg-rally-ink text-white font-bold shadow-xs dark:bg-rally-accent' : 'text-rally-muted hover:bg-rally-subtle hover:text-rally-ink' }}">
                                     <span class="inline-flex items-center gap-2.5">
                                         <svg class="h-4 w-4 {{ request()->routeIs('owner.agenda') ? 'text-rally-accent-light dark:text-white' : 'text-rally-accent' }}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                             <rect x="3" y="4" width="14" height="13" rx="2"/><path d="M7 2v4M13 2v4M3 9h14"/>
@@ -95,7 +96,7 @@
                             </li>
                             @if ($canCheckInNav)
                                 <li>
-                                    <a href="{{ route('owner.check-in') }}" class="relative flex min-h-11 items-center justify-between rounded-[12px] px-3 text-sm font-semibold transition {{ request()->routeIs('owner.check-in') ? 'bg-rally-ink text-white font-bold shadow-xs dark:bg-rally-accent' : 'text-rally-muted hover:bg-rally-subtle hover:text-rally-ink' }}">
+                                    <a href="{{ route('owner.check-in') }}" class="rally-sidebar-link relative flex min-h-11 items-center justify-between rounded-[12px] px-3 text-sm font-semibold {{ request()->routeIs('owner.check-in') ? 'bg-rally-ink text-white font-bold shadow-xs dark:bg-rally-accent' : 'text-rally-muted hover:bg-rally-subtle hover:text-rally-ink' }}">
                                         <span class="inline-flex items-center gap-2.5">
                                             <svg class="h-4 w-4 {{ request()->routeIs('owner.check-in') ? 'text-rally-accent-light dark:text-white' : 'text-rally-accent' }}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                                 <path d="M3 7V4a1 1 0 0 1 1-1h3M17 7V4a1 1 0 0 0-1-1h-3M3 13v3a1 1 0 0 0 1 1h3M17 13v3a1 1 0 0 1-1 1h-3M7 10h6"/>
@@ -107,7 +108,7 @@
                             @endif
                             @if ($canOpenPlayNav)
                                 <li>
-                                    <a href="{{ route('owner.sessions') }}" class="relative flex min-h-11 items-center justify-between rounded-[12px] px-3 text-sm font-semibold transition {{ request()->routeIs('owner.sessions*') ? 'bg-rally-ink text-white font-bold shadow-xs dark:bg-rally-accent' : 'text-rally-muted hover:bg-rally-subtle hover:text-rally-ink' }}">
+                                    <a href="{{ route('owner.sessions') }}" class="rally-sidebar-link relative flex min-h-11 items-center justify-between rounded-[12px] px-3 text-sm font-semibold {{ request()->routeIs('owner.sessions*') ? 'bg-rally-ink text-white font-bold shadow-xs dark:bg-rally-accent' : 'text-rally-muted hover:bg-rally-subtle hover:text-rally-ink' }}">
                                         <span class="inline-flex items-center gap-2.5">
                                             <svg class="h-4 w-4 {{ request()->routeIs('owner.sessions*') ? 'text-rally-accent-light dark:text-white' : 'text-rally-accent' }}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                                 <path d="M17 10a7 7 0 1 1-2.05-4.95L17 7M17 3v4h-4"/>
@@ -127,7 +128,7 @@
                         <ul class="mt-2 space-y-1">
                             @if ($isOwnerOrAdmin)
                                 <li>
-                                    <a href="{{ route('owner.reports') }}" class="relative flex min-h-11 items-center justify-between rounded-[12px] px-3 text-sm font-semibold transition {{ request()->routeIs('owner.reports') ? 'bg-rally-ink text-white font-bold shadow-xs dark:bg-rally-accent' : 'text-rally-muted hover:bg-rally-subtle hover:text-rally-ink' }}">
+                                    <a href="{{ route('owner.reports') }}" class="rally-sidebar-link relative flex min-h-11 items-center justify-between rounded-[12px] px-3 text-sm font-semibold {{ request()->routeIs('owner.reports') ? 'bg-rally-ink text-white font-bold shadow-xs dark:bg-rally-accent' : 'text-rally-muted hover:bg-rally-subtle hover:text-rally-ink' }}">
                                         <span class="inline-flex items-center gap-2.5">
                                             <svg class="h-4 w-4 {{ request()->routeIs('owner.reports') ? 'text-rally-accent-light dark:text-white' : 'text-rally-accent' }}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                                 <path d="M3 3v14h14"/><path d="M7 13v2M11 9v6M15 6v9"/>
@@ -137,7 +138,7 @@
                                     </a>
                                 </li>
                                 <li>
-                                    <a href="{{ route('owner.staff') }}" class="relative flex min-h-11 items-center justify-between rounded-[12px] px-3 text-sm font-semibold transition {{ request()->routeIs('owner.staff') ? 'bg-rally-ink text-white font-bold shadow-xs dark:bg-rally-accent' : 'text-rally-muted hover:bg-rally-subtle hover:text-rally-ink' }}">
+                                    <a href="{{ route('owner.staff') }}" class="rally-sidebar-link relative flex min-h-11 items-center justify-between rounded-[12px] px-3 text-sm font-semibold {{ request()->routeIs('owner.staff') ? 'bg-rally-ink text-white font-bold shadow-xs dark:bg-rally-accent' : 'text-rally-muted hover:bg-rally-subtle hover:text-rally-ink' }}">
                                         <span class="inline-flex items-center gap-2.5">
                                             <svg class="h-4 w-4 {{ request()->routeIs('owner.staff') ? 'text-rally-accent-light dark:text-white' : 'text-rally-accent' }}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                                 <circle cx="8" cy="7" r="3"/><path d="M2.5 17a5.5 5.5 0 0 1 11 0M14 8.5a2.5 2.5 0 1 0 0-5M15.5 12.5a4 4 0 0 1 2.5 3.7"/>
@@ -147,7 +148,7 @@
                                     </a>
                                 </li>
                                 <li>
-                                    <a href="{{ route('owner.settings') }}" class="relative flex min-h-11 items-center justify-between rounded-[12px] px-3 text-sm font-semibold transition {{ request()->routeIs('owner.settings') ? 'bg-rally-ink text-white font-bold shadow-xs dark:bg-rally-accent' : 'text-rally-muted hover:bg-rally-subtle hover:text-rally-ink' }}">
+                                    <a href="{{ route('owner.settings') }}" class="rally-sidebar-link relative flex min-h-11 items-center justify-between rounded-[12px] px-3 text-sm font-semibold {{ request()->routeIs('owner.settings') ? 'bg-rally-ink text-white font-bold shadow-xs dark:bg-rally-accent' : 'text-rally-muted hover:bg-rally-subtle hover:text-rally-ink' }}">
                                         <span class="inline-flex items-center gap-2.5">
                                             <svg class="h-4 w-4 {{ request()->routeIs('owner.settings') ? 'text-rally-accent-light dark:text-white' : 'text-rally-accent' }}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                                 <circle cx="10" cy="10" r="3"/><path d="M10 2v2M10 16v2M2 10h2M16 10h2M4.3 4.3l1.4 1.4M14.3 14.3l1.4 1.4M15.7 4.3l-1.4 1.4M5.7 14.3l-1.4 1.4"/>
@@ -159,7 +160,7 @@
                             @endif
                             @if ($resolvedBusiness)
                                 <li>
-                                    <a href="{{ route('businesses.show', ['business' => $resolvedBusiness->slug]) }}" class="relative flex min-h-11 items-center justify-between rounded-[12px] px-3 text-sm font-semibold text-rally-muted transition hover:bg-rally-subtle hover:text-rally-ink">
+                                    <a href="{{ route('businesses.show', ['business' => $resolvedBusiness->slug]) }}" class="rally-sidebar-link relative flex min-h-11 items-center justify-between rounded-[12px] px-3 text-sm font-semibold text-rally-muted hover:bg-rally-subtle hover:text-rally-ink">
                                         <span class="inline-flex items-center gap-2.5">
                                             <svg class="h-4 w-4 text-rally-accent" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                                 <path d="M11 4h5v5M16 4l-7 7M15 11v4a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h4"/>
@@ -170,6 +171,17 @@
                                     </a>
                                 </li>
                             @endif
+                            <li>
+                                <a href="{{ route('owner.manual') }}" download="myreservation-space-business-owner-manual.pdf" class="rally-sidebar-link relative flex min-h-11 items-center justify-between rounded-[12px] px-3 text-sm font-semibold text-rally-muted hover:bg-rally-subtle hover:text-rally-ink">
+                                    <span class="inline-flex items-center gap-2.5">
+                                        <svg class="h-4 w-4 text-rally-accent" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <path d="M10 3v10m0 0-3.5-3.5M10 13l3.5-3.5M4 16h12"/>
+                                        </svg>
+                                        <span>Owner Manual</span>
+                                    </span>
+                                    <span class="rounded-full bg-rally-accent-soft px-2 py-0.5 font-mono text-[10px] font-bold text-rally-accent">PDF</span>
+                                </a>
+                            </li>
                         </ul>
                     </div>
                 @else
@@ -179,7 +191,7 @@
                         </div>
                         <ul class="mt-2 space-y-1">
                             <li>
-                                <a href="{{ route('admin.dashboard') }}" class="relative flex min-h-11 items-center justify-between rounded-[12px] px-3 text-sm font-semibold transition {{ request()->routeIs('admin.dashboard') ? 'bg-rally-ink text-white font-bold shadow-xs dark:bg-rally-accent' : 'text-rally-muted hover:bg-rally-subtle hover:text-rally-ink' }}">
+                                <a href="{{ route('admin.dashboard') }}" class="rally-sidebar-link relative flex min-h-11 items-center justify-between rounded-[12px] px-3 text-sm font-semibold {{ request()->routeIs('admin.dashboard') ? 'bg-rally-ink text-white font-bold shadow-xs dark:bg-rally-accent' : 'text-rally-muted hover:bg-rally-subtle hover:text-rally-ink' }}">
                                     <span class="inline-flex items-center gap-2.5">
                                         <svg class="h-4 w-4 {{ request()->routeIs('admin.dashboard') ? 'text-rally-accent-light dark:text-white' : 'text-rally-accent' }}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                             <rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="11" y="3" width="6" height="6" rx="1.5"/><rect x="3" y="11" width="6" height="6" rx="1.5"/><rect x="11" y="11" width="6" height="6" rx="1.5"/>
@@ -189,7 +201,7 @@
                                 </a>
                             </li>
                             <li>
-                                <a href="{{ route('admin.businesses') }}" class="relative flex min-h-11 items-center justify-between rounded-[12px] px-3 text-sm font-semibold transition {{ request()->routeIs('admin.businesses') ? 'bg-rally-ink text-white font-bold shadow-xs dark:bg-rally-accent' : 'text-rally-muted hover:bg-rally-subtle hover:text-rally-ink' }}">
+                                <a href="{{ route('admin.businesses') }}" class="rally-sidebar-link relative flex min-h-11 items-center justify-between rounded-[12px] px-3 text-sm font-semibold {{ request()->routeIs('admin.businesses') ? 'bg-rally-ink text-white font-bold shadow-xs dark:bg-rally-accent' : 'text-rally-muted hover:bg-rally-subtle hover:text-rally-ink' }}">
                                     <span class="inline-flex items-center gap-2.5">
                                         <svg class="h-4 w-4 {{ request()->routeIs('admin.businesses') ? 'text-rally-accent-light dark:text-white' : 'text-rally-accent' }}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                             <path d="M3 17V5l7-2 7 2v12M3 17h14M8 9h4M8 13h4"/>
@@ -199,7 +211,7 @@
                                 </a>
                             </li>
                             <li>
-                                <a href="{{ route('admin.reports') }}" class="relative flex min-h-11 items-center justify-between rounded-[12px] px-3 text-sm font-semibold transition {{ request()->routeIs('admin.reports') ? 'bg-rally-ink text-white font-bold shadow-xs dark:bg-rally-accent' : 'text-rally-muted hover:bg-rally-subtle hover:text-rally-ink' }}">
+                                <a href="{{ route('admin.reports') }}" class="rally-sidebar-link relative flex min-h-11 items-center justify-between rounded-[12px] px-3 text-sm font-semibold {{ request()->routeIs('admin.reports') ? 'bg-rally-ink text-white font-bold shadow-xs dark:bg-rally-accent' : 'text-rally-muted hover:bg-rally-subtle hover:text-rally-ink' }}">
                                     <span class="inline-flex items-center gap-2.5">
                                         <svg class="h-4 w-4 {{ request()->routeIs('admin.reports') ? 'text-rally-accent-light dark:text-white' : 'text-rally-accent' }}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                             <path d="M3 3v14h14"/><path d="M7 13v2M11 9v6M15 6v9"/>
@@ -262,7 +274,7 @@
         {{-- Right Workspace Area --}}
         <div class="flex min-w-0 flex-1 flex-col">
             {{-- Mobile + Tablet Compact Top Context Header --}}
-            <header class="rally-staff-header sticky top-0 z-40 border-b border-white/10 bg-[#141E2C] text-rally-on-dark lg:border-rally-border lg:bg-rally-surface/95 lg:text-rally-charcoal lg:backdrop-blur-md">
+            <header class="rally-staff-header sticky top-0 z-40 border-b border-white/10 bg-rally-ink-deep text-white lg:border-rally-border lg:bg-rally-surface/95 lg:text-rally-charcoal lg:backdrop-blur-md">
                 <div class="rally-staff-header-inner flex items-center justify-between gap-2 px-3 py-2.5 sm:px-5 lg:gap-3 lg:px-8 lg:py-3">
                     <div class="flex min-w-0 flex-1 items-center gap-2 sm:gap-2.5">
                         <button
@@ -277,7 +289,7 @@
                                 <path d="M4 8h16M4 16h16"/>
                             </svg>
                         </button>
-                        <a href="{{ $portal === 'admin' ? route('admin.dashboard') : route('owner.agenda') }}" class="min-w-0 max-w-full lg:hidden">
+                        <a href="{{ $portal === 'admin' ? route('admin.dashboard') : route('owner.agenda') }}" class="min-w-0 flex-1 overflow-hidden lg:hidden">
                             <x-rally.brand-logo theme="dark" :showSubtitle="false" :compact="true" class="max-w-full" />
                         </a>
                         <div class="hidden min-w-0 lg:block">
@@ -285,14 +297,14 @@
                                 <div class="flex items-center gap-2 text-xs">
                                     <span class="font-semibold text-rally-muted">Super Admin</span>
                                     <span class="text-rally-border" aria-hidden="true">/</span>
-                                    <span class="font-display truncate text-sm font-bold text-rally-ink">{{ $adminPageCrumb }}</span>
+                                    <span class="font-display truncate text-sm font-bold text-rally-ink dark:text-rally-on-dark">{{ $adminPageCrumb }}</span>
                                 </div>
                             @else
                                 <div class="flex items-center gap-2">
                                     <span class="rounded-full bg-rally-accent px-2.5 py-0.5 text-[10px] font-bold text-white uppercase">
                                         {{ $resolvedRoleLabel }}
                                     </span>
-                                    <span class="font-display truncate text-sm font-bold text-rally-ink">
+                                    <span class="font-display truncate text-sm font-bold text-rally-ink dark:text-rally-on-dark">
                                         {{ $resolvedBusinessName }}
                                     </span>
                                 </div>
@@ -342,13 +354,13 @@
             <div
                 id="staff-mobile-nav"
                 data-staff-nav-backdrop
-                class="rally-overlay fixed inset-0 z-50 hidden bg-[#0F1A2E]/75 backdrop-blur-[2px] lg:hidden"
+                class="rally-overlay fixed inset-0 z-50 hidden bg-rally-ink-deep/75 backdrop-blur-[2px] lg:hidden"
                 role="dialog"
                 aria-modal="true"
                 aria-label="Staff navigation drawer"
                 aria-hidden="true"
             >
-                <div class="rally-drawer-panel flex h-dvh max-h-dvh w-80 max-w-[85vw] flex-col bg-[#0F1A2E] p-5 text-white shadow-[var(--shadow-rally-float)] sm:p-6">
+                <div class="rally-drawer-panel flex h-dvh max-h-dvh w-80 max-w-[85vw] flex-col bg-rally-ink-deep p-5 text-white shadow-[var(--shadow-rally-float)] sm:p-6">
                     <div class="flex shrink-0 items-center justify-between gap-2 border-b border-white/12 pb-4">
                         <x-rally.brand-logo theme="dark" :compact="true" class="min-w-0" />
                         <button
@@ -404,6 +416,10 @@
                                         <span>↗</span>
                                     </a>
                                 @endif
+                                <a href="{{ route('owner.manual') }}" download="myreservation-space-business-owner-manual.pdf" data-staff-nav-link class="flex min-h-12 items-center justify-between rounded-[12px] px-3.5 text-sm font-semibold text-rally-accent-light hover:bg-white/10">
+                                    <span>Download Owner Manual</span>
+                                    <span class="rounded-full bg-white/12 px-2 py-0.5 font-mono text-[10px] font-bold text-white">PDF</span>
+                                </a>
                                 <a href="{{ route('owner.profile') }}" data-staff-nav-link class="flex min-h-12 items-center rounded-[12px] px-3.5 text-sm font-bold {{ request()->routeIs('owner.profile') ? 'bg-rally-accent text-white' : 'text-white hover:bg-white/10' }}">
                                     Account &amp; Profile
                                 </a>
@@ -437,6 +453,7 @@
             </div>
 
             <x-rally.toast />
+            <x-rally.theme-customizer />
 
             {{-- Workspace Content Canvas --}}
             <main class="rally-workspace-enter flex-1 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-10">

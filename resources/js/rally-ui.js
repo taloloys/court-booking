@@ -3,31 +3,261 @@ const prefersReducedMotion = () =>
 
 const OVERLAY_CLOSE_MS = 220;
 
-let toastTimer = null;
-let toastHideTimer = null;
+/* =====================================================================
+   Top-Left SweetAlert-Style Notification Stack + Web Audio Sound Chimes
+===================================================================== */
+let audioCtx = null;
 
-function showToast(message) {
-    const toast = document.getElementById('rally-toast');
-    const msg = document.getElementById('rally-toast-msg');
-    if (!toast || !msg) return;
+function isSoundMuted() {
+    try {
+        return localStorage.getItem('rally-sound-muted') === '1';
+    } catch {
+        return false;
+    }
+}
 
-    msg.textContent = message;
-    clearTimeout(toastTimer);
-    clearTimeout(toastHideTimer);
+function setSoundMuted(muted) {
+    try {
+        localStorage.setItem('rally-sound-muted', muted ? '1' : '0');
+    } catch {
+        // Ignore restricted storage
+    }
+}
 
-    toast.classList.remove('hidden');
+function getAudioContext() {
+    const AudioCtor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtor) return null;
+    if (!audioCtx) {
+        audioCtx = new AudioCtor();
+    }
+    if (audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+    }
+    return audioCtx;
+}
+
+function playNotificationSound(type = 'success') {
+    if (isSoundMuted()) return;
+
+    try {
+        const ctx = getAudioContext();
+        if (!ctx) return;
+
+        const now = ctx.currentTime + 0.015;
+        const notes =
+            type === 'welcome'
+                ? [
+                      { freq: 523.25, offset: 0.0, dur: 0.24, gain: 0.09, wave: 'triangle' },
+                      { freq: 659.25, offset: 0.08, dur: 0.26, gain: 0.09, wave: 'triangle' },
+                      { freq: 783.99, offset: 0.16, dur: 0.34, gain: 0.1, wave: 'sine' },
+                      { freq: 1046.5, offset: 0.24, dur: 0.45, gain: 0.08, wave: 'sine' },
+                  ]
+                : type === 'error'
+                  ? [
+                        { freq: 330.0, offset: 0.0, dur: 0.16, gain: 0.09, wave: 'triangle' },
+                        { freq: 246.94, offset: 0.13, dur: 0.28, gain: 0.09, wave: 'sine' },
+                    ]
+                  : type === 'warning'
+                    ? [
+                          { freq: 440.0, offset: 0.0, dur: 0.14, gain: 0.08, wave: 'triangle' },
+                          { freq: 392.0, offset: 0.12, dur: 0.24, gain: 0.08, wave: 'sine' },
+                      ]
+                    : type === 'info'
+                      ? [
+                            { freq: 659.25, offset: 0.0, dur: 0.24, gain: 0.08, wave: 'sine' },
+                            { freq: 880.0, offset: 0.09, dur: 0.3, gain: 0.06, wave: 'triangle' },
+                        ]
+                      : [
+                            // Default crisp success chime
+                            { freq: 587.33, offset: 0.0, dur: 0.2, gain: 0.085, wave: 'triangle' },
+                            { freq: 880.0, offset: 0.085, dur: 0.34, gain: 0.09, wave: 'sine' },
+                        ];
+
+        notes.forEach((n) => {
+            const osc = ctx.createOscillator();
+            const gainNode = ctx.createGain();
+            osc.type = n.wave;
+            osc.frequency.setValueAtTime(n.freq, now + n.offset);
+
+            gainNode.gain.setValueAtTime(0.0001, now + n.offset);
+            gainNode.gain.exponentialRampToValueAtTime(n.gain, now + n.offset + 0.018);
+            gainNode.gain.exponentialRampToValueAtTime(0.0001, now + n.offset + n.dur);
+
+            osc.connect(gainNode);
+            gainNode.connect(ctx.destination);
+            osc.start(now + n.offset);
+            osc.stop(now + n.offset + n.dur + 0.02);
+        });
+    } catch {
+        // Gracefully ignore if browser blocks autoplay before gesture
+    }
+}
+
+function inferNotificationMeta(message, explicitType = null, explicitTitle = null) {
+    const text = String(message || '').trim();
+    const lower = text.toLowerCase();
+
+    let type = explicitType;
+    if (!type) {
+        if (/\b(failed|invalid|error|unable|cannot|denied|blocked|duplicate|paused|no longer|max \d+)\b/.test(lower)) {
+            type = 'error';
+        } else if (/\b(suspended|rejected|declined|cancelled|canceled|removed|deleted|no-show|disapproved)\b/.test(lower)) {
+            type = 'warning';
+        } else if (/\b(welcome back|logged in|signed in)\b/.test(lower)) {
+            type = 'welcome';
+        } else if (/\b(copied|signed out|checking)\b/.test(lower)) {
+            type = 'info';
+        } else {
+            type = 'success';
+        }
+    }
+
+    let title = explicitTitle;
+    if (!title) {
+        if (type === 'welcome') title = 'Welcome Back';
+        else if (type === 'error') title = 'Action Needed';
+        else if (type === 'warning') title = 'Updated Status';
+        else if (type === 'info') title = 'Notification';
+        else if (/\b(onboarded|created|added|assigned)\b/.test(lower)) title = 'Added Successfully';
+        else if (/\b(updated|saved|moved|extended|recorded)\b/.test(lower)) title = 'Changes Saved';
+        else if (/\b(approved|confirmed|promoted|checked in|reactivated)\b/.test(lower)) title = 'Confirmed';
+        else title = 'Success';
+    }
+
+    return { type, title, message: text };
+}
+
+function buildSwalIconMarkup(type) {
+    if (type === 'error') {
+        return {
+            ringClass: 'bg-[#F43F5E]/18 text-[#FDA4AF]',
+            barClass: 'bg-gradient-to-r from-[#E11D48] to-[#FDA4AF]',
+            svg: '<svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 9l-6 6M9 9l6 6"/></svg>',
+        };
+    }
+    if (type === 'warning') {
+        return {
+            ringClass: 'bg-[#F59E0B]/18 text-[#FCD34D]',
+            barClass: 'bg-gradient-to-r from-[#D97706] to-[#FCD34D]',
+            svg: '<svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 8v5"/><circle cx="12" cy="16.5" r="1" fill="currentColor" stroke="none"/></svg>',
+        };
+    }
+    if (type === 'info') {
+        return {
+            ringClass: 'bg-[#9B5699]/24 text-[#E2BBE6]',
+            barClass: 'bg-gradient-to-r from-[#7E3F7D] to-[#E2BBE6]',
+            svg: '<svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>',
+        };
+    }
+    // success or welcome
+    return {
+        ringClass: type === 'welcome' ? 'bg-[#9B5699]/28 text-[#E2BBE6]' : 'bg-[#10B981]/20 text-[#6EE7B7]',
+        barClass:
+            type === 'welcome'
+                ? 'bg-gradient-to-r from-[#7E3F7D] via-[#B872B7] to-[#E8C7EC]'
+                : 'bg-gradient-to-r from-[#10B981] to-[#6EE7B7]',
+        svg: '<svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path class="rally-swal-check" d="M5 13l4.5 4.5L19 7.5"/></svg>',
+    };
+}
+
+function showToast(payload, options = {}) {
+    const stack = document.getElementById('rally-toast-stack');
+    if (!stack) return;
+
+    const raw = typeof payload === 'string' ? { message: payload, ...options } : { ...(payload || {}), ...options };
+    const { type, title, message } = inferNotificationMeta(raw.message, raw.type, raw.title);
+    if (!message) return;
+
+    const duration = Number(raw.duration) || (type === 'welcome' ? 5200 : 4400);
+    const visual = buildSwalIconMarkup(type);
+
+    // Keep max 4 stacked alerts visible
+    while (stack.children.length >= 4) {
+        stack.firstElementChild?.remove();
+    }
+
+    const card = document.createElement('div');
+    card.className = 'rally-swal-toast px-4 py-3.5';
+    card.style.setProperty('--toast-duration', `${duration}ms`);
+    card.setAttribute('role', type === 'error' ? 'alert' : 'status');
+
+    const mutedNow = isSoundMuted();
+    card.innerHTML = `
+        <div class="flex items-start gap-3">
+            <span class="rally-swal-icon-ring ${visual.ringClass}" aria-hidden="true">${visual.svg}</span>
+            <div class="min-w-0 flex-1 pt-0.5">
+                <div class="flex items-center justify-between gap-2">
+                    <p class="font-display text-xs font-bold tracking-wide text-[#FAF4FC] uppercase"></p>
+                    <div class="flex shrink-0 items-center gap-1">
+                        <button type="button" data-toast-mute class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-[#CBB6D1] transition hover:bg-white/10 hover:text-white" title="${mutedNow ? 'Unmute notification sound' : 'Mute notification sound'}" aria-label="${mutedNow ? 'Unmute notification sound' : 'Mute notification sound'}">
+                            <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                                ${mutedNow ? '<path d="M9 5 5.5 8H3v4h2.5L9 15V5Z"/><path d="m14 8 4 4m0-4-4 4"/>' : '<path d="M9 5 5.5 8H3v4h2.5L9 15V5Z"/><path d="M13 7.5a4 4 0 0 1 0 5M15.5 5a7.5 7.5 0 0 1 0 10"/>'}
+                            </svg>
+                        </button>
+                        <button type="button" data-toast-close class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-[#CBB6D1] transition hover:bg-white/10 hover:text-white" aria-label="Dismiss notification">
+                            <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l8 8M14 6l-8 8"/></svg>
+                        </button>
+                    </div>
+                </div>
+                <p data-toast-body class="mt-0.5 text-xs leading-relaxed text-[#E7D8EC]"></p>
+            </div>
+        </div>
+        <div class="rally-swal-progress ${visual.barClass}" aria-hidden="true"></div>
+    `;
+
+    card.querySelector('p.font-display').textContent = title;
+    card.querySelector('[data-toast-body]').textContent = message;
+
+    stack.appendChild(card);
+    playNotificationSound(type);
+
     requestAnimationFrame(() => {
-        toast.dataset.open = 'true';
+        card.dataset.open = 'true';
     });
 
-    toastTimer = setTimeout(() => {
-        toast.dataset.open = 'false';
-        toastHideTimer = setTimeout(() => {
-            if (toast.dataset.open !== 'true') {
-                toast.classList.add('hidden');
-            }
-        }, prefersReducedMotion() ? 60 : OVERLAY_CLOSE_MS);
-    }, 3200);
+    let remaining = duration;
+    let startTime = Date.now();
+    let timer = null;
+
+    const dismiss = () => {
+        if (card.dataset.leaving === 'true') return;
+        clearTimeout(timer);
+        card.dataset.leaving = 'true';
+        window.setTimeout(() => card.remove(), prefersReducedMotion() ? 60 : 250);
+    };
+
+    const startTimer = () => {
+        startTime = Date.now();
+        timer = window.setTimeout(dismiss, remaining);
+    };
+
+    card.addEventListener('mouseenter', () => {
+        clearTimeout(timer);
+        remaining = Math.max(400, remaining - (Date.now() - startTime));
+    });
+
+    card.addEventListener('mouseleave', () => {
+        if (card.dataset.leaving !== 'true') {
+            startTimer();
+        }
+    });
+
+    card.querySelector('[data-toast-close]')?.addEventListener('click', dismiss);
+    card.querySelector('[data-toast-mute]')?.addEventListener('click', (e) => {
+        const nextMuted = !isSoundMuted();
+        setSoundMuted(nextMuted);
+        const btn = e.currentTarget;
+        btn.title = nextMuted ? 'Unmute notification sound' : 'Mute notification sound';
+        btn.setAttribute('aria-label', btn.title);
+        btn.innerHTML = `<svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${
+            nextMuted
+                ? '<path d="M9 5 5.5 8H3v4h2.5L9 15V5Z"/><path d="m14 8 4 4m0-4-4 4"/>'
+                : '<path d="M9 5 5.5 8H3v4h2.5L9 15V5Z"/><path d="M13 7.5a4 4 0 0 1 0 5M15.5 5a7.5 7.5 0 0 1 0 10"/>'
+        }</svg>`;
+        if (!nextMuted) playNotificationSound('info');
+    });
+
+    startTimer();
 }
 
 function openOverlay(el) {
@@ -83,6 +313,9 @@ function initModalDismiss() {
         if (e.target.matches('[data-staff-nav-backdrop]')) {
             closeStaffNav();
         }
+        if (e.target.matches('[data-theme-drawer-backdrop]')) {
+            closeThemeDrawer();
+        }
     });
 
     document.addEventListener('keydown', (e) => {
@@ -97,6 +330,10 @@ function initModalDismiss() {
         const staffNav = document.getElementById('staff-mobile-nav');
         if (staffNav && !staffNav.classList.contains('hidden')) {
             closeStaffNav();
+        }
+        const themeDrawer = document.getElementById('rally-theme-drawer');
+        if (themeDrawer && !themeDrawer.classList.contains('hidden')) {
+            closeThemeDrawer();
         }
     });
 }
@@ -144,11 +381,33 @@ function initMobileNav() {
 }
 
 function initLivewireToastBridge() {
+    // Unlock Web Audio cleanly on first pointer/keyboard interaction
+    const unlockAudio = () => {
+        getAudioContext();
+        window.removeEventListener('pointerdown', unlockAudio);
+        window.removeEventListener('keydown', unlockAudio);
+    };
+    window.addEventListener('pointerdown', unlockAudio, { passive: true });
+    window.addEventListener('keydown', unlockAudio, { passive: true });
+
+    // Show any session-flashed SweetAlert (e.g., "Successfully Logged In — Welcome back!")
+    const stack = document.getElementById('rally-toast-stack');
+    if (stack?.dataset.initialAlert) {
+        try {
+            const parsed = JSON.parse(stack.dataset.initialAlert);
+            if (parsed && typeof parsed.message === 'string' && parsed.message.trim() !== '') {
+                window.setTimeout(() => showToast(parsed), 180);
+            }
+        } catch {
+            // Ignore malformed JSON
+        }
+        delete stack.dataset.initialAlert;
+    }
+
     window.addEventListener('rally-toast', (event) => {
-        const message =
-            event?.detail?.message ?? (Array.isArray(event?.detail) ? event.detail[0]?.message : null);
-        if (typeof message === 'string' && message.trim() !== '') {
-            showToast(message);
+        const detail = Array.isArray(event?.detail) ? event.detail[0] : event?.detail;
+        if (detail && typeof detail.message === 'string' && detail.message.trim() !== '') {
+            showToast(detail);
         }
     });
 }
@@ -359,14 +618,29 @@ function initTopbarNavigation() {
 }
 
 /* =====================================================================
-   Progressive Scroll Reveal (Content Visible by Default Without JS)
+   Progressive Bidirectional Scroll Reveal (In & Out on Scroll)
+   Content stays visible by default when JS is absent or reduced motion is on.
 ===================================================================== */
 let revealObserver = null;
+const observedRevealNodes = new WeakSet();
 
 function observeRevealElements(root = document) {
-    const targets = Array.from(root.querySelectorAll('[data-reveal]')).filter(
-        (el) => el.dataset.reveal !== 'visible',
-    );
+    // Auto-stagger children inside any [data-stagger] container
+    root.querySelectorAll('[data-stagger]').forEach((container) => {
+        const step = Number(container.dataset.stagger) || 70;
+        const variant = container.dataset.staggerVariant || 'scale';
+        Array.from(container.children).forEach((child, idx) => {
+            if (!child.hasAttribute('data-reveal')) {
+                child.setAttribute('data-reveal', '');
+            }
+            if (!child.hasAttribute('data-reveal-variant')) {
+                child.setAttribute('data-reveal-variant', variant);
+            }
+            child.style.setProperty('--reveal-delay', `${(idx % 6) * step}ms`);
+        });
+    });
+
+    const targets = Array.from(root.querySelectorAll('[data-reveal]'));
     if (targets.length === 0) return;
 
     if (prefersReducedMotion() || typeof IntersectionObserver === 'undefined') {
@@ -380,26 +654,33 @@ function observeRevealElements(root = document) {
         revealObserver = new IntersectionObserver(
             (entries) => {
                 entries.forEach((entry) => {
+                    const el = entry.target;
                     if (entry.isIntersecting) {
-                        entry.target.dataset.reveal = 'visible';
-                        revealObserver.unobserve(entry.target);
+                        el.dataset.reveal = 'visible';
+                    } else {
+                        // Directional exit: out-up when scrolled past top, out-down when below viewport
+                        el.dataset.reveal = entry.boundingClientRect.top < 0 ? 'out-up' : 'out-down';
                     }
                 });
             },
             {
-                rootMargin: '0px 0px -8% 0px',
-                threshold: 0.04,
+                rootMargin: '0px 0px -2% 0px',
+                threshold: 0,
             },
         );
     }
 
     targets.forEach((el) => {
+        if (observedRevealNodes.has(el)) return;
+        observedRevealNodes.add(el);
+
         const rect = el.getBoundingClientRect();
-        if (rect.top < window.innerHeight * 0.96) {
+        if (rect.top < window.innerHeight * 0.96 && rect.bottom > 0) {
             el.dataset.reveal = 'visible';
         } else {
-            revealObserver.observe(el);
+            el.dataset.reveal = rect.top < 0 ? 'out-up' : 'out-down';
         }
+        revealObserver.observe(el);
     });
 }
 
@@ -598,6 +879,88 @@ function initRevenueCalculators() {
     });
 }
 
+function closeThemeDrawer() {
+    const drawer = document.getElementById('rally-theme-drawer');
+    const trigger = document.querySelector('[data-theme-drawer-open]');
+    if (!drawer) return;
+    closeOverlay(drawer);
+    trigger?.setAttribute('aria-expanded', 'false');
+}
+
+function persistThemePreference(payload) {
+    const drawer = document.getElementById('rally-theme-drawer');
+    if (!drawer || drawer.dataset.authenticated !== 'true') return;
+    const url = drawer.dataset.saveUrl;
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+    if (!url || !csrf) return;
+
+    fetch(url, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+            'X-CSRF-TOKEN': csrf,
+        },
+        body: JSON.stringify(payload),
+    }).catch(() => {});
+}
+
+function syncThemeCustomizerUi() {
+    const isDark = document.documentElement.classList.contains('dark');
+    const currentPreset = document.documentElement.dataset.themePreset || 'plum';
+
+    document.querySelectorAll('[data-theme-mode-choice]').forEach((btn) => {
+        const active = (btn.dataset.themeModeChoice === 'dark') === isDark;
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        btn.classList.toggle('border-rally-accent', active);
+        btn.classList.toggle('bg-rally-accent-soft', active);
+        btn.classList.toggle('text-rally-accent', active);
+        btn.classList.toggle('border-rally-border', !active);
+        btn.classList.toggle('bg-rally-subtle', !active);
+    });
+
+    document.querySelectorAll('[data-theme-preset-choice]').forEach((btn) => {
+        const active = btn.dataset.themePresetChoice === currentPreset;
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        btn.classList.toggle('border-rally-accent', active);
+        btn.classList.toggle('bg-rally-accent-soft', active);
+        btn.classList.toggle('border-rally-border', !active);
+        const check = btn.querySelector('[data-preset-check]');
+        if (check) {
+            check.classList.toggle('hidden', !active);
+            check.classList.toggle('inline-flex', active);
+        }
+    });
+}
+
+function applyThemePreset(preset, { persist = true, notify = false, label = null } = {}) {
+    if (!preset) return;
+    document.documentElement.dataset.themePreset = preset;
+
+    if (persist) {
+        try {
+            localStorage.setItem('rally-theme-preset', preset);
+        } catch {
+            // Ignore restricted storage
+        }
+        persistThemePreference({ theme_preset: preset });
+    }
+
+    syncThemeCustomizerUi();
+
+    if (notify) {
+        const drawer = document.getElementById('rally-theme-drawer');
+        const synced = drawer?.dataset.authenticated === 'true';
+        showToast({
+            type: 'info',
+            title: 'Theme Updated',
+            message: synced
+                ? `Switched to ${label || preset} and saved to your account.`
+                : `Switched to ${label || preset} on this browser.`,
+        });
+    }
+}
+
 function syncThemeToggleButtons() {
     const isDark = document.documentElement.classList.contains('dark');
     document.querySelectorAll('[data-theme-toggle]').forEach((btn) => {
@@ -605,9 +968,10 @@ function syncThemeToggleButtons() {
         btn.setAttribute('aria-label', isDark ? 'Switch to light mode' : 'Switch to dark mode');
         btn.setAttribute('title', isDark ? 'Switch to light mode' : 'Switch to dark mode');
     });
+    syncThemeCustomizerUi();
 }
 
-function applyTheme(theme, { persist = true } = {}) {
+function applyTheme(theme, { persist = true, notify = false } = {}) {
     const isDark = theme === 'dark';
     document.documentElement.classList.toggle('dark', isDark);
 
@@ -617,9 +981,22 @@ function applyTheme(theme, { persist = true } = {}) {
         } catch {
             // Ignore storage errors in restricted browsing modes
         }
+        persistThemePreference({ theme_mode: isDark ? 'dark' : 'light' });
     }
 
     syncThemeToggleButtons();
+
+    if (notify) {
+        const drawer = document.getElementById('rally-theme-drawer');
+        const synced = drawer?.dataset.authenticated === 'true';
+        showToast({
+            type: 'info',
+            title: isDark ? 'Dark Mode Enabled' : 'Light Mode Enabled',
+            message: synced
+                ? 'Display mode saved to your account.'
+                : 'Display mode updated on this browser.',
+        });
+    }
 }
 
 function initThemeToggle() {
@@ -627,10 +1004,45 @@ function initThemeToggle() {
 
     document.addEventListener('click', (e) => {
         const trigger = e.target.closest('[data-theme-toggle]');
-        if (!trigger) return;
+        if (trigger) {
+            const nextTheme = document.documentElement.classList.contains('dark') ? 'light' : 'dark';
+            applyTheme(nextTheme, { persist: true });
+            return;
+        }
 
-        const nextTheme = document.documentElement.classList.contains('dark') ? 'light' : 'dark';
-        applyTheme(nextTheme, { persist: true });
+        const openDrawerBtn = e.target.closest('[data-theme-drawer-open]');
+        if (openDrawerBtn) {
+            const drawer = document.getElementById('rally-theme-drawer');
+            if (drawer) {
+                syncThemeCustomizerUi();
+                openOverlay(drawer);
+                openDrawerBtn.setAttribute('aria-expanded', 'true');
+            }
+            return;
+        }
+
+        if (e.target.closest('[data-theme-drawer-close]')) {
+            closeThemeDrawer();
+            return;
+        }
+
+        const modeBtn = e.target.closest('[data-theme-mode-choice]');
+        if (modeBtn) {
+            const chosenMode = modeBtn.dataset.themeModeChoice;
+            if (chosenMode === 'light' || chosenMode === 'dark') {
+                applyTheme(chosenMode, { persist: true, notify: true });
+            }
+            return;
+        }
+
+        const presetBtn = e.target.closest('[data-theme-preset-choice]');
+        if (presetBtn) {
+            applyThemePreset(presetBtn.dataset.themePresetChoice, {
+                persist: true,
+                notify: true,
+                label: presetBtn.dataset.presetLabel,
+            });
+        }
     });
 
     const mediaQuery = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
@@ -728,20 +1140,170 @@ function initDigitsOnlyInputs() {
     });
 }
 
+function initScrollProgress() {
+    if (prefersReducedMotion() || document.querySelector('.rally-scroll-progress')) return;
+
+    const bar = document.createElement('div');
+    bar.className = 'rally-scroll-progress';
+    bar.setAttribute('aria-hidden', 'true');
+    document.body.prepend(bar);
+
+    let rafId = null;
+    const update = () => {
+        rafId = null;
+        const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+        const progress = maxScroll > 0 ? Math.min(1, Math.max(0, window.scrollY / maxScroll)) : 0;
+        bar.style.transform = `scaleX(${progress.toFixed(4)})`;
+    };
+
+    const schedule = () => {
+        if (!rafId) rafId = requestAnimationFrame(update);
+    };
+
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule, { passive: true });
+    update();
+}
+
+function initScrollParallax() {
+    if (prefersReducedMotion() || window.innerWidth < 768) return;
+    const nodes = Array.from(document.querySelectorAll('[data-parallax]'));
+    if (nodes.length === 0) return;
+
+    let rafId = null;
+    const tick = () => {
+        rafId = null;
+        const vh = window.innerHeight || 800;
+        for (const el of nodes) {
+            const speed = Number(el.dataset.parallax) || 0.14;
+            const rect = el.getBoundingClientRect();
+            if (rect.bottom < -120 || rect.top > vh + 120) continue;
+            const centerOffset = (rect.top + rect.height * 0.5 - vh * 0.5) / vh;
+            const shiftY = Math.max(-44, Math.min(44, centerOffset * speed * 140));
+            el.style.transform = `translate3d(0, ${shiftY.toFixed(1)}px, 0)`;
+        }
+    };
+
+    const schedule = () => {
+        if (!rafId) rafId = requestAnimationFrame(tick);
+    };
+
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule, { passive: true });
+    tick();
+}
+
+function initCardTiltSheen() {
+    if (prefersReducedMotion()) return;
+    let activeCard = null;
+    let rafId = null;
+    let lastEvent = null;
+
+    const applyTilt = () => {
+        rafId = null;
+        if (!activeCard || !lastEvent) return;
+        const rect = activeCard.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return;
+        const rx = (lastEvent.clientX - rect.left) / rect.width;
+        const ry = (lastEvent.clientY - rect.top) / rect.height;
+        const tiltY = (rx - 0.5) * 4.2;
+        const tiltX = (0.5 - ry) * 3.6;
+
+        activeCard.style.setProperty('--mx', `${(rx * 100).toFixed(1)}%`);
+        activeCard.style.setProperty('--my', `${(ry * 100).toFixed(1)}%`);
+        activeCard.style.setProperty('--tilt-x', `${tiltX.toFixed(2)}deg`);
+        activeCard.style.setProperty('--tilt-y', `${tiltY.toFixed(2)}deg`);
+    };
+
+    document.addEventListener(
+        'pointermove',
+        (e) => {
+            if (e.pointerType === 'touch') return;
+            const card = e.target?.closest?.('.rally-card-interactive');
+            if (card !== activeCard) {
+                if (activeCard) {
+                    activeCard.style.setProperty('--tilt-x', '0deg');
+                    activeCard.style.setProperty('--tilt-y', '0deg');
+                }
+                activeCard = card;
+            }
+            if (!activeCard) return;
+            lastEvent = e;
+            if (!rafId) rafId = requestAnimationFrame(applyTilt);
+        },
+        { passive: true },
+    );
+
+    document.addEventListener(
+        'pointerout',
+        (e) => {
+            if (!activeCard) return;
+            if (!e.relatedTarget || !activeCard.contains(e.relatedTarget)) {
+                activeCard.style.setProperty('--tilt-x', '0deg');
+                activeCard.style.setProperty('--tilt-y', '0deg');
+                activeCard = null;
+            }
+        },
+        { passive: true },
+    );
+}
+
+function initPageExitTransition() {
+    if (prefersReducedMotion()) return;
+
+    window.addEventListener('pageshow', () => {
+        document.documentElement.classList.remove('rally-page-leaving');
+    });
+
+    document.addEventListener('click', (e) => {
+        if (e.defaultPrevented || e.button !== 0) return;
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+
+        const link = e.target?.closest?.('a[href]');
+        if (!link) return;
+        if (link.hasAttribute('download') || link.target === '_blank' || link.hasAttribute('wire:navigate')) return;
+
+        const href = link.getAttribute('href') || '';
+        if (href.startsWith('#') || href.startsWith('mailto:') || href.startsWith('tel:') || href.startsWith('javascript:')) {
+            return;
+        }
+
+        let url;
+        try {
+            url = new URL(link.href, window.location.origin);
+        } catch {
+            return;
+        }
+
+        if (url.origin !== window.location.origin) return;
+        if (url.pathname === window.location.pathname && url.search === window.location.search && url.hash) return;
+
+        e.preventDefault();
+        document.documentElement.classList.add('rally-page-leaving');
+        window.setTimeout(() => {
+            window.location.href = url.href;
+        }, 165);
+    });
+}
+
 function initPageEntranceLock() {
     window.setTimeout(() => {
         document.documentElement.classList.add('rally-entered');
-    }, 750);
+    }, 900);
 }
 
 export function initRallyUi() {
     initThemeToggle();
     initPageEntranceLock();
+    initScrollProgress();
+    initPageExitTransition();
     initModalDismiss();
     initMobileNav();
     initLivewireToastBridge();
     initTopbarNavigation();
     initScrollReveals();
+    initScrollParallax();
+    initCardTiltSheen();
     initHeroSpotlight();
     initRevenueCalculators();
     initDigitsOnlyInputs();

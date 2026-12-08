@@ -3,10 +3,10 @@
 ])
 
 @php
-    $stroke = $variant === 'card' ? 'rgba(28, 40, 56, 0.05)' : 'rgba(148, 180, 204, 0.12)';
-    $secondaryStroke = $variant === 'card' ? 'rgba(58, 90, 138, 0.06)' : 'rgba(148, 180, 204, 0.08)';
-    $slotFill = $variant === 'card' ? 'rgba(58, 90, 138, 0.035)' : 'rgba(75, 110, 158, 0.09)';
-    $highlightFill = $variant === 'card' ? 'rgba(28, 40, 56, 0.035)' : 'rgba(148, 180, 204, 0.07)';
+    $stroke = $variant === 'card' ? 'var(--rally-grid-stroke-card, rgba(18, 32, 59, 0.06))' : 'var(--rally-grid-stroke, rgba(108, 229, 213, 0.16))';
+    $secondaryStroke = $variant === 'card' ? 'var(--rally-grid-secondary-card, rgba(29, 111, 226, 0.07))' : 'var(--rally-grid-secondary, rgba(99, 165, 250, 0.13))';
+    $slotFill = $variant === 'card' ? 'var(--rally-grid-slot-card, rgba(29, 111, 226, 0.04))' : 'var(--rally-grid-slot, rgba(43, 132, 240, 0.11))';
+    $highlightFill = $variant === 'card' ? 'var(--rally-grid-highlight-card, rgba(18, 32, 59, 0.04))' : 'var(--rally-grid-highlight, rgba(108, 229, 213, 0.09))';
 @endphp
 
 <svg

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Account\UserThemePreferenceController;
 use App\Http\Controllers\Admin\SubscriptionPaymentProofController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Owner\BookingPaymentProofController;
@@ -51,12 +52,24 @@ Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])
     ->middleware('auth')
     ->name('logout');
 
+Route::post('/preferences/theme', [UserThemePreferenceController::class, 'update'])
+    ->middleware(['auth', 'user.active', 'throttle:60,1'])
+    ->name('preferences.theme.update');
+
 // Portal 2 — Business Owner & Staff Companion (Role + Business Isolation + SaaS Subscription Cutoff Gate)
 Route::prefix('owner')
     ->name('owner.')
     ->middleware(['auth', 'user.active', 'role:business_owner,business_staff,super_admin', 'owner.business'])
     ->group(function () {
         Route::view('/billing-locked', 'owner.billing-locked')->name('billing-locked');
+        Route::get('/manual', function () {
+            $path = public_path('docs/business-owner-manual.pdf');
+            abort_unless(is_file($path), 404);
+
+            return response()->download($path, 'myreservation-space-business-owner-manual.pdf', [
+                'Content-Type' => 'application/pdf',
+            ]);
+        })->name('manual');
 
         Route::middleware(['business.subscription'])->group(function () {
             Route::livewire('/', OwnerAgenda::class)->name('agenda');

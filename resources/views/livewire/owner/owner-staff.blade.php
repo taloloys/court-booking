@@ -44,7 +44,7 @@
 
         {{-- Summary & Hard Security Guardrail Strip --}}
         <div class="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-12">
-            <div class="rounded-[22px] border border-white/10 bg-[#0F1A2E] p-5 text-white shadow-[var(--shadow-rally-card)] lg:col-span-5">
+            <div class="rally-kpi-card rounded-[22px] border border-white/10 bg-rally-ink-deep p-5 text-white shadow-[var(--shadow-rally-card)] lg:col-span-5">
                 <div class="flex items-center justify-between gap-4">
                     <div>
                         <div class="text-xs font-medium text-rally-on-dark-muted">Active Staff Accounts</div>
@@ -207,7 +207,7 @@
         {{-- MODAL 1: CREATE STAFF ACCOUNT + PERMISSIONS --}}
         @if ($showCreateModal)
             <div
-                class="fixed inset-0 z-50 flex items-end justify-center bg-[#0F1A2E]/75 p-0 backdrop-blur-[3px] sm:items-center sm:p-5"
+                class="rally-modal-backdrop fixed inset-0 z-50 flex items-end justify-center bg-rally-ink-deep/75 p-0 backdrop-blur-[3px] sm:items-center sm:p-5"
                 wire:click.self="closeAllModals"
             >
                 <div
@@ -572,7 +572,7 @@
         {{-- MODAL 2: MANAGE GRANULAR STAFF PERMISSIONS --}}
         @if ($showPermissionsModal)
             <div
-                class="fixed inset-0 z-50 flex items-end justify-center bg-[#0F1A2E]/75 p-0 backdrop-blur-[3px] sm:items-center sm:p-5"
+                class="rally-modal-backdrop fixed inset-0 z-50 flex items-end justify-center bg-rally-ink-deep/75 p-0 backdrop-blur-[3px] sm:items-center sm:p-5"
                 wire:click.self="closeAllModals"
             >
                 <div
@@ -739,7 +739,7 @@
 
         {{-- MODAL 3: EDIT STAFF PROFILE --}}
         @if ($showEditModal)
-            <div class="fixed inset-0 z-50 flex items-end justify-center bg-[#0F1A2E]/75 p-0 backdrop-blur-[3px] sm:items-center sm:p-4" wire:click.self="closeAllModals">
+            <div class="rally-modal-backdrop fixed inset-0 z-50 flex items-end justify-center bg-rally-ink-deep/75 p-0 backdrop-blur-[3px] sm:items-center sm:p-4" wire:click.self="closeAllModals">
                 <div class="rally-sheet-enter max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-[28px] border border-rally-border bg-rally-surface shadow-[var(--shadow-rally-float)] sm:rounded-[28px]" role="dialog" aria-modal="true" aria-labelledby="edit-staff-title">
                     <div class="flex items-start justify-between gap-3 border-b border-rally-border px-6 py-4">
                         <div>
@@ -773,7 +773,7 @@
 
         {{-- MODAL 4: RESET STAFF PASSWORD --}}
         @if ($showResetPasswordModal)
-            <div class="fixed inset-0 z-50 flex items-end justify-center bg-[#0F1A2E]/75 p-0 backdrop-blur-[3px] sm:items-center sm:p-4" wire:click.self="closeAllModals">
+            <div class="rally-modal-backdrop fixed inset-0 z-50 flex items-end justify-center bg-rally-ink-deep/75 p-0 backdrop-blur-[3px] sm:items-center sm:p-4" wire:click.self="closeAllModals">
                 <div
                     x-data="{
                         showResetPass: false,

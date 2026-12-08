@@ -8,23 +8,23 @@
 @php
     $base = 'group inline-flex min-h-12 items-center justify-center gap-3 rounded-[12px] px-5 py-2.5 text-sm font-bold tracking-[-0.01em] transition duration-300 ease-[var(--ease-onda-snap)] active:scale-[0.98] cursor-pointer disabled:cursor-not-allowed disabled:opacity-50';
     $styles = match ($variant) {
-        'primary' => 'bg-rally-accent text-white hover:bg-rally-accent-hover shadow-xs',
-        'secondary' => 'bg-rally-ink text-rally-on-dark hover:bg-[#253549] dark:border dark:border-white/14 dark:hover:bg-[#253549]',
-        'outline' => 'border border-rally-ink/25 bg-rally-surface text-rally-ink hover:border-rally-accent hover:bg-rally-accent-soft hover:text-rally-accent dark:border-white/18 dark:text-rally-on-dark',
+        'primary' => 'rally-btn-shimmer bg-rally-accent text-white hover:bg-rally-accent-hover shadow-[var(--shadow-rally-accent)]',
+        'secondary' => 'bg-rally-ink text-rally-on-dark hover:opacity-92 dark:border dark:border-white/15',
+        'outline' => 'border border-rally-ink/25 bg-rally-surface text-rally-ink hover:border-rally-accent hover:bg-rally-accent-soft hover:text-rally-accent dark:border-white/20 dark:text-rally-on-dark',
         'danger' => 'border border-slot-danger-fg/30 bg-slot-danger-bg text-slot-danger-fg hover:bg-slot-danger-fg hover:text-white',
         'ghost' => 'border border-rally-border bg-rally-surface text-rally-charcoal hover:border-rally-ink/30 hover:bg-rally-subtle',
-        'dark' => 'border border-white/18 bg-white/8 text-rally-on-dark backdrop-blur-xs hover:border-white/30 hover:bg-white/14',
-        'light' => 'bg-[#F3F5F8] text-[#1C2838] hover:bg-[#E8ECF2] shadow-xs',
+        'dark' => 'border border-white/20 bg-white/10 text-white backdrop-blur-xs hover:border-white/35 hover:bg-white/16',
+        'light' => 'bg-white text-rally-ink-deep hover:bg-rally-subtle shadow-[0_10px_28px_-12px_rgba(15,26,46,0.35)]',
         default => 'bg-rally-accent text-white hover:bg-rally-accent-hover',
     };
     $chipStyles = match ($variant) {
-        'primary' => 'bg-white/90 text-[#1C2838] shadow-xs',
-        'secondary', 'dark' => 'bg-white/90 text-[#1C2838] shadow-xs',
-        'light' => 'bg-[#1C2838] text-white',
+        'primary' => 'bg-white text-rally-ink-deep shadow-xs',
+        'secondary', 'dark' => 'bg-white text-rally-ink-deep shadow-xs',
+        'light' => 'bg-rally-ink-deep text-white',
         'outline' => 'bg-rally-ink text-white group-hover:bg-rally-accent dark:bg-rally-accent',
         'danger' => 'bg-slot-danger-fg/12 text-slot-danger-fg group-hover:bg-white/20 group-hover:text-white',
         'ghost' => 'bg-rally-subtle text-rally-ink group-hover:bg-rally-ink group-hover:text-white',
-        default => 'bg-white/90 text-[#1C2838]',
+        default => 'bg-white text-rally-ink-deep',
     };
 @endphp
 

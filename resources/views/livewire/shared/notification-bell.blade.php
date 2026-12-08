@@ -10,9 +10,9 @@
         : 'h-11 w-11 rounded-xl';
 
     $badgeRingClasses = match ($tone) {
-        'dark' => 'ring-[#141E2C]',
+        'dark' => 'ring-rally-ink-deep',
         'surface' => 'ring-rally-surface',
-        default => 'ring-[#141E2C] lg:ring-rally-surface',
+        default => 'ring-rally-ink-deep lg:ring-rally-surface',
     };
 
     $badgeLabel = $unreadCount > 99 ? '99+' : (string) $unreadCount;

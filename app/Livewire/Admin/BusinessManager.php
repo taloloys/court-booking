@@ -17,15 +17,19 @@ use App\Services\PartnerApplicationService;
 use App\Services\SubscriptionService;
 use DomainException;
 use Illuminate\Contracts\View\View;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use Livewire\Component;
+use Livewire\WithPagination;
 
 #[Layout('components.layouts.staff')]
 class BusinessManager extends Component
 {
+    use WithPagination;
+
     public string $search = '';
 
     public string $categoryFilter = 'all';
@@ -196,6 +200,21 @@ class BusinessManager extends Component
     public function mount(): void
     {
         abort_unless(auth()->user()?->isSuperAdmin(), 403);
+    }
+
+    public function updatingSearch(): void
+    {
+        $this->resetPage('businessesPage');
+    }
+
+    public function updatingCategoryFilter(): void
+    {
+        $this->resetPage('businessesPage');
+    }
+
+    public function updatingSubscriptionFilter(): void
+    {
+        $this->resetPage('businessesPage');
     }
 
     public function closeAllModals(): void
@@ -1045,16 +1064,29 @@ class BusinessManager extends Component
         $allMatching = $query->get();
 
         if ($this->subscriptionFilter === 'suspended') {
-            $businesses = $allMatching->filter(fn (Business $b) => $b->isSubscriptionSuspended())->values();
+            $filtered = $allMatching->filter(fn (Business $b) => $b->isSubscriptionSuspended())->values();
         } elseif ($this->subscriptionFilter === 'expiring') {
-            $businesses = $allMatching->filter(fn (Business $b) => $b->isExpiringSoon(7))->values();
+            $filtered = $allMatching->filter(fn (Business $b) => $b->isExpiringSoon(7))->values();
         } elseif ($this->subscriptionFilter !== 'all') {
-            $businesses = $allMatching->filter(
+            $filtered = $allMatching->filter(
                 fn (Business $b) => ! $b->isSubscriptionSuspended() && $b->subscription_status->value === $this->subscriptionFilter
             )->values();
         } else {
-            $businesses = $allMatching;
+            $filtered = $allMatching->values();
         }
+
+        $perPage = 10;
+        $currentPage = max(1, (int) $this->getPage('businessesPage'));
+        $businesses = new LengthAwarePaginator(
+            items: $filtered->forPage($currentPage, $perPage)->values(),
+            total: $filtered->count(),
+            perPage: $perPage,
+            currentPage: $currentPage,
+            options: [
+                'path' => request()->url(),
+                'pageName' => 'businessesPage',
+            ],
+        );
 
         $managedOwnerBusiness = $this->ownerBusinessId !== null
             ? Business::query()->with(['teamUsers' => fn ($q) => $q->orderBy('role')->orderByDesc('is_active')->orderBy('name')])->find($this->ownerBusinessId)

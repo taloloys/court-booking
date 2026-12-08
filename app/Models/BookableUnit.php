@@ -15,6 +15,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'name',
     'description',
     'rate',
+    'allow_half_hour',
+    'half_hour_rate',
     'slot_duration_minutes',
     'capacity',
     'metadata',
@@ -29,6 +31,8 @@ class BookableUnit extends Model
     {
         return [
             'rate' => 'float',
+            'allow_half_hour' => 'boolean',
+            'half_hour_rate' => 'float',
             'slot_duration_minutes' => 'integer',
             'capacity' => 'integer',
             'metadata' => 'array',
@@ -68,5 +72,31 @@ class BookableUnit extends Model
     public function durationLabel(): string
     {
         return "{$this->slot_duration_minutes} min";
+    }
+
+    public function supportsHalfHour(): bool
+    {
+        return (bool) $this->allow_half_hour && $this->slot_duration_minutes === 60;
+    }
+
+    public function effectiveHalfHourRate(): float
+    {
+        if ($this->half_hour_rate !== null && $this->half_hour_rate > 0) {
+            return round((float) $this->half_hour_rate, 2);
+        }
+
+        return round((float) $this->rate * 0.6, 2);
+    }
+
+    public function formattedHalfHourRate(): string
+    {
+        $rate = $this->effectiveHalfHourRate();
+
+        return $rate <= 0 ? 'Free' : '₱'.number_format($rate, 0);
+    }
+
+    public function halfHourSavingsVsTwoHalves(): float
+    {
+        return max(0.0, round(($this->effectiveHalfHourRate() * 2) - (float) $this->rate, 2));
     }
 }

@@ -26,14 +26,14 @@
     data-revenue-calculator
     {{ $attributes->merge(['class' => 'grid grid-cols-1 gap-6 lg:grid-cols-12']) }}
 >
-    {{-- Left Panel: Warm Stone Controls --}}
-    <div class="rounded-[24px] border border-rally-border bg-rally-cream p-5 text-rally-charcoal sm:p-7 lg:col-span-6">
+    {{-- Left Panel: Warm Cream Controls --}}
+    <div class="rounded-[24px] border border-rally-border bg-rally-cream p-6 text-rally-charcoal sm:p-8 lg:col-span-6">
         <div>
             <h3 class="font-display text-xl font-bold tracking-[-0.02em] text-rally-ink sm:text-2xl">
                 Empty Slot Revenue Calculator
             </h3>
             <p class="mt-1 text-xs text-rally-muted sm:text-sm">
-                Estimate extra monthly income from empty slots.
+                Pick any business type or drag the sliders to estimate extra monthly earnings from filling open booking slots.
             </p>
         </div>
 
@@ -101,9 +101,9 @@
         </div>
     </div>
 
-    {{-- Right Panel: Matte Slate KPI Outcome Card --}}
-    <div class="relative flex flex-col justify-between overflow-hidden rounded-[24px] bg-[#182334] p-5 text-rally-on-dark shadow-[var(--shadow-rally-float)] sm:p-7 lg:col-span-6">
-        <x-rally.court-backdrop variant="dark" class="absolute inset-0 h-full w-full opacity-50" />
+    {{-- Right Panel: Deep Editorial KPI Outcome Card --}}
+    <div class="relative flex flex-col justify-between overflow-hidden rounded-[24px] bg-rally-ink p-6 text-white shadow-[var(--shadow-rally-float)] sm:p-8 lg:col-span-6">
+        <x-rally.court-backdrop variant="dark" class="absolute inset-0 h-full w-full opacity-55" />
 
         <div class="relative">
             <div class="font-mono text-xs font-semibold tracking-[0.1em] text-rally-on-dark-muted uppercase">
@@ -117,25 +117,25 @@
                 >
                     ₱{{ number_format($defaultNet) }}
                 </div>
-                <span class="font-mono text-xs font-semibold text-white/70 uppercase">/ month net</span>
+                <span class="font-mono text-xs font-semibold text-white/75 uppercase">/ month net</span>
             </div>
 
-            <div class="mt-5 grid grid-cols-2 divide-x divide-white/12 rounded-[16px] border border-white/10 bg-[#121B28]/75">
-                <div class="min-w-0 p-3.5 sm:p-4">
+            <div class="mt-6 grid grid-cols-2 divide-x divide-white/14 rounded-[18px] border border-white/12 bg-rally-ink-deep/75">
+                <div class="min-w-0 p-3.5 sm:p-5">
                     <div class="text-xs font-medium text-rally-on-dark-muted">Extra Income / Month</div>
                     <div
                         data-calc-monthly
                         data-num-value="{{ $defaultMonthly }}"
-                        class="font-display mt-1 break-words text-xl font-bold text-rally-on-dark tabular-nums sm:text-3xl"
+                        class="font-display mt-1 break-words text-xl font-bold text-white tabular-nums sm:text-3xl"
                     >
                         ₱{{ number_format($defaultMonthly) }}
                     </div>
                 </div>
-                <div class="min-w-0 p-3.5 sm:p-4">
+                <div class="min-w-0 p-3.5 sm:p-5">
                     <div class="text-xs font-medium text-rally-on-dark-muted">Pays for Itself In</div>
                     <div
                         data-calc-breakeven
-                        class="font-display mt-1 break-words text-xl font-bold text-rally-on-dark tabular-nums sm:text-3xl"
+                        class="font-display mt-1 break-words text-xl font-bold text-white tabular-nums sm:text-3xl"
                     >
                         {{ $defaultBreakEven }} {{ $defaultBreakEven === 1 ? 'booking' : 'bookings' }}
                     </div>
@@ -143,21 +143,21 @@
             </div>
 
             {{-- Live Animated Keep-Ratio Bar --}}
-            <div class="mt-4 rounded-[14px] border border-white/10 bg-[#121B28]/55 px-4 py-3">
+            <div class="mt-4 rounded-[14px] border border-white/10 bg-rally-ink-deep/55 px-4 py-3">
                 <div class="flex items-center justify-between gap-2 text-[11px]">
-                    <span class="font-medium text-rally-on-dark-muted">Share of revenue you keep</span>
+                    <span class="font-medium text-rally-on-dark-muted">Share of extra revenue you keep</span>
                     <span data-calc-keep-pct class="font-mono font-bold text-rally-accent-light tabular-nums">{{ $defaultKeepPct }}% kept</span>
                 </div>
                 <div class="mt-2 h-2 w-full overflow-hidden rounded-full bg-white/10" aria-hidden="true">
                     <div
                         data-calc-keep-bar
-                        class="h-full rounded-full bg-gradient-to-r from-[#3A5A8A] via-[#5A7BA6] to-[#94B4CC] transition-[width] duration-300 ease-[var(--ease-onda)]"
+                        class="h-full rounded-full bg-gradient-to-r from-rally-accent via-rally-accent-vivid to-rally-accent-light transition-[width] duration-300 ease-[var(--ease-onda)]"
                         style="width: {{ $defaultKeepPct }}%"
                     ></div>
                 </div>
                 <div class="mt-1.5 flex items-center justify-between text-[10px] text-rally-on-dark-muted">
-                    <span>Flat ₱700/mo</span>
-                    <span class="font-mono text-white/75">0% cut</span>
+                    <span>Flat ₱700 subscription</span>
+                    <span class="font-mono text-white/80">0% per-booking cut</span>
                 </div>
             </div>
         </div>

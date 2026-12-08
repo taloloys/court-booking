@@ -64,6 +64,12 @@ class AuthenticatedSessionController extends Controller
         /** @var User $user */
         $user = $request->user();
 
+        $request->session()->flash('rally_alert', [
+            'type' => 'welcome',
+            'title' => 'Successfully Logged In',
+            'message' => "Welcome back, {$user->name}!",
+        ]);
+
         return $this->redirectToPortal($user);
     }
 
@@ -74,7 +80,11 @@ class AuthenticatedSessionController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect()->route('login');
+        return redirect()->route('login')->with('rally_alert', [
+            'type' => 'info',
+            'title' => 'Signed Out',
+            'message' => 'You have been signed out safely. See you next time!',
+        ]);
     }
 
     private function redirectToPortal(User $user): RedirectResponse

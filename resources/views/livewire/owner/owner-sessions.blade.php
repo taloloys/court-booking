@@ -201,6 +201,12 @@
                         </p>
                     </div>
                 @endforelse
+
+                @if ($sessions->hasPages())
+                    <div class="mt-2">
+                        {{ $sessions->links() }}
+                    </div>
+                @endif
             </div>
         </div>
     </section>
