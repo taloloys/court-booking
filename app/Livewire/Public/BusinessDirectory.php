@@ -29,8 +29,6 @@ class BusinessDirectory extends Component
     #[Url(except: 'all')]
     public string $timeFilter = 'all';
 
-    public bool $onlyAvailable = false;
-
     public function mount(): void
     {
         $this->date = $this->normalizeDateForUrl($this->date);
@@ -79,7 +77,6 @@ class BusinessDirectory extends Component
         $this->search = '';
         $this->category = 'all';
         $this->timeFilter = 'all';
-        $this->onlyAvailable = false;
         $this->date = '';
     }
 
@@ -153,7 +150,7 @@ class BusinessDirectory extends Component
             $businesses = $businessesQuery->get();
             $openCounts = $availabilityService->countOpenSlotsByBusinessForDate($businesses, $effectiveDate, $effectiveTimeFilter);
 
-            if ($this->onlyAvailable || ($parsedSearch['detected_time'] !== null && $this->timeFilter === 'all')) {
+            if ($parsedSearch['detected_time'] !== null && $this->timeFilter === 'all') {
                 $businesses = $businesses
                     ->filter(fn (Business $b) => ($openCounts[$b->id] ?? 0) > 0 && $b->hasActiveSubscription())
                     ->values();

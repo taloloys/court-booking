@@ -71,7 +71,6 @@
     $hasActiveFilters = trim($search) !== ''
         || $category !== 'all'
         || $timeFilter !== 'all'
-        || $onlyAvailable
         || $selectedDate !== $minDate;
 @endphp
 
@@ -306,7 +305,7 @@
                         </div>
                     </div>
 
-                    {{-- Inline Calendar, Time, Category & Available-Only Controls --}}
+                    {{-- Inline Calendar, Time & Category Controls --}}
                     <div class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center lg:shrink-0 lg:flex-nowrap">
                         <div class="relative min-w-0">
                             <label for="directory-date-filter" class="sr-only">Choose booking date</label>
@@ -350,22 +349,13 @@
                             id="directory-category-filter"
                             wire:model.live="category"
                             aria-label="Filter by industry category"
-                            class="min-h-12 w-full min-w-0 cursor-pointer rounded-[12px] border border-white/14 bg-rally-ink-deep/90 py-[15px] pl-3 pr-7 text-xs leading-4 font-semibold text-white transition duration-200 hover:border-white/30 focus:border-rally-accent-light focus:outline-none sm:w-auto sm:pl-3.5 sm:pr-8"
+                            class="col-span-2 min-h-12 w-full min-w-0 cursor-pointer rounded-[12px] border border-white/14 bg-rally-ink-deep/90 py-[15px] pl-3 pr-7 text-xs leading-4 font-semibold text-white transition duration-200 hover:border-white/30 focus:border-rally-accent-light focus:outline-none sm:col-span-1 sm:w-auto sm:pl-3.5 sm:pr-8"
                         >
                             <option value="all">All Categories</option>
                             @foreach ($categories as $cat)
                                 <option value="{{ $cat->value }}">{{ $cat->label() }}</option>
                             @endforeach
                         </select>
-
-                        <label class="inline-flex h-12 min-w-0 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-[12px] border border-white/14 bg-rally-ink-deep/90 px-2.5 text-xs font-semibold text-white transition duration-200 hover:border-white/30 sm:px-3.5">
-                            <input
-                                type="checkbox"
-                                wire:model.live="onlyAvailable"
-                                class="h-4 w-4 rounded accent-rally-accent-vivid"
-                            >
-                            <span>Available only</span>
-                        </label>
 
                         @if ($hasActiveFilters)
                             <button
@@ -467,7 +457,7 @@
 
             <div
                 wire:loading.class="opacity-65"
-                wire:target="search,category,date,timeFilter,onlyAvailable,setCategory,selectDate,clearSearch,resetFilters"
+                wire:target="search,category,date,timeFilter,setCategory,selectDate,clearSearch,resetFilters"
                 class="transition-opacity duration-200"
             >
                 @if ($totalActiveBusinesses > 0 && trim($search) !== '')
