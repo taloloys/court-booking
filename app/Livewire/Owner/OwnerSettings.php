@@ -45,7 +45,7 @@ class OwnerSettings extends Component
     public string $gcashAccountNumber = '';
 
     /** @var array<int, string> */
-    public array $acceptedPaymentMethods = ['on_site'];
+    public array $acceptedPaymentMethods = ['gcash'];
 
     /** @var array<int, array{id: int, name: string, description: string, rate: float, capacity: int, is_active: bool}> */
     public array $unitsState = [];
@@ -116,12 +116,14 @@ class OwnerSettings extends Component
 
         $validMethods = array_values(array_intersect(
             $this->acceptedPaymentMethods,
-            array_map(static fn (PaymentMethod $m) => $m->value, PaymentMethod::cases()),
+            array_map(static fn (PaymentMethod $m) => $m->value, PaymentMethod::publicOnlineCases()),
         ));
 
         if ($validMethods === []) {
-            $validMethods = [PaymentMethod::OnSite->value];
+            $validMethods = [PaymentMethod::GCash->value];
         }
+
+        $this->acceptedPaymentMethods = $validMethods;
 
         $oldValues = [
             'operating_open_time' => $this->business->operating_open_time,
@@ -354,7 +356,7 @@ class OwnerSettings extends Component
         $this->authorizeOwnerAction();
 
         return view('livewire.owner.owner-settings', [
-            'paymentMethods' => PaymentMethod::cases(),
+            'paymentMethods' => PaymentMethod::publicOnlineCases(),
             'promos' => $this->business->promos()->get(),
         ])->layoutData([
             'portal' => 'owner',
@@ -377,10 +379,10 @@ class OwnerSettings extends Component
         $this->paymentHoldMinutes = $this->business->payment_hold_minutes;
         $this->gcashAccountName = (string) ($this->business->gcash_account_name ?? '');
         $this->gcashAccountNumber = (string) ($this->business->gcash_account_number ?? '');
-        $this->acceptedPaymentMethods = array_map(
-            static fn (PaymentMethod $m) => $m->value,
-            $this->business->acceptedPaymentMethods(),
-        );
+        $publicMethods = $this->business->publicPaymentMethods();
+        $this->acceptedPaymentMethods = $publicMethods !== []
+            ? array_map(static fn (PaymentMethod $m) => $m->value, $publicMethods)
+            : [PaymentMethod::GCash->value];
 
         $this->loadUnitsState();
     }
@@ -425,10 +427,10 @@ class OwnerSettings extends Component
             return Business::query()->firstOrFail();
         }
 
-        if ($user->business === null) {
+        if ($user->business_id === null) {
             abort(403);
         }
 
-        return $user->business;
+        return Business::query()->findOrFail($user->business_id);
     }
 }

@@ -4,12 +4,14 @@ use App\Http\Controllers\Account\UserThemePreferenceController;
 use App\Http\Controllers\Admin\SubscriptionPaymentProofController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Owner\BookingPaymentProofController;
+use App\Http\Controllers\Owner\SubscriptionPaymentProofController as OwnerSubscriptionPaymentProofController;
 use App\Livewire\Account\UserProfile;
 use App\Livewire\Admin\AdminDashboard;
 use App\Livewire\Admin\AdminReports;
 use App\Livewire\Admin\BusinessManager;
 use App\Livewire\Owner\OwnerAgenda;
 use App\Livewire\Owner\OwnerCheckIn;
+use App\Livewire\Owner\OwnerPayments;
 use App\Livewire\Owner\OwnerReports;
 use App\Livewire\Owner\OwnerSessionConsole;
 use App\Livewire\Owner\OwnerSessions;
@@ -88,6 +90,9 @@ Route::prefix('owner')
                 ->name('bookings.payment-proof');
 
             Route::middleware(['role:business_owner,super_admin'])->group(function () {
+                Route::livewire('/payments', OwnerPayments::class)->name('payments');
+                Route::get('/subscription-payments/{payment}/proof', [OwnerSubscriptionPaymentProofController::class, 'show'])
+                    ->name('subscription-payments.proof');
                 Route::livewire('/reports', OwnerReports::class)->name('reports');
                 Route::livewire('/settings', OwnerSettings::class)->name('settings');
                 Route::livewire('/staff', OwnerStaff::class)->name('staff');

@@ -47,7 +47,7 @@ class BusinessFactory extends Factory
             'maya_qr_path' => null,
             'gcash_account_name' => 'RALLY Partner Desk',
             'gcash_account_number' => '09178001122',
-            'accepted_payment_methods' => [PaymentMethod::GCash->value, PaymentMethod::OnSite->value],
+            'accepted_payment_methods' => [PaymentMethod::GCash->value, PaymentMethod::Maya->value],
             'auto_confirm_bookings' => true,
             'payment_hold_minutes' => 15,
         ];

@@ -17,11 +17,15 @@ use App\Services\SlotBookingService;
 use App\Support\PhoneNormalizer;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
+use Tests\Concerns\CreatesConfirmedBookings;
 use Tests\TestCase;
 
 class PublicPlayerPortalTest extends TestCase
 {
+    use CreatesConfirmedBookings;
     use RefreshDatabase;
 
     public function test_business_directory_shows_onboarding_empty_state_and_keeps_default_url_clean_when_no_businesses_exist(): void
@@ -175,11 +179,19 @@ class PublicPlayerPortalTest extends TestCase
 
         $component->assertRedirect(route('bookings.pass', ['booking' => $booking->booking_code]));
 
-        $this->assertSame(BookingStatus::Confirmed, $booking->status);
+        $this->assertSame(BookingStatus::PendingVerification, $booking->status);
         $this->assertSame(650.0, $booking->total_amount);
         $this->assertCount(2, $booking->slots);
 
+        Storage::fake();
+        $receipt = UploadedFile::fake()->image('multi-slot-receipt.jpg', 800, 1200);
+
         Livewire::test(DigitalBookingPass::class, ['booking' => $booking])
+            ->assertSee('Check-In QR Locked')
+            ->set('paymentReferenceNumber', 'GCASH-MULTI-01')
+            ->set('paymentProof', $receipt)
+            ->call('submitPaymentProof')
+            ->assertHasNoErrors()
             ->assertSee('Confirmed — Ready for Your Slot')
             ->assertSee($booking->booking_code)
             ->assertSee('Court 1')
@@ -212,14 +224,21 @@ class PublicPlayerPortalTest extends TestCase
             'payment_reference_number' => 'REF-8888',
         ]);
 
+        Storage::fake();
+        $dupReceipt = UploadedFile::fake()->image('dup-receipt.jpg', 640, 960);
+        $goodReceipt = UploadedFile::fake()->image('good-receipt.jpg', 640, 960);
+
         Livewire::test(DigitalBookingPass::class, ['booking' => $booking])
-            ->assertSee('Slot Held — Submit Direct QR Payment Proof')
+            ->assertSee('Slot Held — Submit Payment Proof to Unlock QR')
             ->set('paymentReferenceNumber', 'REF-8888')
+            ->set('paymentProof', $dupReceipt)
             ->call('submitPaymentProof')
             ->assertSee('already been submitted')
             ->set('paymentReferenceNumber', 'REF-9999')
+            ->set('paymentProof', $goodReceipt)
             ->call('submitPaymentProof')
-            ->assertSee('Submitted Ref: REF-9999');
+            ->assertSee('Proof Submitted')
+            ->assertSee('REF-9999');
     }
 
     public function test_concurrent_slot_collision_prompts_second_customer_to_join_waitlist_queue(): void
@@ -282,7 +301,7 @@ class PublicPlayerPortalTest extends TestCase
         $bookingService->promoteNextInQueue($owner, $unit, $tomorrow, '17:00:00');
 
         $player2Pass->call('refreshPass')
-            ->assertSee('Confirmed — Ready for Your Slot')
+            ->assertSee('Slot Held — Submit Payment Proof to Unlock QR')
             ->assertDontSee('#1 IN LINE');
     }
 

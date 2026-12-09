@@ -4,6 +4,7 @@ namespace App\Livewire\Public;
 
 use App\Enums\BookingStatus;
 use App\Enums\BookingType;
+use App\Enums\PaymentMethod;
 use App\Exceptions\DailyBookingLimitExceededException;
 use App\Exceptions\DuplicatePaymentReferenceException;
 use App\Exceptions\InvalidBookingStateException;
@@ -37,6 +38,8 @@ class DigitalBookingPass extends Component
 
     public ?string $actionSuccess = null;
 
+    public string $selectedPaymentMethod = 'gcash';
+
     public string $paymentReferenceNumber = '';
 
     public mixed $paymentProof = null;
@@ -67,6 +70,10 @@ class DigitalBookingPass extends Component
         }
 
         $this->booking = $booking->load(['business.activeUnits', 'slots.bookableUnit']);
+        $publicMethods = $this->booking->business?->publicPaymentMethods() ?? PaymentMethod::publicOnlineCases();
+        $this->selectedPaymentMethod = $this->booking->payment_method->requiresQrProof()
+            ? $this->booking->payment_method->value
+            : ($publicMethods[0]->value ?? PaymentMethod::GCash->value);
         $this->paymentReferenceNumber = (string) ($this->booking->payment_reference_number ?? '');
         $firstSlot = $this->booking->slots->first();
         $this->rescheduleDate = $firstSlot?->date?->toDateString() ?? CarbonImmutable::now('Asia/Manila')->toDateString();
@@ -96,11 +103,17 @@ class DigitalBookingPass extends Component
         RateLimiter::hit($throttleKey, 60);
 
         $this->validate([
+            'selectedPaymentMethod' => ['required', 'string', 'in:gcash,maya'],
             'paymentReferenceNumber' => ['required', 'string', 'min:4', 'max:80'],
-            'paymentProof' => ['nullable', 'image', 'max:4096'],
+            'paymentProof' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ], [
+            'selectedPaymentMethod.required' => 'Select GCash or Maya to submit your payment proof.',
             'paymentReferenceNumber.required' => 'Enter the GCash or Maya transaction reference number.',
             'paymentReferenceNumber.min' => 'Reference number looks too short.',
+            'paymentProof.required' => 'Upload a screenshot of your GCash or Maya payment receipt.',
+            'paymentProof.image' => 'Receipt proof must be a valid image file (JPG, PNG, or WebP).',
+            'paymentProof.mimes' => 'Receipt proof must be JPG, PNG, or WebP.',
+            'paymentProof.max' => 'Receipt screenshot must be 5 MB or smaller.',
         ]);
 
         $this->booking->refresh();
@@ -111,30 +124,32 @@ class DigitalBookingPass extends Component
             return;
         }
 
+        $chosenMethod = PaymentMethod::from($this->selectedPaymentMethod);
         $previousProofPath = $this->booking->payment_proof_path;
-        $storedPath = null;
-        if ($this->paymentProof !== null) {
-            $storedPath = $this->paymentProof->store('payment-proofs');
-        }
+        $storedPath = $this->paymentProof->store('payment-proofs');
 
         try {
             $this->booking = $bookingService->submitPaymentProof(
                 booking: $this->booking,
                 referenceNumber: $this->paymentReferenceNumber,
                 proofPath: $storedPath,
+                paymentMethod: $chosenMethod,
             );
 
-            if ($storedPath !== null && $previousProofPath !== null && $previousProofPath !== $storedPath) {
+            if ($previousProofPath !== null && $previousProofPath !== $storedPath) {
                 Storage::disk()->delete($previousProofPath);
             }
 
             $this->paymentProof = null;
-            $this->paymentSuccess = 'Payment proof submitted! The business owner will verify and confirm your booking shortly.';
-            $this->dispatch('rally-toast', message: 'Payment proof submitted for verification.');
-        } catch (DuplicatePaymentReferenceException|InvalidBookingStateException $e) {
-            if ($storedPath !== null) {
-                Storage::disk()->delete($storedPath);
+            if ($this->booking->status === BookingStatus::Confirmed) {
+                $this->paymentSuccess = 'Payment proof received! Your reservation is confirmed and your Check-In QR is now unlocked.';
+                $this->dispatch('rally-toast', message: 'Booking confirmed! Check-In QR unlocked.');
+            } else {
+                $this->paymentSuccess = 'Payment proof submitted! Your Check-In QR will unlock once the business approves your payment.';
+                $this->dispatch('rally-toast', message: 'Payment proof submitted for verification.');
             }
+        } catch (DuplicatePaymentReferenceException|InvalidBookingStateException $e) {
+            Storage::disk()->delete($storedPath);
             $this->actionError = $e->getMessage();
         }
     }
@@ -329,7 +344,8 @@ class DigitalBookingPass extends Component
         $this->booking->loadMissing(['business.activeUnits', 'slots.bookableUnit']);
 
         $passUrl = route('bookings.pass', ['booking' => $this->booking->booking_code]);
-        $qrSvg = $qrCodeGenerator->svg($passUrl, 184);
+        $canRevealCheckInQr = $this->booking->canRevealCheckInQr();
+        $qrSvg = $canRevealCheckInQr ? $qrCodeGenerator->svg($passUrl, 184) : null;
 
         $firstSlotDate = $this->booking->slots->first()?->date;
         $business = $this->booking->business;
@@ -382,7 +398,10 @@ class DigitalBookingPass extends Component
         )->values();
 
         return view('livewire.public.digital-booking-pass', [
+            'canRevealCheckInQr' => $canRevealCheckInQr,
             'qrSvg' => $qrSvg,
+            'publicPaymentMethods' => $business?->publicPaymentMethods() ?: PaymentMethod::publicOnlineCases(),
+            'needsMethodPicker' => ! $this->booking->payment_method->requiresQrProof(),
             'formattedPhone' => PhoneNormalizer::format($this->booking->phone),
             'displayDate' => $firstSlotDate ? $firstSlotDate->format('D, M j, Y') : $this->booking->created_at?->format('D, M j, Y'),
             'canSelfCancel' => $this->booking->booking_type === BookingType::Standard

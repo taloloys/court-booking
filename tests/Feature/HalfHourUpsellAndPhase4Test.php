@@ -30,7 +30,7 @@ class HalfHourUpsellAndPhase4Test extends TestCase
             'operating_close_time' => '22:00:00',
             'max_daily_hours_per_customer' => 2,
             'auto_confirm_bookings' => true,
-            'accepted_payment_methods' => [PaymentMethod::OnSite->value],
+            'accepted_payment_methods' => [PaymentMethod::GCash->value],
         ]);
 
         $unit = BookableUnit::factory()->for($business)->create([
@@ -52,7 +52,7 @@ class HalfHourUpsellAndPhase4Test extends TestCase
             requestedSlots: [
                 ['bookable_unit_id' => $unit->id, 'date' => $date, 'start_time' => '09:00:00', 'duration_minutes' => 30],
             ],
-            paymentMethod: PaymentMethod::OnSite,
+            paymentMethod: PaymentMethod::GCash,
         );
 
         $this->assertEquals(180.00, (float) $firstHalf->total_amount);
@@ -66,7 +66,7 @@ class HalfHourUpsellAndPhase4Test extends TestCase
                 requestedSlots: [
                     ['bookable_unit_id' => $unit->id, 'date' => $date, 'start_time' => '09:00:00'],
                 ],
-                paymentMethod: PaymentMethod::OnSite,
+                paymentMethod: PaymentMethod::GCash,
             );
             $this->fail('Expected SlotAlreadyTakenException when 1-hour booking overlaps a 30-minute booking.');
         } catch (SlotAlreadyTakenException) {
@@ -81,7 +81,7 @@ class HalfHourUpsellAndPhase4Test extends TestCase
             requestedSlots: [
                 ['bookable_unit_id' => $unit->id, 'date' => $date, 'start_time' => '09:30:00', 'duration_minutes' => 30],
             ],
-            paymentMethod: PaymentMethod::OnSite,
+            paymentMethod: PaymentMethod::GCash,
         );
 
         $this->assertEquals(120.00, (float) $secondHalf->total_amount);
@@ -95,7 +95,7 @@ class HalfHourUpsellAndPhase4Test extends TestCase
             requestedSlots: [
                 ['bookable_unit_id' => $unit->id, 'date' => $date, 'start_time' => '11:00:00'],
             ],
-            paymentMethod: PaymentMethod::OnSite,
+            paymentMethod: PaymentMethod::GCash,
         );
         $this->assertEquals(300.00, (float) $fullHour->total_amount);
 
@@ -107,7 +107,7 @@ class HalfHourUpsellAndPhase4Test extends TestCase
             requestedSlots: [
                 ['bookable_unit_id' => $unit->id, 'date' => $date, 'start_time' => '11:30:00', 'duration_minutes' => 30],
             ],
-            paymentMethod: PaymentMethod::OnSite,
+            paymentMethod: PaymentMethod::GCash,
         );
     }
 
@@ -119,7 +119,7 @@ class HalfHourUpsellAndPhase4Test extends TestCase
             'operating_open_time' => '08:00:00',
             'operating_close_time' => '20:00:00',
             'auto_confirm_bookings' => true,
-            'accepted_payment_methods' => [PaymentMethod::OnSite->value],
+            'accepted_payment_methods' => [PaymentMethod::GCash->value],
         ]);
         $unit = BookableUnit::factory()->for($business)->create([
             'name' => 'Court A',

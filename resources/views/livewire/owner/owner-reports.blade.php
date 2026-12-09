@@ -9,6 +9,13 @@
                 </p>
             </div>
             <div class="no-print flex flex-wrap items-center gap-2">
+                <a
+                    href="{{ route('owner.payments') }}"
+                    class="inline-flex min-h-11 items-center gap-2 rounded-xl border border-rally-accent/40 bg-rally-accent-soft px-3.5 text-xs font-bold text-rally-accent transition duration-200 hover:bg-rally-accent hover:text-white"
+                >
+                    <span>Payment History &amp; Receipts</span>
+                    <span aria-hidden="true">→</span>
+                </a>
                 <button
                     type="button"
                     wire:click="exportUnitSummaryCsv"

@@ -78,7 +78,7 @@
             {{-- Direct-to-Owner Payment Verification & Auto-Accept Toggle --}}
             <div class="rounded-3xl border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-card)]">
                 <h2 class="text-base font-bold text-rally-ink">Direct-to-Owner Payment &amp; Approval Mode</h2>
-                <p class="mt-1 text-xs text-rally-muted">Customers pay directly to your GCash/Maya QR or on-site. myreservation.space takes 0% commission.</p>
+                <p class="mt-1 text-xs text-rally-muted">All public online reservations require direct GCash or Maya payment (reference # + receipt screenshot) before unlocking the Check-In QR. myreservation.space takes 0% commission.</p>
 
                 <x-rally.section-divider class="my-5" />
 
@@ -86,12 +86,12 @@
                     <label class="flex cursor-pointer items-start justify-between gap-4">
                         <div>
                             <div class="text-sm font-bold text-rally-ink">
-                                {{ $autoConfirmBookings ? 'Auto-Accept Bookings (Instant Confirm)' : 'Manual QR Payment Approval (Anti-Ghosting Hold)' }}
+                                {{ $autoConfirmBookings ? 'Auto-Confirm on Valid Proof' : 'Manual Payment Verification (Owner / Staff Approval)' }}
                             </div>
-                            <p class="mt-1 text-xs text-rally-muted">
+                            <p class="mt-1 text-xs leading-relaxed text-rally-muted">
                                 {{ $autoConfirmBookings
-                                    ? 'Bookings confirm immediately upon submission. Best for pay-on-site or trust-based regulars.'
-                                    : "Online QR bookings lock temporarily for {$paymentHoldMinutes} minutes while customers upload their GCash/Maya reference number for your approval." }}
+                                    ? "Both modes require a GCash/Maya reference # + receipt screenshot before unlocking the Check-In QR. With Auto-Confirm enabled, slots hold for {$paymentHoldMinutes} minutes and confirm immediately upon valid proof upload — while keeping every receipt inspectable and disapprovable anytime by you."
+                                    : "Both modes require a GCash/Maya reference # + receipt screenshot before unlocking the Check-In QR. With Manual Verification enabled, slots hold for {$paymentHoldMinutes} minutes and keep the Check-In QR locked even after upload until you (or authorized staff) explicitly approve." }}
                             </p>
                         </div>
                         <input type="checkbox" wire:model.live="autoConfirmBookings" class="mt-1 h-5 w-5 shrink-0 accent-rally-accent">
@@ -127,7 +127,8 @@
                 </div>
 
                 <div class="mt-4">
-                    <span class="block text-xs font-semibold text-rally-charcoal">Accepted Payment Methods</span>
+                    <span class="block text-xs font-semibold text-rally-charcoal">Accepted Online E-Wallet Methods (Public Checkout)</span>
+                    <p class="mt-0.5 text-[11px] text-rally-muted">Public checkout supports GCash and Maya only. Walk-in cash bookings remain tracked internally via 1-Tap Walk-In Blocks.</p>
                     <div class="mt-2 flex flex-wrap gap-2.5">
                         @foreach ($paymentMethods as $method)
                             <label class="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-rally-border bg-rally-subtle px-3.5 text-xs font-semibold text-rally-charcoal">

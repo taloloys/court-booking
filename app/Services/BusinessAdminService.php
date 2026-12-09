@@ -88,7 +88,7 @@ class BusinessAdminService
                 'subscription_status' => SubscriptionStatus::Trial,
                 'trial_ends_at' => now()->addDays(30),
                 'is_manually_suspended' => false,
-                'accepted_payment_methods' => [PaymentMethod::GCash->value, PaymentMethod::OnSite->value],
+                'accepted_payment_methods' => [PaymentMethod::GCash->value, PaymentMethod::Maya->value],
                 'auto_confirm_bookings' => true,
                 'payment_hold_minutes' => 15,
             ]);

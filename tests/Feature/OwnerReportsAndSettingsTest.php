@@ -18,10 +18,12 @@ use App\Services\WalkInBlockerService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use Tests\Concerns\CreatesConfirmedBookings;
 use Tests\TestCase;
 
 class OwnerReportsAndSettingsTest extends TestCase
 {
+    use CreatesConfirmedBookings;
     use RefreshDatabase;
 
     public function test_owner_reports_accurately_aggregates_income_moved_refunds_and_walk_ins_with_tenant_isolation(): void
@@ -39,7 +41,7 @@ class OwnerReportsAndSettingsTest extends TestCase
         $walkInService = app(WalkInBlockerService::class);
 
         // 1. Confirmed & rescheduled booking (₱300 net income)
-        $movedBooking = $bookingService->bookAvailableSlots(
+        $movedBooking = $this->createConfirmedBooking(
             business: $business,
             customerName: '=CMD|calc',
             phone: '09171110001',
@@ -49,7 +51,7 @@ class OwnerReportsAndSettingsTest extends TestCase
         $bookingService->rescheduleBooking($movedBooking, $unit, '2026-12-10', ['11:00:00'], actor: $owner, reason: 'Rain');
 
         // 2. Refunded booking (₱300 refunded, excluded from net income)
-        $refundedBooking = $bookingService->bookAvailableSlots(
+        $refundedBooking = $this->createConfirmedBooking(
             business: $business,
             customerName: 'Refunded Player',
             phone: '09171110002',
@@ -63,12 +65,12 @@ class OwnerReportsAndSettingsTest extends TestCase
         $walkInService->blockSlot($owner, $unit, '2026-12-10', '14:00:00');
 
         // 4. Other business booking (must never leak into $business report)
-        $bookingService->bookAvailableSlots(
+        $this->createConfirmedBooking(
             business: $otherBusiness,
             customerName: 'Other Tenant',
             phone: '09179999999',
             requestedSlots: [['bookable_unit_id' => $otherUnit->id, 'date' => '2026-12-10', 'start_time' => '10:00:00']],
-            paymentMethod: PaymentMethod::OnSite,
+            paymentMethod: PaymentMethod::GCash,
         );
 
         $reportService = app(OwnerReportService::class);
@@ -108,7 +110,7 @@ class OwnerReportsAndSettingsTest extends TestCase
             'name' => 'Bayview Courts',
             'unit_label' => 'Court',
             'auto_confirm_bookings' => false,
-            'accepted_payment_methods' => ['gcash', 'maya', 'on_site'],
+            'accepted_payment_methods' => ['gcash', 'maya'],
             'max_daily_hours_per_customer' => 6,
         ]);
         $courtA = BookableUnit::factory()->create(['business_id' => $business->id, 'name' => 'Court A', 'rate' => 400]);
@@ -123,12 +125,12 @@ class OwnerReportsAndSettingsTest extends TestCase
 
         // Prior-month verified booking (₱500) to confirm lifetime_net_income > period net_income
         $this->travelTo(CarbonImmutable::parse('2026-11-15 09:00:00', 'Asia/Manila'));
-        $bookingService->bookAvailableSlots(
+        $this->createConfirmedBooking(
             business: $business,
             customerName: 'Prior Month Player',
             phone: '09172220001',
             requestedSlots: [['bookable_unit_id' => $courtB->id, 'date' => '2026-11-15', 'start_time' => '10:00:00']],
-            paymentMethod: PaymentMethod::OnSite,
+            paymentMethod: PaymentMethod::GCash,
         );
 
         // Back to current month: Dec 10, 2026
@@ -141,8 +143,8 @@ class OwnerReportsAndSettingsTest extends TestCase
             phone: '09172220002',
             requestedSlots: [['bookable_unit_id' => $courtA->id, 'date' => '2026-12-10', 'start_time' => '09:00:00']],
             paymentMethod: PaymentMethod::GCash,
-            paymentReferenceNumber: 'GCASH-881122',
         );
+        $gcashBooking = $bookingService->submitPaymentProof($gcashBooking, 'GCASH-881122', 'payment-proofs/ana.jpg');
         $bookingService->approvePendingBooking($owner, $gcashBooking);
 
         // 2. Pending QR Verification Maya hold (₱500)
@@ -152,52 +154,52 @@ class OwnerReportsAndSettingsTest extends TestCase
             phone: '09172220003',
             requestedSlots: [['bookable_unit_id' => $courtB->id, 'date' => '2026-12-10', 'start_time' => '10:00:00']],
             paymentMethod: PaymentMethod::Maya,
-            paymentReferenceNumber: 'MAYA-993344',
         );
+        $pendingQr = $bookingService->submitPaymentProof($pendingQr, 'MAYA-993344', 'payment-proofs/ben.jpg');
 
         // 3. On-site Walk-In block on Court A (₱400)
         $walkInService->blockSlot($owner, $courtA, '2026-12-10', '11:00:00');
 
-        // 4. Approved Refund (₱400) — checked-in on-site booking refunded by owner (excluded from net income, counted in refunded & gross)
-        $refunded = $bookingService->bookAvailableSlots(
+        // 4. Approved Refund (₱400) — checked-in booking refunded by owner (excluded from net income, counted in refunded & gross)
+        $refunded = $this->createConfirmedBooking(
             business: $business,
             customerName: 'Cara Refunded',
             phone: '09172220004',
             requestedSlots: [['bookable_unit_id' => $courtA->id, 'date' => '2026-12-10', 'start_time' => '13:00:00']],
-            paymentMethod: PaymentMethod::OnSite,
+            paymentMethod: PaymentMethod::GCash,
         );
         $refunded = $bookingService->checkIn($owner, $refunded);
         $bookingService->requestRefund($refunded, 'Weather');
         $bookingService->resolveRefund($owner, $refunded, RefundStatus::Approved, 'Returned cash');
 
-        // 5. Requested Refund (still pending owner approval, ₱500) — checked-in on-site booking with pending refund request
-        $requestedRefund = $bookingService->bookAvailableSlots(
+        // 5. Requested Refund (still pending owner approval, ₱500) — checked-in booking with pending refund request
+        $requestedRefund = $this->createConfirmedBooking(
             business: $business,
             customerName: 'Dan RefundReq',
             phone: '09172220005',
             requestedSlots: [['bookable_unit_id' => $courtB->id, 'date' => '2026-12-10', 'start_time' => '14:00:00']],
-            paymentMethod: PaymentMethod::OnSite,
+            paymentMethod: PaymentMethod::GCash,
         );
         $requestedRefund = $bookingService->checkIn($owner, $requestedRefund);
         $bookingService->requestRefund($requestedRefund, 'Schedule conflict');
 
         // 6. Cancelled booking without refund (₱400 lost value)
-        $cancelled = $bookingService->bookAvailableSlots(
+        $cancelled = $this->createConfirmedBooking(
             business: $business,
             customerName: 'Eli Cancelled',
             phone: '09172220006',
             requestedSlots: [['bookable_unit_id' => $courtA->id, 'date' => '2026-12-10', 'start_time' => '15:00:00']],
-            paymentMethod: PaymentMethod::OnSite,
+            paymentMethod: PaymentMethod::GCash,
         );
         $bookingService->cancelOrMarkNoShow($cancelled, $owner, BookingStatus::Cancelled, 'Changed plans');
 
         // 7. Other tenant booking (₱2500 — must never leak)
-        $bookingService->bookAvailableSlots(
+        $this->createConfirmedBooking(
             business: $otherBusiness,
             customerName: 'Foreign Tenant',
             phone: '09178889999',
             requestedSlots: [['bookable_unit_id' => $otherUnit->id, 'date' => '2026-12-10', 'start_time' => '10:00:00']],
-            paymentMethod: PaymentMethod::OnSite,
+            paymentMethod: PaymentMethod::GCash,
         );
 
         $reportService = app(OwnerReportService::class);
@@ -270,12 +272,12 @@ class OwnerReportsAndSettingsTest extends TestCase
         $owner = User::factory()->businessOwner($business)->create();
 
         // Book existingUnit so deletion protection is exercised
-        app(SlotBookingService::class)->bookAvailableSlots(
+        $this->createConfirmedBooking(
             business: $business,
             customerName: 'History Player',
             phone: '09175556666',
             requestedSlots: [['bookable_unit_id' => $existingUnit->id, 'date' => '2026-12-10', 'start_time' => '15:00:00']],
-            paymentMethod: PaymentMethod::OnSite,
+            paymentMethod: PaymentMethod::GCash,
         );
 
         $this->actingAs($owner);

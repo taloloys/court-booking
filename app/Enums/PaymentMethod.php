@@ -30,4 +30,14 @@ enum PaymentMethod: string
     {
         return in_array($this, [self::GCash, self::Maya], true);
     }
+
+    /**
+     * Online e-wallet methods allowed for public self-service reservations.
+     *
+     * @return array<int, self>
+     */
+    public static function publicOnlineCases(): array
+    {
+        return [self::GCash, self::Maya];
+    }
 }

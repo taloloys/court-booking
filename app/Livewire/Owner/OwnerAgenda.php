@@ -3,6 +3,7 @@
 namespace App\Livewire\Owner;
 
 use App\Enums\BookingStatus;
+use App\Enums\PaymentDenialReason;
 use App\Enums\RefundStatus;
 use App\Enums\StaffPermission;
 use App\Http\Middleware\EnsureOwnerHasBusinessAccess;
@@ -10,6 +11,7 @@ use App\Models\BookableUnit;
 use App\Models\Booking;
 use App\Models\Business;
 use App\Models\User;
+use App\Services\BusinessPaymentSettingsService;
 use App\Services\SlotAvailabilityService;
 use App\Services\SlotBookingService;
 use App\Services\WalkInBlockerService;
@@ -67,15 +69,20 @@ class OwnerAgenda extends Component
 
     public ?string $rescheduleError = null;
 
-    // Owner Disapprove / Cancel Confirmed Booking Modal
-    public bool $showDisapproveModal = false;
+    // Unified Reject / Disapprove Booking Modal
+    public bool $showDenialModal = false;
 
     #[Locked]
-    public ?int $disapproveBookingId = null;
+    public ?int $denialBookingId = null;
 
-    public string $disapproveBookingLabel = '';
+    #[Locked]
+    public string $denialMode = 'reject';
 
-    public string $disapproveReason = 'Payment could not be verified upon review';
+    public string $denialBookingLabel = '';
+
+    public string $denialReasonCode = 'payment_not_received';
+
+    public string $denialCustomNote = '';
 
     // Owner Refund Resolution Modal
     public bool $showRefundModal = false;
@@ -204,6 +211,20 @@ class OwnerAgenda extends Component
         }
     }
 
+    public function toggleAutoConfirmMode(BusinessPaymentSettingsService $paymentSettingsService): void
+    {
+        $actor = $this->authorizeOwnerFinancialAction();
+        $nextState = ! (bool) $this->business->auto_confirm_bookings;
+
+        $this->business = $paymentSettingsService->setAutoConfirm($actor, $this->business, $nextState);
+
+        $modeLabel = $this->business->auto_confirm_bookings
+            ? 'Auto-Confirm (unlocks QR upon proof)'
+            : 'Manual Verification (owner/staff approval required)';
+
+        $this->dispatch('rally-toast', message: "Switched to {$modeLabel}.");
+    }
+
     public function approvePayment(int $bookingId, SlotBookingService $bookingService): void
     {
         $actor = $this->authorizeOperationalAction(StaffPermission::VerifyQrPayments);
@@ -217,17 +238,23 @@ class OwnerAgenda extends Component
         }
     }
 
-    public function rejectPayment(int $bookingId, SlotBookingService $bookingService): void
+    public function openRejectModal(int $bookingId): void
     {
-        $actor = $this->authorizeOperationalAction(StaffPermission::VerifyQrPayments);
+        $this->authorizeOperationalAction(StaffPermission::VerifyQrPayments);
         $booking = Booking::query()->where('business_id', $this->business->id)->findOrFail($bookingId);
 
-        try {
-            $bookingService->rejectPendingBooking($actor, $booking);
-            $this->dispatch('rally-toast', message: "Rejected hold {$booking->booking_code} and released slot.");
-        } catch (\Throwable $e) {
-            $this->dispatch('rally-toast', message: $e->getMessage());
-        }
+        $this->denialBookingId = $booking->id;
+        $this->denialMode = 'reject';
+        $this->denialBookingLabel = "{$booking->customer_name} ({$booking->booking_code})";
+        $this->denialReasonCode = PaymentDenialReason::PaymentNotReceived->value;
+        $this->denialCustomNote = '';
+        $this->resetValidation(['denialReasonCode', 'denialCustomNote']);
+        $this->showDenialModal = true;
+    }
+
+    public function rejectPayment(int $bookingId): void
+    {
+        $this->openRejectModal($bookingId);
     }
 
     public function checkInBooking(int $bookingId, SlotBookingService $bookingService): void
@@ -358,36 +385,64 @@ class OwnerAgenda extends Component
         $this->authorizeOwnerFinancialAction();
         $booking = Booking::query()->where('business_id', $this->business->id)->findOrFail($bookingId);
 
-        $this->disapproveBookingId = $booking->id;
-        $this->disapproveBookingLabel = "{$booking->customer_name} ({$booking->booking_code})";
-        $this->disapproveReason = 'Payment could not be verified upon review';
-        $this->showDisapproveModal = true;
+        $this->denialBookingId = $booking->id;
+        $this->denialMode = 'disapprove';
+        $this->denialBookingLabel = "{$booking->customer_name} ({$booking->booking_code})";
+        $this->denialReasonCode = PaymentDenialReason::InvalidReceipt->value;
+        $this->denialCustomNote = '';
+        $this->resetValidation(['denialReasonCode', 'denialCustomNote']);
+        $this->showDenialModal = true;
+    }
+
+    public function closeDenialModal(): void
+    {
+        $this->showDenialModal = false;
+        $this->denialBookingId = null;
+        $this->denialCustomNote = '';
+        $this->resetValidation(['denialReasonCode', 'denialCustomNote']);
     }
 
     public function closeDisapproveModal(): void
     {
-        $this->showDisapproveModal = false;
-        $this->disapproveBookingId = null;
+        $this->closeDenialModal();
     }
 
-    public function confirmDisapproveBooking(SlotBookingService $bookingService): void
+    public function confirmDenial(SlotBookingService $bookingService): void
     {
-        $actor = $this->authorizeOwnerFinancialAction();
+        $actor = $this->denialMode === 'disapprove'
+            ? $this->authorizeOwnerFinancialAction()
+            : $this->authorizeOperationalAction(StaffPermission::VerifyQrPayments);
 
-        if ($this->disapproveBookingId === null) {
+        if ($this->denialBookingId === null) {
             return;
         }
 
+        $reasonValues = array_map(static fn (PaymentDenialReason $r): string => $r->value, PaymentDenialReason::cases());
+        $isOther = $this->denialReasonCode === PaymentDenialReason::Other->value;
+
         $this->validate([
-            'disapproveReason' => ['required', 'string', 'min:4', 'max:255'],
+            'denialReasonCode' => ['required', 'string', 'in:'.implode(',', $reasonValues)],
+            'denialCustomNote' => $isOther
+                ? ['required', 'string', 'min:4', 'max:255']
+                : ['nullable', 'string', 'max:255'],
+        ], [
+            'denialCustomNote.required' => 'Please enter a custom reason when selecting Other.',
+            'denialCustomNote.min' => 'Custom reason must be at least 4 characters.',
         ]);
 
-        $booking = Booking::query()->where('business_id', $this->business->id)->findOrFail($this->disapproveBookingId);
+        $reasonEnum = PaymentDenialReason::from($this->denialReasonCode);
+        $booking = Booking::query()->where('business_id', $this->business->id)->findOrFail($this->denialBookingId);
 
         try {
-            $bookingService->disapproveConfirmedBooking($actor, $booking, $this->disapproveReason);
-            $this->closeDisapproveModal();
-            $this->dispatch('rally-toast', message: "Disapproved {$booking->booking_code} and released slot.");
+            if ($this->denialMode === 'disapprove') {
+                $bookingService->disapproveConfirmedBooking($actor, $booking, $reasonEnum, $this->denialCustomNote);
+                $this->dispatch('rally-toast', message: "Disapproved {$booking->booking_code} and released slot.");
+            } else {
+                $bookingService->rejectPendingBooking($actor, $booking, $reasonEnum, $this->denialCustomNote);
+                $this->dispatch('rally-toast', message: "Rejected hold {$booking->booking_code} and released slot.");
+            }
+
+            $this->closeDenialModal();
         } catch (\Throwable $e) {
             $this->dispatch('rally-toast', message: $e->getMessage());
         }
@@ -457,7 +512,7 @@ class OwnerAgenda extends Component
 
         try {
             $promoted = $bookingService->promoteNextInQueue($actor, $unit, $this->date, $startTime);
-            $this->dispatch('rally-toast', message: "Promoted #1 {$promoted->customer_name} to Confirmed!");
+            $this->dispatch('rally-toast', message: "Promoted #1 {$promoted->customer_name} to payment hold!");
         } catch (\Throwable $e) {
             $this->dispatch('rally-toast', message: $e->getMessage());
         }
@@ -478,7 +533,13 @@ class OwnerAgenda extends Component
         if (! $canManageBusiness) {
             $this->showRenewalForm = false;
             $this->showRefundModal = false;
-            $this->showDisapproveModal = false;
+            if ($this->denialMode === 'disapprove') {
+                $this->showDenialModal = false;
+            }
+        }
+
+        if (! $canVerifyQrPayments && $this->denialMode === 'reject') {
+            $this->showDenialModal = false;
         }
 
         $this->business->refresh();

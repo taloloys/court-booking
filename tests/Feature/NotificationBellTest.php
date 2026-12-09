@@ -420,7 +420,7 @@ class NotificationBellTest extends TestCase
                 'date' => '2026-12-10',
                 'start_time' => '14:00:00',
             ]],
-            paymentMethod: PaymentMethod::OnSite,
+            paymentMethod: PaymentMethod::GCash,
         );
 
         $bookingService->rescheduleBooking(

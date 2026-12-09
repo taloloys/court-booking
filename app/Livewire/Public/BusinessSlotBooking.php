@@ -51,7 +51,7 @@ class BusinessSlotBooking extends Component
 
     public string $customerPhone = '';
 
-    public string $paymentMethod = 'on_site';
+    public string $paymentMethod = 'gcash';
 
     public bool $showMobileBookingSheet = false;
 
@@ -94,8 +94,8 @@ class BusinessSlotBooking extends Component
         $this->date = $this->resolveValidDate($this->date);
         $this->viewerToken = $this->resolveViewerToken();
 
-        $accepted = $this->business->acceptedPaymentMethods();
-        $this->paymentMethod = $accepted[0]->value;
+        $accepted = $this->business->publicPaymentMethods();
+        $this->paymentMethod = $accepted !== [] ? $accepted[0]->value : '';
     }
 
     public function selectDate(string $date, SlotPresenceService $presenceService): void
@@ -162,6 +162,12 @@ class BusinessSlotBooking extends Component
 
         if (! $this->business->isAcceptingPublicBookings()) {
             $this->bookingError = 'Online reservations are temporarily paused for this business.';
+
+            return;
+        }
+
+        if (! $this->business->hasOnlinePaymentConfigured()) {
+            $this->bookingError = 'Online booking is temporarily unavailable until this business finishes GCash/Maya payment setup.';
 
             return;
         }
@@ -236,6 +242,12 @@ class BusinessSlotBooking extends Component
             return null;
         }
 
+        if (! $this->business->hasOnlinePaymentConfigured()) {
+            $this->bookingError = 'Online booking is temporarily unavailable until this business finishes GCash/Maya payment setup.';
+
+            return null;
+        }
+
         $throttleKey = 'public:book-slots:'.request()->ip();
         if (RateLimiter::tooManyAttempts($throttleKey, 10)) {
             $seconds = RateLimiter::availableIn($throttleKey);
@@ -264,7 +276,12 @@ class BusinessSlotBooking extends Component
             'customerPhone.required' => 'Enter your mobile number so the business can verify your pass.',
         ]);
 
-        $method = PaymentMethod::tryFrom($this->paymentMethod) ?? PaymentMethod::OnSite;
+        $method = PaymentMethod::tryFrom($this->paymentMethod);
+        if ($method === null || ! $method->requiresQrProof()) {
+            $this->bookingError = 'Online reservations require GCash or Maya payment.';
+
+            return null;
+        }
 
         $requestedSlots = [];
         foreach ($this->selectedSlots as $slotKey) {
@@ -325,7 +342,7 @@ class BusinessSlotBooking extends Component
 
             if ($e->bookableUnitId !== null && $e->startTime !== null) {
                 $slot = $this->findSlotInMatrix($matrix, $e->bookableUnitId, $e->startTime);
-                if ($slot !== null && $slot['status'] === 'booked') {
+                if ($slot !== null && in_array($slot['status'], ['booked', 'pending_verification'], true)) {
                     $this->collisionSlot = [
                         'bookable_unit_id' => $slot['bookable_unit_id'],
                         'unit_name' => $slot['unit_name'],
@@ -366,7 +383,7 @@ class BusinessSlotBooking extends Component
         $matrix = $availabilityService->getDailyMatrix($this->business, $this->date);
         $slot = $this->findSlotInMatrix($matrix, $unitId, $normalizedStart);
 
-        if ($slot === null || $slot['is_past'] || $slot['status'] !== 'booked') {
+        if ($slot === null || $slot['is_past'] || ! in_array($slot['status'], ['booked', 'pending_verification'], true)) {
             $this->dispatch('rally-toast', message: 'This slot is no longer accepting waitlist entries.');
 
             return;
@@ -547,8 +564,9 @@ class BusinessSlotBooking extends Component
             array_map('trim', preg_split('/\r\n|\r|\n/', (string) $this->business->rules) ?: []),
         ));
 
-        $selectedMethod = PaymentMethod::tryFrom($this->paymentMethod) ?? PaymentMethod::OnSite;
-        $requiresQrHold = ! $this->business->auto_confirm_bookings && $selectedMethod->requiresQrProof();
+        $publicMethods = $this->business->publicPaymentMethods();
+        $onlinePaymentReady = $this->business->hasOnlinePaymentConfigured();
+        $requiresQrHold = true;
 
         $upcomingSessions = $this->business->group_sessions_enabled
             ? $this->business->groupSessions()
@@ -579,9 +597,12 @@ class BusinessSlotBooking extends Component
             'selectedDetails' => $selectedDetails,
             'groupedSummary' => $groupedSummary,
             'selectedTotalAmount' => $selectedTotalAmount,
-            'acceptedMethods' => $this->business->acceptedPaymentMethods(),
+            'acceptedMethods' => $publicMethods,
+            'onlinePaymentReady' => $onlinePaymentReady,
             'requiresQrHold' => $requiresQrHold,
+            'isAutoConfirmMode' => (bool) $this->business->auto_confirm_bookings,
             'isPaused' => ! $this->business->isAcceptingPublicBookings(),
+            'bookingBlocked' => ! $this->business->isAcceptingPublicBookings() || ! $onlinePaymentReady,
             'dateStrip' => $dateStrip,
             'activeDateLabel' => $activeCarbon->format('D, M j, Y'),
             'canGoPrevious' => $activeCarbon->greaterThan($today),

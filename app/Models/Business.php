@@ -275,23 +275,62 @@ class Business extends Model
         $raw = $this->accepted_payment_methods;
 
         if (! is_array($raw) || $raw === []) {
-            return [PaymentMethod::OnSite];
+            return [PaymentMethod::GCash];
         }
 
         $methods = [];
         foreach ($raw as $value) {
             $parsed = PaymentMethod::tryFrom((string) $value);
-            if ($parsed !== null) {
+            if ($parsed !== null && ! in_array($parsed, $methods, true)) {
                 $methods[] = $parsed;
             }
         }
 
-        return $methods !== [] ? $methods : [PaymentMethod::OnSite];
+        return $methods !== [] ? $methods : [PaymentMethod::GCash];
+    }
+
+    /**
+     * Online e-wallet payment methods accepted for public bookings (GCash / Maya only).
+     *
+     * @return array<int, PaymentMethod>
+     */
+    public function publicPaymentMethods(): array
+    {
+        $raw = $this->accepted_payment_methods;
+        if (! is_array($raw) || $raw === []) {
+            return [];
+        }
+
+        $methods = [];
+        foreach ($raw as $value) {
+            $parsed = PaymentMethod::tryFrom((string) $value);
+            if ($parsed !== null && $parsed->requiresQrProof() && ! in_array($parsed, $methods, true)) {
+                $methods[] = $parsed;
+            }
+        }
+
+        return $methods;
     }
 
     public function acceptsPaymentMethod(PaymentMethod $method): bool
     {
         return in_array($method, $this->acceptedPaymentMethods(), true);
+    }
+
+    public function acceptsPublicPaymentMethod(PaymentMethod $method): bool
+    {
+        return $method->requiresQrProof() && in_array($method, $this->publicPaymentMethods(), true);
+    }
+
+    public function hasOnlinePaymentConfigured(): bool
+    {
+        if ($this->publicPaymentMethods() === []) {
+            return false;
+        }
+
+        return trim((string) ($this->gcash_account_number ?? '')) !== ''
+            || trim((string) ($this->gcash_qr_path ?? '')) !== ''
+            || trim((string) ($this->maya_qr_path ?? '')) !== '';
     }
 
     public function formattedOperatingHours(): string

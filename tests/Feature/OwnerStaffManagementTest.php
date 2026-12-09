@@ -28,10 +28,12 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
+use Tests\Concerns\CreatesConfirmedBookings;
 use Tests\TestCase;
 
 class OwnerStaffManagementTest extends TestCase
 {
+    use CreatesConfirmedBookings;
     use RefreshDatabase;
 
     public function test_owner_can_create_edit_update_permissions_reset_password_and_deactivate_staff(): void
@@ -154,12 +156,12 @@ class OwnerStaffManagementTest extends TestCase
         $date = now('Asia/Manila')->addDay()->toDateString();
         $bookingService = app(SlotBookingService::class);
 
-        $confirmedBooking = $bookingService->bookAvailableSlots(
-            $business,
-            'Confirmed Player',
-            '09171110001',
-            [['bookable_unit_id' => $unitA->id, 'date' => $date, 'start_time' => '09:00:00']],
-            PaymentMethod::OnSite,
+        $confirmedBooking = $this->createConfirmedBooking(
+            business: $business,
+            customerName: 'Confirmed Player',
+            phone: '09171110001',
+            requestedSlots: [['bookable_unit_id' => $unitA->id, 'date' => $date, 'start_time' => '09:00:00']],
+            paymentMethod: PaymentMethod::GCash,
         );
 
         // Waitlisted player on 09:00:00 (after cancelling confirmedBooking later)
@@ -173,9 +175,8 @@ class OwnerStaffManagementTest extends TestCase
             '09171110003',
             [['bookable_unit_id' => $unitA->id, 'date' => $date, 'start_time' => '11:00:00']],
             PaymentMethod::GCash,
-            'GCASH-TEST-881',
-            $proofPath,
         );
+        $pendingQrBooking = $bookingService->submitPaymentProof($pendingQrBooking, 'GCASH-TEST-881', $proofPath);
 
         $session = app(GroupSessionService::class)->createSession(
             actor: $owner,
@@ -255,12 +256,15 @@ class OwnerStaffManagementTest extends TestCase
             $this->assertSame(300.0, (float) $confirmedBooking->fresh()->total_amount);
         }
 
-        // Waitlist promotion works now that Court 1 09:00 is freed
+        // Waitlist promotion works now that Court 1 09:00 is freed (enters payment hold until paid/approved)
         Livewire::test(OwnerAgenda::class)
             ->call('selectDate', $date)
             ->call('promoteWaitlist', $unitA->id, '09:00:00')
             ->assertOk();
-        $this->assertSame(BookingStatus::Confirmed, $waitlistBooking->fresh()->status);
+        $this->assertSame(BookingStatus::PendingVerification, $waitlistBooking->fresh()->status);
+
+        // Owner approves promoted hold so staff can verify Check-In & No-Show
+        $bookingService->approvePendingBooking($owner, $waitlistBooking->fresh());
 
         // Check-in & No-Show work
         Livewire::test(OwnerCheckIn::class)
@@ -302,13 +306,13 @@ class OwnerStaffManagementTest extends TestCase
         $date = now('Asia/Manila')->addDay()->toDateString();
         $bookingService = app(SlotBookingService::class);
 
-        $paidBooking = $bookingService->bookAvailableSlots(
-            $business,
-            'Paid Player',
-            '09172223333',
-            [['bookable_unit_id' => $unit->id, 'date' => $date, 'start_time' => '14:00:00']],
-            PaymentMethod::GCash,
-            'GCASH-PAID-001',
+        $paidBooking = $this->createConfirmedBooking(
+            business: $business,
+            customerName: 'Paid Player',
+            phone: '09172223333',
+            requestedSlots: [['bookable_unit_id' => $unit->id, 'date' => $date, 'start_time' => '14:00:00']],
+            paymentMethod: PaymentMethod::GCash,
+            referenceNumber: 'GCASH-PAID-001',
         );
         $bookingService->requestRefund($paidBooking, 'Rainy weather refund request');
 
@@ -325,6 +329,7 @@ class OwnerStaffManagementTest extends TestCase
         $this->actingAs($staff);
 
         // Owner-only & Admin-only routes are strictly 403
+        $this->get('/owner/payments')->assertForbidden();
         $this->get('/owner/reports')->assertForbidden();
         $this->get('/owner/settings')->assertForbidden();
         $this->get('/owner/staff')->assertForbidden();

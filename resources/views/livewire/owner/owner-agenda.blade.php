@@ -1,6 +1,6 @@
 <div
     wire:poll.8s
-    x-on:keydown.escape.window="$wire.closeRescheduleModal(); $wire.closeDisapproveModal(); $wire.closeRefundModal();"
+    x-on:keydown.escape.window="$wire.closeRescheduleModal(); $wire.closeDenialModal(); $wire.closeRefundModal();"
 >
     <section class="mx-auto max-w-[1440px] px-4 py-6 pb-20 sm:px-6 lg:px-8">
         {{-- Pre-Expiry Subscription Reminder Banner --}}
@@ -46,12 +46,31 @@
                 </div>
                 <p class="mt-1 text-sm text-rally-muted">
                     <strong class="font-semibold text-rally-ink">{{ $business->name }}</strong>
-                    · {{ $business->auto_confirm_bookings ? 'Instant Auto-Confirm' : "Manual QR Verification ({$business->payment_hold_minutes}m hold)" }}
+                    · {{ $business->auto_confirm_bookings ? 'Auto-Confirm on Proof' : "Manual Verification ({$business->payment_hold_minutes}m hold)" }}
                     · {{ $business->formattedOperatingHours() }}
                 </p>
             </div>
 
             <div class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+                @if ($canManageBusiness)
+                    <button
+                        type="button"
+                        role="switch"
+                        aria-checked="{{ $business->auto_confirm_bookings ? 'true' : 'false' }}"
+                        wire:click="toggleAutoConfirmMode"
+                        wire:loading.attr="disabled"
+                        wire:target="toggleAutoConfirmMode"
+                        class="col-span-2 inline-flex min-h-11 cursor-pointer items-center justify-between gap-2.5 rounded-[12px] border px-3.5 text-xs font-bold transition sm:col-span-1 {{ $business->auto_confirm_bookings ? 'border-slot-available-border bg-slot-available-bg text-slot-available-fg hover:opacity-90' : 'border-slot-waitlist-border bg-slot-waitlist-bg text-slot-waitlist-fg hover:opacity-90' }}"
+                        title="Switch between Auto-Confirm on valid proof and Manual owner/staff verification"
+                    >
+                        <span class="truncate">
+                            {{ $business->auto_confirm_bookings ? 'Mode: Auto-Confirm' : 'Mode: Manual Verify' }}
+                        </span>
+                        <span class="inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition {{ $business->auto_confirm_bookings ? 'bg-slot-available-fg justify-end' : 'bg-slot-waitlist-fg justify-start' }}">
+                            <span class="h-4 w-4 rounded-full bg-white shadow-xs"></span>
+                        </span>
+                    </button>
+                @endif
                 <a
                     href="{{ route('businesses.show', ['business' => $business->slug, 'date' => $date]) }}"
                     target="_blank"
@@ -401,7 +420,14 @@
                                                         <span class="font-mono text-xs font-semibold text-rally-muted tabular-nums">{{ $inspectedSlot['formatted_rate'] }}</span>
                                                     </div>
                                                     @if ($iab)
-                                                        <h3 class="font-display mt-1 text-base font-bold text-rally-ink">{{ $iab['customer_name'] }}</h3>
+                                                        <div class="mt-1 flex flex-wrap items-center gap-2">
+                                                            <h3 class="font-display text-base font-bold text-rally-ink">{{ $iab['customer_name'] }}</h3>
+                                                            @if (isset($iab['verification_badge']))
+                                                                <x-rally.status-pill :variant="$iab['verification_badge']['variant']">
+                                                                    {{ $iab['verification_badge']['label'] }}
+                                                                </x-rally.status-pill>
+                                                            @endif
+                                                        </div>
                                                         <p class="mt-0.5 font-mono text-[11px] text-rally-muted">
                                                             {{ $iab['booking_code'] }} · {{ $iab['phone'] }}
                                                             @if ($iab['payment_reference_number'])
@@ -460,13 +486,18 @@
                                                         <button type="button" wire:click="approvePayment({{ $iab['id'] }})" class="min-h-11 cursor-pointer rounded-[12px] bg-rally-accent px-4 text-xs font-bold text-white hover:bg-rally-accent-hover">
                                                             Approve Payment
                                                         </button>
-                                                        <button type="button" wire:click="rejectPayment({{ $iab['id'] }})" class="min-h-11 cursor-pointer rounded-[12px] border border-slot-danger-fg/30 bg-rally-surface px-3.5 text-xs font-bold text-slot-danger-fg hover:bg-slot-danger-bg">
+                                                        <button type="button" wire:click="openRejectModal({{ $iab['id'] }})" class="min-h-11 cursor-pointer rounded-[12px] border border-slot-danger-fg/30 bg-rally-surface px-3.5 text-xs font-bold text-slot-danger-fg hover:bg-slot-danger-bg">
                                                             Reject Hold
                                                         </button>
                                                     @else
                                                         <span class="rounded-full bg-slot-waitlist-bg px-3 py-1.5 font-mono text-[11px] font-semibold text-slot-waitlist-fg">Awaiting Owner Verification</span>
                                                     @endif
                                                 @elseif ($iab)
+                                                    @if ($iab['has_payment_proof'] && $canVerifyQrPayments)
+                                                        <a href="{{ route('owner.bookings.payment-proof', ['booking' => $iab['id']]) }}" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-11 items-center rounded-[12px] border border-rally-border bg-rally-surface px-3.5 text-xs font-bold text-rally-ink hover:border-rally-accent">
+                                                            View Receipt ↗
+                                                        </a>
+                                                    @endif
                                                     @if ($iab['status'] !== 'checked_in')
                                                         @if ($canCheckIn)
                                                             <button type="button" wire:click="checkInBooking({{ $iab['id'] }})" class="min-h-11 cursor-pointer rounded-[12px] bg-rally-accent px-4 text-xs font-bold text-white hover:bg-rally-accent-hover">
@@ -660,7 +691,7 @@
                                                 <button type="button" wire:click="approvePayment({{ $item['booking']['id'] }})" class="min-h-11 flex-1 cursor-pointer rounded-[12px] bg-rally-accent px-3 text-xs font-bold text-white hover:bg-rally-accent-hover">
                                                     Approve
                                                 </button>
-                                                <button type="button" wire:click="rejectPayment({{ $item['booking']['id'] }})" class="min-h-11 cursor-pointer rounded-[12px] border border-slot-danger-fg/30 bg-rally-surface px-3.5 text-xs font-bold text-slot-danger-fg hover:bg-slot-danger-bg">
+                                                <button type="button" wire:click="openRejectModal({{ $item['booking']['id'] }})" class="min-h-11 cursor-pointer rounded-[12px] border border-slot-danger-fg/30 bg-rally-surface px-3.5 text-xs font-bold text-slot-danger-fg hover:bg-slot-danger-bg">
                                                     Reject
                                                 </button>
                                             </div>
@@ -776,26 +807,17 @@
             </div>
         @endif
 
-        {{-- Owner Disapprove / Cancel Confirmed Booking Modal --}}
-        @if ($showDisapproveModal && $canManageBusiness)
-            <div class="rally-modal-backdrop fixed inset-0 z-50 flex items-end justify-center bg-rally-ink-deep/75 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" wire:click.self="closeDisapproveModal">
-                <div class="rally-sheet-enter max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-[28px] border border-rally-border bg-rally-surface p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[var(--shadow-rally-float)] sm:rounded-[28px] sm:p-6" role="dialog" aria-modal="true" aria-labelledby="owner-disapprove-title">
-                    <h3 id="owner-disapprove-title" class="font-display text-xl font-bold tracking-tight text-rally-ink">Disapprove &amp; Release Slot</h3>
-                    <p class="mt-1 text-xs text-rally-muted">{{ $disapproveBookingLabel }} · Cancels this booking and immediately opens the slot.</p>
-                    <form wire:submit="confirmDisapproveBooking" class="mt-4 space-y-3.5">
-                        <div>
-                            <label for="disapprove-reason" class="block text-xs font-bold text-rally-charcoal">Reason</label>
-                            <input id="disapprove-reason" type="text" wire:model="disapproveReason" required class="mt-1 min-h-11 w-full rounded-[12px] border border-rally-border bg-rally-subtle px-3.5 text-sm">
-                            @error('disapproveReason') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
-                        </div>
-                        <div class="flex gap-3">
-                            <x-rally.button type="button" variant="ghost" wire:click="closeDisapproveModal" class="flex-1">Keep Booking</x-rally.button>
-                            <x-rally.button type="submit" variant="danger" class="flex-1">Disapprove Booking</x-rally.button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        @endif
+        {{-- Unified Reject Hold / Disapprove Booking Modal --}}
+        <x-rally.payment-denial-modal
+            :show="$showDenialModal"
+            :mode="$denialMode"
+            :booking-label="$denialBookingLabel"
+            close-method="closeDenialModal"
+            submit-method="confirmDenial"
+            reason-model="denialReasonCode"
+            custom-note-model="denialCustomNote"
+            :selected-reason-code="$denialReasonCode"
+        />
 
         {{-- Owner Refund Resolution Modal --}}
         @if ($showRefundModal && $canManageBusiness)

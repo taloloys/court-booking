@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\BookingStatus;
+use App\Enums\PaymentDenialReason;
 use App\Enums\PaymentMethod;
 use App\Enums\RefundStatus;
 use App\Exceptions\InvalidBookingStateException;
@@ -10,6 +11,7 @@ use App\Exceptions\InvalidSlotRequestException;
 use App\Livewire\Owner\OwnerAgenda;
 use App\Livewire\Public\DigitalBookingPass;
 use App\Models\BookableUnit;
+use App\Models\Booking;
 use App\Models\BookingSlot;
 use App\Models\Business;
 use App\Models\User;
@@ -18,10 +20,12 @@ use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use Tests\Concerns\CreatesConfirmedBookings;
 use Tests\TestCase;
 
 class RescheduleAndRefundTest extends TestCase
 {
+    use CreatesConfirmedBookings;
     use RefreshDatabase;
 
     public function test_guest_can_reschedule_more_than_one_hour_before_start_and_transfers_atomic_lock(): void
@@ -34,10 +38,9 @@ class RescheduleAndRefundTest extends TestCase
             'auto_confirm_bookings' => true,
         ]);
         $court1 = BookableUnit::factory()->create(['business_id' => $business->id, 'name' => 'Court 1', 'rate' => 300]);
-        $court2 = BookableUnit::factory()->create(['business_id' => $business->id, 'name' => 'Court 2', 'rate' => 350]);
+        $court2 = BookableUnit::factory()->create(['business_id' => $business->id, 'name' => 'Court 2', 'rate' => 300]);
 
-        $service = app(SlotBookingService::class);
-        $booking = $service->bookAvailableSlots(
+        $booking = $this->createConfirmedBooking(
             business: $business,
             customerName: 'Alex Reyes',
             phone: '09171234567',
@@ -46,7 +49,7 @@ class RescheduleAndRefundTest extends TestCase
                 'date' => '2026-12-10',
                 'start_time' => '15:00:00',
             ]],
-            paymentMethod: PaymentMethod::OnSite,
+            paymentMethod: PaymentMethod::GCash,
         );
 
         Livewire::test(DigitalBookingPass::class, ['booking' => $booking])
@@ -60,7 +63,7 @@ class RescheduleAndRefundTest extends TestCase
 
         $fresh = $booking->fresh('slots');
         $this->assertSame(1, $fresh->reschedule_count);
-        $this->assertSame(350.0, $fresh->total_amount);
+        $this->assertSame(300.0, $fresh->total_amount);
         $this->assertCount(1, $fresh->slots);
         $this->assertSame($court2->id, $fresh->slots->first()->bookable_unit_id);
         $this->assertSame('17:00:00', BookingSlot::normalizeTime((string) $fresh->slots->first()->start_time));
@@ -87,7 +90,7 @@ class RescheduleAndRefundTest extends TestCase
         $otherOwner = User::factory()->businessOwner($otherBusiness)->create();
 
         $service = app(SlotBookingService::class);
-        $booking = $service->bookAvailableSlots(
+        $booking = $this->createConfirmedBooking(
             business: $business,
             customerName: 'Bianca Cruz',
             phone: '09181234567',
@@ -96,7 +99,7 @@ class RescheduleAndRefundTest extends TestCase
                 'date' => '2026-12-10',
                 'start_time' => '15:00:00', // only 40 minutes away!
             ]],
-            paymentMethod: PaymentMethod::OnSite,
+            paymentMethod: PaymentMethod::GCash,
         );
 
         // Guest self-reschedule blocked (< 60 minutes)
@@ -139,8 +142,7 @@ class RescheduleAndRefundTest extends TestCase
         $unit = BookableUnit::factory()->create(['business_id' => $business->id, 'rate' => 450]);
         $owner = User::factory()->businessOwner($business)->create();
 
-        $service = app(SlotBookingService::class);
-        $booking = $service->bookAvailableSlots(
+        $booking = $this->createConfirmedBooking(
             business: $business,
             customerName: 'Carlo Dizon',
             phone: '09172223333',
@@ -185,7 +187,7 @@ class RescheduleAndRefundTest extends TestCase
         $unit = BookableUnit::factory()->create(['business_id' => $business->id, 'rate' => 300]);
         $owner = User::factory()->businessOwner($business)->create();
 
-        $booking = app(SlotBookingService::class)->bookAvailableSlots(
+        $booking = $this->createConfirmedBooking(
             business: $business,
             customerName: 'Dina Lim',
             phone: '09173334444',
@@ -202,8 +204,9 @@ class RescheduleAndRefundTest extends TestCase
         $this->actingAs($owner);
         Livewire::test(OwnerAgenda::class)
             ->call('openDisapproveModal', $booking->id)
-            ->set('disapproveReason', 'Fake receipt detected on verification')
-            ->call('confirmDisapproveBooking')
+            ->set('denialReasonCode', PaymentDenialReason::Other->value)
+            ->set('denialCustomNote', 'Fake receipt detected on verification')
+            ->call('confirmDenial')
             ->assertHasNoErrors();
 
         $fresh = $booking->fresh('slots');
@@ -267,18 +270,14 @@ class RescheduleAndRefundTest extends TestCase
         $owner = User::factory()->businessOwner($business)->create();
         $service = app(SlotBookingService::class);
 
-        // 1. Unpaid on-site confirmed booking is not eligible for refund request
-        $onSiteBooking = $service->bookAvailableSlots(
-            business: $business,
-            customerName: 'Gino Santos',
-            phone: '09175556666',
-            requestedSlots: [[
-                'bookable_unit_id' => $unit->id,
-                'date' => '2026-12-10',
-                'start_time' => '15:00:00',
-            ]],
-            paymentMethod: PaymentMethod::OnSite,
-        );
+        // 1. Legacy unpaid on-site confirmed booking is not eligible for refund request
+        $onSiteBooking = Booking::factory()->for($business)->create([
+            'customer_name' => 'Gino Santos',
+            'phone' => '09175556666',
+            'status' => BookingStatus::Confirmed,
+            'payment_method' => PaymentMethod::OnSite,
+            'total_amount' => 350.0,
+        ]);
 
         $this->assertFalse($onSiteBooking->canRequestRefund());
 
@@ -290,7 +289,7 @@ class RescheduleAndRefundTest extends TestCase
         }
 
         // 2. Online-paid booking with a pending refund cannot be rescheduled, and once declined cannot be overwritten
-        $gcashBooking = $service->bookAvailableSlots(
+        $gcashBooking = $this->createConfirmedBooking(
             business: $business,
             customerName: 'Hanna Reyes',
             phone: '09176667777',

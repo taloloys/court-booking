@@ -10,14 +10,15 @@ use App\Models\BookableUnit;
 use App\Models\Booking;
 use App\Models\Business;
 use App\Models\User;
-use App\Services\SlotBookingService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use Tests\Concerns\CreatesConfirmedBookings;
 use Tests\TestCase;
 
 class OwnerCheckInQrScannerTest extends TestCase
 {
+    use CreatesConfirmedBookings;
     use RefreshDatabase;
 
     public function test_owner_can_check_in_via_scanned_pass_url_and_repeat_scan_is_idempotent(): void
@@ -28,7 +29,7 @@ class OwnerCheckInQrScannerTest extends TestCase
         $unit = BookableUnit::factory()->for($business)->create(['name' => 'Court 1', 'rate' => 300]);
         $owner = User::factory()->businessOwner($business)->create();
 
-        $booking = app(SlotBookingService::class)->bookAvailableSlots(
+        $booking = $this->createConfirmedBooking(
             business: $business,
             customerName: 'Marco Villanueva',
             phone: '09171112222',

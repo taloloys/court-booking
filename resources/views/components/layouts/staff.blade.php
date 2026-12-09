@@ -128,6 +128,16 @@
                         <ul class="mt-2 space-y-1">
                             @if ($isOwnerOrAdmin)
                                 <li>
+                                    <a href="{{ route('owner.payments') }}" class="rally-sidebar-link relative flex min-h-11 items-center justify-between rounded-[12px] px-3 text-sm font-semibold {{ request()->routeIs('owner.payments') ? 'bg-rally-ink text-white font-bold shadow-xs dark:bg-rally-accent' : 'text-rally-muted hover:bg-rally-subtle hover:text-rally-ink' }}">
+                                        <span class="inline-flex items-center gap-2.5">
+                                            <svg class="h-4 w-4 {{ request()->routeIs('owner.payments') ? 'text-rally-accent-light dark:text-white' : 'text-rally-accent' }}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                <rect x="2.5" y="4.5" width="15" height="11" rx="2"/><path d="M2.5 8.5h15M6 12.5h3"/>
+                                            </svg>
+                                            <span>Payment History</span>
+                                        </span>
+                                    </a>
+                                </li>
+                                <li>
                                     <a href="{{ route('owner.reports') }}" class="rally-sidebar-link relative flex min-h-11 items-center justify-between rounded-[12px] px-3 text-sm font-semibold {{ request()->routeIs('owner.reports') ? 'bg-rally-ink text-white font-bold shadow-xs dark:bg-rally-accent' : 'text-rally-muted hover:bg-rally-subtle hover:text-rally-ink' }}">
                                         <span class="inline-flex items-center gap-2.5">
                                             <svg class="h-4 w-4 {{ request()->routeIs('owner.reports') ? 'text-rally-accent-light dark:text-white' : 'text-rally-accent' }}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -400,6 +410,9 @@
                                     </a>
                                 @endif
                                 @if ($isOwnerOrAdmin)
+                                    <a href="{{ route('owner.payments') }}" data-staff-nav-link class="flex min-h-12 items-center rounded-[12px] px-3.5 text-sm font-bold {{ request()->routeIs('owner.payments') ? 'bg-rally-accent text-white' : 'text-white hover:bg-white/10' }}">
+                                        Payment History
+                                    </a>
                                     <a href="{{ route('owner.reports') }}" data-staff-nav-link class="flex min-h-12 items-center rounded-[12px] px-3.5 text-sm font-bold {{ request()->routeIs('owner.reports') ? 'bg-rally-accent text-white' : 'text-white hover:bg-white/10' }}">
                                         Income &amp; Activity Reports
                                     </a>

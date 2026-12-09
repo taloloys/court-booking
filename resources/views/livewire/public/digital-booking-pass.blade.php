@@ -2,14 +2,23 @@
     use App\Enums\BookingStatus;
 
     $statusBanner = match ($booking->status) {
-        BookingStatus::PendingVerification => [
-            'class' => 'bg-slot-waitlist-bg text-slot-waitlist-fg border-b border-slot-waitlist-border/40',
-            'title' => 'Slot Held — Submit Direct QR Payment Proof',
-            'subtitle' => $booking->hold_expires_at
-                ? 'Hold expires at '.$booking->hold_expires_at->timezone('Asia/Manila')->format('h:i A').'. Pay directly to the business and enter your reference number below.'
-                : 'Pay directly to the business and enter your reference number below.',
-            'pill' => 'Pending Verification',
-        ],
+        BookingStatus::PendingVerification => $booking->payment_submitted_at !== null
+            ? [
+                'class' => 'bg-slot-waitlist-bg text-slot-waitlist-fg border-b border-slot-waitlist-border/40',
+                'title' => 'Proof Submitted — Awaiting Owner Approval',
+                'subtitle' => 'Your payment proof (Ref '.$booking->payment_reference_number.') is under review. Your Check-In QR will unlock automatically once approved.',
+                'pill' => 'Awaiting Approval',
+            ]
+            : [
+                'class' => 'bg-slot-waitlist-bg text-slot-waitlist-fg border-b border-slot-waitlist-border/40',
+                'title' => 'Slot Held — Submit Payment Proof to Unlock QR',
+                'subtitle' => ($booking->hold_expires_at
+                    ? 'Hold expires at '.$booking->hold_expires_at->timezone('Asia/Manila')->format('h:i A').'. '
+                    : '').($booking->business?->auto_confirm_bookings
+                    ? 'Upload your GCash/Maya reference # and receipt screenshot below to immediately unlock your Check-In QR.'
+                    : 'Upload your GCash/Maya reference # and receipt screenshot below for owner/staff verification.'),
+                'pill' => 'Payment Required',
+            ],
         BookingStatus::Waitlisted => [
             'class' => 'bg-slot-waitlist-bg text-slot-waitlist-fg border-b border-slot-waitlist-border/40',
             'title' => 'Waitlisted — Position #'.($booking->queue_position ?? 1).' in Queue',
@@ -31,15 +40,22 @@
         BookingStatus::Expired => [
             'class' => 'bg-slot-danger-bg text-slot-danger-fg border-b border-slot-danger-fg/20',
             'title' => 'Hold Expired — Slot Released',
-            'subtitle' => 'The payment hold window elapsed before verification and the slot returned to availability.',
+            'subtitle' => 'The payment hold window elapsed before proof submission and the slot returned to availability.',
             'pill' => 'Expired',
         ],
-        BookingStatus::Cancelled => [
-            'class' => 'bg-slot-blocked-bg text-slot-blocked-fg border-b border-rally-border',
-            'title' => 'Cancelled — Slot Released',
-            'subtitle' => 'This booking is no longer active and the slot has been released.',
-            'pill' => 'Inactive',
-        ],
+        BookingStatus::Cancelled => $booking->isPaymentDenied()
+            ? [
+                'class' => 'bg-slot-danger-bg text-slot-danger-fg border-b border-slot-danger-fg/20',
+                'title' => 'Payment Denied — Slot Released',
+                'subtitle' => $booking->cancelled_reason ?: 'Your payment could not be verified and the slot was returned to availability.',
+                'pill' => 'Payment Denied',
+            ]
+            : [
+                'class' => 'bg-slot-blocked-bg text-slot-blocked-fg border-b border-rally-border',
+                'title' => 'Cancelled — Slot Released',
+                'subtitle' => $booking->cancelled_reason ?: 'This booking is no longer active and the slot has been released.',
+                'pill' => 'Inactive',
+            ],
         default => [
             'class' => 'rally-card-header-band text-white',
             'title' => 'Confirmed — Ready for Your Slot',
@@ -103,8 +119,9 @@
                                 </div>
                             @endif
                             @if ($booking->payment_submitted_at)
-                                <div class="mt-2 inline-flex rounded-full bg-slot-available-bg px-2.5 py-0.5 text-[11px] font-bold text-slot-available-fg">
-                                    Submitted Ref: {{ $booking->payment_reference_number }} · Waiting for owner approval
+                                <div class="mt-2 inline-flex flex-wrap items-center gap-1.5 rounded-full bg-slot-available-bg px-2.5 py-0.5 text-[11px] font-bold text-slot-available-fg">
+                                    <span>Proof Submitted · Awaiting Owner Approval</span>
+                                    <span class="font-mono">(Ref: {{ $booking->payment_reference_number }})</span>
                                 </div>
                             @endif
                         </div>
@@ -116,8 +133,25 @@
                         @endif
 
                         <form wire:submit="submitPaymentProof" class="mt-4 space-y-3">
+                            @if ($needsMethodPicker)
+                                <div>
+                                    <span class="block text-xs font-semibold text-rally-charcoal">Select E-Wallet Used</span>
+                                    <div class="mt-1.5 grid grid-cols-2 gap-2">
+                                        @foreach ($publicPaymentMethods as $pMethod)
+                                            <label class="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 text-xs font-semibold {{ $selectedPaymentMethod === $pMethod->value ? 'border-rally-accent bg-rally-accent-soft text-rally-accent font-bold' : 'border-rally-border bg-rally-surface text-rally-charcoal' }}">
+                                                <input type="radio" wire:model.live="selectedPaymentMethod" value="{{ $pMethod->value }}" class="accent-rally-accent">
+                                                <span>{{ $pMethod->shortLabel() }}</span>
+                                            </label>
+                                        @endforeach
+                                    </div>
+                                    @error('selectedPaymentMethod')
+                                        <p class="mt-1 text-xs font-semibold text-slot-danger-fg">{{ $message }}</p>
+                                    @enderror
+                                </div>
+                            @endif
+
                             <div>
-                                <label for="pass-ref-number" class="block text-xs font-semibold text-rally-charcoal">GCash / Maya Reference Number</label>
+                                <label for="pass-ref-number" class="block text-xs font-semibold text-rally-charcoal">GCash / Maya Reference Number <span class="text-slot-danger-fg">*</span></label>
                                 <input
                                     id="pass-ref-number"
                                     type="text"
@@ -131,35 +165,69 @@
                                 @enderror
                             </div>
                             <div>
-                                <label for="pass-proof-file" class="block text-xs font-semibold text-rally-charcoal">Receipt Screenshot (Optional)</label>
+                                <label for="pass-proof-file" class="block text-xs font-semibold text-rally-charcoal">Receipt Screenshot <span class="text-slot-danger-fg">*</span></label>
                                 <input
                                     id="pass-proof-file"
                                     type="file"
-                                    accept="image/*"
+                                    accept="image/jpeg,image/png,image/webp"
                                     wire:model="paymentProof"
+                                    required
                                     class="mt-1 block w-full text-xs text-rally-muted file:mr-3 file:min-h-10 file:rounded-xl file:border-0 file:bg-rally-ink file:px-3.5 file:text-xs file:font-bold file:text-white"
                                 >
+                                <p class="mt-1 text-[11px] text-rally-muted">JPG, PNG, or WebP (max 5 MB). Both reference # and screenshot are required.</p>
                                 @error('paymentProof')
                                     <p class="mt-1 text-xs font-semibold text-slot-danger-fg">{{ $message }}</p>
                                 @enderror
                             </div>
-                            <x-rally.button type="submit" variant="primary" :arrow="true" class="w-full justify-between" wire:loading.attr="disabled" wire:target="submitPaymentProof">
-                                <span wire:loading.remove wire:target="submitPaymentProof">Submit Payment Proof</span>
+                            <x-rally.button type="submit" variant="primary" :arrow="true" class="w-full justify-between" wire:loading.attr="disabled" wire:target="submitPaymentProof,paymentProof">
+                                <span wire:loading.remove wire:target="submitPaymentProof">
+                                    {{ $booking->business?->auto_confirm_bookings ? 'Submit Proof & Unlock Check-In QR' : ($booking->payment_submitted_at ? 'Update Payment Proof' : 'Submit Payment Proof for Approval') }}
+                                </span>
                                 <span wire:loading wire:target="submitPaymentProof">Submitting...</span>
                             </x-rally.button>
                         </form>
                     </div>
                 @endif
 
-                <div class="flex flex-col items-center rounded-[22px] border border-rally-border bg-rally-cream p-5 text-center transition sm:p-6 {{ $isInactive ? 'opacity-45 grayscale' : '' }}">
-                    <div class="max-w-full rounded-[18px] bg-white p-3.5 shadow-xs ring-1 ring-rally-border [&>svg]:h-auto [&>svg]:max-w-full" role="img" aria-label="Scannable QR code for booking {{ $booking->booking_code }}">
-                        {!! $qrSvg !!}
+                @if ($canRevealCheckInQr && $qrSvg)
+                    <div class="flex flex-col items-center rounded-[22px] border border-rally-border bg-rally-cream p-5 text-center transition sm:p-6">
+                        <div class="max-w-full rounded-[18px] bg-white p-3.5 shadow-xs ring-1 ring-rally-border [&>svg]:h-auto [&>svg]:max-w-full" role="img" aria-label="Scannable QR code for booking {{ $booking->booking_code }}">
+                            {!! $qrSvg !!}
+                        </div>
+                        <p class="mt-3.5 font-mono text-base font-bold tracking-wider text-rally-ink">{{ $booking->booking_code }}</p>
+                        <p class="mt-0.5 text-xs text-rally-muted">
+                            Screenshot or print this pass for check-in
+                        </p>
                     </div>
-                    <p class="mt-3.5 font-mono text-base font-bold tracking-wider text-rally-ink">{{ $booking->booking_code }}</p>
-                    <p class="mt-0.5 text-xs text-rally-muted">
-                        {{ $isInactive ? 'Pass voided — slot returned to availability' : 'Screenshot or print this pass for check-in' }}
-                    </p>
-                </div>
+                @else
+                    <div class="flex flex-col items-center rounded-[22px] border border-dashed border-rally-border bg-rally-subtle p-6 text-center">
+                        <div class="flex h-14 w-14 items-center justify-center rounded-2xl border border-rally-border bg-rally-surface text-rally-muted">
+                            <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <rect x="4" y="11" width="16" height="10" rx="2" />
+                                <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                            </svg>
+                        </div>
+                        <p class="mt-3 font-mono text-base font-bold tracking-wider text-rally-ink">{{ $booking->booking_code }}</p>
+                        <p class="mt-1 max-w-sm text-xs leading-relaxed text-rally-muted">
+                            @if ($booking->status === BookingStatus::PendingVerification && $booking->payment_submitted_at !== null)
+                                <strong class="font-semibold text-slot-waitlist-fg">Check-In QR Locked · Proof Submitted · Awaiting Owner Approval.</strong> Your QR pass will appear automatically as soon as the business approves your payment.
+                            @elseif ($booking->status === BookingStatus::PendingVerification)
+                                <strong class="font-semibold text-rally-ink">Check-In QR Locked.</strong> Submit your GCash/Maya reference # and receipt screenshot above to unlock your check-in QR.
+                            @elseif ($booking->status === BookingStatus::Waitlisted)
+                                <strong class="font-semibold text-rally-ink">Check-In QR Locked.</strong> You are currently #{{ $booking->queue_position ?? 1 }} on the waitlist.
+                            @else
+                                Pass voided — slot returned to availability.
+                            @endif
+                        </p>
+                    </div>
+                @endif
+
+                @if ($booking->isPaymentDenied() && $booking->cancelled_reason)
+                    <div role="alert" class="mt-5 rounded-2xl border border-slot-danger-fg/30 bg-slot-danger-bg px-4 py-3 text-xs text-slot-danger-fg">
+                        <div class="font-bold">Reason from {{ $booking->business?->name ?? 'Business Owner' }}</div>
+                        <p class="mt-1">{{ $booking->cancelled_reason }}</p>
+                    </div>
+                @endif
 
                 @if ($booking->status === BookingStatus::Waitlisted)
                     <div class="mt-5 rounded-2xl border border-slot-waitlist-border/45 bg-slot-waitlist-bg/65 p-4">

@@ -25,7 +25,7 @@ class BookingFactory extends Factory
             'booking_type' => BookingType::Standard,
             'status' => BookingStatus::Confirmed,
             'queue_position' => null,
-            'payment_method' => PaymentMethod::OnSite,
+            'payment_method' => PaymentMethod::GCash,
             'total_amount' => 350.00,
             'payment_reference_number' => null,
             'payment_proof_path' => null,

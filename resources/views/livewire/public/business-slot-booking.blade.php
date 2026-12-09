@@ -25,7 +25,7 @@
                         </x-rally.status-pill>
                     </div>
                     <p class="rally-hero-beat-2 mt-2.5 text-sm text-rally-on-dark-muted">
-                        {{ $business->address }} · Open {{ $business->formattedOperatingHours() }} · Max {{ $business->max_daily_hours_per_customer }} slots/day · {{ $business->auto_confirm_bookings ? 'Instant confirmation' : "Direct QR verification ({$business->payment_hold_minutes}m hold)" }}
+                        {{ $business->address }} · Open {{ $business->formattedOperatingHours() }} · Max {{ $business->max_daily_hours_per_customer }} slots/day · {{ $business->auto_confirm_bookings ? "Auto-confirm on payment proof ({$business->payment_hold_minutes}m hold)" : "Manual payment verification ({$business->payment_hold_minutes}m hold)" }}
                     </p>
                 </div>
 
@@ -46,6 +46,20 @@
                         <h2 class="text-lg font-bold">Online Reservations Temporarily Paused</h2>
                         <p class="mt-1 text-sm">
                             {{ $business->name }} is currently not accepting new online slot bookings. Existing booking passes remain accessible. Please contact {{ $business->contact_phone }} directly for assistance.
+                        </p>
+                    </div>
+                    <x-rally.button :href="route('businesses.index')" variant="secondary" :arrow="true" class="shrink-0">
+                        Browse Other Businesses
+                    </x-rally.button>
+                </div>
+            </div>
+        @elseif (! $onlinePaymentReady)
+            <div role="alert" class="mb-6 rounded-3xl border border-slot-waitlist-border bg-slot-waitlist-bg p-6 text-slot-waitlist-fg">
+                <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                        <h2 class="text-lg font-bold">Online Booking Unavailable</h2>
+                        <p class="mt-1 text-sm">
+                            {{ $business->name }} has not finished setting up its GCash/Maya e-wallet payment details yet. Please contact {{ $business->contact_phone }} directly for reservations.
                         </p>
                     </div>
                     <x-rally.button :href="route('businesses.index')" variant="secondary" :arrow="true" class="shrink-0">
@@ -632,7 +646,7 @@
                 <div class="sticky top-24 rounded-3xl border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-card)]">
                     <div class="flex items-center justify-between pb-4">
                         <h2 class="text-lg font-bold tracking-tight text-rally-ink">
-                            {{ $requiresQrHold ? 'Hold & Pay via QR' : 'Instant Booking' }}
+                            Hold &amp; Pay via QR
                         </h2>
                         <span class="rounded-full px-3 py-1 font-mono text-xs font-bold tabular-nums {{ count($selectedSlots) >= $business->max_daily_hours_per_customer ? 'bg-rally-accent text-white' : 'bg-rally-subtle text-rally-ink ring-1 ring-rally-border' }}">
                             {{ count($selectedSlots) }} / {{ $business->max_daily_hours_per_customer }} slots
@@ -735,23 +749,25 @@
                             </div>
                         </div>
 
-                        @if ($requiresQrHold)
-                            <div class="rounded-2xl border border-slot-waitlist-border/50 bg-slot-waitlist-bg/65 p-3 text-[11px] leading-relaxed text-slot-waitlist-fg">
-                                Your slot will be locked for <strong>{{ $business->payment_hold_minutes }} minutes</strong>. On the next screen, scan the owner's QR and submit your reference number.
-                            </div>
-                        @endif
+                        <div class="rounded-2xl border border-slot-waitlist-border/50 bg-slot-waitlist-bg/65 p-3 text-[11px] leading-relaxed text-slot-waitlist-fg">
+                            @if ($isAutoConfirmMode)
+                                Your slot will be held for <strong>{{ $business->payment_hold_minutes }} minutes</strong>. On the next screen, pay via GCash/Maya and upload your <strong>reference # + receipt screenshot</strong> to instantly unlock your Check-In QR.
+                            @else
+                                Your slot will be held for <strong>{{ $business->payment_hold_minutes }} minutes</strong>. On the next screen, pay via GCash/Maya and upload your <strong>reference # + receipt screenshot</strong> for owner/staff approval.
+                            @endif
+                        </div>
 
                         <x-rally.button
                             type="submit"
                             variant="primary"
                             :arrow="true"
                             class="w-full justify-between"
-                            :disabled="count($selectedSlots) === 0 || $isPaused"
+                            :disabled="count($selectedSlots) === 0 || $bookingBlocked"
                             wire:loading.attr="disabled"
                             wire:target="confirmBooking"
                         >
                             <span wire:loading.remove wire:target="confirmBooking">
-                                {{ $requiresQrHold ? 'Hold Slot & Pay via QR' : 'Confirm Reservation' }}
+                                Hold Slot &amp; Pay via QR
                             </span>
                             <span wire:loading wire:target="confirmBooking">Locking Slot...</span>
                         </x-rally.button>
@@ -796,7 +812,7 @@
                     <div class="mx-auto mb-4 h-1.5 w-12 rounded-full bg-rally-border" aria-hidden="true"></div>
                     <div class="flex items-start justify-between gap-4">
                         <div>
-                            <x-rally.status-pill variant="accent">{{ $requiresQrHold ? "QR Hold ({$business->payment_hold_minutes}m)" : 'Instant Confirmation' }}</x-rally.status-pill>
+                            <x-rally.status-pill variant="accent">QR Hold ({{ $business->payment_hold_minutes }}m)</x-rally.status-pill>
                             <h3 id="mobile-booking-sheet-title" class="mt-2 text-xl font-bold tracking-tight text-rally-ink">Complete Reservation</h3>
                             <p class="mt-0.5 font-mono text-xs text-rally-muted">{{ $activeDateLabel }} · {{ $business->name }}</p>
                         </div>
@@ -865,8 +881,8 @@
                         </div>
                         <div class="flex gap-3 pt-1">
                             <x-rally.button type="button" variant="ghost" wire:click="closeMobileBookingSheet" class="shrink-0 px-5">Back</x-rally.button>
-                            <x-rally.button type="submit" variant="primary" :arrow="true" class="flex-1 justify-between whitespace-nowrap" wire:loading.attr="disabled" wire:target="confirmBooking">
-                                {{ $requiresQrHold ? 'Hold & Pay QR' : 'Confirm Booking' }}
+                            <x-rally.button type="submit" variant="primary" :arrow="true" class="flex-1 justify-between whitespace-nowrap" :disabled="$bookingBlocked" wire:loading.attr="disabled" wire:target="confirmBooking">
+                                Hold &amp; Pay QR
                             </x-rally.button>
                         </div>
                     </form>
