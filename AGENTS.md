@@ -151,6 +151,7 @@ Roles live in a `role` column on `users` (`business_owner`, `super_admin`), plus
 ## Working Agreement
 
 1. Follow the roadmap in [DEV_PLAN.md](./DEV_PLAN.md).
-2. Keep business logic in `app/Services`, never inside Livewire components or Blade views.
-3. Never commit `.env` or hardcoded credentials. Seed initial accounts from `.env` (`SUPER_ADMIN_INITIAL_PASSWORD`, `PILOT_OWNER_INITIAL_PASSWORD`).
-4. Run `php artisan test`, `vendor/bin/pint`, and `npm run build` after every implementation milestone.
+2. Maintain the **Current Priority Queue** in [DEV_PLAN.md](./DEV_PLAN.md): whenever a priority task is completed, move it to `Completed (Done)`, shift the remaining priority tasks up, and backfill the last priority slot with the next uncompleted backlog item from `DEV_PLAN.md` (if one exists) so the queue stays populated.
+3. Keep business logic in `app/Services`, never inside Livewire components or Blade views.
+4. Never commit `.env` or hardcoded credentials. Seed initial accounts from `.env` (`SUPER_ADMIN_INITIAL_PASSWORD`, `PILOT_OWNER_INITIAL_PASSWORD`).
+5. Run `php artisan test`, `vendor/bin/pint`, and `npm run build` after every implementation milestone.

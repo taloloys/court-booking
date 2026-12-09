@@ -13,6 +13,7 @@
 2. Keep changes small and incremental: one feature, service, or component per step, paired with tests.
 3. After editing PHP code, always run `php artisan test` and `vendor/bin/pint`, and report the actual terminal result.
 4. Prefer project skills in `.agents/skills/` (`laravel-best-practices`, `livewire-development`, `tailwindcss-development`, `testing-best-practices`, `security-audit`, `systematic-debugging`). Never use Bootstrap, React, or Vue skills.
+5. When a priority task in `DEV_PLAN.md` is completed, move it to `Completed (Done)`, shift the remaining priorities up, and promote the next uncompleted backlog task into the last priority slot.
 
 ---
 
