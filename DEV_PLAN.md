@@ -34,16 +34,93 @@ npm run build
 
 ---
 
-## Current Priority Queue
+## Master Roadmap Overview
 
-1. **Priority 1 — Server-Side Image Compression & EXIF Stripping (`ImageUploadService`):** Build native GD WebP/JPEG compression + EXIF stripping and wire it into `DigitalBookingPass` and `SubscriptionRenewalForm` uploads *(see Phase 5 → `ImageUploadService`)*.
-2. **Priority 2 — Laravel Cloud Provisioning & Production Cutover:** Attach MySQL + Valkey + private Cloud Object Storage bucket, configure production secrets, verify `myreservation.space` DNS/SSL, and run Desktop/Mobile Light/Dark QA *(see Phase 5 → Laravel Cloud)*.
-3. **Priority 3 — Multi-Hour Rate Packages & Overnight Stays:** Add `unit_rate_packages` (3/6/12/24 hrs) and cross-midnight locking for lodging/inn businesses *(see Phase 5 → Multi-Hour Rate Packages)*.
-4. **Priority 4 — Expanded Categories, Layout Photos & Room Types (`REQ-01`, `REQ-06`, `REQ-10`).**
+| Phase | Main Topic | Status | Location |
+| :--- | :--- | :--- | :--- |
+| **Phase 1** | Specs & Generalized Architecture Documentation | Done | [Completed (Done) → Phase 1](#phase-1--specs--generalized-architecture-documentation) |
+| **Phase 2** | Generalized Database Layer, Auth, Cutoff Gate & Multi-Industry Portals (Milestones 2.1–2.6) | Done | [Completed (Done) → Phase 2](#phase-2--generalized-database-layer-auth-cutoff-gate--multi-industry-portals) |
+| **Phase 3** | Group Sessions Engine, Complete Super Admin & UX Modernization (Milestones 3.1–3.3) | Done | [Completed (Done) → Phase 3](#phase-3--group-sessions-engine-complete-super-admin--ux-modernization) |
+| **Phase 4** | Owner Portal & Pickleball Launch Features (4A, 4B, 4C) | Done | [Completed (Done) → Phase 4](#phase-4--owner-portal--pickleball-launch-features-see-docssystem_requirements_referencemd) |
+| **Phase 5** | Multi-Industry Expansion & Laravel Cloud Production Hardening | In Progress | [Backlog → Phase 5](#phase-5--multi-industry-expansion--laravel-cloud-production-hardening-remaining) & [Completed (Done) → Phase 5](#phase-5--multi-industry-expansion--laravel-cloud-production-hardening-completed-items) |
+| **Phase 6** | Future Roadmap & Paid Add-On Modules *(Post-Launch / Future)* | Backlog | [Backlog → Phase 6](#phase-6--future-roadmap--paid-add-on-modules-post-launch--future) |
 
 ---
 
-## Delivery Phases & Milestone Checklist
+## Backlog (Remaining & Planned Work)
+
+### Current Priority Queue
+
+1. **Priority 1 — Payment-First Check-In QR Gating, Owner Dashboard Controls & Dedicated Payment History (`/owner/payments`):** Require GCash/Maya payment reference # + receipt screenshot before unlocking Check-In QR in both Auto-Confirm and Manual Verification modes; remove `Pay On-Site` from public online booking (keeping `on_site` strictly internal for Walk-In Blocks & reporting); add quick Auto/Manual toggle, anytime receipt spot-check, and unified common-reasons dropdown + custom-reason denial modal on `/owner`; update `/owner/settings` notes; and build owner-only 2-tab `/owner/payments` *(see Phase 5 Remaining → Payment-First Check-In QR Gating & Owner Payment History)*.
+2. **Priority 2 — Server-Side Image Compression & EXIF Stripping (`ImageUploadService`):** Build native GD WebP/JPEG compression + EXIF stripping and wire it into `DigitalBookingPass` and `SubscriptionRenewalForm` uploads *(see Phase 5 Remaining → `ImageUploadService`)*.
+3. **Priority 3 — Laravel Cloud Provisioning & Production Cutover:** Attach MySQL + Valkey + private Cloud Object Storage bucket, configure production secrets, verify `myreservation.space` DNS/SSL, and run Desktop/Mobile Light/Dark QA *(see Phase 5 Remaining → Laravel Cloud)*.
+4. **Priority 4 — Multi-Hour Rate Packages & Overnight Stays:** Add `unit_rate_packages` (3/6/12/24 hrs) and cross-midnight locking for lodging/inn businesses *(see Phase 5 Remaining → Multi-Hour Rate Packages)*.
+5. **Priority 5 — Expanded Categories, Layout Photos & Room Types (`REQ-01`, `REQ-06`, `REQ-10`).**
+
+### Phase 5 — Multi-Industry Expansion & Laravel Cloud Production Hardening (Remaining)
+- [ ] **Payment-First Check-In QR Gating, Owner Dashboard Controls & Dedicated Payment History (`/owner/payments`):**
+  - [ ] **Pay-First Public Checkout & Check-In QR Gating (`SlotBookingService` + `BusinessSlotBooking` + `DigitalBookingPass`):**
+    - Remove `Pay On-Site` from public online checkout (`/b/{slug}`) and online checkout choices in `/owner/settings` so all public reservations require direct e-wallet payment (**GCash** or **Maya**); retain `PaymentMethod::OnSite` strictly internally for 1-Tap Walk-In Blocks (`WalkInBlockerService`) and historical cash reconciliation in `/owner/reports`.
+    - Require **both** Reference Number **and** Receipt Screenshot upload before a reservation is confirmed (Auto-Confirm) or enters owner review (Manual Verification).
+    - Lock new online bookings under `pending_verification` with a hold countdown in **both** modes, hiding the scannable Check-In QR on `/bookings/{code}` until status is `Confirmed` (or `CheckedIn`).
+    - **Auto-Confirm Mode:** immediately transition to `Confirmed` and reveal the Check-In QR upon valid ref # + screenshot submission, while keeping the uploaded proof inspectable and disapprovable anytime by the owner.
+    - **Manual Verification Mode:** keep the Check-In QR hidden after proof submission (`Proof Submitted · Awaiting Owner Approval`) and reveal it only once the owner explicitly approves.
+    - **Waitlist Promotion:** default promoted waitlisted customers to a `pending_verification` payment hold so they upload GCash/Maya proof before QR unlock (while allowing direct owner approval when settled on-site).
+  - [ ] **Owner Dashboard Quick Mode Toggle & Anytime Receipt Spot-Check (`/owner`):**
+    - Add an owner-only quick toggle button directly in `/owner` (`OwnerAgenda`) to switch between **Auto-Confirm** and **Manual Verification** (persisted to `businesses.auto_confirm_bookings`, logged to `audit_logs`, and synced with `/owner/settings`).
+    - Expose `View Receipt ↗`, payment reference #, and verification badge inside the `/owner` Slot Inspection Drawer for **all** bookings with payment proof — including `Confirmed` and `Checked In` slots — so owners can spot-check uploaded receipts anytime.
+  - [ ] **Unified Deny / Reject Modal (Common Reasons Dropdown + Custom Textbox):**
+    - Upgrade both **Reject Hold** (`pending_verification`) and **Disapprove Booking** (`confirmed`) actions on `/owner` and `/owner/payments` to open a unified denial modal featuring a quick **Common Reasons dropdown** (*Payment not received in GCash/Maya*, *Wrong or insufficient amount paid*, *Invalid, blurry, or edited receipt screenshot*, *Duplicate or mismatched reference number*, *Slot unavailable / maintenance / weather*, *Other — specify below*) plus a **custom reason textbox**, persisted to `cancelled_reason`, logged in `audit_logs`, and shown on the customer's Digital Booking Pass notification.
+  - [ ] **Updated Business Settings Notes (`/owner/settings`):**
+    - Rewrite the Auto-Confirm vs. Manual Verification helper notes in `owner-settings.blade.php` to explain that both modes require GCash/Maya reference # + receipt screenshot before unlocking the Check-In QR (Auto-Confirm unlocks immediately upon upload with anytime owner audit/denial; Manual Verification holds the QR until explicit owner approval), and limit public checkout payment toggles to online e-wallets (`GCash`, `Maya`).
+  - [ ] **Dedicated Owner Payment History Page (`/owner/payments`):**
+    - Build `OwnerPayments` Livewire workspace strictly scoped to **Business Owners & Super Admins only** (`role:business_owner,super_admin`, enforcing REQ-16 Zero-Money-Matters) and link it in the staff sidebar and mobile drawer (`Payment History`).
+    - **Tab 1 — Customer Booking Payments:** summary KPIs, search (code, customer, phone, ref #), filters (method, verification mode/status: `Pending Verification`, `Auto-Confirmed`, `Manually Verified`, `Denied / Rejected`, `Expired`, `Refunded`, date range), receipt viewer (`View Receipt ↗`), inline **Approve** and **Deny (unified reason modal)** actions, and pagination.
+    - **Tab 2 — My Platform Subscription Payments:** owner's ₱700/mo SaaS renewal history showing reference #, amount, proof preview/status (`Pending`, `Approved`, `Rejected`), reviewed date, and shortcut to upload new renewal proof.
+    - Keep `/owner/reports` focused on revenue analytics, channel/unit summaries, 7-day pulse, and CSV/Print exports with a cross-link to `/owner/payments` for receipt spot-checking and payment actions.
+  - [ ] **Automated Tests (`PaymentVerificationAndHistoryTest` + Existing Suite Updates):**
+    - Verify public checkout rejects `on_site` while Walk-In Blocks preserve `on_site`; both reference # and receipt screenshot are required; Check-In QR is hidden prior to confirmation in both modes; Auto-Confirm unlocks QR upon proof upload; Manual Verification keeps QR hidden until owner approval; `/owner` mode toggle persists & logs audit trail; confirmed bookings expose receipt spot-check links; unified denial dropdown/custom reason persists & releases slot locks; and `/owner/payments` enforces both tabs, tenant isolation, and `403` for `business_staff`.
+- [ ] **Laravel Cloud Deployment Preparation (Pre-Launch Blockers):** *(Code-prep items for Persistent Object Storage, Trusted Reverse Proxy, and Multi-Replica Scheduler Lock are completed — see [Completed (Done) → Phase 5](#phase-5--multi-industry-expansion--laravel-cloud-production-hardening-completed-items).)*
+  - [ ] **Cloud Provisioning, Secrets & Cutover:** Attach MySQL + Valkey + private Cloud Object Storage bucket, enable Laravel Cloud Scheduler, configure production env vars/secrets (`APP_ENV=production`, `APP_DEBUG=false`, `APP_URL`, `CAPTCHA_ENABLED=true`, `ALTCHA_MAX_NUMBER=100000`, initial admin seed password), set build (`composer install --no-dev --optimize-autoloader && npm ci && npm run build`) & deploy (`php artisan migrate --force`) commands, verify `myreservation.space` DNS/SSL, and run Desktop (`1440×900`) + Mobile (`390×844`) Light/Dark smoke QA.
+- [ ] **Server-Side Image Compression & EXIF Stripping on Upload (`ImageUploadService`):**
+  - [ ] **Shared Compression Service (`app/Services/ImageUploadService.php`):** Native PHP GD pipeline (`imagecreatefromstring` → EXIF auto-orientation → aspect-ratio-preserving downscale without upscaling → re-encode to WebP with JPEG fallback → write via `Storage::disk($disk)->put(...)` with UUID filename) supporting profile presets: `receipt` (`max 1600px`, WebP q80), `photo` (`max 1600px`, WebP q78), and `qr` (`max 1000px`, WebP q90 / PNG to preserve crisp QR edges).
+  - [ ] **Wire Into Active Upload Flows:** Replace raw `$file->store(...)` in `DigitalBookingPass::submitPaymentProof()` (`payment-proofs`, default private disk) and `SubscriptionRenewalForm::submitProof()` (`subscription-proofs`, default private disk), keeping strict validation (`mimes:jpg,jpeg,png,webp`, `max:5120`, max pixel guard against decompression bombs) and cleanup on failure.
+  - [ ] **Reusable for Future Uploads:** Reuse `ImageUploadService` for upcoming `cover_photo_path`, `gallery_photos` (public disk), and `gcash_qr_path` / `maya_qr_path` uploads.
+  - [ ] **Automated Tests (`ImageUploadServiceTest` + feature assertions):** Verify downscaling, WebP output & size reduction, EXIF stripping, decompression-bomb / invalid-image rejection, and cleanup on failed booking/subscription submission.
+- [ ] **Expanded Categories, Layout Photos & Room Types (REQ-01, REQ-06, REQ-10):** Add `Pension House`, `Coffee Shop`, `Study Hub` categories, area/floor-plan photo uploads (using a public Cloud bucket named `public`), and structured room types.
+- [ ] **Multi-Hour Rate Packages & Overnight Stays (Lodge / Inn / Short-Time Support):**
+  - [ ] **Schema & Package Rates (`unit_rate_packages`):** Add a per-unit rate package table (e.g., `3 hrs = ₱450`, `6 hrs = ₱750`, `12 hrs = ₱1,100`, `24 hrs / Overnight = ₱1,600`) with duration in minutes, fixed package price, label, and active toggle alongside standard hourly rates.
+  - [ ] **Atomic Multi-Slot & Cross-Midnight Locking (`SlotBookingService` / `SlotAvailabilityService`):** Selecting a duration package locks all underlying time blocks atomically via `lockForUpdate()` and `active_lock_key` across the full stay window, including optional overnight / cross-midnight spans (e.g., 9:00 PM → 9:00 AM next day) and 24-hour operating schedules.
+  - [ ] **Package-Aware Daily Cap:** Allow lodge/inn businesses to raise or disable `max_daily_hours_per_customer` (currently capped at 12) so 12-hour and 24-hour package bookings are not blocked by anti-hoarding limits.
+  - [ ] **Storefront & Owner Settings UI:** Let customers pick a check-in time + duration package on `/b/{slug}` with clear package pricing, and let owners manage rate packages per unit in `/owner/settings`.
+  - [ ] **Automated Tests:** Verify multi-hour package pricing, atomic overlap prevention across consecutive/cross-midnight slots, expiration/cancellation lock release, and package-aware daily cap enforcement.
+- [ ] **Phone-Linked Optional Customer Accounts & Client Portal (`/my`) (REQ-02):**
+  - [ ] **Schema & Role Extension (`UserRole::Customer`):** Add nullable unique normalized `phone` to `users`, nullable `user_id` FK on `bookings` and `group_session_registrations`, `UserRole::Customer` (`customer`) enum case, and `User::isCustomer()` helper while keeping guest booking ("no signup required") 100% intact.
+  - [ ] **Registration, Role-Aware Login & Privacy-Safe History Claiming:** Add public `/register` (Name, Phone, Email, Password + self-hosted ALTCHA PoW bot guard) and role-aware `/login` redirect (`customer` → `/my`); automatically link all new bookings created while logged in; protect historical guest booking lookup against phone-number snooping by requiring a 1-time past `booking_code` verification to claim pre-registration guest bookings (upgradable to SMS OTP once `REQ-04` ships).
+  - [ ] **Customer Dashboard (`/my`) & Profile (`/my/profile`):**
+    - **Upcoming & Active Reservations:** Confirmed passes (1-tap Check-In QR), Pending Payment holds (live countdown + 1-tap Upload Proof), and active Waitlists (`#N in Queue`) with direct Pass / Move Schedule / Refund / Cancel shortcuts.
+    - **Booking & Payment History:** Filterable cross-business timeline (business, unit, date/time, code, status, GCash/Maya ref #, amount, owner denial/refund notes) plus 1-tap **"Book Again"** links.
+    - **Open Play & Group Sessions:** Registered session list with queue number and direct link to live paddle stack boards (`/sessions/{slug}`).
+    - **Personal Summary & Live Alerts:** Compact stats strip (upcoming, completed sessions/hours, total spent, frequently visited venues) and `NotificationBell` alerts for payment approval/denial, waitlist promotions, schedule moves, and refunds.
+    - **Fast Checkout Auto-Fill & Guest Nudge:** Reuse `UserProfileService` on `/my/profile`, auto-fill customer name & phone on `/b/{slug}` and `/sessions/{slug}` when signed in, and show a non-intrusive free-signup nudge on `/bookings/{code}` for guests.
+  - [ ] **Automated Tests (`CustomerPortalTest`):** Verify registration, ALTCHA guard, login redirect to `/my`, booking auto-linking, booking-code claim verification (blocking unauthorized snooping of another phone's guest history), cross-customer isolation, `403` lockout of `customer` from `/owner/*` and `/admin/*`, and unchanged guest checkout flow.
+- [ ] **PH SMS Confirmation & Pre-Slot Reminders (REQ-04).**
+- [ ] **Optional Third-Party CAPTCHA Upgrade:** Optionally configure `RECAPTCHA_SITE_KEY` + `RECAPTCHA_SECRET_KEY` (or Cloudflare Turnstile) if IP/browser-reputation scoring is needed beyond self-hosted ALTCHA Proof-of-Work.
+
+### Phase 6 — Future Roadmap & Paid Add-On Modules *(Post-Launch / Future)*
+- [ ] **In-App Customer-to-Store Chat — "Lazada-Style", Registered Users Only (REQ-17; depends on REQ-02) `[Needs Confirmation]`:**
+  - [ ] **Zero-Cost DB Messaging Schema:** Add `chat_conversations` and `chat_messages` tables scoped per `(business_id, customer_user_id)` so in-app messaging incurs zero per-message external fees (unlike SMS/email).
+  - [ ] **Registered-Only Storefront Chat UI (`/b/{slug}`):** Add a **"Chat with Store"** widget/drawer for logged-in registered customers; display a login/free-signup prompt to guest visitors to prevent anonymous spam and drive account signups.
+  - [ ] **Business Messages Inbox (`/owner/messages`):** Build a Lazada-style inbox with conversation list, unread badges, and live updates via Livewire polling (upgradable to Laravel Reverb WebSockets), enforcing strict `business_id` tenant isolation. *(`[Needs Confirmation]`: confirm whether `business_staff` may reply to customer chat inquiries or Owner-only.)*
+  - [ ] **Automated Tests:** Verify guest access is blocked from sending messages, registered customers can only view their own threads, and businesses cannot read or reply to another business's conversations.
+- [ ] **[Future Paid Add-On] Automated Store Bot Replies (REQ-17 — Monthly Add-On Monetization) `[Needs Confirmation]`:**
+  - [ ] **Add-On Entitlement & Billing Hook:** Add per-business paid add-on flag/billing tracking (small monthly fee on top of the ₱700/mo base subscription) controlled via Super Admin. *(`[Needs Confirmation]`: confirm exact monthly add-on price.)*
+  - [ ] **Owner Bot Reply Builder & Auto-Responder:** Allow subscribed store owners to configure greeting messages, keyword/FAQ triggers, and off-hours automated replies in their chat inbox.
+  - [ ] **Automated Tests:** Verify bot auto-replies trigger only for businesses with an active paid add-on entitlement and respect configured rules/hours.
+
+---
+
+## Completed (Done)
 
 ### Phase 1 — Specs & Generalized Architecture Documentation
 - [x] Rewrite `AGENTS.md`, `DEV_PLAN.md`, and `CLAUDE.md` for the generalized multi-industry B2B2C SaaS platform (`businesses`, `bookable_units`, ₱700/mo SaaS subscription cutoff, direct-to-owner GCash/Maya QR verification).
@@ -80,6 +157,8 @@ npm run build
 - [x] **Milestone 3.3 — Full Super Admin Portal, CRM & Financial Reports (REQ-03 Admin Side):** `BusinessAdminService` + full Business/Unit/Owner/Billing CRUD on `/admin/businesses` with Day-1 CRM metadata, `subscription_payments` table/ledger, `/admin/reports` (pending payment proof approvals, channel breakdown, 7-day pulse, Client CRM performance table, CSV export & print view), sticky viewport staff sidebar, and `SuperAdminPortalTest` (50/50 tests passing).
 
 ### Phase 4 — Owner Portal & Pickleball Launch Features (See `docs/system_requirements_reference.md`)
+
+#### 4A — Core Launch & Operational Features
 - [x] **Owner Subscription Alerts & Proof Upload (REQ-03):** Pre-expiry countdown banner in `/owner`, reusable `SubscriptionRenewalForm` on `/owner`, `/owner/settings`, and `/owner/billing-locked`, and private Super Admin screenshot proof viewer on `/admin/reports`.
 - [x] **Half-Hour (30-Min) Upsell Pricing & Full-Hour Continuation Cap (REQ-15):**
   - [x] **Schema & Unit Config:** Add `allow_half_hour` toggle and `half_hour_rate` (e.g., ₱180/30 mins vs. ₱300/hr) to `bookable_units` and support 30-minute sub-slot atomic locking (`active_lock_key`) without breaking standard 1-hour defaults.
@@ -97,10 +176,19 @@ npm run build
 - [x] **Owner Reports Page — `/owner/reports` (REQ-11):** Redesigned Owner & Super Admin financial reports with cash-flow reconciliation, 7-day pulse, refund/moved/walk-in tracking, ledger filters, and formula-safe CSV exports & print views.
 - [x] **Owner Self-Service Unit Add/Delete & Business Promos (REQ-05, REQ-10):** Add/rename/update/delete-unused units and publish promos (`3+1 hrs`, `Free water`, etc.) in `/owner/settings`, surfaced on `/` and `/b/{slug}`.
 - [x] **Live "Somebody Is Viewing Now" Indicator (REQ-13):** Cache-backed active slot viewer heartbeat (`SlotPresenceService`) + eye icon legend & slot pill on `/b/{slug}`.
-- [x] **Multi-Industry UI Redesign & Interactive Landing Animations:** Softened Light/Dark palette (`Velvet Slate Navy`, `Warm Linen`, `Ocean Sapphire`, `Mist Aqua`), `Host Grotesk` + `Manrope` typography, hero pointer spotlight, breathing schedule grid, clickable booking/waitlist simulator, animated calculator keep-ratio bar, and scroll reveals.
 - [x] **Natural-Language Directory Search (REQ-01):** `DirectorySearchParser` supporting free-text category/date/time queries, match-reason badges, and typo-tolerant suggestions, bounded to max 120 chars / 6 keywords to prevent SQL/CPU amplification.
+
+#### 4B — Security, Access & Account Hardening
 - [x] **Login Bot & Brute-Force Protection — Self-Hosted ALTCHA Proof-of-Work + Optional Google reCAPTCHA v2 (REQ-18):** Replaced the static 3×3 SVG picture picker with a self-hosted **ALTCHA v1 SHA-256 Proof-of-Work** challenge (`LoginCaptchaService`, HMAC-signed salt with expiry, single-use replay protection via cache, Web Crypto + pure-JS SHA-256 solver in `login.blade.php`), strict optional Google reCAPTCHA v2 mode when keys are configured (zero downgrade bypass), bot honeypot (`website_hp`), and dual per-account + per-IP lockout throttling.
 - [x] **Owner Disapprove / Cancel for Auto-Confirmed Bookings (Stakeholder Note):** Owner modal & `SlotBookingService::disapproveConfirmedBooking` releasing slot locks anytime with reason and audit trail.
+- [x] **Account & User Profile Settings (`super_admin`, `business_owner` & `business_staff`):**
+  - [x] **Domain Service (`app/Services/UserProfileService.php`):** Centralized self-service `updateProfile()` (display name + normalized lowercase unique email) and `updatePassword()` strictly bound to the authenticated `$actor` (never accepting a client-supplied `user_id` to eliminate IDOR) with row-level `lockForUpdate()` inside `DB::transaction()`.
+  - [x] **Security & Session Hardening:** Enforced current-password verification (`Hash::check`) for both email changes and password updates, strong password validation (`min:8, max:128`) and per-user rate limiting, `remember_token` rotation, revocation of all other active DB sessions (`id != current_session_id`), current session ID regeneration, strict immutability of `role`, `business_id`, `is_active`, and `staff_permissions`, and non-secret `audit_logs` recording.
+  - [x] **Portal Routes & UI (`/admin/profile` & `/owner/profile`):** Exposed accessible profile settings (`UserProfile` Livewire component) from the sidebar profile card and mobile drawer in both portals (`auth`, `user.active`, role/business middleware), displaying read-only account context (role badge, assigned business, and for `business_staff`, a read-only summary of enabled operational permissions) alongside Profile Info and Change Password forms.
+  - [x] **Automated Tests (`UserProfileSettingsTest`):** Verified `super_admin`, `business_owner`, and `business_staff` can update only their own profile/password; wrong current passwords, duplicate emails, rate-limit excess, deactivated accounts, suspended-business access, and password reuse are rejected; other DB sessions and `remember_token` are revoked on password change; and secrets never appear in `audit_logs`.
+
+#### 4C — UI/UX Polish, Navigation & Agenda Experience
+- [x] **Multi-Industry UI Redesign & Interactive Landing Animations:** Softened Light/Dark palette (`Velvet Slate Navy`, `Warm Linen`, `Ocean Sapphire`, `Mist Aqua`), `Host Grotesk` + `Manrope` typography, hero pointer spotlight, breathing schedule grid, clickable booking/waitlist simulator, animated calculator keep-ratio bar, and scroll reveals.
 - [x] **Pagination Across Super Admin, Owner & Staff Portals:**
   - [x] **Super Admin & Owner Lists:** Added Livewire pagination (`WithPagination`) with clean reset-on-filter behavior to long tables and feeds across `/admin`, `/admin/businesses`, `/admin/reports`, `/owner/reports`, and `/owner/sessions`.
   - [x] **Staff Portal & Owner Staff Management:** Applied pagination to `/owner/staff` (`staffPage`) with filter resets.
@@ -109,42 +197,10 @@ npm run build
   - [x] **Missing Animations & Transitions:** Added cinema-grade bidirectional scroll in/out reveals, scroll-progress ribbon, parallax, 3D card sheen, top-left SweetAlert sound notifications, and mobile-hardened transitions while preserving `prefers-reduced-motion` support.
 - [x] **Owner Agenda Calendar / Compact Schedule View (`/owner`):**
   - [x] **Replace Long Vertical Time List:** Redesigned the single-unit hourly list in `/owner` into an at-a-glance compact 2–3 column calendar tile grid with `All Day` / `Morning` / `Afternoon` / `Evening` quick-jump pills and a tap-to-act slot inspection drawer.
-- [x] **Account & User Profile Settings (`super_admin`, `business_owner` & `business_staff`):**
-  - [x] **Domain Service (`app/Services/UserProfileService.php`):** Centralized self-service `updateProfile()` (display name + normalized lowercase unique email) and `updatePassword()` strictly bound to the authenticated `$actor` (never accepting a client-supplied `user_id` to eliminate IDOR) with row-level `lockForUpdate()` inside `DB::transaction()`.
-  - [x] **Security & Session Hardening:** Enforced current-password verification (`Hash::check`) for both email changes and password updates, strong password validation (`min:8, max:128`) and per-user rate limiting, `remember_token` rotation, revocation of all other active DB sessions (`id != current_session_id`), current session ID regeneration, strict immutability of `role`, `business_id`, `is_active`, and `staff_permissions`, and non-secret `audit_logs` recording.
-  - [x] **Portal Routes & UI (`/admin/profile` & `/owner/profile`):** Exposed accessible profile settings (`UserProfile` Livewire component) from the sidebar profile card and mobile drawer in both portals (`auth`, `user.active`, role/business middleware), displaying read-only account context (role badge, assigned business, and for `business_staff`, a read-only summary of enabled operational permissions) alongside Profile Info and Change Password forms.
-  - [x] **Automated Tests (`UserProfileSettingsTest`):** Verified `super_admin`, `business_owner`, and `business_staff` can update only their own profile/password; wrong current passwords, duplicate emails, rate-limit excess, deactivated accounts, suspended-business access, and password reuse are rejected; other DB sessions and `remember_token` are revoked on password change; and secrets never appear in `audit_logs`.
 
-### Phase 5 — Multi-Industry Expansion & Laravel Cloud Production Hardening
+### Phase 5 — Multi-Industry Expansion & Laravel Cloud Production Hardening (Completed Items)
 - [x] **Business Self-Registration + Admin Approval Queue (REQ-12):** Public partner onboarding form (`PartnerApplicationForm` + `PartnerApplicationService`) with honeypot/rate limiting and Super Admin Approve / Decline modals in `/admin/businesses` (`PartnerApplicationFlowTest`).
-- [ ] **Laravel Cloud Deployment Preparation (Pre-Launch Blockers):**
+- [x] **Laravel Cloud Deployment Preparation (Code-Prep Completed):**
   - [x] **Persistent Object Storage (Cloudflare R2 / S3):** Installed `league/flysystem-aws-s3-v3 "^3.0"`, replaced hardcoded `'local'` disk calls in `DigitalBookingPass`, `BookingPaymentProofController`, `SubscriptionRenewalForm`, and `SubscriptionPaymentProofController` with default `Storage::disk()` (following `FILESYSTEM_DISK`). *(Attach a private Cloud Object Storage bucket as default disk in Laravel Cloud.)*
   - [x] **Trusted Reverse Proxy (`NV-01`):** Configured `$middleware->trustProxies(at: '*')` in `bootstrap/app.php` so `$request->ip()`, HTTPS scheme detection, Livewire signed upload URLs, and per-IP rate limiters resolve real visitor IPs behind Laravel Cloud's load balancer.
   - [x] **Multi-Replica Scheduler Lock:** Added `->onOneServer()` to `subscriptions:check-expirations` in `routes/console.php`. *(Enable Laravel Cloud Scheduler and attach MySQL + Valkey/database cache in Laravel Cloud.)*
-  - [ ] **Cloud Provisioning, Secrets & Cutover:** Attach MySQL + Valkey + private Cloud Object Storage bucket, enable Laravel Cloud Scheduler, configure production env vars/secrets (`APP_ENV=production`, `APP_DEBUG=false`, `APP_URL`, `CAPTCHA_ENABLED=true`, `ALTCHA_MAX_NUMBER=100000`, initial admin seed password), set build (`composer install --no-dev --optimize-autoloader && npm ci && npm run build`) & deploy (`php artisan migrate --force`) commands, verify `myreservation.space` DNS/SSL, and run Desktop (`1440×900`) + Mobile (`390×844`) Light/Dark smoke QA.
-- [ ] **Server-Side Image Compression & EXIF Stripping on Upload (`ImageUploadService`):**
-  - [ ] **Shared Compression Service (`app/Services/ImageUploadService.php`):** Native PHP GD pipeline (`imagecreatefromstring` → EXIF auto-orientation → aspect-ratio-preserving downscale without upscaling → re-encode to WebP with JPEG fallback → write via `Storage::disk($disk)->put(...)` with UUID filename) supporting profile presets: `receipt` (`max 1600px`, WebP q80), `photo` (`max 1600px`, WebP q78), and `qr` (`max 1000px`, WebP q90 / PNG to preserve crisp QR edges).
-  - [ ] **Wire Into Active Upload Flows:** Replace raw `$file->store(...)` in `DigitalBookingPass::submitPaymentProof()` (`payment-proofs`, default private disk) and `SubscriptionRenewalForm::submitProof()` (`subscription-proofs`, default private disk), keeping strict validation (`mimes:jpg,jpeg,png,webp`, `max:5120`, max pixel guard against decompression bombs) and cleanup on failure.
-  - [ ] **Reusable for Future Uploads:** Reuse `ImageUploadService` for upcoming `cover_photo_path`, `gallery_photos` (public disk), and `gcash_qr_path` / `maya_qr_path` uploads.
-  - [ ] **Automated Tests (`ImageUploadServiceTest` + feature assertions):** Verify downscaling, WebP output & size reduction, EXIF stripping, decompression-bomb / invalid-image rejection, and cleanup on failed booking/subscription submission.
-- [ ] **Expanded Categories, Layout Photos & Room Types (REQ-01, REQ-06, REQ-10):** Add `Pension House`, `Coffee Shop`, `Study Hub` categories, area/floor-plan photo uploads (using a public Cloud bucket named `public`), and structured room types.
-- [ ] **Multi-Hour Rate Packages & Overnight Stays (Lodge / Inn / Short-Time Support):**
-  - [ ] **Schema & Package Rates (`unit_rate_packages`):** Add a per-unit rate package table (e.g., `3 hrs = ₱450`, `6 hrs = ₱750`, `12 hrs = ₱1,100`, `24 hrs / Overnight = ₱1,600`) with duration in minutes, fixed package price, label, and active toggle alongside standard hourly rates.
-  - [ ] **Atomic Multi-Slot & Cross-Midnight Locking (`SlotBookingService` / `SlotAvailabilityService`):** Selecting a duration package locks all underlying time blocks atomically via `lockForUpdate()` and `active_lock_key` across the full stay window, including optional overnight / cross-midnight spans (e.g., 9:00 PM → 9:00 AM next day) and 24-hour operating schedules.
-  - [ ] **Package-Aware Daily Cap:** Allow lodge/inn businesses to raise or disable `max_daily_hours_per_customer` (currently capped at 12) so 12-hour and 24-hour package bookings are not blocked by anti-hoarding limits.
-  - [ ] **Storefront & Owner Settings UI:** Let customers pick a check-in time + duration package on `/b/{slug}` with clear package pricing, and let owners manage rate packages per unit in `/owner/settings`.
-  - [ ] **Automated Tests:** Verify multi-hour package pricing, atomic overlap prevention across consecutive/cross-midnight slots, expiration/cancellation lock release, and package-aware daily cap enforcement.
-- [ ] **Phone-Linked Optional Customer Accounts (REQ-02).**
-- [ ] **PH SMS Confirmation & Pre-Slot Reminders (REQ-04).**
-- [ ] **Optional Third-Party CAPTCHA Upgrade:** Optionally configure `RECAPTCHA_SITE_KEY` + `RECAPTCHA_SECRET_KEY` (or Cloudflare Turnstile) if IP/browser-reputation scoring is needed beyond self-hosted ALTCHA Proof-of-Work.
-
-### Phase 6 — Future Roadmap & Paid Add-On Modules *(Post-Launch / Future)*
-- [ ] **In-App Customer-to-Store Chat — "Lazada-Style", Registered Users Only (REQ-17; depends on REQ-02) `[Needs Confirmation]`:**
-  - [ ] **Zero-Cost DB Messaging Schema:** Add `chat_conversations` and `chat_messages` tables scoped per `(business_id, customer_user_id)` so in-app messaging incurs zero per-message external fees (unlike SMS/email).
-  - [ ] **Registered-Only Storefront Chat UI (`/b/{slug}`):** Add a **"Chat with Store"** widget/drawer for logged-in registered customers; display a login/free-signup prompt to guest visitors to prevent anonymous spam and drive account signups.
-  - [ ] **Business Messages Inbox (`/owner/messages`):** Build a Lazada-style inbox with conversation list, unread badges, and live updates via Livewire polling (upgradable to Laravel Reverb WebSockets), enforcing strict `business_id` tenant isolation. *(`[Needs Confirmation]`: confirm whether `business_staff` may reply to customer chat inquiries or Owner-only.)*
-  - [ ] **Automated Tests:** Verify guest access is blocked from sending messages, registered customers can only view their own threads, and businesses cannot read or reply to another business's conversations.
-- [ ] **[Future Paid Add-On] Automated Store Bot Replies (REQ-17 — Monthly Add-On Monetization) `[Needs Confirmation]`:**
-  - [ ] **Add-On Entitlement & Billing Hook:** Add per-business paid add-on flag/billing tracking (small monthly fee on top of the ₱700/mo base subscription) controlled via Super Admin. *(`[Needs Confirmation]`: confirm exact monthly add-on price.)*
-  - [ ] **Owner Bot Reply Builder & Auto-Responder:** Allow subscribed store owners to configure greeting messages, keyword/FAQ triggers, and off-hours automated replies in their chat inbox.
-  - [ ] **Automated Tests:** Verify bot auto-replies trigger only for businesses with an active paid add-on entitlement and respect configured rules/hours.
