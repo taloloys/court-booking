@@ -9,6 +9,7 @@ use App\Livewire\Account\UserProfile;
 use App\Livewire\Admin\AdminDashboard;
 use App\Livewire\Admin\AdminReports;
 use App\Livewire\Admin\BusinessManager;
+use App\Livewire\Admin\CategoryManager;
 use App\Livewire\Owner\OwnerAgenda;
 use App\Livewire\Owner\OwnerCheckIn;
 use App\Livewire\Owner\OwnerPayments;
@@ -107,6 +108,7 @@ Route::prefix('admin')
     ->group(function () {
         Route::livewire('/', AdminDashboard::class)->name('dashboard');
         Route::livewire('/businesses', BusinessManager::class)->name('businesses');
+        Route::livewire('/categories', CategoryManager::class)->name('categories');
         Route::livewire('/reports', AdminReports::class)->name('reports');
         Route::livewire('/profile', UserProfile::class)->name('profile');
         Route::get('/subscription-payments/{payment}/proof', [SubscriptionPaymentProofController::class, 'show'])

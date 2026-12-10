@@ -60,7 +60,7 @@
                             <div class="rounded-2xl border border-rally-border bg-rally-subtle/70 p-3.5">
                                 <div class="font-mono text-[10px] font-bold tracking-wider text-rally-muted uppercase">Assigned Business</div>
                                 <div class="font-display mt-1 text-sm font-bold text-rally-ink">{{ $business->name }}</div>
-                                <div class="mt-0.5 text-[11px] text-rally-muted">{{ $business->category->label() }}</div>
+                                <div class="mt-0.5 text-[11px] text-rally-muted">{{ $business->categoryLabel() }}</div>
                             </div>
                         @elseif ($actor->isSuperAdmin())
                             <div class="rounded-2xl border border-rally-border bg-rally-subtle/70 p-3.5">

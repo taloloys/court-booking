@@ -3,13 +3,13 @@
 namespace App\Livewire\Admin;
 
 use App\Enums\BookingStatus;
-use App\Enums\BusinessCategory;
 use App\Enums\SubscriptionStatus;
 use App\Models\AuditLog;
 use App\Models\BookableUnit;
 use App\Models\Booking;
 use App\Models\Business;
 use App\Models\PartnerApplication;
+use App\Services\BusinessCategoryService;
 use App\Services\SubscriptionService;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
@@ -96,11 +96,11 @@ class AdminDashboard extends Component
         $this->dispatch('rally-toast', message: $message);
     }
 
-    public function render(): View
+    public function render(BusinessCategoryService $categoryService): View
     {
         abort_unless(auth()->user()?->isSuperAdmin(), 403);
 
-        $businesses = Business::query()->withCount('activeUnits')->orderBy('name')->get();
+        $businesses = Business::query()->with('businessCategory')->withCount('activeUnits')->orderBy('name')->get();
 
         $bookingsQuery = Booking::query()
             ->with(['business', 'slots.bookableUnit'])
@@ -123,7 +123,10 @@ class AdminDashboard extends Component
         }
 
         if ($this->categoryFilter !== 'all') {
-            $bookingsQuery->whereHas('business', fn ($q) => $q->where('category', $this->categoryFilter));
+            $selectedCat = $categoryService->findBySlug($this->categoryFilter);
+            if ($selectedCat !== null) {
+                $bookingsQuery->whereHas('business', fn ($q) => $q->where('business_category_id', $selectedCat->id));
+            }
         }
 
         if ($this->statusFilter !== 'all') {
@@ -180,7 +183,7 @@ class AdminDashboard extends Component
 
         return view('livewire.admin.admin-dashboard', [
             'businesses' => $businesses,
-            'categories' => BusinessCategory::cases(),
+            'categories' => $categoryService->all(),
             'bookings' => $bookings,
             'auditLogs' => $auditLogs,
             'totalBusinesses' => $totalBusinesses,

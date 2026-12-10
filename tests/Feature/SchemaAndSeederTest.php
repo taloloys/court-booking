@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Enums\BookingStatus;
-use App\Enums\BusinessCategory;
 use App\Enums\PaymentMethod;
 use App\Enums\UserRole;
 use App\Models\BookableUnit;
@@ -110,15 +109,15 @@ class SchemaAndSeederTest extends TestCase
         $this->assertDatabaseCount('users', 5);
         $this->assertDatabaseCount('group_sessions', 1);
 
-        $sports = Business::query()->where('slug', 'ormoc-pickleball-hub')->firstOrFail();
-        $salon = Business::query()->where('slug', 'atelier-glow-salon-spa')->firstOrFail();
-        $clinic = Business::query()->where('slug', 'clearview-dental-wellness')->firstOrFail();
-        $studio = Business::query()->where('slug', 'pulse-sound-photo-studio')->firstOrFail();
+        $sports = Business::query()->with('businessCategory')->where('slug', 'ormoc-pickleball-hub')->firstOrFail();
+        $salon = Business::query()->with('businessCategory')->where('slug', 'atelier-glow-salon-spa')->firstOrFail();
+        $clinic = Business::query()->with('businessCategory')->where('slug', 'clearview-dental-wellness')->firstOrFail();
+        $studio = Business::query()->with('businessCategory')->where('slug', 'pulse-sound-photo-studio')->firstOrFail();
 
-        $this->assertSame(BusinessCategory::SportsCourt, $sports->category);
-        $this->assertSame(BusinessCategory::SalonSpa, $salon->category);
-        $this->assertSame(BusinessCategory::Clinic, $clinic->category);
-        $this->assertSame(BusinessCategory::Studio, $studio->category);
+        $this->assertSame('sports_court', $sports->categorySlug());
+        $this->assertSame('salon_spa', $salon->categorySlug());
+        $this->assertSame('clinic', $clinic->categorySlug());
+        $this->assertSame('studio', $studio->categorySlug());
 
         $admin = User::query()->where('role', UserRole::SuperAdmin->value)->firstOrFail();
         $this->assertNull($admin->business_id);

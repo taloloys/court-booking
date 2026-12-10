@@ -21,7 +21,7 @@
                             {{ $business->name }}
                         </h1>
                         <x-rally.status-pill variant="accent">
-                            {{ $business->category->label() }} · {{ count($matrix['units']) }} {{ count($matrix['units']) === 1 ? $business->unit_label : $business->unitLabelPlural() }}
+                            {{ $business->categoryLabel() }} · {{ count($matrix['units']) }} {{ count($matrix['units']) === 1 ? $business->unit_label : $business->unitLabelPlural() }}
                         </x-rally.status-pill>
                     </div>
                     <p class="rally-hero-beat-2 mt-2.5 text-sm text-rally-on-dark-muted">

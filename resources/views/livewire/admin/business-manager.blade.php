@@ -42,7 +42,7 @@
                             <div class="min-w-0">
                                 <div class="flex flex-wrap items-center gap-2">
                                     <span class="text-base font-bold text-rally-ink">{{ $app->business_name }}</span>
-                                    <x-rally.status-pill variant="waitlisted">{{ $app->category->label() }}</x-rally.status-pill>
+                                    <x-rally.status-pill variant="waitlisted">{{ $app->categoryLabel() }}</x-rally.status-pill>
                                     @if ($isDuplicateListedName)
                                         <x-rally.status-pill variant="suspended">Duplicate Name — Already Listed</x-rally.status-pill>
                                     @endif
@@ -114,7 +114,7 @@
                 <select wire:model.live="categoryFilter" aria-label="Filter by category" class="min-h-11 w-full min-w-0 rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs font-semibold text-rally-charcoal focus:border-rally-accent focus:outline-none sm:w-auto">
                     <option value="all">All Categories</option>
                     @foreach ($categories as $cat)
-                        <option value="{{ $cat->value }}">{{ $cat->label() }}</option>
+                        <option value="{{ $cat->slug }}">{{ $cat->name }}{{ ! $cat->is_active ? ' (Archived)' : '' }}</option>
                     @endforeach
                 </select>
 
@@ -172,7 +172,7 @@
                                             @endif
                                         </div>
                                         <p class="mt-1 text-xs text-rally-muted">
-                                            {{ $business->category->label() }} · {{ $business->address }} · <span class="font-mono tabular-nums">{{ $business->contact_phone }}</span>
+                                            {{ $business->categoryLabel() }} · {{ $business->address }} · <span class="font-mono tabular-nums">{{ $business->contact_phone }}</span>
                                         </p>
                                         <p class="mt-0.5 text-[11px] text-rally-muted">
                                             Day 1: <span class="font-mono font-semibold text-rally-charcoal tabular-nums">{{ $business->created_at?->timezone('Asia/Manila')->format('M j, Y') }}</span>
@@ -376,8 +376,8 @@
                             <div>
                                 <label for="new-biz-cat" class="block text-xs font-semibold text-rally-charcoal">Industry Category</label>
                                 <select id="new-biz-cat" wire:model.live="newCategory" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 text-sm">
-                                    @foreach ($categories as $cat)
-                                        <option value="{{ $cat->value }}">{{ $cat->label() }}</option>
+                                    @foreach ($activeCategories as $cat)
+                                        <option value="{{ $cat->slug }}">{{ $cat->name }}</option>
                                     @endforeach
                                 </select>
                             </div>
@@ -510,8 +510,8 @@
                             <div>
                                 <label for="edit-biz-cat" class="block text-xs font-semibold text-rally-charcoal">Industry Category</label>
                                 <select id="edit-biz-cat" wire:model="editCategory" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 text-sm">
-                                    @foreach ($categories as $cat)
-                                        <option value="{{ $cat->value }}">{{ $cat->label() }}</option>
+                                    @foreach ($editCategories as $cat)
+                                        <option value="{{ $cat->slug }}">{{ $cat->name }}{{ ! $cat->is_active ? ' (Archived)' : '' }}</option>
                                     @endforeach
                                 </select>
                             </div>

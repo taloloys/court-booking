@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Enums\BusinessCategory;
 use App\Enums\PaymentMethod;
 use App\Enums\RefundStatus;
 use App\Enums\StaffPermission;
@@ -98,7 +97,7 @@ class NotificationBellTest extends TestCase
         $partnerService = app(PartnerApplicationService::class);
         $partnerService->submitApplication([
             'business_name' => 'Seaside Padel Club',
-            'category' => BusinessCategory::SportsCourt->value,
+            'category' => 'sports_court',
             'unit_label' => 'Court',
             'units_count' => 3,
             'starting_rate' => 450,

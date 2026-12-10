@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Enums\BusinessCategory;
 use App\Enums\PartnerApplicationStatus;
 use App\Models\Business;
 use App\Models\PartnerApplication;
@@ -19,6 +18,7 @@ class PartnerApplicationService
         private readonly BusinessAdminService $businessAdminService,
         private readonly AuditLogger $auditLogger,
         private readonly NotificationService $notificationService,
+        private readonly BusinessCategoryService $categoryService,
     ) {}
 
     public static function pendingApplicationNameExists(string $name, ?int $ignoreApplicationId = null): bool
@@ -42,7 +42,7 @@ class PartnerApplicationService
      */
     public function submitApplication(array $payload): PartnerApplication
     {
-        $category = BusinessCategory::tryFrom((string) ($payload['category'] ?? '')) ?? BusinessCategory::Other;
+        $category = $this->categoryService->resolveOrFallback($payload['category'] ?? null, activeOnly: true);
         $businessName = BusinessAdminService::cleanBusinessName((string) ($payload['business_name'] ?? ''));
         $unitLabel = trim((string) ($payload['unit_label'] ?? '')) ?: $category->defaultUnitLabel();
         $unitsCount = max(1, min(50, (int) ($payload['units_count'] ?? 1)));
@@ -60,7 +60,7 @@ class PartnerApplicationService
             $application = PartnerApplication::query()->create([
                 'reference_code' => $this->generateReferenceCode(),
                 'business_name' => $businessName,
-                'category' => $category,
+                'business_category_id' => $category->id,
                 'unit_label' => $unitLabel,
                 'units_count' => $unitsCount,
                 'starting_rate' => $startingRate,
@@ -79,7 +79,7 @@ class PartnerApplicationService
                 subject: "{$application->business_name} ({$application->reference_code})",
                 newValues: [
                     'application_id' => $application->id,
-                    'category' => $category->value,
+                    'category' => $category->slug,
                     'units_count' => $unitsCount,
                     'contact_phone' => $application->contact_phone,
                     'contact_email' => $application->contact_email,
@@ -111,7 +111,7 @@ class PartnerApplicationService
         $this->assertSuperAdmin($actor, 'Only Super Admins can approve partner applications.');
 
         return DB::transaction(function () use ($actor, $application, $ownerPassword, $reviewNotes): Business {
-            $locked = PartnerApplication::query()->whereKey($application->id)->lockForUpdate()->firstOrFail();
+            $locked = PartnerApplication::query()->with('businessCategory')->whereKey($application->id)->lockForUpdate()->firstOrFail();
 
             if (! $locked->isPending()) {
                 throw new DomainException('This partner application has already been reviewed.');
@@ -127,13 +127,15 @@ class PartnerApplicationService
                 $createOwnerEmail = $locked->contact_email;
             }
 
+            $category = $locked->businessCategory ?? $this->categoryService->fallbackCategory();
+
             $business = $this->businessAdminService->onboardBusiness($actor, [
                 'name' => $locked->business_name,
-                'category' => $locked->category->value,
+                'category' => $category->slug,
                 'unit_label' => $locked->unit_label,
                 'address' => $locked->address,
                 'contact_phone' => $locked->contact_phone,
-                'group_sessions_enabled' => $locked->category === BusinessCategory::SportsCourt,
+                'group_sessions_enabled' => $category->default_group_sessions_enabled,
                 'unit_name' => "{$locked->unit_label} 1",
                 'unit_rate' => $locked->starting_rate,
                 'slot_duration_minutes' => 60,

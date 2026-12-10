@@ -49,6 +49,7 @@ class PaymentVerificationAndHistoryTest extends TestCase
         // Storefront never offers Pay On-Site and rejects tampered on_site payload
         Livewire::test(BusinessSlotBooking::class, ['business' => $business])
             ->assertDontSee('Pay On-Site')
+            ->call('selectDate', $date)
             ->call('toggleSlot', $unit->id, '09:00:00')
             ->set('customerName', 'Juan Dela Cruz')
             ->set('customerPhone', '09175550111')

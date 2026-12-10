@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Enums\BusinessCategory;
 use App\Enums\PartnerApplicationStatus;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -12,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable([
     'reference_code',
     'business_name',
-    'category',
+    'business_category_id',
     'unit_label',
     'units_count',
     'starting_rate',
@@ -32,12 +31,27 @@ class PartnerApplication extends Model
     protected function casts(): array
     {
         return [
-            'category' => BusinessCategory::class,
+            'business_category_id' => 'integer',
             'units_count' => 'integer',
             'starting_rate' => 'float',
             'status' => PartnerApplicationStatus::class,
             'reviewed_at' => 'datetime',
         ];
+    }
+
+    public function businessCategory(): BelongsTo
+    {
+        return $this->belongsTo(BusinessCategory::class, 'business_category_id');
+    }
+
+    public function categoryLabel(): string
+    {
+        return $this->businessCategory?->name ?? 'Other Services';
+    }
+
+    public function categorySlug(): string
+    {
+        return $this->businessCategory?->slug ?? 'other';
     }
 
     public function scopePending(Builder $query): Builder

@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Enums\BusinessCategory;
 use App\Enums\PartnerApplicationStatus;
 use App\Enums\SubscriptionStatus;
 use App\Livewire\Admin\BusinessManager;
@@ -27,7 +26,7 @@ class PartnerApplicationFlowTest extends TestCase
 
         Livewire::test(PartnerApplicationForm::class)
             ->set('businessName', 'Ormoc Grand Pension & Events')
-            ->set('category', BusinessCategory::Events->value)
+            ->set('category', 'events')
             ->assertSet('unitLabel', 'Space')
             ->set('unitLabel', 'Room')
             ->set('unitsCount', 3)
@@ -111,7 +110,7 @@ class PartnerApplicationFlowTest extends TestCase
         $service = app(PartnerApplicationService::class);
         $application = $service->submitApplication([
             'business_name' => 'Duplicate Venue Entry',
-            'category' => BusinessCategory::SportsCourt->value,
+            'category' => 'sports_court',
             'unit_label' => 'Court',
             'units_count' => 2,
             'starting_rate' => 300,
@@ -227,7 +226,7 @@ class PartnerApplicationFlowTest extends TestCase
         // 1. Public application matching an already-listed venue (case/whitespace-insensitive) is rejected
         Livewire::test(PartnerApplicationForm::class)
             ->set('businessName', '  ormoc   pickleball hub  ')
-            ->set('category', BusinessCategory::SportsCourt->value)
+            ->set('category', 'sports_court')
             ->set('unitLabel', 'Court')
             ->set('unitsCount', '2')
             ->set('startingRate', '350')
@@ -243,7 +242,7 @@ class PartnerApplicationFlowTest extends TestCase
         // 2. First pending application succeeds; a second pending application with the same name is blocked
         Livewire::test(PartnerApplicationForm::class)
             ->set('businessName', 'Harbor Wellness Clinic')
-            ->set('category', BusinessCategory::Clinic->value)
+            ->set('category', 'clinic')
             ->set('unitLabel', 'Room')
             ->set('unitsCount', '2')
             ->set('startingRate', '600')
@@ -256,7 +255,7 @@ class PartnerApplicationFlowTest extends TestCase
 
         Livewire::test(PartnerApplicationForm::class)
             ->set('businessName', 'HARBOR WELLNESS CLINIC')
-            ->set('category', BusinessCategory::Clinic->value)
+            ->set('category', 'clinic')
             ->set('unitLabel', 'Room')
             ->set('unitsCount', '1')
             ->set('startingRate', '500')

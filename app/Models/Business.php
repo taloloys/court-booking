@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Enums\BusinessCategory;
 use App\Enums\BusinessStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\SubscriptionStatus;
@@ -13,6 +12,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
@@ -20,7 +20,7 @@ use Illuminate\Support\Str;
 #[Fillable([
     'name',
     'slug',
-    'category',
+    'business_category_id',
     'unit_label',
     'session_label',
     'group_sessions_enabled',
@@ -57,7 +57,7 @@ class Business extends Model
     protected function casts(): array
     {
         return [
-            'category' => BusinessCategory::class,
+            'business_category_id' => 'integer',
             'group_sessions_enabled' => 'boolean',
             'lat' => 'float',
             'lng' => 'float',
@@ -81,9 +81,11 @@ class Business extends Model
 
     public function scopeCategory(Builder $query, BusinessCategory|string $category): Builder
     {
-        $value = $category instanceof BusinessCategory ? $category->value : $category;
+        if ($category instanceof BusinessCategory) {
+            return $query->where('business_category_id', $category->id);
+        }
 
-        return $query->where('category', $value);
+        return $query->whereHas('businessCategory', fn (Builder $q) => $q->where('slug', $category));
     }
 
     public function scopeAcceptingBookings(Builder $query): Builder
@@ -120,6 +122,21 @@ class Business extends Model
                         ->where('subscription_ends_at', '<=', $now);
                 });
             });
+    }
+
+    public function businessCategory(): BelongsTo
+    {
+        return $this->belongsTo(BusinessCategory::class, 'business_category_id');
+    }
+
+    public function categoryLabel(): string
+    {
+        return $this->businessCategory?->name ?? 'Other Services';
+    }
+
+    public function categorySlug(): string
+    {
+        return $this->businessCategory?->slug ?? 'other';
     }
 
     public function bookableUnits(): HasMany

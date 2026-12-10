@@ -4,7 +4,6 @@ namespace Database\Seeders;
 
 use App\Enums\BookingStatus;
 use App\Enums\BookingType;
-use App\Enums\BusinessCategory;
 use App\Enums\BusinessStatus;
 use App\Enums\GroupSessionStatus;
 use App\Enums\PaymentMethod;
@@ -16,6 +15,7 @@ use App\Models\BookableUnit;
 use App\Models\Booking;
 use App\Models\BookingSlot;
 use App\Models\Business;
+use App\Models\BusinessCategory;
 use App\Models\BusinessPromo;
 use App\Models\GroupSession;
 use App\Models\GroupSessionRegistration;
@@ -39,12 +39,15 @@ class PilotSeeder extends Seeder
             throw new RuntimeException('PILOT_OWNER_INITIAL_PASSWORD must be configured before running PilotSeeder.');
         }
 
+        BusinessCategorySeeder::seedBaselineRows();
+        $categoryIds = BusinessCategory::query()->pluck('id', 'slug')->all();
+
         // 1. Sports Court Pilot
         $pickleHub = Business::query()->updateOrCreate(
             ['slug' => 'ormoc-pickleball-hub'],
             [
                 'name' => 'Ormoc Pickleball Hub',
-                'category' => BusinessCategory::SportsCourt,
+                'business_category_id' => $categoryIds['sports_court'],
                 'unit_label' => 'Court',
                 'session_label' => 'Open Play',
                 'group_sessions_enabled' => true,
@@ -175,7 +178,7 @@ class PilotSeeder extends Seeder
             ['slug' => 'atelier-glow-salon-spa'],
             [
                 'name' => 'Atelier Glow Salon & Spa',
-                'category' => BusinessCategory::SalonSpa,
+                'business_category_id' => $categoryIds['salon_spa'],
                 'unit_label' => 'Chair',
                 'session_label' => 'Walk-In Queue',
                 'group_sessions_enabled' => false,
@@ -224,7 +227,7 @@ class PilotSeeder extends Seeder
             ['slug' => 'clearview-dental-wellness'],
             [
                 'name' => 'ClearView Dental & Wellness',
-                'category' => BusinessCategory::Clinic,
+                'business_category_id' => $categoryIds['clinic'],
                 'unit_label' => 'Room',
                 'session_label' => 'Patient Queue',
                 'group_sessions_enabled' => false,
@@ -272,7 +275,7 @@ class PilotSeeder extends Seeder
             ['slug' => 'pulse-sound-photo-studio'],
             [
                 'name' => 'Pulse Sound & Photo Studio',
-                'category' => BusinessCategory::Studio,
+                'business_category_id' => $categoryIds['studio'],
                 'unit_label' => 'Studio',
                 'session_label' => 'Group Session',
                 'group_sessions_enabled' => true,

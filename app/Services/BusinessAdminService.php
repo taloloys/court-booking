@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Enums\BusinessCategory;
 use App\Enums\BusinessStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\SubscriptionStatus;
@@ -22,6 +21,7 @@ class BusinessAdminService
         private readonly AuditLogger $auditLogger,
         private readonly BusinessUserService $businessUserService,
         private readonly NotificationService $notificationService,
+        private readonly BusinessCategoryService $categoryService,
     ) {}
 
     public static function cleanBusinessName(string $name): string
@@ -56,7 +56,7 @@ class BusinessAdminService
     {
         $this->assertSuperAdmin($actor, 'Only Super Admins can onboard partner businesses.');
 
-        $category = BusinessCategory::tryFrom((string) ($payload['category'] ?? '')) ?? BusinessCategory::Other;
+        $category = $this->categoryService->resolveOrFallback($payload['category'] ?? null, activeOnly: false);
         $name = self::cleanBusinessName((string) ($payload['name'] ?? ''));
         $unitLabel = trim((string) ($payload['unit_label'] ?? '')) ?: $category->defaultUnitLabel();
         $sessionLabel = trim((string) ($payload['session_label'] ?? '')) ?: $category->defaultSessionLabel();
@@ -75,7 +75,7 @@ class BusinessAdminService
             $business = Business::query()->create([
                 'name' => $name,
                 'slug' => $slug,
-                'category' => $category,
+                'business_category_id' => $category->id,
                 'unit_label' => $unitLabel,
                 'session_label' => $sessionLabel,
                 'group_sessions_enabled' => (bool) ($payload['group_sessions_enabled'] ?? false),
@@ -122,7 +122,7 @@ class BusinessAdminService
                 action: 'business.onboarded',
                 subject: $business->name,
                 newValues: [
-                    'category' => $category->value,
+                    'category' => $category->slug,
                     'subscription_status' => SubscriptionStatus::Trial->value,
                     'group_sessions_enabled' => $business->group_sessions_enabled,
                 ],
@@ -150,7 +150,7 @@ class BusinessAdminService
                 excludeUserId: $actor->id,
             );
 
-            return $business->fresh(['bookableUnits', 'owners']);
+            return $business->fresh(['businessCategory', 'bookableUnits', 'owners']);
         });
     }
 
@@ -164,11 +164,11 @@ class BusinessAdminService
         $this->assertSuperAdmin($actor, 'Only Super Admins can edit partner business profiles.');
 
         return DB::transaction(function () use ($actor, $business, $payload): Business {
-            $locked = Business::query()->whereKey($business->id)->lockForUpdate()->firstOrFail();
+            $locked = Business::query()->with('businessCategory')->whereKey($business->id)->lockForUpdate()->firstOrFail();
 
             $oldValues = [
                 'name' => $locked->name,
-                'category' => $locked->category->value,
+                'category' => $locked->categorySlug(),
                 'status' => $locked->status->value,
                 'unit_label' => $locked->unit_label,
                 'session_label' => $locked->session_label,
@@ -178,7 +178,10 @@ class BusinessAdminService
                 'max_daily_hours_per_customer' => $locked->max_daily_hours_per_customer,
             ];
 
-            $category = BusinessCategory::tryFrom((string) ($payload['category'] ?? '')) ?? $locked->category;
+            $requestedCategory = $payload['category'] ?? null;
+            $category = ($requestedCategory !== null && $requestedCategory !== '')
+                ? ($this->categoryService->findBySlug((string) $requestedCategory) ?? $locked->businessCategory ?? $this->categoryService->fallbackCategory())
+                : ($locked->businessCategory ?? $this->categoryService->fallbackCategory());
             $status = BusinessStatus::tryFrom((string) ($payload['status'] ?? '')) ?? $locked->status;
             $nextName = self::cleanBusinessName((string) ($payload['name'] ?? $locked->name));
 
@@ -186,7 +189,7 @@ class BusinessAdminService
 
             $locked->update([
                 'name' => $nextName,
-                'category' => $category,
+                'business_category_id' => $category->id,
                 'status' => $status,
                 'unit_label' => trim((string) ($payload['unit_label'] ?? $locked->unit_label)),
                 'session_label' => trim((string) ($payload['session_label'] ?? $locked->session_label)) ?: $category->defaultSessionLabel(),
@@ -206,7 +209,7 @@ class BusinessAdminService
                 oldValues: $oldValues,
                 newValues: [
                     'name' => $locked->name,
-                    'category' => $locked->category->value,
+                    'category' => $category->slug,
                     'status' => $locked->status->value,
                     'unit_label' => $locked->unit_label,
                     'session_label' => $locked->session_label,
@@ -217,7 +220,7 @@ class BusinessAdminService
                 ],
             );
 
-            return $locked->fresh(['bookableUnits', 'owners']);
+            return $locked->fresh(['businessCategory', 'bookableUnits', 'owners']);
         });
     }
 

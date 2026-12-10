@@ -1,6 +1,5 @@
 <?php
 
-use App\Enums\BusinessCategory;
 use App\Enums\BusinessStatus;
 use App\Enums\SubscriptionStatus;
 use Illuminate\Database\Migrations\Migration;
@@ -15,7 +14,7 @@ return new class extends Migration
             $table->id();
             $table->string('name');
             $table->string('slug')->unique();
-            $table->string('category', 32)->default(BusinessCategory::SportsCourt->value)->index();
+            $table->string('category', 32)->default('sports_court')->index();
             $table->string('unit_label', 40)->default('Unit');
             $table->string('session_label', 60)->default('Group Session');
             $table->boolean('group_sessions_enabled')->default(false);

@@ -2,7 +2,6 @@
 
 namespace App\Livewire\Admin;
 
-use App\Enums\BusinessCategory;
 use App\Enums\BusinessStatus;
 use App\Enums\StaffPermission;
 use App\Enums\SubscriptionPaymentStatus;
@@ -12,6 +11,7 @@ use App\Models\Business;
 use App\Models\PartnerApplication;
 use App\Models\User;
 use App\Services\BusinessAdminService;
+use App\Services\BusinessCategoryService;
 use App\Services\BusinessUserService;
 use App\Services\PartnerApplicationService;
 use App\Services\SubscriptionService;
@@ -260,10 +260,21 @@ class BusinessManager extends Component
     /* =====================================================================
        Onboard New Business
     ===================================================================== */
-    public function openOnboardModal(): void
+    public function openOnboardModal(BusinessCategoryService $categoryService): void
     {
         abort_unless(auth()->user()?->isSuperAdmin(), 403);
         $this->resetValidation();
+
+        $defaultCat = $categoryService->findActiveBySlug($this->newCategory)
+            ?? $categoryService->active()->first();
+
+        if ($defaultCat !== null) {
+            $this->newCategory = $defaultCat->slug;
+            $this->newUnitLabel = $defaultCat->defaultUnitLabel();
+            $this->newUnitName = $defaultCat->defaultUnitLabel().' 1';
+            $this->newGroupSessionsEnabled = $defaultCat->default_group_sessions_enabled;
+        }
+
         $this->showOnboardModal = true;
     }
 
@@ -272,13 +283,13 @@ class BusinessManager extends Component
         $this->showOnboardModal = false;
     }
 
-    public function updatedNewCategory(string $value): void
+    public function updatedNewCategory(string $value, BusinessCategoryService $categoryService): void
     {
-        $cat = BusinessCategory::tryFrom($value);
+        $cat = $categoryService->findActiveBySlug($value);
         if ($cat !== null) {
             $this->newUnitLabel = $cat->defaultUnitLabel();
             $this->newUnitName = $cat->defaultUnitLabel().' 1';
-            $this->newGroupSessionsEnabled = $cat === BusinessCategory::SportsCourt;
+            $this->newGroupSessionsEnabled = $cat->default_group_sessions_enabled;
         }
     }
 
@@ -301,7 +312,7 @@ class BusinessManager extends Component
                     }
                 },
             ],
-            'newCategory' => ['required', 'string'],
+            'newCategory' => ['required', 'string', Rule::exists('business_categories', 'slug')->where('is_active', true)],
             'newUnitLabel' => ['required', 'string', 'min:2', 'max:40'],
             'newAddress' => ['required', 'string', 'min:4', 'max:255'],
             'newContactPhone' => ['required', 'regex:/^[0-9]{10,13}$/'],
@@ -357,11 +368,11 @@ class BusinessManager extends Component
         abort_unless(auth()->user()?->isSuperAdmin(), 403);
         $this->resetValidation();
 
-        $business = Business::query()->findOrFail($businessId);
+        $business = Business::query()->with('businessCategory')->findOrFail($businessId);
 
         $this->editBusinessId = $business->id;
         $this->editName = $business->name;
-        $this->editCategory = $business->category->value;
+        $this->editCategory = $business->categorySlug();
         $this->editStatus = $business->status->value;
         $this->editUnitLabel = $business->unit_label;
         $this->editSessionLabel = $business->session_label;
@@ -405,7 +416,7 @@ class BusinessManager extends Component
                     }
                 },
             ],
-            'editCategory' => ['required', 'string'],
+            'editCategory' => ['required', 'string', Rule::exists('business_categories', 'slug')],
             'editStatus' => ['required', 'in:active,inactive'],
             'editUnitLabel' => ['required', 'string', 'min:2', 'max:40'],
             'editSessionLabel' => ['required', 'string', 'min:2', 'max:50'],
@@ -1013,12 +1024,16 @@ class BusinessManager extends Component
         $this->dispatch('rally-toast', message: "Declined application for {$declined->business_name}.");
     }
 
-    public function render(): View
+    public function render(BusinessCategoryService $categoryService): View
     {
         abort_unless(auth()->user()?->isSuperAdmin(), 403);
 
+        $allCategories = $categoryService->all();
+        $activeCategories = $categoryService->active();
+
         $pendingApplications = PartnerApplication::query()
             ->pending()
+            ->with('businessCategory')
             ->latest('id')
             ->get();
 
@@ -1036,6 +1051,7 @@ class BusinessManager extends Component
 
         $query = Business::query()
             ->with([
+                'businessCategory',
                 'bookableUnits' => fn ($q) => $q->orderBy('name'),
                 'owners' => fn ($q) => $q->orderBy('name'),
                 'staff' => fn ($q) => $q->orderBy('name'),
@@ -1046,8 +1062,11 @@ class BusinessManager extends Component
             )
             ->orderBy('name');
 
-        if ($this->categoryFilter !== 'all' && BusinessCategory::tryFrom($this->categoryFilter) !== null) {
-            $query->category($this->categoryFilter);
+        if ($this->categoryFilter !== 'all') {
+            $selectedCat = $categoryService->findBySlug($this->categoryFilter);
+            if ($selectedCat !== null) {
+                $query->where('business_category_id', $selectedCat->id);
+            }
         }
 
         $trimmedSearch = trim($this->search);
@@ -1092,11 +1111,21 @@ class BusinessManager extends Component
             ? Business::query()->with(['teamUsers' => fn ($q) => $q->orderBy('role')->orderByDesc('is_active')->orderBy('name')])->find($this->ownerBusinessId)
             : null;
 
+        $editCategories = $activeCategories;
+        if ($this->editCategory !== '' && ! $activeCategories->contains(fn ($cat) => $cat->slug === $this->editCategory)) {
+            $currentArchived = $allCategories->first(fn ($cat) => $cat->slug === $this->editCategory);
+            if ($currentArchived !== null) {
+                $editCategories = $activeCategories->push($currentArchived);
+            }
+        }
+
         return view('livewire.admin.business-manager', [
             'businesses' => $businesses,
             'pendingApplications' => $pendingApplications,
             'duplicateApplicationIds' => $duplicateApplicationIds,
-            'categories' => BusinessCategory::cases(),
+            'categories' => $allCategories,
+            'activeCategories' => $activeCategories,
+            'editCategories' => $editCategories,
             'statuses' => BusinessStatus::cases(),
             'managedOwners' => $managedOwnerBusiness?->teamUsers ?? collect(),
             'staffPermissionsCatalog' => StaffPermission::cases(),

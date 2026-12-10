@@ -2,8 +2,8 @@
 
 namespace App\Livewire\Public;
 
-use App\Enums\BusinessCategory;
 use App\Models\Business;
+use App\Services\BusinessCategoryService;
 use App\Services\DirectorySearchParser;
 use App\Services\SlotAvailabilityService;
 use Carbon\CarbonImmutable;
@@ -34,11 +34,9 @@ class BusinessDirectory extends Component
         $this->date = $this->normalizeDateForUrl($this->date);
     }
 
-    public function setCategory(string $category): void
+    public function setCategory(string $category, BusinessCategoryService $categoryService): void
     {
-        $valid = array_merge(['all'], array_map(static fn (BusinessCategory $c) => $c->value, BusinessCategory::cases()));
-
-        if (in_array($category, $valid, true)) {
+        if ($category === 'all' || $categoryService->findActiveBySlug($category) !== null) {
             $this->category = $category;
         }
     }
@@ -83,6 +81,7 @@ class BusinessDirectory extends Component
     public function render(
         SlotAvailabilityService $availabilityService,
         DirectorySearchParser $searchParser,
+        BusinessCategoryService $categoryService,
     ): View {
         $today = CarbonImmutable::now('Asia/Manila')->startOfDay();
         $minDate = $today->toDateString();
@@ -91,15 +90,18 @@ class BusinessDirectory extends Component
         $selectedDate = $this->resolveValidDate($this->date);
         $this->date = $selectedDate === $minDate ? '' : $selectedDate;
 
-        $activeCountsByCategory = Business::query()
+        $activeCategories = $categoryService->active();
+        $showcaseCategories = $categoryService->showcase();
+
+        $activeCountsByCategoryId = Business::query()
             ->active()
-            ->selectRaw('category, COUNT(*) as total')
-            ->groupBy('category')
-            ->pluck('total', 'category')
+            ->selectRaw('business_category_id, COUNT(*) as total')
+            ->groupBy('business_category_id')
+            ->pluck('total', 'business_category_id')
             ->map(static fn ($count): int => (int) $count)
             ->all();
 
-        $totalActiveBusinesses = array_sum($activeCountsByCategory);
+        $totalActiveBusinesses = array_sum($activeCountsByCategoryId);
 
         $parsedSearch = $searchParser->parse($this->search, $today, 14);
         $effectiveDate = $parsedSearch['detected_date'] ?? $selectedDate;
@@ -115,24 +117,26 @@ class BusinessDirectory extends Component
         if ($totalActiveBusinesses > 0) {
             $businessesQuery = Business::query()
                 ->active()
-                ->with(['activeUnits', 'activePromos'])
+                ->with(['businessCategory', 'activeUnits', 'activePromos'])
                 ->orderBy('name');
 
-            if ($this->category !== 'all' && BusinessCategory::tryFrom($this->category) !== null) {
-                $businessesQuery->category($this->category);
+            if ($this->category !== 'all') {
+                $selectedCat = $categoryService->findActiveBySlug($this->category);
+                if ($selectedCat !== null) {
+                    $businessesQuery->where('business_category_id', $selectedCat->id);
+                }
             }
 
             foreach ($parsedSearch['keywords'] as $token) {
                 $like = '%'.mb_strtolower($token).'%';
-                $matchingCategories = $searchParser->matchingCategoryValues($token);
+                $matchingCategoryIds = $searchParser->matchingCategoryIds($token);
 
-                $businessesQuery->where(function ($query) use ($like, $matchingCategories): void {
+                $businessesQuery->where(function ($query) use ($like, $matchingCategoryIds): void {
                     $query->whereRaw('LOWER(name) LIKE ?', [$like])
                         ->orWhereRaw('LOWER(address) LIKE ?', [$like])
                         ->orWhereRaw("LOWER(COALESCE(description, '')) LIKE ?", [$like])
                         ->orWhereRaw('LOWER(unit_label) LIKE ?', [$like])
                         ->orWhereRaw("LOWER(COALESCE(session_label, '')) LIKE ?", [$like])
-                        ->orWhereRaw('LOWER(category) LIKE ?', [$like])
                         ->orWhereHas('activeUnits', fn ($unitQuery) => $unitQuery
                             ->whereRaw('LOWER(name) LIKE ?', [$like])
                             ->orWhereRaw("LOWER(COALESCE(description, '')) LIKE ?", [$like]))
@@ -141,8 +145,8 @@ class BusinessDirectory extends Component
                             ->orWhereRaw("LOWER(COALESCE(badge_text, '')) LIKE ?", [$like])
                             ->orWhereRaw("LOWER(COALESCE(description, '')) LIKE ?", [$like]));
 
-                    if ($matchingCategories !== []) {
-                        $query->orWhereIn('category', $matchingCategories);
+                    if ($matchingCategoryIds !== []) {
+                        $query->orWhereIn('business_category_id', $matchingCategoryIds);
                     }
                 });
             }
@@ -166,7 +170,7 @@ class BusinessDirectory extends Component
             }
 
             if ($parsedSearch['keywords'] !== [] && $businesses->isEmpty()) {
-                $allActive = Business::query()->active()->with('activeUnits')->orderBy('name')->get();
+                $allActive = Business::query()->active()->with(['businessCategory', 'activeUnits'])->orderBy('name')->get();
                 $didYouMeanSuggestions = $searchParser->suggestCorrections($parsedSearch['keywords'], $allActive, 3);
             }
         }
@@ -174,7 +178,7 @@ class BusinessDirectory extends Component
         return view('livewire.public.business-directory', [
             'businesses' => $businesses,
             'totalActiveBusinesses' => $totalActiveBusinesses,
-            'activeCountsByCategory' => $activeCountsByCategory,
+            'activeCountsByCategoryId' => $activeCountsByCategoryId,
             'openCounts' => $openCounts,
             'minDate' => $minDate,
             'maxDate' => $maxDate,
@@ -184,7 +188,8 @@ class BusinessDirectory extends Component
             'matchReasons' => $matchReasons,
             'didYouMeanSuggestions' => $didYouMeanSuggestions,
             'quickSearches' => ['Salon', 'Clinic', 'Studio', 'Pickleball', '2pm tomorrow', 'Free Water'],
-            'categories' => BusinessCategory::cases(),
+            'categories' => $activeCategories,
+            'showcaseCategories' => $showcaseCategories,
             'selectedDateLabel' => CarbonImmutable::parse($effectiveDate, 'Asia/Manila')->format('D, M j, Y'),
         ]);
     }

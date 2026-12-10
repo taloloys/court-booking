@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Enums\BusinessCategory;
 use App\Models\Business;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -14,6 +13,10 @@ class DirectorySearchParser
     public const MAX_KEYWORDS = 6;
 
     public const MAX_TOKEN_LENGTH = 40;
+
+    public function __construct(
+        private readonly BusinessCategoryService $categoryService,
+    ) {}
 
     /**
      * Parse a free-text directory search query into clean keyword tokens plus optional
@@ -161,11 +164,11 @@ class DirectorySearchParser
     }
 
     /**
-     * Find category enum values whose human label or slug matches a search token.
+     * Find category IDs whose name, slug, default unit label, summary, or keywords match a search token.
      *
-     * @return array<int, string>
+     * @return array<int, int>
      */
-    public function matchingCategoryValues(string $token): array
+    public function matchingCategoryIds(string $token): array
     {
         $needle = mb_strtolower(trim($token));
         if ($needle === '') {
@@ -173,10 +176,16 @@ class DirectorySearchParser
         }
 
         $matched = [];
-        foreach (BusinessCategory::cases() as $category) {
-            $haystack = mb_strtolower($category->label().' '.$category->value.' '.$category->defaultUnitLabel());
+        foreach ($this->categoryService->all() as $category) {
+            $haystack = mb_strtolower(
+                $category->name.' '.
+                $category->slug.' '.
+                $category->defaultUnitLabel().' '.
+                ($category->summary ?? '').' '.
+                ($category->search_keywords ?? '')
+            );
             if (str_contains($haystack, $needle)) {
-                $matched[] = $category->value;
+                $matched[] = $category->id;
             }
         }
 
@@ -199,7 +208,7 @@ class DirectorySearchParser
         $candidates = [];
 
         foreach ($allActiveBusinesses as $business) {
-            $candidates[$business->name] = $this->tokenizeWords($business->name.' '.$business->category->label().' '.$business->unit_label);
+            $candidates[$business->name] = $this->tokenizeWords($business->name.' '.$business->categoryLabel().' '.$business->unit_label);
 
             foreach ($business->activeUnits as $unit) {
                 $unitWords = $this->tokenizeWords($unit->name);
@@ -209,9 +218,9 @@ class DirectorySearchParser
             }
         }
 
-        foreach (BusinessCategory::cases() as $category) {
-            $label = $category->label();
-            $candidates[$label] = $this->tokenizeWords($label.' '.$category->defaultUnitLabel());
+        foreach ($this->categoryService->active() as $category) {
+            $label = $category->name;
+            $candidates[$label] = $this->tokenizeWords($label.' '.$category->defaultUnitLabel().' '.($category->search_keywords ?? ''));
         }
 
         $scored = [];
@@ -306,8 +315,8 @@ class DirectorySearchParser
                 return 'Area: '.$business->address;
             }
 
-            if (in_array($business->category->value, $this->matchingCategoryValues($token), true)) {
-                return 'Category: '.$business->category->label();
+            if (in_array($business->business_category_id, $this->matchingCategoryIds($token), true)) {
+                return 'Category: '.$business->categoryLabel();
             }
         }
 

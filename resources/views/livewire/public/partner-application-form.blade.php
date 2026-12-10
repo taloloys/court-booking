@@ -71,7 +71,7 @@
                         class="mt-1 min-h-12 w-full rounded-[12px] border border-rally-border bg-rally-subtle px-3.5 py-2.5 text-sm text-rally-charcoal focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
                     >
                         @foreach ($categories as $cat)
-                            <option value="{{ $cat->value }}">{{ $cat->label() }}</option>
+                            <option value="{{ $cat->slug }}">{{ $cat->name }}</option>
                         @endforeach
                     </select>
                     @error('category') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror

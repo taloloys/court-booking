@@ -177,7 +177,7 @@
                             <select wire:model.live="categoryFilter" aria-label="Filter by category" class="min-h-11 w-full min-w-0 rounded-xl border border-rally-border bg-rally-subtle px-3 pr-8 text-xs font-semibold text-rally-charcoal focus:border-rally-accent focus:outline-none sm:w-auto sm:min-w-36">
                                 <option value="all">All Categories</option>
                                 @foreach ($categories as $cat)
-                                    <option value="{{ $cat->value }}">{{ $cat->label() }}</option>
+                                    <option value="{{ $cat->slug }}">{{ $cat->name }}{{ ! $cat->is_active ? ' (Archived)' : '' }}</option>
                                 @endforeach
                             </select>
                         </div>

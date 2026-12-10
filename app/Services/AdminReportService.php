@@ -77,7 +77,10 @@ class AdminReportService
         $range = $this->resolveDateRange($preset, $customFrom, $customTo);
 
         $businessesQuery = Business::query()
-            ->with(['owners' => fn ($q) => $q->orderBy('name')])
+            ->with([
+                'businessCategory',
+                'owners' => fn ($q) => $q->orderBy('name'),
+            ])
             ->withCount(['activeUnits', 'bookableUnits'])
             ->orderBy('name');
 
@@ -265,7 +268,7 @@ class AdminReportService
                 'id' => $biz->id,
                 'name' => $biz->name,
                 'slug' => $biz->slug,
-                'category' => $biz->category->label(),
+                'category' => $biz->categoryLabel(),
                 'address' => $biz->address,
                 'contact_phone' => $biz->contact_phone,
                 'owner_name' => $primaryOwner?->name ?? 'Unassigned',

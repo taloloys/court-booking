@@ -193,7 +193,7 @@ class UserProfile extends Component
     public function render(): View
     {
         $actor = $this->authorizeSelfAction();
-        $business = $actor->business;
+        $business = $actor->business?->loadMissing('businessCategory');
         $isOwnerOrAdmin = $actor->isBusinessOwner() || $actor->isSuperAdmin();
         $emailChanged = mb_strtolower(trim($this->email)) !== mb_strtolower($actor->email);
 

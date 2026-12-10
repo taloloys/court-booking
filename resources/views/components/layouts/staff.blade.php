@@ -23,6 +23,7 @@
         : 0;
     $adminPageCrumb = match (true) {
         request()->routeIs('admin.businesses') => 'Businesses & SaaS Cutoffs',
+        request()->routeIs('admin.categories') => 'Business Categories',
         request()->routeIs('admin.reports') => 'Reports & Billing',
         request()->routeIs('admin.profile') => 'Account & Profile',
         default => 'Operations Monitor',
@@ -217,6 +218,16 @@
                                             <path d="M3 17V5l7-2 7 2v12M3 17h14M8 9h4M8 13h4"/>
                                         </svg>
                                         <span>Businesses &amp; SaaS</span>
+                                    </span>
+                                </a>
+                            </li>
+                            <li>
+                                <a href="{{ route('admin.categories') }}" class="rally-sidebar-link relative flex min-h-11 items-center justify-between rounded-[12px] px-3 text-sm font-semibold {{ request()->routeIs('admin.categories') ? 'bg-rally-ink text-white font-bold shadow-xs dark:bg-rally-accent' : 'text-rally-muted hover:bg-rally-subtle hover:text-rally-ink' }}">
+                                    <span class="inline-flex items-center gap-2.5">
+                                        <svg class="h-4 w-4 {{ request()->routeIs('admin.categories') ? 'text-rally-accent-light dark:text-white' : 'text-rally-accent' }}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <path d="M3.5 9.5V4.5a1 1 0 0 1 1-1h5l6.8 6.8a1 1 0 0 1 0 1.4l-4.6 4.6a1 1 0 0 1-1.4 0L3.5 9.5Z"/><circle cx="7" cy="7" r="1"/>
+                                        </svg>
+                                        <span>Categories</span>
                                     </span>
                                 </a>
                             </li>
@@ -443,6 +454,9 @@
                                 <a href="{{ route('admin.businesses') }}" data-staff-nav-link class="flex min-h-12 items-center rounded-[12px] px-3.5 text-sm font-bold {{ request()->routeIs('admin.businesses') ? 'bg-rally-accent text-white' : 'text-white hover:bg-white/10' }}">
                                     Businesses &amp; SaaS Cutoffs
                                 </a>
+                                <a href="{{ route('admin.categories') }}" data-staff-nav-link class="flex min-h-12 items-center rounded-[12px] px-3.5 text-sm font-bold {{ request()->routeIs('admin.categories') ? 'bg-rally-accent text-white' : 'text-white hover:bg-white/10' }}">
+                                    Business Categories
+                                </a>
                                 <a href="{{ route('admin.reports') }}" data-staff-nav-link class="flex min-h-12 items-center justify-between rounded-[12px] px-3.5 text-sm font-bold {{ request()->routeIs('admin.reports') ? 'bg-rally-accent text-white' : 'text-white hover:bg-white/10' }}">
                                     <span>Reports &amp; Billing</span>
                                     @if ($pendingSubPaymentsCount > 0)
@@ -475,7 +489,7 @@
 
             {{-- Mobile Staff Bottom Tab Bar --}}
             <nav class="rally-mobile-bottom-nav fixed inset-x-0 bottom-0 z-40 border-t border-rally-border bg-rally-surface/95 px-2 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] backdrop-blur-md lg:hidden" aria-label="Mobile staff navigation">
-                <div class="mx-auto grid max-w-md {{ $portal === 'owner' ? $mobileOwnerGridClass : 'grid-cols-3' }} gap-1 sm:max-w-xl">
+                <div class="mx-auto grid max-w-md {{ $portal === 'owner' ? $mobileOwnerGridClass : 'grid-cols-4' }} gap-1 sm:max-w-xl">
                     @if ($portal === 'owner')
                         <a href="{{ route('owner.agenda') }}" class="flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-[12px] text-[11px] font-bold transition {{ request()->routeIs('owner.agenda') ? 'bg-rally-ink text-white dark:bg-rally-accent' : 'text-rally-muted' }}">
                             <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="14" height="13" rx="2"/><path d="M7 2v4M13 2v4M3 9h14"/></svg>
@@ -510,6 +524,10 @@
                         <a href="{{ route('admin.businesses') }}" class="flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-[12px] text-[11px] font-bold transition {{ request()->routeIs('admin.businesses') ? 'bg-rally-ink text-white dark:bg-rally-accent' : 'text-rally-muted' }}">
                             <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17V5l7-2 7 2v12M3 17h14"/></svg>
                             <span>Businesses</span>
+                        </a>
+                        <a href="{{ route('admin.categories') }}" class="flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-[12px] text-[11px] font-bold transition {{ request()->routeIs('admin.categories') ? 'bg-rally-ink text-white dark:bg-rally-accent' : 'text-rally-muted' }}">
+                            <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5V4.5a1 1 0 0 1 1-1h5l6.8 6.8a1 1 0 0 1 0 1.4l-4.6 4.6a1 1 0 0 1-1.4 0L3.5 9.5Z"/><circle cx="7" cy="7" r="1"/></svg>
+                            <span>Categories</span>
                         </a>
                         <a href="{{ route('admin.reports') }}" class="flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-[12px] text-[11px] font-bold transition {{ request()->routeIs('admin.reports') ? 'bg-rally-ink text-white dark:bg-rally-accent' : 'text-rally-muted' }}">
                             <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v14h14"/><path d="M7 13v2M11 9v6M15 6v9"/></svg>

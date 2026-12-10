@@ -90,7 +90,7 @@ class BusinessSlotBooking extends Component
             abort(404);
         }
 
-        $this->business = $business->load(['activeUnits', 'activePromos']);
+        $this->business = $business->load(['businessCategory', 'activeUnits', 'activePromos']);
         $this->date = $this->resolveValidDate($this->date);
         $this->viewerToken = $this->resolveViewerToken();
 

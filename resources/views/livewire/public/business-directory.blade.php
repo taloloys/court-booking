@@ -1,40 +1,11 @@
 @php
-    $whatElseItems = collect([
-        [
-            'title' => 'Salons & Spas',
-            'summary' => 'Styling chairs · Spa suites · Treatments',
-            'filter' => 'salon_spa',
-        ],
-        [
-            'title' => 'Clinics & Wellness',
-            'summary' => 'Consult rooms · Dental & therapy bays',
-            'filter' => 'clinic',
-        ],
-        [
-            'title' => 'Studios & Creative Spaces',
-            'summary' => 'Photo, podcast, audio & rehearsal rooms',
-            'filter' => 'studio',
-        ],
-        [
-            'title' => 'Coffee Shops & Study Hubs',
-            'summary' => 'Study desks · Co-working tables · Pods',
-            'filter' => null,
-        ],
-        [
-            'title' => 'Pension Houses & Function Halls',
-            'summary' => 'Rooms by type · Event & meeting halls',
-            'filter' => null,
-        ],
-        [
-            'title' => 'Sports Courts & Facilities',
-            'summary' => 'Courts · Waitlists · Group sessions',
-            'filter' => 'sports_court',
-        ],
-    ])->map(function (array $item) use ($activeCountsByCategory): array {
-        $isLive = $item['filter'] !== null && ($activeCountsByCategory[$item['filter']] ?? 0) > 0;
+    $whatElseItems = $showcaseCategories->map(function ($cat) use ($activeCountsByCategoryId): array {
+        $isLive = ($activeCountsByCategoryId[$cat->id] ?? 0) > 0;
 
         return [
-            ...$item,
+            'title' => $cat->name,
+            'summary' => $cat->summary ?: "Bookable {$cat->defaultUnitLabel()} slots · Instant QR pass",
+            'filter' => $cat->slug,
             'is_live' => $isLive,
             'status' => $isLive ? 'Live' : 'Partner',
         ];
@@ -232,7 +203,7 @@
                                                 <div class="min-w-0">
                                                     <div class="font-display truncate text-sm font-bold text-rally-ink">{{ $preview->name }}</div>
                                                     <div class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-rally-muted">
-                                                        <span>{{ $preview->category->label() }}</span>
+                                                        <span>{{ $preview->categoryLabel() }}</span>
                                                         <span aria-hidden="true">·</span>
                                                         <span class="truncate">{{ $preview->address }}</span>
                                                     </div>
@@ -354,7 +325,7 @@
                         >
                             <option value="all">All Categories</option>
                             @foreach ($categories as $cat)
-                                <option value="{{ $cat->value }}">{{ $cat->label() }}</option>
+                                <option value="{{ $cat->slug }}">{{ $cat->name }}</option>
                             @endforeach
                         </select>
 
@@ -444,11 +415,11 @@
                         @foreach ($categories as $cat)
                             <button
                                 type="button"
-                                wire:key="cat-pill-{{ $cat->value }}"
-                                wire:click="setCategory('{{ $cat->value }}')"
-                                class="min-h-11 shrink-0 cursor-pointer rounded-full px-4 text-xs transition duration-200 ease-[var(--ease-onda-snap)] {{ $category === $cat->value ? 'bg-rally-ink font-bold text-white shadow-xs dark:bg-rally-accent' : 'border border-rally-border bg-rally-surface font-semibold text-rally-charcoal hover:border-rally-accent hover:text-rally-accent' }}"
+                                wire:key="cat-pill-{{ $cat->slug }}"
+                                wire:click="setCategory('{{ $cat->slug }}')"
+                                class="min-h-11 shrink-0 cursor-pointer rounded-full px-4 text-xs transition duration-200 ease-[var(--ease-onda-snap)] {{ $category === $cat->slug ? 'bg-rally-ink font-bold text-white shadow-xs dark:bg-rally-accent' : 'border border-rally-border bg-rally-surface font-semibold text-rally-charcoal hover:border-rally-accent hover:text-rally-accent' }}"
                             >
-                                {{ $cat->label() }}
+                                {{ $cat->name }}
                             </button>
                         @endforeach
                     </div>
@@ -529,7 +500,7 @@
                                         <div class="relative flex items-start justify-between gap-3">
                                             <div class="min-w-0">
                                                 <div class="font-mono text-[11px] font-semibold tracking-wider text-rally-accent-light uppercase">
-                                                    {{ $business->category->label() }} · {{ $units->count() }} {{ $units->count() === 1 ? $business->unit_label : $business->unitLabelPlural() }}
+                                                    {{ $business->categoryLabel() }} · {{ $units->count() }} {{ $units->count() === 1 ? $business->unit_label : $business->unitLabelPlural() }}
                                                 </div>
                                                 <h3 class="font-display mt-1.5 text-xl font-bold tracking-[-0.02em] text-white sm:text-[1.4rem]">
                                                     {{ $business->name }}

@@ -2,8 +2,8 @@
 
 namespace App\Livewire\Public;
 
-use App\Enums\BusinessCategory;
 use App\Services\BusinessAdminService;
+use App\Services\BusinessCategoryService;
 use App\Services\PartnerApplicationService;
 use DomainException;
 use Illuminate\Contracts\View\View;
@@ -42,9 +42,20 @@ class PartnerApplicationForm extends Component
 
     public ?string $rateLimitError = null;
 
-    public function updatedCategory(string $value): void
+    public function mount(BusinessCategoryService $categoryService): void
     {
-        $parsed = BusinessCategory::tryFrom($value);
+        $defaultCategory = $categoryService->findActiveBySlug($this->category)
+            ?? $categoryService->active()->first();
+
+        if ($defaultCategory !== null) {
+            $this->category = $defaultCategory->slug;
+            $this->unitLabel = $defaultCategory->defaultUnitLabel();
+        }
+    }
+
+    public function updatedCategory(string $value, BusinessCategoryService $categoryService): void
+    {
+        $parsed = $categoryService->findActiveBySlug($value);
         if ($parsed !== null) {
             $this->unitLabel = $parsed->defaultUnitLabel();
         }
@@ -70,8 +81,6 @@ class PartnerApplicationForm extends Component
             return;
         }
 
-        $validCategories = array_map(static fn (BusinessCategory $cat) => $cat->value, BusinessCategory::cases());
-
         $this->validate(
             [
                 'businessName' => [
@@ -88,7 +97,7 @@ class PartnerApplicationForm extends Component
                         }
                     },
                 ],
-                'category' => ['required', 'string', Rule::in($validCategories)],
+                'category' => ['required', 'string', Rule::exists('business_categories', 'slug')->where('is_active', true)],
                 'unitLabel' => ['required', 'string', 'min:2', 'max:40'],
                 'unitsCount' => ['required', 'regex:/^\d+$/', 'integer', 'min:1', 'max:50'],
                 'startingRate' => ['required', 'regex:/^\d+$/', 'integer', 'min:0', 'max:100000'],
@@ -161,10 +170,10 @@ class PartnerApplicationForm extends Component
         $this->resetValidation();
     }
 
-    public function render(): View
+    public function render(BusinessCategoryService $categoryService): View
     {
         return view('livewire.public.partner-application-form', [
-            'categories' => BusinessCategory::cases(),
+            'categories' => $categoryService->active(),
         ]);
     }
 }
