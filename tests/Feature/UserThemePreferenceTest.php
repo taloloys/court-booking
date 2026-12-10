@@ -123,4 +123,53 @@ class UserThemePreferenceTest extends TestCase
             ->assertOk()
             ->assertSee("const businessPreset = 'burgundy';", false);
     }
+
+    public function test_super_admin_and_owner_can_select_all_three_light_yellow_theme_presets(): void
+    {
+        $admin = User::factory()->create([
+            'role' => UserRole::SuperAdmin,
+        ]);
+        $business = Business::factory()->create([
+            'name' => 'Sunlit Pickleball Hub',
+            'slug' => 'sunlit-pickleball-hub',
+        ]);
+        BookableUnit::factory()->for($business)->create(['name' => 'Court 1', 'rate' => 450]);
+        $owner = User::factory()->businessOwner($business)->create();
+
+        foreach ([ThemePreset::Buttercream, ThemePreset::Lemon, ThemePreset::Vanilla] as $preset) {
+            $this->actingAs($admin)
+                ->postJson(route('preferences.theme.update'), [
+                    'theme_preset' => $preset->value,
+                    'theme_mode' => 'light',
+                ])
+                ->assertOk()
+                ->assertJson([
+                    'ok' => true,
+                    'theme_preset' => $preset->value,
+                    'theme_mode' => 'light',
+                ]);
+
+            $this->assertSame($preset->value, $admin->fresh()->theme_preset);
+
+            $this->actingAs($owner)
+                ->postJson(route('preferences.theme.update'), [
+                    'theme_preset' => $preset->value,
+                    'theme_mode' => 'light',
+                ])
+                ->assertOk();
+
+            $this->assertSame($preset->value, $business->fresh()->theme_preset);
+
+            auth()->logout();
+            $this->get(route('businesses.show', ['business' => $business->slug]))
+                ->assertOk()
+                ->assertSee("const businessPreset = '{$preset->value}';", false);
+        }
+
+        // Main public landing page stays locked to plum regardless of super admin theme choice
+        $this->get(route('businesses.index'))
+            ->assertOk()
+            ->assertSee('const isLockedMainPage = true;', false)
+            ->assertSee("const serverPreset = 'plum';", false);
+    }
 }
