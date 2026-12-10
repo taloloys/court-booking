@@ -28,6 +28,17 @@
             </div>
         @endif
 
+        @if ($errors->any())
+            <div role="alert" class="mt-5 rounded-2xl border border-slot-danger-fg/35 bg-slot-danger-bg px-4 py-3 text-xs font-semibold text-slot-danger-fg">
+                <p class="font-bold">Please fix the highlighted settings before saving:</p>
+                <ul class="mt-1 list-disc space-y-0.5 pl-4">
+                    @foreach ($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+
         <form wire:submit="saveSettings" class="mt-6 space-y-6">
             {{-- Schedule, Labels & Anti-Hoarding Cap --}}
             <div class="rounded-3xl border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-card)]">
@@ -44,10 +55,13 @@
                     <div>
                         <label for="close-time" class="block text-xs font-semibold text-rally-charcoal">Closing Time</label>
                         <input id="close-time" type="time" wire:model="operatingCloseTime" class="mt-1.5 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 font-mono text-sm focus:border-rally-accent focus:bg-rally-surface focus:outline-none">
+                        @error('operatingCloseTime') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                     </div>
                     <div>
-                        <label for="max-daily-hours" class="block text-xs font-semibold text-rally-charcoal">Max Slots / Customer / Day</label>
+                        <label for="max-daily-hours" class="block text-xs font-semibold text-rally-charcoal">Daily Slot Limit</label>
                         <input id="max-daily-hours" type="number" min="1" max="12" wire:model="maxDailyHoursPerCustomer" class="mt-1.5 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 font-mono text-sm font-semibold text-rally-ink focus:border-rally-accent focus:bg-rally-surface focus:outline-none">
+                        <p class="mt-1 text-[11px] text-rally-muted">Max per customer (1–12)</p>
+                        @error('maxDailyHoursPerCustomer') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                     </div>
                 </div>
 
@@ -102,6 +116,7 @@
                     <div>
                         <label for="hold-minutes" class="block text-xs font-semibold text-rally-charcoal">Hold Window (Minutes)</label>
                         <input id="hold-minutes" type="number" min="5" max="120" wire:model="paymentHoldMinutes" class="mt-1.5 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 font-mono text-sm focus:border-rally-accent focus:bg-rally-surface focus:outline-none">
+                        @error('paymentHoldMinutes') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                     </div>
                     <div>
                         <label for="gcash-name" class="block text-xs font-semibold text-rally-charcoal">GCash / Maya Account Name</label>

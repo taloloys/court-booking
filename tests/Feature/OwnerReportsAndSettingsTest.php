@@ -362,4 +362,37 @@ class OwnerReportsAndSettingsTest extends TestCase
             ->call('previousDate')
             ->assertSet('date', '2026-12-06');
     }
+
+    public function test_owner_settings_normalizes_legacy_spaced_gcash_number_and_updates_daily_slot_limit(): void
+    {
+        $business = Business::factory()->create([
+            'name' => 'Atelier Glow Salon & Spa',
+            'slug' => 'atelier-glow-test',
+            'max_daily_hours_per_customer' => 2,
+            'gcash_account_number' => '0917 800 5566',
+        ]);
+        BookableUnit::factory()->for($business)->create(['name' => 'Styling Chair 1', 'rate' => 450]);
+        $owner = User::factory()->businessOwner($business)->create();
+
+        $this->actingAs($owner);
+
+        // Mount strips legacy spaces so HTML5 digits-only pattern never blocks saving Daily Slot Limit
+        Livewire::test(OwnerSettings::class)
+            ->assertSee('Daily Slot Limit')
+            ->assertSet('gcashAccountNumber', '09178005566')
+            ->set('maxDailyHoursPerCustomer', 5)
+            ->call('saveSettings')
+            ->assertHasNoErrors()
+            ->assertSee('Business settings & payment rules saved.');
+
+        $fresh = $business->fresh();
+        $this->assertSame(5, $fresh->max_daily_hours_per_customer);
+        $this->assertSame('09178005566', $fresh->gcash_account_number);
+
+        // Public storefront reflects the updated daily limit immediately
+        $this->get("/b/{$fresh->slug}")
+            ->assertOk()
+            ->assertSee('Max 5 slots/day')
+            ->assertSee('0 / 5 slots');
+    }
 }

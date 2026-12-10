@@ -25,7 +25,7 @@ class OwnerSettings extends Component
 
     public string $operatingCloseTime = '22:00';
 
-    public int $maxDailyHoursPerCustomer = 2;
+    public int|string $maxDailyHoursPerCustomer = 2;
 
     public string $unitLabel = 'Unit';
 
@@ -133,10 +133,15 @@ class OwnerSettings extends Component
             'payment_hold_minutes' => $this->business->payment_hold_minutes,
         ];
 
+        $cleanGcashNumber = preg_replace('/\D+/', '', trim($this->gcashAccountNumber)) ?? '';
+        $this->gcashAccountNumber = $cleanGcashNumber;
+        $maxDailySlots = (int) $this->maxDailyHoursPerCustomer;
+        $this->maxDailyHoursPerCustomer = $maxDailySlots;
+
         $this->business->update([
             'operating_open_time' => $this->operatingOpenTime.':00',
             'operating_close_time' => $this->operatingCloseTime.':00',
-            'max_daily_hours_per_customer' => $this->maxDailyHoursPerCustomer,
+            'max_daily_hours_per_customer' => $maxDailySlots,
             'unit_label' => trim($this->unitLabel),
             'session_label' => trim($this->sessionLabel),
             'group_sessions_enabled' => $this->groupSessionsEnabled,
@@ -144,7 +149,7 @@ class OwnerSettings extends Component
             'auto_confirm_bookings' => $this->autoConfirmBookings,
             'payment_hold_minutes' => $this->paymentHoldMinutes,
             'gcash_account_name' => trim($this->gcashAccountName) ?: null,
-            'gcash_account_number' => trim($this->gcashAccountNumber) ?: null,
+            'gcash_account_number' => $cleanGcashNumber !== '' ? $cleanGcashNumber : null,
             'accepted_payment_methods' => $validMethods,
         ]);
 
@@ -378,7 +383,7 @@ class OwnerSettings extends Component
         $this->autoConfirmBookings = (bool) $this->business->auto_confirm_bookings;
         $this->paymentHoldMinutes = $this->business->payment_hold_minutes;
         $this->gcashAccountName = (string) ($this->business->gcash_account_name ?? '');
-        $this->gcashAccountNumber = (string) ($this->business->gcash_account_number ?? '');
+        $this->gcashAccountNumber = preg_replace('/\D+/', '', (string) ($this->business->gcash_account_number ?? '')) ?? '';
         $publicMethods = $this->business->publicPaymentMethods();
         $this->acceptedPaymentMethods = $publicMethods !== []
             ? array_map(static fn (PaymentMethod $m) => $m->value, $publicMethods)
