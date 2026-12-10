@@ -142,6 +142,22 @@
             </div>
         @endif
 
+        @if ($preselectedNotice)
+            <div role="status" class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rally-accent/35 bg-rally-accent-soft px-4 py-3 text-sm text-rally-ink">
+                <div class="flex items-start gap-2.5 sm:items-center">
+                    <span class="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-rally-accent text-xs font-bold text-white sm:mt-0" aria-hidden="true">✓</span>
+                    <p class="font-medium leading-snug">{{ $preselectedNotice }}</p>
+                </div>
+                <button
+                    type="button"
+                    wire:click="dismissPreselectedNotice"
+                    class="inline-flex min-h-11 shrink-0 cursor-pointer items-center rounded-full border border-rally-accent/30 bg-rally-surface px-3.5 text-xs font-bold text-rally-accent transition hover:bg-rally-accent hover:text-white"
+                >
+                    Got it
+                </button>
+            </div>
+        @endif
+
         {{-- Date Stepper, Resource & Period Filters, and Legend --}}
         <div class="rounded-2xl border border-rally-border bg-rally-surface p-4 shadow-[var(--shadow-rally-card)] sm:p-5">
             <div class="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">

@@ -405,7 +405,7 @@
                     <p class="mt-1 text-xs text-rally-muted">Status: <strong class="font-mono text-rally-ink">{{ $business->subscriptionBadgeText() }}</strong> · Flat ₱700/month with 0% commission.</p>
                 </div>
             </div>
-            <livewire:owner.subscription-renewal-form :business="$business" />
+            <livewire:owner.subscription-renewal-form :business="$business" :wire:key="'owner-settings-renewal-'.$business->id" />
         </div>
     </section>
 </div>

@@ -26,7 +26,7 @@
 
                 @if ($showRenewalForm)
                     <div class="border-t border-slot-waitlist-border/40 bg-rally-surface p-5">
-                        <livewire:owner.subscription-renewal-form :business="$business" :compact="true" />
+                        <livewire:owner.subscription-renewal-form :business="$business" :compact="true" :wire:key="'owner-agenda-renewal-'.$business->id" />
                     </div>
                 @endif
             </div>

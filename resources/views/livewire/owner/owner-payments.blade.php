@@ -350,7 +350,7 @@
 
             @if ($showRenewalForm)
                 <div class="mt-4 rounded-[24px] border border-rally-border bg-rally-surface p-5 shadow-[var(--shadow-rally-card)]">
-                    <livewire:owner.subscription-renewal-form :business="$business" :compact="true" />
+                    <livewire:owner.subscription-renewal-form :business="$business" :compact="true" :wire:key="'owner-payments-renewal-'.$business->id" />
                 </div>
             @endif
 

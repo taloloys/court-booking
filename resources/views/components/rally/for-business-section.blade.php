@@ -440,7 +440,7 @@
             <div class="flex flex-col gap-5 p-6 text-rally-charcoal">
                 {{-- Structured Partner Application Form (Routed to Super Admin Approval) --}}
                 <div>
-                    <livewire:public.partner-application-form />
+                    <livewire:public.partner-application-form :wire:key="$idPrefix.'-partner-application-form'" />
                 </div>
 
                 {{-- Direct Human Onboarding & Billing Contact --}}

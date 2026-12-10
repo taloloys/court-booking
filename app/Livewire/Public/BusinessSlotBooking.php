@@ -37,6 +37,17 @@ class BusinessSlotBooking extends Component
     #[Url(except: '')]
     public string $date = '';
 
+    #[Url(as: 'time', except: '')]
+    public string $requestedTime = '';
+
+    #[Url(as: 'end', except: '')]
+    public string $requestedEnd = '';
+
+    #[Url(as: 'hours', except: 0)]
+    public int $requestedHours = 0;
+
+    public ?string $preselectedNotice = null;
+
     public string $unitFilter = 'all';
 
     public string $periodFilter = 'all';
@@ -84,7 +95,7 @@ class BusinessSlotBooking extends Component
     #[Locked]
     public string $viewerToken = '';
 
-    public function mount(Business $business): void
+    public function mount(Business $business, SlotAvailabilityService $availabilityService): void
     {
         if ($business->status !== BusinessStatus::Active) {
             abort(404);
@@ -96,6 +107,13 @@ class BusinessSlotBooking extends Component
 
         $accepted = $this->business->publicPaymentMethods();
         $this->paymentMethod = $accepted !== [] ? $accepted[0]->value : '';
+
+        $this->applyRequestedSchedule($availabilityService);
+    }
+
+    public function dismissPreselectedNotice(): void
+    {
+        $this->preselectedNotice = null;
     }
 
     public function selectDate(string $date, SlotPresenceService $presenceService): void
@@ -106,6 +124,10 @@ class BusinessSlotBooking extends Component
                 $presenceService->clearViewer($this->business->id, $this->date, $this->resolveViewerToken());
             }
             $this->date = $resolved;
+            $this->requestedTime = '';
+            $this->requestedEnd = '';
+            $this->requestedHours = 0;
+            $this->preselectedNotice = null;
             $this->selectedSlots = [];
             $this->bookingError = null;
             $this->collisionSlot = null;
@@ -151,6 +173,7 @@ class BusinessSlotBooking extends Component
         if (in_array($minutes, [30, 60], true) && $this->durationMode !== $minutes) {
             $this->durationMode = $minutes;
             $this->selectedSlots = [];
+            $this->preselectedNotice = null;
             $this->bookingError = null;
         }
     }
@@ -648,6 +671,69 @@ class BusinessSlotBooking extends Component
         }
 
         return null;
+    }
+
+    private function applyRequestedSchedule(SlotAvailabilityService $availabilityService): void
+    {
+        $rawTime = trim($this->requestedTime);
+        if ($rawTime === '') {
+            return;
+        }
+
+        if (in_array($rawTime, ['morning', 'afternoon', 'evening'], true)) {
+            $this->periodFilter = $rawTime;
+
+            return;
+        }
+
+        if (preg_match('/^([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/', $rawTime) !== 1) {
+            $this->requestedTime = '';
+            $this->requestedEnd = '';
+            $this->requestedHours = 0;
+
+            return;
+        }
+
+        $normalizedStart = BookingSlot::normalizeTime($rawTime);
+        $rawEnd = trim($this->requestedEnd);
+        $normalizedEnd = preg_match('/^([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/', $rawEnd) === 1
+            ? BookingSlot::normalizeTime($rawEnd)
+            : null;
+        $hours = ($this->requestedHours >= 1 && $this->requestedHours <= 8) ? $this->requestedHours : null;
+
+        $startHour = (int) substr($normalizedStart, 0, 2);
+        $startPeriod = $startHour < 12 ? 'morning' : ($startHour < 17 ? 'afternoon' : 'evening');
+
+        if ($normalizedEnd !== null && $normalizedEnd > $normalizedStart) {
+            [$eh, $em] = array_map('intval', explode(':', $normalizedEnd));
+            $lastSlotStartHour = $em > 0 ? $eh : max($startHour, $eh - 1);
+        } else {
+            $lastSlotStartHour = $startHour + max(0, ($hours ?? 1) - 1);
+        }
+
+        $endPeriod = $lastSlotStartHour < 12 ? 'morning' : ($lastSlotStartHour < 17 ? 'afternoon' : 'evening');
+        $this->periodFilter = $startPeriod === $endPeriod ? $startPeriod : 'all';
+
+        if (! $this->business->isAcceptingPublicBookings() || ! $this->business->hasOnlinePaymentConfigured()) {
+            return;
+        }
+
+        $match = $availabilityService->findFirstAvailableSlotsForRequest(
+            $this->business,
+            $this->date,
+            $normalizedStart,
+            $normalizedEnd,
+            $hours,
+        );
+
+        if ($match['matched']) {
+            $this->selectedSlots = $match['slot_keys'];
+            $this->preselectedNotice = $match['capped_by_daily_limit']
+                ? "Pre-selected {$match['unit_name']} ({$match['start_label']} – {$match['end_label']}). This venue allows up to {$match['daily_limit']} ".($match['daily_limit'] === 1 ? 'hr' : 'hrs').'/day per guest.'
+                : "Pre-selected from your search: {$match['unit_name']} · {$match['start_label']} – {$match['end_label']}. Enter your name & mobile below to reserve, or tap slots to adjust.";
+        } else {
+            $this->preselectedNotice = 'Your searched time is no longer fully open — pick another open slot below or join the waitlist.';
+        }
     }
 
     private function resolveValidDate(string $raw): string

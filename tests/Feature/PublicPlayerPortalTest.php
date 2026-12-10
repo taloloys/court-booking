@@ -358,6 +358,272 @@ class PublicPlayerPortalTest extends TestCase
         $this->assertCount(DirectorySearchParser::MAX_KEYWORDS, $parsed['keywords']);
     }
 
+    public function test_directory_search_parser_understands_numeric_dates_time_ranges_and_durations(): void
+    {
+        $parser = app(DirectorySearchParser::class);
+        $today = CarbonImmutable::parse('2026-12-10', 'Asia/Manila')->startOfDay();
+
+        // "2pm on 12-15-2026"
+        $numericDate = $parser->parse('2pm on 12-15-2026', $today);
+        $this->assertSame('2026-12-15', $numericDate['detected_date']);
+        $this->assertSame('14:00:00', $numericDate['detected_time']);
+        $this->assertNull($numericDate['detected_end_time']);
+        $this->assertSame('2:00 PM', $numericDate['detected_time_label']);
+        $this->assertSame([], $numericDate['keywords']);
+
+        // "2-5pm on dec. 15, 2026"
+        $rangeMonth = $parser->parse('2-5pm on dec. 15, 2026', $today);
+        $this->assertSame('2026-12-15', $rangeMonth['detected_date']);
+        $this->assertSame('14:00:00', $rangeMonth['detected_time']);
+        $this->assertSame('17:00:00', $rangeMonth['detected_end_time']);
+        $this->assertSame(3, $rangeMonth['detected_duration_hours']);
+        $this->assertSame('2:00 PM – 5:00 PM', $rangeMonth['detected_time_label']);
+        $this->assertSame([], $rangeMonth['keywords']);
+
+        // Keyword + range + slash date
+        $courtRange = $parser->parse('court 2-5pm on 12/15/2026', $today);
+        $this->assertSame(['court'], $courtRange['keywords']);
+        $this->assertSame('2026-12-15', $courtRange['detected_date']);
+        $this->assertSame('14:00:00', $courtRange['detected_time']);
+        $this->assertSame('17:00:00', $courtRange['detected_end_time']);
+
+        // Cross-noon inferred AM + unambiguous DD-MM-YYYY
+        $crossNoon = $parser->parse('room 11-2pm on 15-12-2026', $today);
+        $this->assertSame(['room'], $crossNoon['keywords']);
+        $this->assertSame('2026-12-15', $crossNoon['detected_date']);
+        $this->assertSame('11:00:00', $crossNoon['detected_time']);
+        $this->assertSame('14:00:00', $crossNoon['detected_end_time']);
+        $this->assertSame(3, $crossNoon['detected_duration_hours']);
+
+        // Start time + explicit duration + day-first month name
+        $startPlusHours = $parser->parse('salon 2pm for 3 hours on 15 Dec 2026', $today);
+        $this->assertSame(['salon'], $startPlusHours['keywords']);
+        $this->assertSame('2026-12-15', $startPlusHours['detected_date']);
+        $this->assertSame('14:00:00', $startPlusHours['detected_time']);
+        $this->assertSame('17:00:00', $startPlusHours['detected_end_time']);
+        $this->assertSame(3, $startPlusHours['detected_duration_hours']);
+
+        // Promo tokens like "3+1 hrs" must not be misinterpreted as a duration
+        $promo = $parser->parse('3+1 hrs free water', $today);
+        $this->assertNull($promo['detected_duration_hours']);
+        $this->assertContains('3+1', $promo['keywords']);
+
+        // 24-hour range & conversational filler stripping
+        $range24 = $parser->parse('14:00 - 17:00', $today);
+        $this->assertSame('14:00:00', $range24['detected_time']);
+        $this->assertSame('17:00:00', $range24['detected_end_time']);
+        $this->assertSame(3, $range24['detected_duration_hours']);
+        $this->assertSame([], $range24['keywords']);
+
+        $conversational = $parser->parse('available salon 2pm - 5pm', $today);
+        $this->assertSame(['salon'], $conversational['keywords']);
+        $this->assertSame('14:00:00', $conversational['detected_time']);
+        $this->assertSame('17:00:00', $conversational['detected_end_time']);
+
+        // Plural-to-singular expansion
+        $this->assertContains('salon', $parser->tokenVariants('salons'));
+        $this->assertContains('clinic', $parser->tokenVariants('clinics'));
+        $this->assertContains('studio', $parser->tokenVariants('studios'));
+        $this->assertContains('booth', $parser->tokenVariants('booths'));
+        $this->assertSame(['wellness'], $parser->tokenVariants('wellness'));
+    }
+
+    public function test_directory_plurals_conversational_queries_and_period_dropdown_only_show_matching_open_businesses(): void
+    {
+        $tomorrow = CarbonImmutable::now('Asia/Manila')->startOfDay()->addDay()->toDateString();
+
+        $daySalon = Business::factory()->salonSpa()->create([
+            'name' => 'Morning Glow Salon',
+            'operating_open_time' => '09:00:00',
+            'operating_close_time' => '17:00:00',
+        ]);
+        BookableUnit::factory()->for($daySalon)->create(['name' => 'Chair 1', 'rate' => 350]);
+
+        $lateStudio = Business::factory()->studio()->create([
+            'name' => 'Night Owl Studio',
+            'operating_open_time' => '10:00:00',
+            'operating_close_time' => '22:00:00',
+        ]);
+        BookableUnit::factory()->for($lateStudio)->create(['name' => 'Podcast Booth B', 'rate' => 550]);
+
+        Livewire::test(BusinessDirectory::class)
+            ->call('selectDate', $tomorrow)
+            // Plurals find singular businesses & units
+            ->set('search', 'salons')
+            ->assertSee('Morning Glow Salon')
+            ->assertDontSee('Night Owl Studio')
+            ->set('search', 'booths')
+            ->assertSee('Night Owl Studio')
+            ->assertDontSee('Morning Glow Salon')
+            // Conversational phrase + time range
+            ->set('search', 'available salon 2pm - 5pm')
+            ->assertSee('Morning Glow Salon')
+            ->assertDontSee('Night Owl Studio')
+            // Period dropdown ("evening") excludes business that closes at 5:00 PM
+            ->call('clearSearch')
+            ->set('timeFilter', 'evening')
+            ->assertSee('Night Owl Studio')
+            ->assertDontSee('Morning Glow Salon')
+            // Typing a new time range in search overrides stale Time dropdown
+            ->set('search', '2pm - 5pm')
+            ->assertSet('timeFilter', 'all')
+            ->assertSee('Morning Glow Salon')
+            ->assertSee('Night Owl Studio');
+    }
+
+    public function test_directory_filters_contiguous_time_ranges_and_preselects_slots_on_booking_page(): void
+    {
+        $targetDay = CarbonImmutable::now('Asia/Manila')->startOfDay()->addDays(3);
+        $targetIso = $targetDay->toDateString();
+        $targetMonthLabel = $targetDay->format('M. j, Y');
+        $targetNumericLabel = $targetDay->format('m-d-Y');
+
+        $openArena = Business::factory()->sportsCourt()->create([
+            'name' => 'Ormoc Open Arena',
+            'max_daily_hours_per_customer' => 4,
+            'operating_open_time' => '06:00:00',
+            'operating_close_time' => '22:00:00',
+        ]);
+        $openCourt = BookableUnit::factory()->for($openArena)->create(['name' => 'Court 1', 'rate' => 300]);
+
+        $partialArena = Business::factory()->sportsCourt()->create([
+            'name' => 'Mid-Slot Busy Arena',
+            'max_daily_hours_per_customer' => 4,
+            'operating_open_time' => '06:00:00',
+            'operating_close_time' => '22:00:00',
+        ]);
+        $busyCourt = BookableUnit::factory()->for($partialArena)->create(['name' => 'Court 1', 'rate' => 300]);
+
+        // Block 3:00 PM – 4:00 PM on Mid-Slot Busy Arena so 2-5pm is NOT continuously free
+        app(SlotBookingService::class)->bookAvailableSlots($partialArena, 'Existing Guest', '09171234567', [
+            ['bookable_unit_id' => $busyCourt->id, 'date' => $targetIso, 'start_time' => '15:00:00'],
+        ]);
+
+        // Natural range search "2-5pm on Dec. XX, YYYY" + Search button submit
+        Livewire::test(BusinessDirectory::class)
+            ->set('search', "2-5pm on {$targetMonthLabel}")
+            ->call('submitSearch')
+            ->assertDispatched('directory-search-submitted')
+            ->assertSee('Ormoc Open Arena')
+            ->assertSee('2:00 PM – 5:00 PM')
+            ->assertSee('Reserve Now')
+            ->assertDontSee('Mid-Slot Busy Arena')
+            // Numeric date search "2pm on MM-DD-YYYY" finds both since 2-3pm is open on both
+            ->set('search', "2pm on {$targetNumericLabel}")
+            ->assertSee('Ormoc Open Arena')
+            ->assertSee('Mid-Slot Busy Arena')
+            // Guided dropdowns: Date + 2:00 PM + 3 hrs filters out Mid-Slot Busy Arena
+            ->call('resetFilters')
+            ->call('selectDate', $targetIso)
+            ->set('timeFilter', '14:00:00')
+            ->set('durationHours', 3)
+            ->assertSee('Ormoc Open Arena')
+            ->assertDontSee('Mid-Slot Busy Arena');
+
+        // Direct handoff to BusinessSlotBooking pre-selects all 3 consecutive slots (2-5pm)
+        $bookingPage = Livewire::withQueryParams([
+            'date' => $targetIso,
+            'time' => '14:00:00',
+            'end' => '17:00:00',
+        ])->test(BusinessSlotBooking::class, ['business' => $openArena])
+            ->assertSet('date', $targetIso)
+            ->assertSet('periodFilter', 'afternoon')
+            ->assertSet('selectedSlots', [
+                "{$openCourt->id}|{$targetIso}|14:00:00",
+                "{$openCourt->id}|{$targetIso}|15:00:00",
+                "{$openCourt->id}|{$targetIso}|16:00:00",
+            ])
+            ->assertSee('Pre-selected from your search: Court 1')
+            ->set('customerName', 'Paolo Lim')
+            ->set('customerPhone', '09175550188')
+            ->call('confirmBooking');
+
+        $created = Booking::query()->where('customer_name', 'Paolo Lim')->with('slots')->firstOrFail();
+        $bookingPage->assertRedirect(route('bookings.pass', ['booking' => $created->booking_code]));
+        $this->assertCount(3, $created->slots);
+
+        // Daily limit capping on pre-selection (venue allows max 2 hrs/day, guest asked for 3 hrs)
+        $cappedBusiness = Business::factory()->sportsCourt()->create([
+            'name' => 'Two-Hour Cap Hub',
+            'max_daily_hours_per_customer' => 2,
+            'operating_open_time' => '06:00:00',
+            'operating_close_time' => '22:00:00',
+        ]);
+        $cappedCourt = BookableUnit::factory()->for($cappedBusiness)->create(['name' => 'Court A', 'rate' => 250]);
+
+        Livewire::withQueryParams([
+            'date' => $targetIso,
+            'time' => '14:00:00',
+            'end' => '17:00:00',
+        ])->test(BusinessSlotBooking::class, ['business' => $cappedBusiness])
+            ->assertSet('selectedSlots', [
+                "{$cappedCourt->id}|{$targetIso}|14:00:00",
+                "{$cappedCourt->id}|{$targetIso}|15:00:00",
+            ])
+            ->assertSee('allows up to 2 hrs/day');
+    }
+
+    public function test_business_directory_paginates_partner_businesses_with_show_more_and_show_less(): void
+    {
+        for ($i = 1; $i <= 8; $i++) {
+            $biz = Business::factory()->sportsCourt()->create([
+                'name' => sprintf('Partner Venue %02d', $i),
+            ]);
+            BookableUnit::factory()->for($biz)->create(['name' => 'Court 1', 'rate' => 300]);
+        }
+
+        Livewire::test(BusinessDirectory::class)
+            ->assertSee('8 venues')
+            ->assertSee('Partner Venue 01')
+            ->assertSee('Partner Venue 06')
+            ->assertDontSee('Partner Venue 07')
+            ->assertSee('Showing 6 of 8 venues')
+            ->assertSee('Show More (2 more)')
+            ->assertDontSee('Show Less')
+            ->call('showMore')
+            ->assertSee('Partner Venue 07')
+            ->assertSee('Partner Venue 08')
+            ->assertSee('Showing 8 of 8 venues')
+            ->assertDontSee('Show More')
+            ->assertSee('Show Less')
+            ->call('showLess')
+            ->assertSee('Partner Venue 06')
+            ->assertDontSee('Partner Venue 07')
+            ->assertSee('Show More (2 more)')
+            // Changing search resets visibleLimit back to default batch size
+            ->call('showMore')
+            ->assertSet('visibleLimit', BusinessDirectory::PER_PAGE * 2)
+            ->set('search', 'Partner Venue 08')
+            ->assertSet('visibleLimit', BusinessDirectory::PER_PAGE)
+            ->assertSee('Partner Venue 08')
+            ->assertDontSee('Show More');
+    }
+
+    public function test_business_directory_preserves_nested_livewire_child_keys_and_ids_across_search_and_date_updates(): void
+    {
+        $biz = Business::factory()->sportsCourt()->create(['name' => 'Ormoc Pickleball Hub']);
+        BookableUnit::factory()->for($biz)->create(['name' => 'Court 1', 'rate' => 300]);
+
+        $targetDay = CarbonImmutable::now('Asia/Manila')->startOfDay()->addDays(4);
+        $targetNumeric = $targetDay->format('m-d-Y');
+
+        $component = Livewire::test(BusinessDirectory::class);
+        $initialChildren = $component->snapshot['memo']['children'] ?? [];
+
+        $this->assertArrayHasKey('directory-booking-pass-lookup', $initialChildren);
+        $this->assertArrayHasKey('home-calc-partner-application-form', $initialChildren);
+
+        // Date change via natural-language search, zero-match search, and reset must keep child IDs stable
+        $component->set('search', "2pm - 5pm on {$targetNumeric}");
+        $this->assertSame($initialChildren, $component->snapshot['memo']['children'] ?? []);
+
+        $component->set('search', 'nonexistentxyz');
+        $this->assertSame($initialChildren, $component->snapshot['memo']['children'] ?? []);
+
+        $component->call('resetFilters');
+        $this->assertSame($initialChildren, $component->snapshot['memo']['children'] ?? []);
+    }
+
     public function test_phone_validation_strictly_rejects_letters_and_invalid_symbols(): void
     {
         $this->assertFalse(PhoneNormalizer::isValid('abc09175550194'));

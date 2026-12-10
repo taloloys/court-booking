@@ -42,10 +42,14 @@
     $hasActiveFilters = trim($search) !== ''
         || $category !== 'all'
         || $timeFilter !== 'all'
+        || $durationHours > 0
         || $selectedDate !== $minDate;
 @endphp
 
-<div>
+<div
+    x-data
+    x-on:directory-search-submitted.window="document.getElementById('partner-businesses')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })"
+>
     {{-- =====================================================================
          BAND 1: EDITORIAL HERO & UNIFIED LIVE BOOKING BAR
     ====================================================================== --}}
@@ -73,7 +77,7 @@
                     <div class="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-2 text-xs font-semibold text-white/90">
                         <span class="h-2 w-2 rounded-full bg-rally-accent-light"></span>
                         @if ($totalActiveBusinesses > 0)
-                            <span class="font-mono tabular-nums">{{ $businesses->count() }} {{ $businesses->count() === 1 ? 'venue' : 'venues' }} live</span>
+                            <span class="font-mono tabular-nums">{{ $totalMatchedBusinesses }} {{ $totalMatchedBusinesses === 1 ? 'venue' : 'venues' }} live</span>
                         @else
                             <span class="font-mono">Now onboarding partners</span>
                         @endif
@@ -88,16 +92,14 @@
                 </div>
             </div>
 
-            {{-- Onda-Styled Elevated Dark Booking Bar (#0B1426 with top inset gleam) --}}
-            <div class="rally-hero-beat-3 onda-dark-card mt-7 rounded-[20px] p-3 sm:p-4">
-                <div class="flex flex-col gap-2.5 lg:flex-row lg:items-center">
-                    {{-- Search Input + Instant Live Results Dropdown --}}
-                    <div
-                        x-data="{ open: false }"
-                        x-on:click.outside="open = false"
-                        x-on:keydown.escape.window="open = false"
-                        class="relative flex-1"
-                    >
+            {{-- Clean Two-Row Booking Search Card --}}
+            <form
+                wire:submit="submitSearch"
+                class="rally-hero-beat-3 onda-dark-card mt-7 rounded-[20px] p-4 sm:p-5"
+            >
+                {{-- Row 1: Natural Search Input + Dedicated Search Button --}}
+                <div class="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+                    <div class="relative flex-1">
                         <svg class="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-rally-accent-light" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <circle cx="9" cy="9" r="6"/>
                             <path d="M17 17l-3.5-3.5"/>
@@ -105,241 +107,141 @@
                         <input
                             id="business-search-input"
                             type="text"
-                            wire:model.live.debounce.200ms="search"
-                            x-on:focus="open = true"
-                            x-on:input="open = true"
-                            x-on:keydown.enter.prevent="open = false; document.getElementById('partner-businesses')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })"
+                            wire:model.live.debounce.250ms="search"
                             autocomplete="off"
-                            placeholder="Search salon, clinic, studio, room, court, or e.g. '2pm tomorrow'…"
-                            aria-label="Search businesses and services"
-                            aria-autocomplete="list"
-                            aria-controls="directory-search-dropdown"
-                            x-bind:aria-expanded="open ? 'true' : 'false'"
-                            class="h-12 w-full rounded-[12px] border border-white/14 bg-rally-ink-deep/90 pl-10 {{ trim($search) !== '' ? 'pr-10' : 'pr-4' }} text-sm text-white caret-rally-accent-light placeholder:font-normal placeholder:text-rally-on-dark-muted/55 [color-scheme:dark] transition duration-200 focus:border-rally-accent-light focus:outline-none"
+                            placeholder="Try 'court 2-5pm on Dec. 15, 2026' or 'salon 2pm on 12-15-2026'…"
+                            aria-label="Search what, when, and what time to reserve"
+                            class="h-12 w-full rounded-[12px] border-[1.5px] border-white/25 bg-rally-ink-deep/90 pl-10 {{ trim($search) !== '' ? 'pr-11' : 'pr-4' }} text-sm font-medium text-white caret-rally-accent-light placeholder:font-normal placeholder:text-rally-on-dark-muted/80 [color-scheme:dark] transition duration-200 hover:border-white/40 focus:border-rally-accent-light focus:outline-none"
                         >
 
                         @if (trim($search) !== '')
                             <button
                                 type="button"
                                 wire:click="clearSearch"
-                                x-on:click="open = false"
                                 aria-label="Clear search"
-                                class="absolute top-1/2 right-1.5 inline-flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-rally-on-dark-muted transition hover:bg-white/10 hover:text-white"
+                                class="absolute top-1/2 right-1 inline-flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-rally-on-dark-muted transition hover:bg-white/10 hover:text-white"
                             >
                                 <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
                                     <path d="M6 6l8 8M14 6l-8 8"/>
                                 </svg>
                             </button>
                         @endif
-
-                        {{-- Floating Instant Preview Dropdown --}}
-                        <div
-                            id="directory-search-dropdown"
-                            x-show="open"
-                            x-cloak
-                            x-transition.opacity.duration.150ms
-                            role="region"
-                            aria-label="Instant search results"
-                            class="absolute top-full right-0 left-0 z-40 mt-2 overflow-hidden rounded-2xl border border-rally-border bg-rally-surface text-rally-charcoal shadow-[var(--shadow-rally-float)]"
-                        >
-                            @if ($totalActiveBusinesses === 0)
-                                <div class="p-4">
-                                    <p class="font-display text-sm font-bold text-rally-ink">
-                                        New venues are onboarding soon.
-                                    </p>
-                                    <p class="mt-1 text-xs leading-relaxed text-rally-muted">
-                                        Local salons, clinics, studios, rooms, and courts will appear here as soon as they go live.
-                                    </p>
-                                    <div class="mt-3">
-                                        <button
-                                            type="button"
-                                            x-on:click="open = false"
-                                            data-trial-modal-open="home-calc-trial-modal"
-                                            class="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full border border-rally-accent/35 bg-rally-accent-soft px-3.5 text-xs font-bold text-rally-accent transition hover:bg-rally-accent hover:text-white"
-                                        >
-                                            <span>Apply to list your business</span>
-                                            <span aria-hidden="true">→</span>
-                                        </button>
-                                    </div>
-                                </div>
-                            @elseif (trim($search) === '')
-                                <div class="p-4">
-                                    <div class="font-mono text-[11px] font-bold tracking-[0.1em] text-rally-muted uppercase">Quick searches</div>
-                                    <div class="mt-2.5 flex flex-wrap gap-1.5">
-                                        @foreach ($quickSearches as $term)
-                                            <button
-                                                type="button"
-                                                wire:click="applySuggestedSearch('{{ $term }}')"
-                                                x-on:click="open = true"
-                                                class="min-h-10 cursor-pointer rounded-full border border-rally-border bg-rally-subtle px-3.5 text-xs font-semibold text-rally-charcoal transition hover:border-rally-accent/45 hover:bg-rally-accent-soft hover:text-rally-accent"
-                                            >
-                                                {{ $term }}
-                                            </button>
-                                        @endforeach
-                                    </div>
-                                </div>
-                            @elseif ($businesses->isNotEmpty())
-                                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-rally-border bg-rally-subtle/80 px-4 py-2.5 text-[11px] font-semibold text-rally-muted">
-                                    <span>
-                                        {{ $businesses->count() }} {{ $businesses->count() === 1 ? 'match' : 'matches' }} for <strong class="text-rally-ink">“{{ trim($search) }}”</strong>
-                                    </span>
-                                    <span class="font-mono tabular-nums">
-                                        {{ $selectedDateLabel }}@if ($parsedSearch['detected_time_label']) · {{ $parsedSearch['detected_time_label'] }}@endif
-                                    </span>
-                                </div>
-
-                                <ul class="max-h-80 divide-y divide-rally-border overflow-y-auto">
-                                    @foreach ($businesses->take(5) as $preview)
-                                        @php
-                                            $previewOpen = $openCounts[$preview->id] ?? 0;
-                                            $previewRate = $preview->startingRate();
-                                            $previewReason = $matchReasons[$preview->id] ?? null;
-                                        @endphp
-                                        <li wire:key="search-preview-{{ $preview->id }}">
-                                            <a
-                                                href="{{ route('businesses.show', ['business' => $preview->slug, 'date' => $effectiveDate]) }}"
-                                                class="flex min-h-14 items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-rally-subtle"
-                                            >
-                                                <div class="min-w-0">
-                                                    <div class="font-display truncate text-sm font-bold text-rally-ink">{{ $preview->name }}</div>
-                                                    <div class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-rally-muted">
-                                                        <span>{{ $preview->categoryLabel() }}</span>
-                                                        <span aria-hidden="true">·</span>
-                                                        <span class="truncate">{{ $preview->address }}</span>
-                                                    </div>
-                                                    @if ($previewReason)
-                                                        <div class="mt-1 inline-flex rounded-md bg-rally-accent-soft px-2 py-0.5 text-[11px] font-semibold text-rally-accent">
-                                                            Matched · {{ $previewReason }}
-                                                        </div>
-                                                    @endif
-                                                </div>
-                                                <div class="shrink-0 text-right">
-                                                    <span class="inline-flex rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums {{ $previewOpen > 0 ? 'bg-slot-available-bg text-slot-available-fg' : 'bg-slot-waitlist-bg text-slot-waitlist-fg' }}">
-                                                        {{ $previewOpen > 0 ? "{$previewOpen} open" : 'Waitlist' }}
-                                                    </span>
-                                                    <div class="mt-0.5 font-mono text-[11px] font-bold text-rally-ink tabular-nums">
-                                                        {{ $previewRate > 0 ? '₱'.number_format($previewRate, 0) : 'Free' }}
-                                                    </div>
-                                                </div>
-                                            </a>
-                                        </li>
-                                    @endforeach
-                                </ul>
-
-                                <button
-                                    type="button"
-                                    x-on:click="open = false; document.getElementById('partner-businesses')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })"
-                                    class="flex min-h-11 w-full cursor-pointer items-center justify-between border-t border-rally-border bg-rally-subtle/80 px-4 text-xs font-bold text-rally-accent transition hover:bg-rally-accent-soft"
-                                >
-                                    <span>View all {{ $businesses->count() }} {{ $businesses->count() === 1 ? 'venue' : 'venues' }} below</span>
-                                    <span aria-hidden="true">↓</span>
-                                </button>
-                            @else
-                                <div class="p-4">
-                                    <p class="text-xs font-semibold text-rally-ink">
-                                        No exact match for “{{ trim($search) }}”
-                                    </p>
-
-                                    @if ($didYouMeanSuggestions !== [])
-                                        <div class="mt-2.5">
-                                            <div class="text-[11px] font-bold text-rally-muted">Did you mean:</div>
-                                            <div class="mt-1.5 flex flex-wrap gap-1.5">
-                                                @foreach ($didYouMeanSuggestions as $suggestion)
-                                                    <button
-                                                        type="button"
-                                                        wire:click="applySuggestedSearch('{{ addslashes($suggestion) }}')"
-                                                        class="min-h-10 cursor-pointer rounded-full border border-rally-accent/35 bg-rally-accent-soft px-3.5 text-xs font-bold text-rally-accent transition hover:bg-rally-accent hover:text-white"
-                                                    >
-                                                        {{ $suggestion }}
-                                                    </button>
-                                                @endforeach
-                                            </div>
-                                        </div>
-                                    @endif
-
-                                    <div class="mt-3 border-t border-rally-border pt-2.5">
-                                        <div class="text-[11px] font-semibold text-rally-muted">Popular searches</div>
-                                        <div class="mt-1.5 flex flex-wrap gap-1.5">
-                                            @foreach ($quickSearches as $term)
-                                                <button
-                                                    type="button"
-                                                    wire:click="applySuggestedSearch('{{ $term }}')"
-                                                    class="min-h-10 cursor-pointer rounded-full border border-rally-border bg-rally-subtle px-3 text-xs font-semibold text-rally-charcoal transition hover:border-rally-accent/45 hover:text-rally-accent"
-                                                >
-                                                    {{ $term }}
-                                                </button>
-                                            @endforeach
-                                        </div>
-                                    </div>
-                                </div>
-                            @endif
-                        </div>
                     </div>
 
-                    {{-- Inline Calendar, Time & Category Controls --}}
-                    <div class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center lg:shrink-0 lg:flex-nowrap">
-                        <div class="relative min-w-0">
-                            <label for="directory-date-filter" class="sr-only">Choose booking date</label>
-                            <svg class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-rally-accent-light" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <x-rally.button
+                        type="submit"
+                        variant="primary"
+                        :arrow="true"
+                        class="h-12 w-full shrink-0 justify-between sm:w-auto sm:min-w-[138px]"
+                    >
+                        <span wire:loading.remove wire:target="submitSearch">Search</span>
+                        <span wire:loading wire:target="submitSearch">Searching…</span>
+                    </x-rally.button>
+                </div>
+
+                {{-- Row 2: Guided Pickers — When? What Time / How Long? What to Reserve? --}}
+                <div class="mt-4 grid grid-cols-2 gap-3 border-t border-white/15 pt-4 lg:grid-cols-12">
+                    <div class="min-w-0 lg:col-span-3">
+                        <label for="directory-date-filter" class="mb-1.5 block font-mono text-[11px] font-bold tracking-[0.08em] text-rally-on-dark uppercase">
+                            When
+                        </label>
+                        <div class="relative">
+                            <svg class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-rally-accent-light" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <rect x="3" y="4" width="14" height="13" rx="2"/>
                                 <path d="M7 2v4M13 2v4M3 9h14"/>
                             </svg>
                             <input
                                 id="directory-date-filter"
-                                wire:key="directory-date-{{ $selectedDate }}"
+                                wire:key="directory-date-{{ $effectiveDate }}"
                                 type="date"
-                                value="{{ $selectedDate }}"
+                                value="{{ $effectiveDate }}"
                                 wire:change="selectDate($event.target.value)"
                                 min="{{ $minDate }}"
                                 max="{{ $maxDate }}"
                                 onclick="try { this.showPicker?.(); } catch {}"
                                 aria-label="Choose booking date"
                                 title="Choose booking date"
-                                class="h-12 w-full min-w-0 cursor-pointer rounded-[12px] border border-white/14 bg-rally-ink-deep/90 pl-9 pr-2.5 font-mono text-xs font-semibold text-white tabular-nums [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:hidden transition duration-200 hover:border-white/30 focus:border-rally-accent-light focus:outline-none sm:w-auto sm:pr-3"
+                                class="h-11 w-full min-w-0 cursor-pointer rounded-[12px] border-[1.5px] border-white/25 bg-rally-ink-deep/90 pl-9 pr-2.5 font-mono text-[13px] font-semibold text-white tabular-nums [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:hidden transition duration-200 hover:border-white/40 focus:border-rally-accent-light focus:outline-none"
                             >
                         </div>
+                    </div>
 
-                        <label for="directory-time-filter" class="sr-only">Filter by time availability</label>
+                    <div class="min-w-0 lg:col-span-3">
+                        <label for="directory-time-filter" class="mb-1.5 block font-mono text-[11px] font-bold tracking-[0.08em] text-rally-on-dark uppercase">
+                            Time
+                        </label>
                         <select
                             id="directory-time-filter"
                             wire:model.live="timeFilter"
-                            aria-label="Filter by time window"
-                            class="min-h-12 w-full min-w-0 cursor-pointer rounded-[12px] border border-white/14 bg-rally-ink-deep/90 py-[15px] pl-3 pr-7 text-xs leading-4 font-semibold text-white transition duration-200 hover:border-white/30 focus:border-rally-accent-light focus:outline-none sm:w-auto sm:pl-3.5 sm:pr-8"
+                            aria-label="Filter by time availability"
+                            class="h-11 w-full min-w-0 cursor-pointer rounded-[12px] border-[1.5px] border-white/25 bg-rally-ink-deep/90 pl-3 pr-7 text-[13px] font-semibold text-white transition duration-200 hover:border-white/40 focus:border-rally-accent-light focus:outline-none"
                         >
-                            <option value="all">Any Time</option>
-                            <option value="morning">Morning (6 AM – 12 PM)</option>
-                            <option value="afternoon">Afternoon (12 PM – 5 PM)</option>
-                            <option value="evening">Evening (5 PM – 10 PM)</option>
-                            <option value="09:00:00">9:00 AM Slot</option>
-                            <option value="14:00:00">2:00 PM Slot</option>
-                            <option value="17:00:00">5:00 PM Slot</option>
-                            <option value="19:00:00">7:00 PM Slot</option>
+                            @foreach ($timeOptions as $value => $label)
+                                <option value="{{ $value }}">{{ $label }}</option>
+                            @endforeach
                         </select>
+                    </div>
 
-                        <label for="directory-category-filter" class="sr-only">Filter by industry category</label>
+                    <div class="min-w-0 lg:col-span-2">
+                        <label for="directory-duration-filter" class="mb-1.5 block font-mono text-[11px] font-bold tracking-[0.08em] text-rally-on-dark uppercase">
+                            How Long
+                        </label>
+                        <select
+                            id="directory-duration-filter"
+                            wire:model.live="durationHours"
+                            aria-label="Filter by number of hours"
+                            class="h-11 w-full min-w-0 cursor-pointer rounded-[12px] border-[1.5px] border-white/25 bg-rally-ink-deep/90 pl-3 pr-7 text-[13px] font-semibold text-white transition duration-200 hover:border-white/40 focus:border-rally-accent-light focus:outline-none"
+                        >
+                            <option value="0">Any</option>
+                            <option value="1">1 hr</option>
+                            <option value="2">2 hrs</option>
+                            <option value="3">3 hrs</option>
+                            <option value="4">4 hrs</option>
+                        </select>
+                    </div>
+
+                    <div class="min-w-0 lg:col-span-4">
+                        <label for="directory-category-filter" class="mb-1.5 block font-mono text-[11px] font-bold tracking-[0.08em] text-rally-on-dark uppercase">
+                            What to Reserve
+                        </label>
                         <select
                             id="directory-category-filter"
                             wire:model.live="category"
                             aria-label="Filter by industry category"
-                            class="col-span-2 min-h-12 w-full min-w-0 cursor-pointer rounded-[12px] border border-white/14 bg-rally-ink-deep/90 py-[15px] pl-3 pr-7 text-xs leading-4 font-semibold text-white transition duration-200 hover:border-white/30 focus:border-rally-accent-light focus:outline-none sm:col-span-1 sm:w-auto sm:pl-3.5 sm:pr-8"
+                            class="h-11 w-full min-w-0 cursor-pointer rounded-[12px] border-[1.5px] border-white/25 bg-rally-ink-deep/90 pl-3 pr-7 text-[13px] font-semibold text-white transition duration-200 hover:border-white/40 focus:border-rally-accent-light focus:outline-none"
                         >
-                            <option value="all">All Categories</option>
+                            <option value="all">All Categories (Court, Room, Chair, Salon…)</option>
                             @foreach ($categories as $cat)
                                 <option value="{{ $cat->slug }}">{{ $cat->name }}</option>
                             @endforeach
                         </select>
+                    </div>
+                </div>
+
+                @if ($parsedSearch['detected_date_label'] || $parsedSearch['detected_time_label'] || $parsedSearch['detected_duration_hours'] || $hasActiveFilters)
+                    <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex flex-wrap items-center gap-2">
+                            @if ($parsedSearch['detected_date_label'] || $parsedSearch['detected_time_label'] || $parsedSearch['detected_duration_hours'])
+                                <span class="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-rally-accent-light/30 bg-rally-accent/15 px-3 font-mono text-[11px] font-semibold text-rally-accent-light">
+                                    <span aria-hidden="true">✓</span>
+                                    <span>
+                                        {{ $selectedDateLabel }}@if ($effectiveTimeLabel) · {{ $effectiveTimeLabel }}@endif
+                                    </span>
+                                </span>
+                            @endif
+                        </div>
 
                         @if ($hasActiveFilters)
                             <button
                                 type="button"
                                 wire:click="resetFilters"
-                                class="col-span-2 inline-flex h-12 shrink-0 cursor-pointer items-center justify-center rounded-[12px] border border-white/15 px-3.5 text-xs font-bold text-rally-accent-light transition duration-200 hover:border-rally-accent-light/50 hover:text-white sm:col-span-1"
+                                class="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/15 px-3.5 text-xs font-bold text-rally-accent-light transition duration-200 hover:border-rally-accent-light/50 hover:text-white"
                             >
-                                Clear
+                                Clear filters
                             </button>
                         @endif
                     </div>
-                </div>
+                @endif
 
                 @if ($totalActiveBusinesses === 0)
                     <div class="mt-3 flex flex-col gap-3 border-t border-white/10 pt-3 sm:flex-row sm:items-center sm:justify-between">
@@ -370,7 +272,7 @@
                         </div>
                     </div>
                 @endif
-            </div>
+            </form>
         </div>
     </section>
 
@@ -386,7 +288,7 @@
                     </h2>
                     <p class="mt-1.5 text-sm text-rally-muted">
                         @if ($totalActiveBusinesses > 0)
-                            Live open slots for <strong class="font-bold text-rally-ink">{{ $selectedDateLabel }}</strong> — pick a venue to reserve immediately.
+                            Live open slots for <strong class="font-bold text-rally-ink">{{ $selectedDateLabel }}</strong>@if ($effectiveTimeLabel) · <strong class="font-bold text-rally-ink">{{ $effectiveTimeLabel }}</strong>@endif — pick a venue to reserve immediately.
                         @else
                             First local partner venues are onboarding now — live booking slots will appear here as soon as they go live.
                         @endif
@@ -394,42 +296,20 @@
                 </div>
                 <span class="rounded-full border border-rally-border bg-rally-subtle px-3.5 py-1.5 font-mono text-xs font-bold text-rally-ink tabular-nums">
                     @if ($totalActiveBusinesses > 0)
-                        {{ $businesses->count() }} {{ $businesses->count() === 1 ? 'venue' : 'venues' }}
+                        {{ $totalMatchedBusinesses }} {{ $totalMatchedBusinesses === 1 ? 'venue' : 'venues' }}
                     @else
                         Onboarding
                     @endif
                 </span>
             </div>
 
-            {{-- Clean Pill Category Bar --}}
             @if ($totalActiveBusinesses > 0)
-                <div class="mt-6">
-                    <div class="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1" role="group" aria-label="Quick category filter">
-                        <button
-                            type="button"
-                            wire:click="setCategory('all')"
-                            class="min-h-11 shrink-0 cursor-pointer rounded-full px-4 text-xs transition duration-200 ease-[var(--ease-onda-snap)] {{ $category === 'all' ? 'bg-rally-ink font-bold text-white shadow-xs dark:bg-rally-accent' : 'border border-rally-border bg-rally-surface font-semibold text-rally-charcoal hover:border-rally-accent hover:text-rally-accent' }}"
-                        >
-                            All
-                        </button>
-                        @foreach ($categories as $cat)
-                            <button
-                                type="button"
-                                wire:key="cat-pill-{{ $cat->slug }}"
-                                wire:click="setCategory('{{ $cat->slug }}')"
-                                class="min-h-11 shrink-0 cursor-pointer rounded-full px-4 text-xs transition duration-200 ease-[var(--ease-onda-snap)] {{ $category === $cat->slug ? 'bg-rally-ink font-bold text-white shadow-xs dark:bg-rally-accent' : 'border border-rally-border bg-rally-surface font-semibold text-rally-charcoal hover:border-rally-accent hover:text-rally-accent' }}"
-                            >
-                                {{ $cat->name }}
-                            </button>
-                        @endforeach
-                    </div>
-                    <x-rally.section-divider class="mt-4" />
-                </div>
+                <x-rally.section-divider class="mt-5" />
             @endif
 
             <div
                 wire:loading.class="opacity-65"
-                wire:target="search,category,date,timeFilter,setCategory,selectDate,clearSearch,resetFilters"
+                wire:target="search,category,date,timeFilter,durationHours,submitSearch,setCategory,setTimeFilter,setDurationHours,selectDate,clearSearch,resetFilters,showMore,showLess"
                 class="transition-opacity duration-200"
             >
                 @if ($totalActiveBusinesses > 0 && trim($search) !== '')
@@ -454,6 +334,11 @@
                                 Time: {{ $parsedSearch['detected_time_label'] }}
                             </span>
                         @endif
+                        @if ($parsedSearch['detected_duration_hours'] && ! $parsedSearch['detected_end_time'])
+                            <span class="inline-flex min-h-10 items-center rounded-full border border-rally-border bg-rally-subtle px-3.5 font-mono font-semibold text-rally-charcoal">
+                                Hours: {{ $parsedSearch['detected_duration_hours'] }} {{ $parsedSearch['detected_duration_hours'] === 1 ? 'hr' : 'hrs' }}
+                            </span>
+                        @endif
                         @if ($parsedSearch['date_notice'])
                             <span class="text-xs font-medium text-slot-waitlist-fg">{{ $parsedSearch['date_notice'] }}</span>
                         @endif
@@ -474,6 +359,12 @@
                                 $coverUrl = $business->cover_photo_path
                                     ? \Illuminate\Support\Facades\Storage::disk('public')->url($business->cover_photo_path)
                                     : null;
+                                $slotStatusLabel = $openSlots > 0
+                                    ? ($isExplicitRange
+                                        ? "{$openSlots} ".($openSlots === 1 ? $business->unit_label : $business->unitLabelPlural()).' open'
+                                        : "{$openSlots} open")
+                                    : 'Waitlist';
+                                $hasDirectSchedule = preg_match('/^\d{2}:\d{2}:\d{2}$/', $effectiveTimeFilter) === 1;
                             @endphp
                             <article
                                 wire:key="business-card-{{ $business->id }}"
@@ -513,7 +404,7 @@
                                                 <x-rally.status-pill variant="suspended" class="shrink-0">Paused</x-rally.status-pill>
                                             @else
                                                 <x-rally.status-pill :variant="$openSlots > 0 ? 'confirmed' : 'waitlisted'" class="shrink-0 font-mono tabular-nums">
-                                                    {{ $openSlots > 0 ? "{$openSlots} open" : 'Waitlist' }}
+                                                    {{ $slotStatusLabel }}
                                                 </x-rally.status-pill>
                                             @endif
                                         </div>
@@ -563,16 +454,48 @@
                                         </div>
                                     </div>
                                     <x-rally.button
-                                        variant="secondary"
-                                        :href="route('businesses.show', ['business' => $business->slug, 'date' => $effectiveDate])"
+                                        variant="{{ $hasDirectSchedule && $openSlots > 0 ? 'primary' : 'secondary' }}"
+                                        :href="route('businesses.show', array_merge(['business' => $business->slug], $bookingLinkParams))"
                                         :arrow="true"
                                     >
-                                        View Slots
+                                        {{ $hasDirectSchedule && $openSlots > 0 ? 'Reserve Now' : 'View Slots' }}
                                     </x-rally.button>
                                 </div>
                             </article>
                         @endforeach
                     </div>
+
+                    @if ($remainingBusinessesCount > 0 || $canShowLess)
+                        <div class="mt-8 flex flex-col items-center justify-center gap-3">
+                            <p class="font-mono text-xs font-semibold text-rally-muted tabular-nums">
+                                Showing {{ $businesses->count() }} of {{ $totalMatchedBusinesses }} {{ $totalMatchedBusinesses === 1 ? 'venue' : 'venues' }}
+                            </p>
+                            <div class="flex flex-wrap items-center justify-center gap-2.5">
+                                @if ($remainingBusinessesCount > 0)
+                                    <x-rally.button
+                                        type="button"
+                                        variant="outline"
+                                        wire:click="showMore"
+                                        wire:loading.attr="disabled"
+                                        wire:target="showMore"
+                                        class="min-w-[190px]"
+                                    >
+                                        <span wire:loading.remove wire:target="showMore">Show More ({{ $remainingBusinessesCount }} more)</span>
+                                        <span wire:loading wire:target="showMore">Loading…</span>
+                                    </x-rally.button>
+                                @endif
+                                @if ($canShowLess)
+                                    <button
+                                        type="button"
+                                        wire:click="showLess"
+                                        class="inline-flex min-h-12 cursor-pointer items-center justify-center rounded-[12px] border border-rally-border bg-rally-subtle px-4 text-xs font-bold text-rally-charcoal transition hover:border-rally-accent hover:text-rally-accent"
+                                    >
+                                        Show Less
+                                    </button>
+                                @endif
+                            </div>
+                        </div>
+                    @endif
                 @elseif ($totalActiveBusinesses === 0)
                     <div class="mt-6 rounded-[24px] border border-rally-border bg-rally-cream p-8 text-center sm:p-10">
                         <span class="inline-flex items-center gap-2 rounded-full border border-rally-accent/25 bg-rally-accent-soft px-3.5 py-1 font-mono text-[11px] font-bold tracking-[0.08em] text-rally-accent uppercase">
@@ -662,7 +585,7 @@
         class="scroll-mt-24 border-y border-rally-border bg-rally-cream py-12 sm:py-16"
     >
         <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8" data-reveal data-reveal-variant="scale">
-            <livewire:public.booking-pass-lookup />
+            <livewire:public.booking-pass-lookup wire:key="directory-booking-pass-lookup" />
         </div>
     </section>
 

@@ -616,23 +616,39 @@ html:not(.dark):is([data-theme-preset='buttercream'], [data-theme-preset='lemon'
     color: var(--color-rally-ink) !important;
 }
 html:not(.dark):is([data-theme-preset='buttercream'], [data-theme-preset='lemon'], [data-theme-preset='vanilla']) .rally-hero-band .onda-dark-card {
-    background-color: rgb(255 255 255 / 0.94) !important;
-    border-color: var(--color-rally-border) !important;
+    background-color: rgb(255 255 255 / 0.96) !important;
+    border: 1.5px solid color-mix(in srgb, var(--color-rally-ink) 22%, transparent) !important;
     box-shadow: 0 22px 48px -20px rgb(31 26 20 / 0.14), 0 4px 12px -4px rgb(31 26 20 / 0.06) !important;
+}
+html:not(.dark):is([data-theme-preset='buttercream'], [data-theme-preset='lemon'], [data-theme-preset='vanilla']) .rally-hero-band .onda-dark-card label,
+html:not(.dark):is([data-theme-preset='buttercream'], [data-theme-preset='lemon'], [data-theme-preset='vanilla']) .rally-hero-band .onda-dark-card .text-rally-on-dark {
+    color: var(--color-rally-ink) !important;
 }
 html:not(.dark):is([data-theme-preset='buttercream'], [data-theme-preset='lemon'], [data-theme-preset='vanilla']) .rally-hero-band .onda-dark-card input,
 html:not(.dark):is([data-theme-preset='buttercream'], [data-theme-preset='lemon'], [data-theme-preset='vanilla']) .rally-hero-band .onda-dark-card select {
-    background-color: var(--color-rally-subtle) !important;
-    border-color: var(--color-rally-border) !important;
+    background-color: var(--color-rally-surface) !important;
+    border-color: color-mix(in srgb, var(--color-rally-ink) 30%, transparent) !important;
     color: var(--color-rally-ink) !important;
     color-scheme: light !important;
 }
+html:not(.dark):is([data-theme-preset='buttercream'], [data-theme-preset='lemon'], [data-theme-preset='vanilla']) .rally-hero-band .onda-dark-card input:hover,
+html:not(.dark):is([data-theme-preset='buttercream'], [data-theme-preset='lemon'], [data-theme-preset='vanilla']) .rally-hero-band .onda-dark-card select:hover {
+    border-color: color-mix(in srgb, var(--color-rally-ink) 48%, transparent) !important;
+}
+html:not(.dark):is([data-theme-preset='buttercream'], [data-theme-preset='lemon'], [data-theme-preset='vanilla']) .rally-hero-band .onda-dark-card input:focus,
+html:not(.dark):is([data-theme-preset='buttercream'], [data-theme-preset='lemon'], [data-theme-preset='vanilla']) .rally-hero-band .onda-dark-card select:focus {
+    border-color: var(--rally-accent-text) !important;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-rally-accent) 24%, transparent);
+}
 html:not(.dark):is([data-theme-preset='buttercream'], [data-theme-preset='lemon'], [data-theme-preset='vanilla']) .rally-hero-band .onda-dark-card input::placeholder {
-    color: var(--color-rally-muted) !important;
+    color: color-mix(in srgb, var(--color-rally-ink) 62%, transparent) !important;
 }
 html:not(.dark):is([data-theme-preset='buttercream'], [data-theme-preset='lemon'], [data-theme-preset='vanilla']) .rally-hero-band .onda-dark-card .border-white\/10,
 html:not(.dark):is([data-theme-preset='buttercream'], [data-theme-preset='lemon'], [data-theme-preset='vanilla']) .rally-hero-band .onda-dark-card .border-white\/15 {
-    border-color: var(--color-rally-border) !important;
+    border-color: color-mix(in srgb, var(--color-rally-ink) 22%, transparent) !important;
+}
+html:not(.dark):is([data-theme-preset='buttercream'], [data-theme-preset='lemon'], [data-theme-preset='vanilla']) .rally-hero-band .onda-dark-card .hover\:text-white:hover {
+    color: var(--color-rally-ink) !important;
 }
 html:not(.dark):is([data-theme-preset='buttercream'], [data-theme-preset='lemon'], [data-theme-preset='vanilla']) .rally-public-header {
     background-color: rgb(255 255 255 / 0.94) !important;

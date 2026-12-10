@@ -20,7 +20,8 @@ class DirectorySearchParser
 
     /**
      * Parse a free-text directory search query into clean keyword tokens plus optional
-     * natural date/time filters (e.g. "pickleball 2pm tomorrow", "ormoc salon", "2pm on Dec. 10, 2026").
+     * natural date/time/range/duration filters (e.g. "2pm on 12-15-2026", "2-5pm on Dec. 15, 2026",
+     * "court 2 hours tomorrow", "ormoc salon").
      *
      * @return array{
      *     raw: string,
@@ -28,6 +29,8 @@ class DirectorySearchParser
      *     detected_date: ?string,
      *     detected_date_label: ?string,
      *     detected_time: ?string,
+     *     detected_end_time: ?string,
+     *     detected_duration_hours: ?int,
      *     detected_time_label: ?string,
      *     date_notice: ?string
      * }
@@ -42,6 +45,8 @@ class DirectorySearchParser
                 'detected_date' => null,
                 'detected_date_label' => null,
                 'detected_time' => null,
+                'detected_end_time' => null,
+                'detected_duration_hours' => null,
                 'detected_time_label' => null,
                 'date_notice' => null,
             ];
@@ -49,46 +54,170 @@ class DirectorySearchParser
 
         $working = $raw;
         $detectedTime = null;
+        $detectedEndTime = null;
+        $detectedDurationHours = null;
         $detectedTimeLabel = null;
         $detectedDate = null;
         $detectedDateLabel = null;
         $dateNotice = null;
         $maxDate = $todayManila->addDays($maxAdvanceDays);
 
-        // 1. Detect explicit clock times like "2pm", "2:00 pm", "9 am"
-        if (preg_match('/\b(?:at\s+)?(1[0-2]|0?[1-9])(?::([0-5]\d))?\s*(am|pm)\b/i', $working, $match) === 1) {
-            $hour = (int) $match[1];
-            $minute = isset($match[2]) && $match[2] !== '' ? (int) $match[2] : 0;
-            $meridiem = mb_strtolower($match[3]);
+        // 1. Detect explicit time ranges FIRST (e.g. "2-5pm", "2pm-5pm", "2 to 5 pm", "10am-12pm", "2:30-4:30pm")
+        $timeRangePattern = '/\b(?:from\s+|at\s+)?(1[0-2]|0?[1-9])(?::([0-5]\d))?\s*(am|pm)?\s*(?:-|–|—|\bto\b)\s*(1[0-2]|0?[1-9])(?::([0-5]\d))?\s*(am|pm)\b/i';
+        if (preg_match($timeRangePattern, $working, $match) === 1) {
+            $startRawHour = (int) $match[1];
+            $startMinute = isset($match[2]) && $match[2] !== '' ? (int) $match[2] : 0;
+            $startMeridiem = isset($match[3]) && $match[3] !== '' ? mb_strtolower($match[3]) : null;
 
-            if ($meridiem === 'pm' && $hour < 12) {
-                $hour += 12;
-            } elseif ($meridiem === 'am' && $hour === 12) {
-                $hour = 0;
+            $endRawHour = (int) $match[4];
+            $endMinute = isset($match[5]) && $match[5] !== '' ? (int) $match[5] : 0;
+            $endMeridiem = mb_strtolower($match[6]);
+
+            $endHour = $this->to24Hour($endRawHour, $endMeridiem);
+            $endTotalMinutes = ($endHour * 60) + $endMinute;
+
+            if ($startMeridiem !== null) {
+                $startHour = $this->to24Hour($startRawHour, $startMeridiem);
+            } else {
+                // Infer omitted start meridiem (e.g. "2-5pm" -> 14:00-17:00, "11-2pm" -> 11:00-14:00)
+                $sameMeridiemHour = $this->to24Hour($startRawHour, $endMeridiem);
+                if (($sameMeridiemHour * 60) + $startMinute < $endTotalMinutes) {
+                    $startHour = $sameMeridiemHour;
+                } else {
+                    $flippedMeridiem = $endMeridiem === 'pm' ? 'am' : 'pm';
+                    $startHour = $this->to24Hour($startRawHour, $flippedMeridiem);
+                }
             }
 
-            $detectedTime = sprintf('%02d:%02d:00', $hour, $minute);
-            $detectedTimeLabel = CarbonImmutable::createFromTime($hour, $minute, 0, 'Asia/Manila')->format('g:i A');
-            $working = preg_replace('/\b(?:at\s+)?(?:1[0-2]|0?[1-9])(?::[0-5]\d)?\s*(?:am|pm)\b/i', ' ', $working, 1) ?? $working;
-        } elseif (preg_match('/\b(morning|afternoon|evening)\b/i', $working, $match) === 1) {
-            $period = mb_strtolower($match[1]);
-            $detectedTime = $period;
-            $detectedTimeLabel = ucfirst($period);
-            $working = preg_replace('/\b(?:in\s+the\s+)?(morning|afternoon|evening)\b/i', ' ', $working, 1) ?? $working;
+            $startTotalMinutes = ($startHour * 60) + $startMinute;
+            $diffMinutes = $endTotalMinutes - $startTotalMinutes;
+
+            if ($diffMinutes >= 30 && $diffMinutes <= 720) {
+                $detectedTime = sprintf('%02d:%02d:00', $startHour, $startMinute);
+                $detectedEndTime = sprintf('%02d:%02d:00', $endHour, $endMinute);
+                $detectedDurationHours = max(1, (int) ceil($diffMinutes / 60));
+
+                $startLabel = CarbonImmutable::createFromTime($startHour, $startMinute, 0, 'Asia/Manila')->format('g:i A');
+                $endLabel = CarbonImmutable::createFromTime($endHour, $endMinute, 0, 'Asia/Manila')->format('g:i A');
+                $detectedTimeLabel = "{$startLabel} – {$endLabel}";
+
+                $working = preg_replace($timeRangePattern, ' ', $working, 1) ?? $working;
+            }
         }
 
-        // 2. Detect explicit dates: ISO ("2026-12-10"), Month Day ("Dec 10", "Dec. 10, 2026"), "today", "tomorrow"
+        // 1b. Detect 24-hour time ranges ("14:00 - 17:00", "14:00-17:00", "09:00 to 11:00")
+        if ($detectedTime === null) {
+            $range24Pattern = '/\b(?:from\s+|at\s+)?([01]?\d|2[0-3]):([0-5]\d)\s*(?:-|–|—|\bto\b)\s*([01]?\d|2[0-3]):([0-5]\d)\b/i';
+            if (preg_match($range24Pattern, $working, $match) === 1) {
+                $startHour = (int) $match[1];
+                $startMinute = (int) $match[2];
+                $endHour = (int) $match[3];
+                $endMinute = (int) $match[4];
+                $diffMinutes = (($endHour * 60) + $endMinute) - (($startHour * 60) + $startMinute);
+
+                if ($diffMinutes >= 30 && $diffMinutes <= 720) {
+                    $detectedTime = sprintf('%02d:%02d:00', $startHour, $startMinute);
+                    $detectedEndTime = sprintf('%02d:%02d:00', $endHour, $endMinute);
+                    $detectedDurationHours = max(1, (int) ceil($diffMinutes / 60));
+
+                    $startLabel = CarbonImmutable::createFromTime($startHour, $startMinute, 0, 'Asia/Manila')->format('g:i A');
+                    $endLabel = CarbonImmutable::createFromTime($endHour, $endMinute, 0, 'Asia/Manila')->format('g:i A');
+                    $detectedTimeLabel = "{$startLabel} – {$endLabel}";
+
+                    $working = preg_replace($range24Pattern, ' ', $working, 1) ?? $working;
+                }
+            }
+        }
+
+        // 2. Detect single explicit clock times ("2pm", "2:00 pm", "9 am", "14:00") or day periods ("morning", "afternoon", "evening")
+        if ($detectedTime === null) {
+            if (preg_match('/\b(?:at\s+)?(1[0-2]|0?[1-9])(?::([0-5]\d))?\s*(am|pm)\b/i', $working, $match) === 1) {
+                $hour = $this->to24Hour((int) $match[1], mb_strtolower($match[3]));
+                $minute = isset($match[2]) && $match[2] !== '' ? (int) $match[2] : 0;
+
+                $detectedTime = sprintf('%02d:%02d:00', $hour, $minute);
+                $detectedTimeLabel = CarbonImmutable::createFromTime($hour, $minute, 0, 'Asia/Manila')->format('g:i A');
+                $working = preg_replace('/\b(?:at\s+)?(?:1[0-2]|0?[1-9])(?::[0-5]\d)?\s*(?:am|pm)\b/i', ' ', $working, 1) ?? $working;
+            } elseif (preg_match('/\b(?:at\s+)?([01]?\d|2[0-3]):([0-5]\d)\b/i', $working, $match) === 1) {
+                $hour = (int) $match[1];
+                $minute = (int) $match[2];
+
+                $detectedTime = sprintf('%02d:%02d:00', $hour, $minute);
+                $detectedTimeLabel = CarbonImmutable::createFromTime($hour, $minute, 0, 'Asia/Manila')->format('g:i A');
+                $working = preg_replace('/\b(?:at\s+)?(?:[01]?\d|2[0-3]):[0-5]\d\b/i', ' ', $working, 1) ?? $working;
+            } elseif (preg_match('/\b(morning|afternoon|evening)\b/i', $working, $match) === 1) {
+                $period = mb_strtolower($match[1]);
+                $detectedTime = $period;
+                $detectedTimeLabel = ucfirst($period);
+                $working = preg_replace('/\b(?:in\s+the\s+)?(morning|afternoon|evening)\b/i', ' ', $working, 1) ?? $working;
+            }
+        }
+
+        // 3. Detect explicit duration ("2 hours", "3 hrs", "for 2 hrs") without interfering with promos like "3+1 hrs"
+        if ($detectedEndTime === null && preg_match('/(?<![+\d])\b(?:for\s+)?([1-8])\s*(?:hours?|hrs?)\b/i', $working, $match) === 1) {
+            $hours = (int) $match[1];
+            $detectedDurationHours = $hours;
+            $working = preg_replace('/(?<![+\d])\b(?:for\s+)?[1-8]\s*(?:hours?|hrs?)\b/i', ' ', $working, 1) ?? $working;
+
+            if ($detectedTime !== null && preg_match('/^\d{2}:\d{2}:\d{2}$/', $detectedTime) === 1) {
+                [$h, $m] = array_map('intval', explode(':', $detectedTime));
+                $endMinutes = ($h * 60) + $m + ($hours * 60);
+                if ($endMinutes <= (23 * 60) + 59) {
+                    $endH = intdiv($endMinutes, 60);
+                    $endM = $endMinutes % 60;
+                    $detectedEndTime = sprintf('%02d:%02d:00', $endH, $endM);
+                    $startLabel = CarbonImmutable::createFromTime($h, $m, 0, 'Asia/Manila')->format('g:i A');
+                    $endLabel = CarbonImmutable::createFromTime($endH, $endM, 0, 'Asia/Manila')->format('g:i A');
+                    $detectedTimeLabel = "{$startLabel} – {$endLabel}";
+                }
+            }
+        }
+
+        // 4. Detect explicit dates:
+        //    ISO ("2026-12-15"), numeric ("12-15-2026", "12/15/2026", "12/15/26", "15-12-2026", "12/15"),
+        //    Month Day ("Dec 15", "Dec. 15, 2026"), Day Month ("15 Dec 2026"), "today", "tomorrow"/"tmrw"
         $monthPattern = 'jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?';
         $parsedDate = null;
 
-        if (preg_match('/\b(?:on\s+)?(\d{4}-\d{2}-\d{2})\b/i', $working, $match) === 1) {
-            try {
-                $parsedDate = CarbonImmutable::parse($match[1], 'Asia/Manila')->startOfDay();
+        if (preg_match('/\b(?:on\s+)?(\d{4})-(\d{2})-(\d{2})\b/i', $working, $match) === 1) {
+            $yearNum = (int) $match[1];
+            $monthNum = (int) $match[2];
+            $dayNum = (int) $match[3];
+            if (checkdate($monthNum, $dayNum, $yearNum)) {
+                $parsedDate = CarbonImmutable::create($yearNum, $monthNum, $dayNum, 0, 0, 0, 'Asia/Manila')->startOfDay();
                 $working = preg_replace('/\b(?:on\s+)?\d{4}-\d{2}-\d{2}\b/i', ' ', $working, 1) ?? $working;
-            } catch (\Throwable) {
-                $parsedDate = null;
             }
-        } elseif (preg_match('/\b(?:on\s+)?('.$monthPattern.')\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(\d{4}))?\b/i', $working, $match) === 1) {
+        } elseif (preg_match('/\b(?:on\s+)?(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2}|\d{4})\b/i', $working, $match) === 1) {
+            $first = (int) $match[1];
+            $second = (int) $match[2];
+            $yearNum = (int) $match[3];
+            if ($yearNum < 100) {
+                $yearNum += 2000;
+            }
+
+            // Default to PH/US MM-DD-YYYY; gracefully accept unambiguous DD-MM-YYYY (e.g. 15-12-2026)
+            [$monthNum, $dayNum] = ($first > 12 && $second <= 12)
+                ? [$second, $first]
+                : [$first, $second];
+
+            if (checkdate($monthNum, $dayNum, $yearNum)) {
+                $parsedDate = CarbonImmutable::create($yearNum, $monthNum, $dayNum, 0, 0, 0, 'Asia/Manila')->startOfDay();
+                $working = preg_replace('/\b(?:on\s+)?\d{1,2}[\/\-]\d{1,2}[\/\-](?:\d{2}|\d{4})\b/i', ' ', $working, 1) ?? $working;
+            }
+        } elseif (preg_match('/\b(?:on\s+)?(1[0-2]|0?[1-9])\/([12]\d|3[01]|0?[1-9])\b/i', $working, $match) === 1) {
+            $monthNum = (int) $match[1];
+            $dayNum = (int) $match[2];
+            $yearNum = $todayManila->year;
+
+            if (checkdate($monthNum, $dayNum, $yearNum)) {
+                $candidate = CarbonImmutable::create($yearNum, $monthNum, $dayNum, 0, 0, 0, 'Asia/Manila')->startOfDay();
+                if ($candidate->lessThan($todayManila)) {
+                    $candidate = $candidate->addYear();
+                }
+                $parsedDate = $candidate;
+                $working = preg_replace('/\b(?:on\s+)?(?:1[0-2]|0?[1-9])\/(?:[12]\d|3[01]|0?[1-9])\b/i', ' ', $working, 1) ?? $working;
+            }
+        } elseif (preg_match('/\b(?:on\s+)?('.$monthPattern.')(?:\.\s*|\s+)(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(\d{4}))?\b/i', $working, $match) === 1) {
             $monthToken = $match[1];
             $dayNum = (int) $match[2];
             $yearNum = isset($match[3]) && $match[3] !== '' ? (int) $match[3] : $todayManila->year;
@@ -99,14 +228,29 @@ class DirectorySearchParser
                     $candidate = $candidate->addYear();
                 }
                 $parsedDate = $candidate;
-                $working = preg_replace('/\b(?:on\s+)?(?:'.$monthPattern.')\.?\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{4})?\b/i', ' ', $working, 1) ?? $working;
+                $working = preg_replace('/\b(?:on\s+)?(?:'.$monthPattern.')(?:\.\s*|\s+)\d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{4})?\b/i', ' ', $working, 1) ?? $working;
             } catch (\Throwable) {
                 $parsedDate = null;
             }
-        } elseif (preg_match('/\b(?:on\s+)?(today|tomorrow)\b/i', $working, $match) === 1) {
+        } elseif (preg_match('/\b(?:on\s+)?(\d{1,2})(?:st|nd|rd|th)?\s+('.$monthPattern.')\.?(?:,?\s+(\d{4}))?\b/i', $working, $match) === 1) {
+            $dayNum = (int) $match[1];
+            $monthToken = $match[2];
+            $yearNum = isset($match[3]) && $match[3] !== '' ? (int) $match[3] : $todayManila->year;
+
+            try {
+                $candidate = CarbonImmutable::parse("{$monthToken} {$dayNum}, {$yearNum}", 'Asia/Manila')->startOfDay();
+                if ((! isset($match[3]) || $match[3] === '') && $candidate->lessThan($todayManila)) {
+                    $candidate = $candidate->addYear();
+                }
+                $parsedDate = $candidate;
+                $working = preg_replace('/\b(?:on\s+)?\d{1,2}(?:st|nd|rd|th)?\s+(?:'.$monthPattern.')\.?(?:,?\s+\d{4})?\b/i', ' ', $working, 1) ?? $working;
+            } catch (\Throwable) {
+                $parsedDate = null;
+            }
+        } elseif (preg_match('/\b(?:on\s+)?(today|tomorrow|tmrw)\b/i', $working, $match) === 1) {
             $word = mb_strtolower($match[1]);
-            $parsedDate = $word === 'tomorrow' ? $todayManila->addDay() : $todayManila;
-            $working = preg_replace('/\b(?:on\s+)?(today|tomorrow)\b/i', ' ', $working, 1) ?? $working;
+            $parsedDate = in_array($word, ['tomorrow', 'tmrw'], true) ? $todayManila->addDay() : $todayManila;
+            $working = preg_replace('/\b(?:on\s+)?(today|tomorrow|tmrw)\b/i', ' ', $working, 1) ?? $working;
         }
 
         if ($parsedDate !== null) {
@@ -124,21 +268,37 @@ class DirectorySearchParser
             }
         }
 
-        // Remove dangling connector words only when a date or time was extracted
-        if ($detectedDate !== null || $detectedTime !== null) {
-            $working = preg_replace('/\b(?:on|at|for)\b/i', ' ', $working) ?? $working;
+        // Remove dangling connector words only when a date, time, or duration was extracted
+        if ($detectedDate !== null || $detectedTime !== null || $detectedDurationHours !== null) {
+            $working = preg_replace('/\b(?:on|at|for|from)\b/i', ' ', $working) ?? $working;
         }
 
         // Split remaining keywords cleanly and bound count/length to prevent query amplification
         $cleaned = preg_replace('/[^\p{L}\p{N}\+\-]+/u', ' ', $working) ?? $working;
         $rawTokens = array_values(array_filter(
             preg_split('/\s+/', trim($cleaned)) ?: [],
-            static fn (string $token): bool => $token !== ''
+            static fn (string $token): bool => $token !== '' && preg_match('/[\p{L}\p{N}]/u', $token) === 1
         ));
+
+        $fillerWords = [
+            'a', 'an', 'the', 'in', 'near', 'of', 'to', 'and',
+            'book', 'booking', 'reserve', 'reservation',
+            'available', 'vacant', 'slot', 'slots',
+            'find', 'need', 'want', 'looking', 'please', 'pls',
+        ];
+        $hasScheduleFilter = $detectedDate !== null || $detectedTime !== null || $detectedDurationHours !== null;
+
+        $nonFillerTokens = array_values(array_filter(
+            $rawTokens,
+            static fn (string $token): bool => ! in_array(mb_strtolower($token), $fillerWords, true)
+        ));
+
+        // Strip conversational booking fillers whenever a real keyword or date/time/duration is present
+        $effectiveRawTokens = ($nonFillerTokens !== [] || $hasScheduleFilter) ? $nonFillerTokens : $rawTokens;
 
         $tokens = [];
         $seenLower = [];
-        foreach ($rawTokens as $token) {
+        foreach ($effectiveRawTokens as $token) {
             $bounded = mb_substr($token, 0, self::MAX_TOKEN_LENGTH);
             $lower = mb_strtolower($bounded);
             if ($bounded === '' || isset($seenLower[$lower])) {
@@ -158,9 +318,56 @@ class DirectorySearchParser
             'detected_date' => $detectedDate,
             'detected_date_label' => $detectedDateLabel,
             'detected_time' => $detectedTime,
+            'detected_end_time' => $detectedEndTime,
+            'detected_duration_hours' => $detectedDurationHours,
             'detected_time_label' => $detectedTimeLabel,
             'date_notice' => $dateNotice,
         ];
+    }
+
+    private function to24Hour(int $hour12, string $meridiem): int
+    {
+        if ($meridiem === 'pm' && $hour12 < 12) {
+            return $hour12 + 12;
+        }
+
+        if ($meridiem === 'am' && $hour12 === 12) {
+            return 0;
+        }
+
+        return $hour12;
+    }
+
+    /**
+     * Expand a search token into normalized lowercase variants (e.g. plural -> singular: "salons" -> "salon").
+     *
+     * @return array<int, string>
+     */
+    public function tokenVariants(string $token): array
+    {
+        $needle = mb_strtolower(trim($token));
+        if ($needle === '') {
+            return [];
+        }
+
+        $variants = [$needle];
+        $len = mb_strlen($needle);
+
+        if ($len >= 5 && str_ends_with($needle, 'ies')) {
+            $variants[] = mb_substr($needle, 0, -3).'y';
+        } elseif ($len >= 5 && preg_match('/(?:ch|sh|x|z)es$/', $needle) === 1) {
+            $variants[] = mb_substr($needle, 0, -2);
+        } elseif (
+            $len >= 4
+            && str_ends_with($needle, 's')
+            && ! str_ends_with($needle, 'ss')
+            && ! str_ends_with($needle, 'us')
+            && ! str_ends_with($needle, 'is')
+        ) {
+            $variants[] = mb_substr($needle, 0, -1);
+        }
+
+        return array_values(array_unique($variants));
     }
 
     /**
@@ -170,8 +377,8 @@ class DirectorySearchParser
      */
     public function matchingCategoryIds(string $token): array
     {
-        $needle = mb_strtolower(trim($token));
-        if ($needle === '') {
+        $variants = $this->tokenVariants($token);
+        if ($variants === []) {
             return [];
         }
 
@@ -184,8 +391,11 @@ class DirectorySearchParser
                 ($category->summary ?? '').' '.
                 ($category->search_keywords ?? '')
             );
-            if (str_contains($haystack, $needle)) {
-                $matched[] = $category->id;
+            foreach ($variants as $variant) {
+                if (str_contains($haystack, $variant)) {
+                    $matched[] = $category->id;
+                    break;
+                }
             }
         }
 
@@ -279,8 +489,15 @@ class DirectorySearchParser
         $unmatchedByName = [];
 
         foreach ($keywords as $token) {
-            $needle = mb_strtolower($token);
-            if ($needle !== '' && ! str_contains($nameLower, $needle)) {
+            $variants = $this->tokenVariants($token);
+            $matchesName = false;
+            foreach ($variants as $variant) {
+                if (str_contains($nameLower, $variant)) {
+                    $matchesName = true;
+                    break;
+                }
+            }
+            if ($variants !== [] && ! $matchesName) {
                 $unmatchedByName[] = $token;
             }
         }
@@ -291,28 +508,38 @@ class DirectorySearchParser
         }
 
         foreach ($unmatchedByName as $token) {
-            $needle = mb_strtolower($token);
+            $variants = $this->tokenVariants($token);
 
             foreach ($business->activePromos as $promo) {
                 $promoHaystack = mb_strtolower(($promo->badge_text ?? '').' '.$promo->title.' '.($promo->description ?? ''));
-                if (str_contains($promoHaystack, $needle)) {
-                    return 'Promo: '.($promo->badge_text ?: $promo->title);
+                foreach ($variants as $variant) {
+                    if (str_contains($promoHaystack, $variant)) {
+                        return 'Promo: '.($promo->badge_text ?: $promo->title);
+                    }
                 }
             }
 
             foreach ($business->activeUnits as $unit) {
                 $unitHaystack = mb_strtolower($unit->name.' '.($unit->description ?? ''));
-                if (str_contains($unitHaystack, $needle)) {
-                    return 'Unit: '.$unit->name;
+                foreach ($variants as $variant) {
+                    if (str_contains($unitHaystack, $variant)) {
+                        return 'Unit: '.$unit->name;
+                    }
                 }
             }
 
-            if (str_contains(mb_strtolower((string) $business->description), $needle)) {
-                return 'Details: “'.$token.'”';
+            $descLower = mb_strtolower((string) $business->description);
+            foreach ($variants as $variant) {
+                if (str_contains($descLower, $variant)) {
+                    return 'Details: “'.$token.'”';
+                }
             }
 
-            if (str_contains(mb_strtolower($business->address), $needle)) {
-                return 'Area: '.$business->address;
+            $addrLower = mb_strtolower($business->address);
+            foreach ($variants as $variant) {
+                if (str_contains($addrLower, $variant)) {
+                    return 'Area: '.$business->address;
+                }
             }
 
             if (in_array($business->business_category_id, $this->matchingCategoryIds($token), true)) {
