@@ -1,6 +1,7 @@
 @props([
     'title' => 'myreservation.space — Book Courts, Rooms, Cafes & Spaces',
     'darkCanvas' => false,
+    'themePreset' => null,
 ])
 
 @php
@@ -19,7 +20,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $title }}</title>
     <x-rally.favicon-links />
-    <x-rally.theme-boot />
+    <x-rally.theme-boot :businessPreset="$themePreset" />
     @fonts
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>

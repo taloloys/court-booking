@@ -33,6 +33,13 @@ class UserThemePreferenceController extends Controller
 
         if ($updates !== []) {
             $user->forceFill($updates)->save();
+
+            // When a Business Owner picks a color palette, sync it to their business's public storefront
+            if (array_key_exists('theme_preset', $updates) && $user->isBusinessOwner() && $user->business !== null) {
+                $user->business->forceFill([
+                    'theme_preset' => $updates['theme_preset'],
+                ])->save();
+            }
         }
 
         return response()->json([

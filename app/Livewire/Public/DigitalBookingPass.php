@@ -417,6 +417,8 @@ class DigitalBookingPass extends Component
             'rescheduleDateOptions' => $rescheduleDateOptions,
             'availableRescheduleSlots' => $availableRescheduleSlots,
             'requiredSlotCount' => $requiredSlotCount,
+        ])->layoutData([
+            'themePreset' => $this->booking->business?->resolvedThemePreset(),
         ])->title("Booking Pass {$this->booking->booking_code} | myreservation.space");
     }
 

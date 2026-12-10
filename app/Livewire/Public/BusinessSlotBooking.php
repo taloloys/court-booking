@@ -613,6 +613,8 @@ class BusinessSlotBooking extends Component
             'viewerCounts' => $viewerCounts,
             'anyHalfHourEnabled' => $anyHalfHourEnabled,
             'halfHourSampleUnit' => $halfHourSampleUnit,
+        ])->layoutData([
+            'themePreset' => $this->business->resolvedThemePreset(),
         ])->title("{$this->business->name} — Book {$this->business->unitLabelPlural()} | myreservation.space");
     }
 

@@ -4,8 +4,12 @@ namespace Tests\Feature;
 
 use App\Enums\ThemePreset;
 use App\Enums\UserRole;
+use App\Livewire\Owner\OwnerSettings;
+use App\Models\BookableUnit;
+use App\Models\Business;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class UserThemePreferenceTest extends TestCase
@@ -62,5 +66,61 @@ class UserThemePreferenceTest extends TestCase
             'theme_preset' => ThemePreset::Emerald->value,
             'theme_mode' => 'dark',
         ])->assertUnauthorized();
+    }
+
+    public function test_business_owner_theme_syncs_to_public_storefront_for_all_guests_while_main_landing_stays_plum(): void
+    {
+        $business = Business::factory()->create([
+            'name' => 'Atelier Glow Salon & Spa',
+            'slug' => 'atelier-glow-theme-test',
+        ]);
+        BookableUnit::factory()->for($business)->create(['name' => 'Styling Chair 1', 'rate' => 450]);
+        $owner = User::factory()->businessOwner($business)->create();
+        $staff = User::factory()->businessStaff($business)->create();
+
+        // 1. Business Owner changes theme from floating drawer -> syncs to business storefront
+        $this->actingAs($owner)
+            ->postJson(route('preferences.theme.update'), [
+                'theme_preset' => ThemePreset::Champagne->value,
+            ])
+            ->assertOk();
+
+        $this->assertSame('champagne', $business->fresh()->theme_preset);
+
+        // 2. Business Staff changing personal theme does NOT overwrite business storefront theme
+        $this->actingAs($staff)
+            ->postJson(route('preferences.theme.update'), [
+                'theme_preset' => ThemePreset::Emerald->value,
+            ])
+            ->assertOk();
+
+        $this->assertSame('emerald', $staff->fresh()->theme_preset);
+        $this->assertSame('champagne', $business->fresh()->theme_preset);
+
+        // 3. Unauthenticated guest visiting /b/{slug} gets the business's chosen palette
+        auth()->logout();
+        $this->get(route('businesses.show', ['business' => $business->slug]))
+            ->assertOk()
+            ->assertSee("const businessPreset = 'champagne';", false);
+
+        // 4. Main landing page / stays locked to plum
+        $this->get(route('businesses.index'))
+            ->assertOk()
+            ->assertSee('const isLockedMainPage = true;', false)
+            ->assertSee("const serverPreset = 'plum';", false);
+
+        // 5. Business Owner updating theme via /owner/settings also updates public storefront
+        $this->actingAs($owner);
+        Livewire::test(OwnerSettings::class)
+            ->set('themePreset', ThemePreset::Burgundy->value)
+            ->call('saveSettings')
+            ->assertHasNoErrors();
+
+        $this->assertSame('burgundy', $business->fresh()->theme_preset);
+
+        auth()->logout();
+        $this->get(route('businesses.show', ['business' => $business->slug]))
+            ->assertOk()
+            ->assertSee("const businessPreset = 'burgundy';", false);
     }
 }

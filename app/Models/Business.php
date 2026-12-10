@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\BusinessStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\SubscriptionStatus;
+use App\Enums\ThemePreset;
 use App\Enums\UserRole;
 use Carbon\CarbonImmutable;
 use Database\Factories\BusinessFactory;
@@ -30,6 +31,7 @@ use Illuminate\Support\Str;
     'contact_phone',
     'description',
     'rules',
+    'theme_preset',
     'cover_photo_path',
     'gallery_photos',
     'operating_open_time',
@@ -282,6 +284,15 @@ class Business extends Model
     public function unitLabelPlural(): string
     {
         return Str::plural($this->unit_label ?: 'Unit');
+    }
+
+    public function resolvedThemePreset(): string
+    {
+        $preset = is_string($this->theme_preset) ? $this->theme_preset : '';
+
+        return in_array($preset, ThemePreset::values(), true)
+            ? $preset
+            : ThemePreset::Plum->value;
     }
 
     /**

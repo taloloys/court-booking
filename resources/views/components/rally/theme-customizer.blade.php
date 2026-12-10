@@ -121,7 +121,9 @@
         </div>
 
         <div class="border-t border-rally-border bg-rally-cream/70 px-5 py-3.5 text-[11px] leading-relaxed text-rally-muted">
-            @if ($isAuthenticated)
+            @if ($isAuthenticated && $authUser->isBusinessOwner() && $authUser->business)
+                <strong class="font-bold text-rally-ink">Synced to {{ $authUser->business->name }}</strong> — your color palette applies to both your portal and your public booking page for all customers.
+            @elseif ($isAuthenticated)
                 <strong class="font-bold text-rally-ink">Synced to {{ $authUser->email }}</strong> — your color palette and Light/Dark preference follow your account automatically whenever you log in.
             @else
                 Saved on this browser. <a href="{{ route('login') }}" class="font-bold text-rally-accent hover:underline">Sign in</a> to save your preferred color palette to your account across devices.

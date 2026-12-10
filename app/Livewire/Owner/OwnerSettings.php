@@ -3,6 +3,7 @@
 namespace App\Livewire\Owner;
 
 use App\Enums\PaymentMethod;
+use App\Enums\ThemePreset;
 use App\Http\Middleware\EnsureOwnerHasBusinessAccess;
 use App\Models\BookableUnit;
 use App\Models\Business;
@@ -11,6 +12,7 @@ use App\Models\User;
 use App\Services\AuditLogger;
 use App\Support\PhoneNormalizer;
 use Illuminate\Contracts\View\View;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -34,6 +36,8 @@ class OwnerSettings extends Component
     public bool $groupSessionsEnabled = false;
 
     public string $rules = '';
+
+    public string $themePreset = 'plum';
 
     // Direct-to-Owner Payment & Anti-Ghosting Controls
     public bool $autoConfirmBookings = true;
@@ -92,6 +96,7 @@ class OwnerSettings extends Component
             'maxDailyHoursPerCustomer' => ['required', 'integer', 'min:1', 'max:12'],
             'unitLabel' => ['required', 'string', 'min:2', 'max:40'],
             'sessionLabel' => ['required', 'string', 'min:2', 'max:60'],
+            'themePreset' => ['required', 'string', Rule::in(ThemePreset::values())],
             'paymentHoldMinutes' => ['required', 'integer', 'min:5', 'max:120'],
             'gcashAccountName' => ['nullable', 'string', 'max:120'],
             'gcashAccountNumber' => [
@@ -129,6 +134,7 @@ class OwnerSettings extends Component
             'operating_open_time' => $this->business->operating_open_time,
             'operating_close_time' => $this->business->operating_close_time,
             'max_daily_hours_per_customer' => $this->business->max_daily_hours_per_customer,
+            'theme_preset' => $this->business->resolvedThemePreset(),
             'auto_confirm_bookings' => $this->business->auto_confirm_bookings,
             'payment_hold_minutes' => $this->business->payment_hold_minutes,
         ];
@@ -146,12 +152,17 @@ class OwnerSettings extends Component
             'session_label' => trim($this->sessionLabel),
             'group_sessions_enabled' => $this->groupSessionsEnabled,
             'rules' => trim($this->rules),
+            'theme_preset' => $this->themePreset,
             'auto_confirm_bookings' => $this->autoConfirmBookings,
             'payment_hold_minutes' => $this->paymentHoldMinutes,
             'gcash_account_name' => trim($this->gcashAccountName) ?: null,
             'gcash_account_number' => $cleanGcashNumber !== '' ? $cleanGcashNumber : null,
             'accepted_payment_methods' => $validMethods,
         ]);
+
+        if ($actor->isBusinessOwner() && $actor->business_id === $this->business->id) {
+            $actor->forceFill(['theme_preset' => $this->themePreset])->save();
+        }
 
         foreach ($this->unitsState as $row) {
             BookableUnit::query()
@@ -180,6 +191,7 @@ class OwnerSettings extends Component
                 'operating_open_time' => $this->business->operating_open_time,
                 'operating_close_time' => $this->business->operating_close_time,
                 'max_daily_hours_per_customer' => $this->business->max_daily_hours_per_customer,
+                'theme_preset' => $this->business->resolvedThemePreset(),
                 'auto_confirm_bookings' => $this->business->auto_confirm_bookings,
                 'payment_hold_minutes' => $this->business->payment_hold_minutes,
             ],
@@ -362,6 +374,7 @@ class OwnerSettings extends Component
 
         return view('livewire.owner.owner-settings', [
             'paymentMethods' => PaymentMethod::publicOnlineCases(),
+            'themePresets' => ThemePreset::cases(),
             'promos' => $this->business->promos()->get(),
         ])->layoutData([
             'portal' => 'owner',
@@ -380,6 +393,7 @@ class OwnerSettings extends Component
         $this->sessionLabel = $this->business->session_label;
         $this->groupSessionsEnabled = (bool) $this->business->group_sessions_enabled;
         $this->rules = (string) ($this->business->rules ?? '');
+        $this->themePreset = $this->business->resolvedThemePreset();
         $this->autoConfirmBookings = (bool) $this->business->auto_confirm_bookings;
         $this->paymentHoldMinutes = $this->business->payment_hold_minutes;
         $this->gcashAccountName = (string) ($this->business->gcash_account_name ?? '');

@@ -87,6 +87,35 @@
                     <label for="business-rules" class="block text-xs font-semibold text-rally-charcoal">Public Rules &amp; Policies</label>
                     <textarea id="business-rules" rows="3" wire:model="rules" class="mt-1.5 w-full rounded-xl border border-rally-border bg-rally-subtle p-3.5 text-sm text-rally-charcoal focus:border-rally-accent focus:bg-rally-surface focus:outline-none"></textarea>
                 </div>
+
+                <div class="mt-5">
+                    <span class="block text-xs font-semibold text-rally-charcoal">Public Storefront Color Theme</span>
+                    <p class="mt-0.5 text-[11px] text-rally-muted">Applied to your public booking page, passes, and sessions for all customers.</p>
+                    <div class="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                        @foreach ($themePresets as $preset)
+                            @php $swatches = $preset->swatches(); @endphp
+                            <label
+                                wire:key="storefront-theme-{{ $preset->value }}"
+                                class="flex min-h-12 cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-xs transition {{ $themePreset === $preset->value ? 'border-rally-accent bg-rally-accent-soft font-bold text-rally-ink' : 'border-rally-border bg-rally-subtle text-rally-charcoal hover:border-rally-accent' }}"
+                            >
+                                <input
+                                    type="radio"
+                                    wire:model.live="themePreset"
+                                    value="{{ $preset->value }}"
+                                    x-on:change="document.documentElement.dataset.themePreset = '{{ $preset->value }}'"
+                                    class="sr-only"
+                                >
+                                <span class="flex shrink-0 -space-x-1" aria-hidden="true">
+                                    <span class="h-4 w-4 rounded-full ring-1 ring-rally-surface" style="background-color: {{ $swatches[0] }}"></span>
+                                    <span class="h-4 w-4 rounded-full ring-1 ring-rally-surface" style="background-color: {{ $swatches[1] }}"></span>
+                                    <span class="h-4 w-4 rounded-full ring-1 ring-rally-surface" style="background-color: {{ $swatches[2] }}"></span>
+                                </span>
+                                <span class="truncate">{{ $preset->label() }}</span>
+                            </label>
+                        @endforeach
+                    </div>
+                    @error('themePreset') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
+                </div>
             </div>
 
             {{-- Direct-to-Owner Payment Verification & Auto-Accept Toggle --}}

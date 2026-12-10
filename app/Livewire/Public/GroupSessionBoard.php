@@ -160,6 +160,8 @@ class GroupSessionBoard extends Component
             'isPaused' => $isPaused,
             'canJoin' => $canJoin,
             'skillLevels' => GroupSessionRegistration::SKILL_LEVELS,
+        ])->layoutData([
+            'themePreset' => $this->session->business?->resolvedThemePreset(),
         ])->title("{$this->session->title} — {$this->session->business?->name} | myreservation.space");
     }
 
