@@ -315,6 +315,7 @@
                             </svg>
                             <input
                                 id="directory-date-filter"
+                                wire:key="directory-date-{{ $selectedDate }}"
                                 type="date"
                                 value="{{ $selectedDate }}"
                                 wire:change="selectDate($event.target.value)"

@@ -623,10 +623,16 @@ function initTopbarNavigation() {
 ===================================================================== */
 let revealObserver = null;
 const observedRevealNodes = new WeakSet();
+let livewireRevealHooksRegistered = false;
 
 function observeRevealElements(root = document) {
     // Auto-stagger children inside any [data-stagger] container
-    root.querySelectorAll('[data-stagger]').forEach((container) => {
+    const staggerContainers = Array.from(root.querySelectorAll('[data-stagger]'));
+    if (root instanceof Element && root.matches('[data-stagger]')) {
+        staggerContainers.unshift(root);
+    }
+
+    staggerContainers.forEach((container) => {
         const step = Number(container.dataset.stagger) || 70;
         const variant = container.dataset.staggerVariant || 'scale';
         Array.from(container.children).forEach((child, idx) => {
@@ -641,6 +647,9 @@ function observeRevealElements(root = document) {
     });
 
     const targets = Array.from(root.querySelectorAll('[data-reveal]'));
+    if (root instanceof Element && root.matches('[data-reveal]')) {
+        targets.unshift(root);
+    }
     if (targets.length === 0) return;
 
     if (prefersReducedMotion() || typeof IntersectionObserver === 'undefined') {
@@ -688,6 +697,36 @@ function observeRevealElements(root = document) {
     });
 }
 
+function registerLivewireRevealHooks() {
+    if (livewireRevealHooksRegistered) return;
+    if (!window.Livewire || typeof window.Livewire.hook !== 'function') return;
+
+    livewireRevealHooksRegistered = true;
+
+    window.Livewire.hook('morph.updating', ({ el, toEl }) => {
+        if (!(el instanceof HTMLElement) || !(toEl instanceof HTMLElement)) return;
+
+        if (el.hasAttribute('data-reveal') && el.dataset.reveal) {
+            if (toEl.hasAttribute('data-reveal') && !toEl.dataset.reveal) {
+                toEl.dataset.reveal = el.dataset.reveal;
+            } else if (el.parentElement?.hasAttribute('data-stagger') && !toEl.hasAttribute('data-reveal')) {
+                toEl.dataset.reveal = el.dataset.reveal;
+                if (el.dataset.revealVariant && !toEl.hasAttribute('data-reveal-variant')) {
+                    toEl.dataset.revealVariant = el.dataset.revealVariant;
+                }
+                const delay = el.style.getPropertyValue('--reveal-delay');
+                if (delay && !toEl.style.getPropertyValue('--reveal-delay')) {
+                    toEl.style.setProperty('--reveal-delay', delay);
+                }
+            }
+        }
+    });
+
+    window.Livewire.hook('morphed', ({ el }) => {
+        observeRevealElements(el instanceof Element ? el : document);
+    });
+}
+
 function initScrollReveals() {
     if (!prefersReducedMotion()) {
         document.documentElement.classList.add('rally-js');
@@ -699,15 +738,11 @@ function initScrollReveals() {
     window.addEventListener('orientationchange', () => {
         window.setTimeout(() => observeRevealElements(document), 150);
     }, { passive: true });
-    document.addEventListener('livewire:initialized', () => {
-        if (window.Livewire && typeof window.Livewire.hook === 'function') {
-            window.Livewire.hook('commit', ({ succeed }) => {
-                succeed(() => {
-                    requestAnimationFrame(() => observeRevealElements(document));
-                });
-            });
-        }
-    });
+
+    // Livewire's synchronous script typically finishes initializing before deferred Vite modules run
+    registerLivewireRevealHooks();
+    document.addEventListener('livewire:init', registerLivewireRevealHooks);
+    document.addEventListener('livewire:initialized', registerLivewireRevealHooks);
 }
 
 /* =====================================================================
