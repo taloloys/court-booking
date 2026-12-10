@@ -484,7 +484,10 @@
                             >
                                 <div>
                                     {{-- Photo-Ready Editorial Venue Header --}}
-                                    <div class="rally-card-header-band relative overflow-hidden bg-rally-ink-deep px-6 {{ $coverUrl ? 'pt-24 pb-5' : 'py-5' }} text-white">
+                                    <div
+                                        data-has-cover="{{ $coverUrl ? 'true' : 'false' }}"
+                                        class="rally-card-header-band relative overflow-hidden bg-rally-ink-deep px-6 {{ $coverUrl ? 'pt-24 pb-5' : 'py-5' }} text-white"
+                                    >
                                         @if ($coverUrl)
                                             <img
                                                 src="{{ $coverUrl }}"

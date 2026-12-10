@@ -970,6 +970,94 @@ function syncThemeCustomizerUi() {
             check.classList.toggle('inline-flex', active);
         }
     });
+
+    const drawer = document.getElementById('rally-theme-drawer');
+    const applyPublicBtn = drawer?.querySelector('[data-apply-public-landing-theme]');
+    if (drawer && applyPublicBtn) {
+        const liveLandingPreset = drawer.dataset.publicLandingPreset || 'plum';
+        const alreadyLive = liveLandingPreset === currentPreset;
+        const syncBadge = drawer.querySelector('[data-public-landing-sync-badge]');
+        const btnText = drawer.querySelector('[data-apply-public-landing-text]');
+
+        applyPublicBtn.disabled = alreadyLive;
+        if (syncBadge) {
+            syncBadge.classList.toggle('hidden', !alreadyLive);
+        }
+        if (btnText) {
+            btnText.textContent = alreadyLive
+                ? 'Already Live on Public Landing Page (/)'
+                : 'Apply Selected Theme to Public Landing Page';
+        }
+    }
+}
+
+async function applyThemeToPublicLanding() {
+    const drawer = document.getElementById('rally-theme-drawer');
+    const url = drawer?.dataset.publicLandingUrl;
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+    const applyBtn = drawer?.querySelector('[data-apply-public-landing-theme]');
+    const currentPreset = document.documentElement.dataset.themePreset || 'plum';
+
+    if (!drawer || !url || !csrf || !applyBtn) return;
+
+    applyBtn.disabled = true;
+    const btnText = drawer.querySelector('[data-apply-public-landing-text]');
+    if (btnText) {
+        btnText.textContent = 'Applying to Public Landing Page…';
+    }
+
+    try {
+        const response = await fetch(url, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                'Content-Type': 'application/json',
+                Accept: 'application/json',
+                'X-CSRF-TOKEN': csrf,
+            },
+            body: JSON.stringify({ theme_preset: currentPreset }),
+        });
+
+        if (!response.ok) {
+            throw new Error('Failed to update public landing page theme.');
+        }
+
+        const data = await response.json();
+        const savedPreset = data.public_landing_theme_preset || currentPreset;
+        const savedLabel = data.label || savedPreset;
+
+        drawer.dataset.publicLandingPreset = savedPreset;
+
+        const labelEl = drawer.querySelector('[data-public-landing-label]');
+        if (labelEl) {
+            labelEl.textContent = savedLabel;
+        }
+
+        const swatchesEl = drawer.querySelector('[data-public-landing-swatches]');
+        if (swatchesEl && Array.isArray(data.swatches) && data.swatches.length === 3) {
+            const dots = swatchesEl.querySelectorAll('span');
+            data.swatches.forEach((hex, idx) => {
+                if (dots[idx]) {
+                    dots[idx].style.backgroundColor = hex;
+                }
+            });
+        }
+
+        syncThemeCustomizerUi();
+
+        showToast({
+            type: 'success',
+            title: 'Public Landing Page Updated',
+            message: `Visitors on / now see ${savedLabel}. Individual business storefronts are unchanged.`,
+        });
+    } catch {
+        syncThemeCustomizerUi();
+        showToast({
+            type: 'error',
+            title: 'Update Failed',
+            message: 'Could not update the public landing page theme. Please try again.',
+        });
+    }
 }
 
 function applyThemePreset(preset, { persist = true, notify = false, label = null } = {}) {
@@ -1081,6 +1169,11 @@ function initThemeToggle() {
                 notify: true,
                 label: presetBtn.dataset.presetLabel,
             });
+            return;
+        }
+
+        if (e.target.closest('[data-apply-public-landing-theme]')) {
+            applyThemeToPublicLanding();
         }
     });
 

@@ -58,6 +58,9 @@ Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])
 Route::post('/preferences/theme', [UserThemePreferenceController::class, 'update'])
     ->middleware(['auth', 'user.active', 'throttle:60,1'])
     ->name('preferences.theme.update');
+Route::post('/preferences/public-landing-theme', [UserThemePreferenceController::class, 'updatePublicLanding'])
+    ->middleware(['auth', 'user.active', 'role:super_admin', 'throttle:60,1'])
+    ->name('preferences.theme.public-landing');
 
 // Portal 2 — Business Owner & Staff Companion (Role + Business Isolation + SaaS Subscription Cutoff Gate)
 Route::prefix('owner')

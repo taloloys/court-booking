@@ -103,11 +103,11 @@ class UserThemePreferenceTest extends TestCase
             ->assertOk()
             ->assertSee("const businessPreset = 'champagne';", false);
 
-        // 4. Main landing page / stays locked to plum
+        // 4. Main landing page / defaults to plum (not affected by business owner theme)
         $this->get(route('businesses.index'))
             ->assertOk()
-            ->assertSee('const isLockedMainPage = true;', false)
-            ->assertSee("const serverPreset = 'plum';", false);
+            ->assertSee('const isLandingPage = true;', false)
+            ->assertSee("const publicLandingPreset = 'plum';", false);
 
         // 5. Business Owner updating theme via /owner/settings also updates public storefront
         $this->actingAs($owner);
@@ -166,10 +166,88 @@ class UserThemePreferenceTest extends TestCase
                 ->assertSee("const businessPreset = '{$preset->value}';", false);
         }
 
-        // Main public landing page stays locked to plum regardless of super admin theme choice
+        // Main public landing page stays on plum until Super Admin explicitly applies a public landing theme
         $this->get(route('businesses.index'))
             ->assertOk()
-            ->assertSee('const isLockedMainPage = true;', false)
-            ->assertSee("const serverPreset = 'plum';", false);
+            ->assertSee('const isLandingPage = true;', false)
+            ->assertSee("const publicLandingPreset = 'plum';", false);
+    }
+
+    public function test_super_admin_can_explicitly_apply_theme_to_public_landing_page_without_affecting_individual_businesses(): void
+    {
+        $admin = User::factory()->create([
+            'role' => UserRole::SuperAdmin,
+        ]);
+        $business = Business::factory()->create([
+            'name' => 'Velvet Court Club',
+            'slug' => 'velvet-court-club',
+            'theme_preset' => ThemePreset::Sapphire->value,
+        ]);
+        BookableUnit::factory()->for($business)->create(['name' => 'Court 1', 'rate' => 450]);
+        $owner = User::factory()->businessOwner($business)->create();
+        $staff = User::factory()->businessStaff($business)->create();
+
+        // 1. Non-super-admins and guests cannot change the public landing page theme
+        $this->postJson(route('preferences.theme.public-landing'), [
+            'theme_preset' => ThemePreset::Buttercream->value,
+        ])->assertUnauthorized();
+
+        $this->actingAs($owner)
+            ->postJson(route('preferences.theme.public-landing'), [
+                'theme_preset' => ThemePreset::Buttercream->value,
+            ])
+            ->assertForbidden();
+
+        $this->actingAs($staff)
+            ->postJson(route('preferences.theme.public-landing'), [
+                'theme_preset' => ThemePreset::Buttercream->value,
+            ])
+            ->assertForbidden();
+
+        // 2. Super Admin changing personal admin theme alone does NOT change public landing page /
+        $this->actingAs($admin)
+            ->postJson(route('preferences.theme.update'), [
+                'theme_preset' => ThemePreset::Lemon->value,
+            ])
+            ->assertOk();
+
+        auth()->logout();
+        $this->get(route('businesses.index'))
+            ->assertOk()
+            ->assertSee("const publicLandingPreset = 'plum';", false);
+
+        // 3. Super Admin explicitly applies Sunlit Buttercream to public landing page /
+        $this->actingAs($admin)
+            ->postJson(route('preferences.theme.public-landing'), [
+                'theme_preset' => ThemePreset::Buttercream->value,
+            ])
+            ->assertOk()
+            ->assertJson([
+                'ok' => true,
+                'public_landing_theme_preset' => 'buttercream',
+                'label' => ThemePreset::Buttercream->label(),
+            ]);
+
+        $this->assertDatabaseHas('platform_settings', [
+            'key' => 'public_landing_theme_preset',
+            'value' => 'buttercream',
+            'updated_by_user_id' => $admin->id,
+        ]);
+        $this->assertDatabaseHas('audit_logs', [
+            'user_id' => $admin->id,
+            'action' => 'platform.landing_theme_updated',
+        ]);
+
+        // 4. Guests on / now see buttercream, while individual business storefront keeps sapphire
+        auth()->logout();
+        $this->get(route('businesses.index'))
+            ->assertOk()
+            ->assertSee('const isLandingPage = true;', false)
+            ->assertSee("const publicLandingPreset = 'buttercream';", false);
+
+        $this->get(route('businesses.show', ['business' => $business->slug]))
+            ->assertOk()
+            ->assertSee("const businessPreset = 'sapphire';", false);
+        $this->assertSame('sapphire', $business->fresh()->theme_preset);
     }
 }

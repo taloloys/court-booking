@@ -4,29 +4,33 @@
 
 {{-- Zero-FOUC early theme + color preset hydration before first paint --}}
 @php
-    $isLockedMainPage = request()->routeIs('businesses.index');
+    $isLandingPage = request()->routeIs('businesses.index');
     $authUser = auth()->user();
     $resolvedBusinessPreset = is_string($businessPreset) && in_array($businessPreset, \App\Enums\ThemePreset::values(), true)
         ? $businessPreset
         : null;
-    $userPreset = $isLockedMainPage
-        ? 'plum'
+    $publicLandingPreset = $isLandingPage
+        ? app(\App\Services\PlatformThemeService::class)->currentLandingPreset()
+        : null;
+    $userPreset = $isLandingPage
+        ? $publicLandingPreset
         : ($resolvedBusinessPreset ?? $authUser?->resolvedThemePreset());
     $userMode = $authUser?->resolvedThemeMode();
 @endphp
 <script>
     (() => {
         try {
-            const isLockedMainPage = @js($isLockedMainPage);
+            const isLandingPage = @js($isLandingPage);
+            const publicLandingPreset = @js($publicLandingPreset);
             const businessPreset = @js($resolvedBusinessPreset);
             const serverPreset = @js($userPreset);
             const serverMode = @js($userMode);
 
-            const preset = isLockedMainPage
-                ? 'plum'
+            const preset = isLandingPage
+                ? (publicLandingPreset || 'plum')
                 : (businessPreset || serverPreset || localStorage.getItem('rally-theme-preset') || 'plum');
             document.documentElement.dataset.themePreset = preset;
-            if (!isLockedMainPage && !businessPreset && serverPreset) {
+            if (!isLandingPage && !businessPreset && serverPreset) {
                 localStorage.setItem('rally-theme-preset', serverPreset);
             }
 
