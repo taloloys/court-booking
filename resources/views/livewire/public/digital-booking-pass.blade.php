@@ -105,74 +105,76 @@
 
             <div class="p-6 sm:p-8">
                 @if ($booking->status === BookingStatus::PendingVerification)
-                    <div class="mb-6 rounded-2xl border border-slot-waitlist-border/60 bg-slot-waitlist-bg/65 p-5">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <span class="text-xs font-bold text-slot-waitlist-fg uppercase">
+                    <div class="mb-6 rounded-2xl border border-slot-waitlist-border/60 bg-slot-waitlist-bg/65 p-5 sm:p-6">
+                        <div class="flex flex-wrap items-center justify-between gap-2.5">
+                            <span class="text-xs font-bold tracking-wide text-slot-waitlist-fg uppercase sm:text-sm">
                                 {{ $booking->hasConsumableCredit() ? 'Consumable Deposit to ' : 'Direct Payment to ' }}{{ $booking->business?->name }}
                             </span>
-                            <span class="font-mono text-sm font-bold text-rally-ink tabular-nums">
-                                {{ $booking->formattedTotalAmount() }}@if ($booking->hasConsumableCredit()) <span class="ml-1 rounded-full bg-slot-available-bg px-2 py-0.5 font-sans text-[10px] font-bold text-slot-available-fg">100% Consumable</span>@endif
+                            <span class="font-mono text-lg font-bold text-rally-ink tabular-nums sm:text-xl">
+                                {{ $booking->formattedTotalAmount() }}@if ($booking->hasConsumableCredit()) <span class="ml-1.5 rounded-full bg-slot-available-bg px-2.5 py-0.5 font-sans text-[11px] font-bold text-slot-available-fg">100% Consumable</span>@endif
                             </span>
                         </div>
                         @if ($booking->hasConsumableCredit())
-                            <p class="mt-2 rounded-xl border border-slot-available-border/40 bg-slot-available-bg/70 px-3 py-2 text-[11px] font-medium text-slot-available-fg">
+                            <p class="mt-2.5 rounded-xl border border-slot-available-border/40 bg-slot-available-bg/70 px-3.5 py-2.5 text-xs font-medium leading-relaxed text-slot-available-fg">
                                 Your <strong>₱{{ number_format($booking->consumable_credit, 0) }}</strong> reservation payment is <strong>100% consumable</strong> for coffee, snacks, and on-site orders — any bill above ₱{{ number_format($booking->consumable_credit, 0) }} only pays the remaining difference.
                             </p>
                         @endif
 
-                        <div class="mt-3 rounded-xl border border-rally-border bg-rally-surface p-3.5 text-xs">
-                            <div class="font-semibold text-rally-charcoal">
+                        <div class="mt-3.5 rounded-xl border border-rally-border bg-rally-surface p-4 sm:p-5">
+                            <div class="text-sm font-semibold text-rally-charcoal">
                                 Method: <strong class="text-rally-ink">{{ $booking->payment_method->label() }}</strong>
                             </div>
                             @if ($booking->business?->gcash_account_number)
-                                <div class="mt-1 font-mono text-rally-ink">
-                                    {{ $booking->business->gcash_account_name }} · <strong>{{ $booking->business->gcash_account_number }}</strong>
+                                <div class="mt-1.5 font-mono text-base font-semibold tracking-wide text-rally-ink sm:text-lg">
+                                    {{ $booking->business->gcash_account_name }} · <strong class="font-bold">{{ $booking->business->gcash_account_number }}</strong>
                                 </div>
                             @endif
                             @if ($booking->payment_submitted_at)
-                                <div class="mt-2 inline-flex flex-wrap items-center gap-1.5 rounded-full bg-slot-available-bg px-2.5 py-0.5 text-[11px] font-bold text-slot-available-fg">
+                                <div class="mt-2.5 inline-flex flex-wrap items-center gap-1.5 rounded-full bg-slot-available-bg px-3 py-1 text-xs font-bold text-slot-available-fg">
                                     <span>Receipt Uploaded · Awaiting Owner Approval</span>
                                 </div>
                             @endif
                         </div>
 
                         @if ($paymentSuccess)
-                            <div role="status" class="mt-3 rounded-xl border border-slot-available-border bg-slot-available-bg px-3.5 py-2.5 text-xs font-semibold text-slot-available-fg">
+                            <div role="status" class="mt-3.5 rounded-xl border border-slot-available-border bg-slot-available-bg px-4 py-3 text-xs font-semibold text-slot-available-fg sm:text-sm">
                                 {{ $paymentSuccess }}
                             </div>
                         @endif
 
-                        <form wire:submit="submitPaymentProof" class="mt-4 space-y-3">
+                        <form wire:submit="submitPaymentProof" class="mt-5 space-y-4">
                             @if ($needsMethodPicker)
                                 <div>
-                                    <span class="block text-xs font-semibold text-rally-charcoal">Select E-Wallet Used</span>
-                                    <div class="mt-1.5 grid grid-cols-2 gap-2">
+                                    <span class="block text-sm font-semibold text-rally-charcoal">Select E-Wallet Used</span>
+                                    <div class="mt-2 grid grid-cols-2 gap-2.5">
                                         @foreach ($publicPaymentMethods as $pMethod)
-                                            <label class="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 text-xs font-semibold {{ $selectedPaymentMethod === $pMethod->value ? 'border-rally-accent bg-rally-accent-soft text-rally-accent font-bold' : 'border-rally-border bg-rally-surface text-rally-charcoal' }}">
+                                            <label class="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3.5 text-sm font-semibold {{ $selectedPaymentMethod === $pMethod->value ? 'border-rally-accent bg-rally-accent-soft text-rally-accent font-bold' : 'border-rally-border bg-rally-surface text-rally-charcoal' }}">
                                                 <input type="radio" wire:model.live="selectedPaymentMethod" value="{{ $pMethod->value }}" class="accent-rally-accent">
                                                 <span>{{ $pMethod->shortLabel() }}</span>
                                             </label>
                                         @endforeach
                                     </div>
                                     @error('selectedPaymentMethod')
-                                        <p class="mt-1 text-xs font-semibold text-slot-danger-fg">{{ $message }}</p>
+                                        <p class="mt-1.5 text-xs font-semibold text-slot-danger-fg">{{ $message }}</p>
                                     @enderror
                                 </div>
                             @endif
 
                             <div>
-                                <label for="pass-proof-file" class="block text-xs font-semibold text-rally-charcoal">Payment Receipt Screenshot <span class="text-slot-danger-fg">*</span></label>
-                                <input
-                                    id="pass-proof-file"
-                                    type="file"
-                                    accept="image/jpeg,image/png,image/webp"
-                                    wire:model="paymentProof"
-                                    required
-                                    class="mt-1 block w-full text-xs text-rally-muted file:mr-3 file:min-h-10 file:rounded-xl file:border-0 file:bg-rally-ink file:px-3.5 file:text-xs file:font-bold file:text-white"
-                                >
-                                <p class="mt-1 text-[11px] text-rally-muted">JPG, PNG, or WebP (max 5 MB). Make sure the transfer amount and receipt details are clearly visible.</p>
+                                <label for="pass-proof-file" class="block text-sm font-semibold text-rally-charcoal">Payment Receipt Screenshot <span class="text-slot-danger-fg">*</span></label>
+                                <div class="mt-2 rounded-xl border border-dashed border-rally-border bg-rally-surface p-3">
+                                    <input
+                                        id="pass-proof-file"
+                                        type="file"
+                                        accept="image/jpeg,image/png,image/webp"
+                                        wire:model="paymentProof"
+                                        required
+                                        class="block w-full text-sm text-rally-muted file:mr-3.5 file:min-h-11 file:cursor-pointer file:rounded-xl file:border-0 file:bg-rally-ink file:px-4 file:text-xs file:font-bold file:text-white hover:file:opacity-90 sm:file:text-sm"
+                                    >
+                                </div>
+                                <p class="mt-1.5 text-xs leading-relaxed text-rally-muted">JPG, PNG, or WebP (max 5 MB). Make sure the transfer amount and receipt details are clearly visible.</p>
                                 @error('paymentProof')
-                                    <p class="mt-1 text-xs font-semibold text-slot-danger-fg">{{ $message }}</p>
+                                    <p class="mt-1.5 text-xs font-semibold text-slot-danger-fg">{{ $message }}</p>
                                 @enderror
                             </div>
                             <x-rally.button type="submit" variant="primary" :arrow="true" class="w-full justify-between" wire:loading.attr="disabled" wire:target="submitPaymentProof,paymentProof">

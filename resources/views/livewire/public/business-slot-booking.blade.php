@@ -770,7 +770,7 @@
 
                         <div>
                             <span class="block text-xs font-semibold text-rally-charcoal">Payment Method (Direct to Business)</span>
-                            <div class="mt-1.5 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                            <div class="mt-1.5 grid gap-1.5 {{ count($acceptedMethods) === 1 ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2' }}">
                                 @foreach ($acceptedMethods as $method)
                                     <label class="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 text-xs font-semibold transition {{ $paymentMethod === $method->value ? 'border-rally-accent bg-rally-accent-soft text-rally-accent font-bold' : 'border-rally-border bg-rally-subtle text-rally-charcoal' }}">
                                         <input type="radio" wire:model.live="paymentMethod" value="{{ $method->value }}" class="accent-rally-accent">
@@ -778,6 +778,23 @@
                                     </label>
                                 @endforeach
                             </div>
+                            @if ($business->gcash_account_name || $business->gcash_account_number)
+                                <div class="mt-2.5 rounded-xl border border-rally-border bg-rally-subtle px-3.5 py-2.5">
+                                    <div class="text-[11px] font-semibold text-rally-muted">
+                                        Send {{ $paymentMethod === 'maya' ? 'Maya' : 'GCash' }} Payment To
+                                    </div>
+                                    @if ($business->gcash_account_name)
+                                        <div class="mt-0.5 text-sm font-bold text-rally-ink">
+                                            {{ $business->gcash_account_name }}
+                                        </div>
+                                    @endif
+                                    @if ($business->gcash_account_number)
+                                        <div class="mt-0.5 font-mono text-sm font-bold tracking-wide text-rally-accent tabular-nums">
+                                            {{ $business->gcash_account_number }}
+                                        </div>
+                                    @endif
+                                </div>
+                            @endif
                         </div>
 
                         <div class="rounded-2xl border border-slot-waitlist-border/50 bg-slot-waitlist-bg/65 p-3 text-[11px] leading-relaxed text-slot-waitlist-fg">
@@ -907,13 +924,33 @@
                                 <p class="mt-1 text-xs font-semibold text-slot-danger-fg">{{ $message }}</p>
                             @enderror
                         </div>
-                        <div class="grid grid-cols-2 gap-1.5">
-                            @foreach ($acceptedMethods as $method)
-                                <label class="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 text-xs font-semibold {{ $paymentMethod === $method->value ? 'border-rally-accent bg-rally-accent-soft text-rally-accent font-bold' : 'border-rally-border bg-rally-subtle text-rally-charcoal' }}">
-                                    <input type="radio" wire:model.live="paymentMethod" value="{{ $method->value }}" class="accent-rally-accent">
-                                    <span>{{ $method->shortLabel() }}</span>
-                                </label>
-                            @endforeach
+                        <div>
+                            <span class="block text-xs font-semibold text-rally-charcoal">Payment Method (Direct to Business)</span>
+                            <div class="mt-1.5 grid gap-1.5 {{ count($acceptedMethods) === 1 ? 'grid-cols-1' : 'grid-cols-2' }}">
+                                @foreach ($acceptedMethods as $method)
+                                    <label class="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 text-xs font-semibold {{ $paymentMethod === $method->value ? 'border-rally-accent bg-rally-accent-soft text-rally-accent font-bold' : 'border-rally-border bg-rally-subtle text-rally-charcoal' }}">
+                                        <input type="radio" wire:model.live="paymentMethod" value="{{ $method->value }}" class="accent-rally-accent">
+                                        <span>{{ $method->shortLabel() }}</span>
+                                    </label>
+                                @endforeach
+                            </div>
+                            @if ($business->gcash_account_name || $business->gcash_account_number)
+                                <div class="mt-2 rounded-xl border border-rally-border bg-rally-subtle px-3.5 py-2.5">
+                                    <div class="text-[11px] font-semibold text-rally-muted">
+                                        Send {{ $paymentMethod === 'maya' ? 'Maya' : 'GCash' }} Payment To
+                                    </div>
+                                    @if ($business->gcash_account_name)
+                                        <div class="mt-0.5 text-sm font-bold text-rally-ink">
+                                            {{ $business->gcash_account_name }}
+                                        </div>
+                                    @endif
+                                    @if ($business->gcash_account_number)
+                                        <div class="mt-0.5 font-mono text-sm font-bold tracking-wide text-rally-accent tabular-nums">
+                                            {{ $business->gcash_account_number }}
+                                        </div>
+                                    @endif
+                                </div>
+                            @endif
                         </div>
                         <div class="flex gap-3 pt-1">
                             <x-rally.button type="button" variant="ghost" wire:click="closeMobileBookingSheet" class="shrink-0 px-5">Back</x-rally.button>

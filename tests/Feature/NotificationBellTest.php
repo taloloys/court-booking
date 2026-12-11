@@ -44,7 +44,7 @@ class NotificationBellTest extends TestCase
 
         $booking = Booking::factory()->for($business)->create();
 
-        // Landing page and venue booking page hide the notification bell; booking pass shows it for guests
+        // Public pages (landing, venue booking, and digital booking pass) hide the notification bell
         $this->get('/')
             ->assertOk()
             ->assertDontSee('aria-label="Notification center"', false);
@@ -55,7 +55,7 @@ class NotificationBellTest extends TestCase
 
         $this->get("/bookings/{$booking->booking_code}")
             ->assertOk()
-            ->assertSee('aria-label="Notification center"', false);
+            ->assertDontSee('aria-label="Notification center"', false);
 
         // Super Admin dashboard
         $this->actingAs($superAdmin)

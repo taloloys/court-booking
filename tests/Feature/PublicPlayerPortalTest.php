@@ -150,14 +150,18 @@ class PublicPlayerPortalTest extends TestCase
             'name' => 'Ormoc Pickleball Hub',
             'max_daily_hours_per_customer' => 2,
             'auto_confirm_bookings' => true,
+            'gcash_account_name' => 'Ormoc Pickleball OPC',
+            'gcash_account_number' => '09178889900',
         ]);
         $unit1 = BookableUnit::factory()->for($business)->create(['name' => 'Court 1', 'rate' => 300]);
         $unit2 = BookableUnit::factory()->for($business)->create(['name' => 'Court 2', 'rate' => 350]);
         $tomorrow = now('Asia/Manila')->addDay()->toDateString();
         $dayAfter = now('Asia/Manila')->addDays(2)->toDateString();
 
-        // Date-tab switching resets previously selected slots
+        // Date-tab switching resets previously selected slots & shows owner's e-wallet account details
         Livewire::test(BusinessSlotBooking::class, ['business' => $business])
+            ->assertSee('Ormoc Pickleball OPC')
+            ->assertSee('09178889900')
             ->call('selectDate', $tomorrow)
             ->call('toggleSlot', $unit1->id, '17:00:00')
             ->assertCount('selectedSlots', 1)
