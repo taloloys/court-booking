@@ -58,6 +58,10 @@ class Business extends Model
     /** @use HasFactory<BusinessFactory> */
     use HasFactory;
 
+    public const SUBSCRIPTION_GRACE_DAYS = 5;
+
+    public const SUBSCRIPTION_WARNING_DAYS = 5;
+
     protected function casts(): array
     {
         return [
@@ -95,36 +99,78 @@ class Business extends Model
 
     public function scopeAcceptingBookings(Builder $query): Builder
     {
-        $now = now();
+        $graceCutoff = now()->subDays(self::SUBSCRIPTION_GRACE_DAYS);
 
         return $query->active()
             ->where('is_manually_suspended', false)
             ->where('subscription_status', '!=', SubscriptionStatus::Suspended->value)
-            ->where(function (Builder $sub) use ($now): void {
-                $sub->where(function (Builder $trial) use ($now): void {
+            ->where(function (Builder $sub) use ($graceCutoff): void {
+                $sub->where(function (Builder $trial) use ($graceCutoff): void {
                     $trial->where('subscription_status', SubscriptionStatus::Trial->value)
-                        ->where(fn (Builder $t) => $t->whereNull('trial_ends_at')->orWhere('trial_ends_at', '>', $now));
-                })->orWhere(function (Builder $active) use ($now): void {
+                        ->where(fn (Builder $t) => $t->whereNull('trial_ends_at')->orWhere('trial_ends_at', '>', $graceCutoff));
+                })->orWhere(function (Builder $active) use ($graceCutoff): void {
                     $active->where('subscription_status', SubscriptionStatus::Active->value)
-                        ->where(fn (Builder $a) => $a->whereNull('subscription_ends_at')->orWhere('subscription_ends_at', '>', $now));
-                })->orWhere('subscription_status', SubscriptionStatus::PastDue->value);
+                        ->where(fn (Builder $a) => $a->whereNull('subscription_ends_at')->orWhere('subscription_ends_at', '>', $graceCutoff));
+                })->orWhere(function (Builder $pastDue) use ($graceCutoff): void {
+                    $pastDue->where('subscription_status', SubscriptionStatus::PastDue->value)
+                        ->where(function (Builder $p) use ($graceCutoff): void {
+                            $p->where(fn (Builder $s) => $s->whereNotNull('subscription_ends_at')->where('subscription_ends_at', '>', $graceCutoff))
+                                ->orWhere(fn (Builder $t) => $t->whereNull('subscription_ends_at')->whereNotNull('trial_ends_at')->where('trial_ends_at', '>', $graceCutoff))
+                                ->orWhere(fn (Builder $n) => $n->whereNull('subscription_ends_at')->whereNull('trial_ends_at'));
+                        });
+                });
+            });
+    }
+
+    public function scopeSubscriptionPastDue(Builder $query): Builder
+    {
+        $now = now();
+        $graceCutoff = $now->copy()->subDays(self::SUBSCRIPTION_GRACE_DAYS);
+
+        return $query->where('is_manually_suspended', false)
+            ->where('subscription_status', '!=', SubscriptionStatus::Suspended->value)
+            ->where(function (Builder $q) use ($now, $graceCutoff): void {
+                $q->where(function (Builder $trial) use ($now, $graceCutoff): void {
+                    $trial->where('subscription_status', SubscriptionStatus::Trial->value)
+                        ->whereNotNull('trial_ends_at')
+                        ->where('trial_ends_at', '<=', $now)
+                        ->where('trial_ends_at', '>', $graceCutoff);
+                })->orWhere(function (Builder $active) use ($now, $graceCutoff): void {
+                    $active->where('subscription_status', SubscriptionStatus::Active->value)
+                        ->whereNotNull('subscription_ends_at')
+                        ->where('subscription_ends_at', '<=', $now)
+                        ->where('subscription_ends_at', '>', $graceCutoff);
+                })->orWhere(function (Builder $pastDue) use ($now, $graceCutoff): void {
+                    $pastDue->where('subscription_status', SubscriptionStatus::PastDue->value)
+                        ->where(function (Builder $p) use ($now, $graceCutoff): void {
+                            $p->where(fn (Builder $s) => $s->whereNotNull('subscription_ends_at')->where('subscription_ends_at', '<=', $now)->where('subscription_ends_at', '>', $graceCutoff))
+                                ->orWhere(fn (Builder $t) => $t->whereNull('subscription_ends_at')->whereNotNull('trial_ends_at')->where('trial_ends_at', '<=', $now)->where('trial_ends_at', '>', $graceCutoff));
+                        });
+                });
             });
     }
 
     public function scopeSubscriptionExpired(Builder $query): Builder
     {
-        $now = now();
+        $graceCutoff = now()->subDays(self::SUBSCRIPTION_GRACE_DAYS);
 
         return $query->where('is_manually_suspended', false)
-            ->where(function (Builder $q) use ($now): void {
-                $q->where(function (Builder $trial) use ($now): void {
+            ->where('subscription_status', '!=', SubscriptionStatus::Suspended->value)
+            ->where(function (Builder $q) use ($graceCutoff): void {
+                $q->where(function (Builder $trial) use ($graceCutoff): void {
                     $trial->where('subscription_status', SubscriptionStatus::Trial->value)
                         ->whereNotNull('trial_ends_at')
-                        ->where('trial_ends_at', '<=', $now);
-                })->orWhere(function (Builder $active) use ($now): void {
+                        ->where('trial_ends_at', '<=', $graceCutoff);
+                })->orWhere(function (Builder $active) use ($graceCutoff): void {
                     $active->where('subscription_status', SubscriptionStatus::Active->value)
                         ->whereNotNull('subscription_ends_at')
-                        ->where('subscription_ends_at', '<=', $now);
+                        ->where('subscription_ends_at', '<=', $graceCutoff);
+                })->orWhere(function (Builder $pastDue) use ($graceCutoff): void {
+                    $pastDue->where('subscription_status', SubscriptionStatus::PastDue->value)
+                        ->where(function (Builder $p) use ($graceCutoff): void {
+                            $p->where(fn (Builder $s) => $s->whereNotNull('subscription_ends_at')->where('subscription_ends_at', '<=', $graceCutoff))
+                                ->orWhere(fn (Builder $t) => $t->whereNull('subscription_ends_at')->whereNotNull('trial_ends_at')->where('trial_ends_at', '<=', $graceCutoff));
+                        });
                 });
             });
     }
@@ -224,21 +270,64 @@ class Business extends Model
             return true;
         }
 
-        $now = now();
+        $expiry = $this->renewalExpiryDate();
+        if ($expiry === null) {
+            return false;
+        }
 
-        if ($this->subscription_status === SubscriptionStatus::Trial
-            && $this->trial_ends_at !== null
-            && $this->trial_ends_at->lessThanOrEqualTo($now)) {
+        return $expiry->lessThanOrEqualTo(now()->subDays(self::SUBSCRIPTION_GRACE_DAYS));
+    }
+
+    public function isInGracePeriod(): bool
+    {
+        if ($this->isSubscriptionSuspended()) {
+            return false;
+        }
+
+        $expiry = $this->renewalExpiryDate();
+        if ($expiry !== null && $expiry->lessThanOrEqualTo(now())) {
             return true;
         }
 
-        if ($this->subscription_status === SubscriptionStatus::Active
-            && $this->subscription_ends_at !== null
-            && $this->subscription_ends_at->lessThanOrEqualTo($now)) {
-            return true;
+        return $this->subscription_status === SubscriptionStatus::PastDue;
+    }
+
+    public function gracePeriodEndsAt(): ?Carbon
+    {
+        $expiry = $this->renewalExpiryDate();
+
+        return $expiry?->copy()->addDays(self::SUBSCRIPTION_GRACE_DAYS);
+    }
+
+    public function graceDaysRemaining(): ?int
+    {
+        if (! $this->isInGracePeriod()) {
+            return null;
         }
 
-        return false;
+        $graceEnd = $this->gracePeriodEndsAt();
+        if ($graceEnd === null) {
+            return self::SUBSCRIPTION_GRACE_DAYS;
+        }
+
+        $remainingSeconds = now()->diffInSeconds($graceEnd, false);
+
+        return max(1, min(self::SUBSCRIPTION_GRACE_DAYS, (int) ceil($remainingSeconds / 86400)));
+    }
+
+    public function daysOverdue(): int
+    {
+        $expiry = $this->renewalExpiryDate();
+        if ($expiry === null || $expiry->isFuture()) {
+            return 0;
+        }
+
+        return max(1, (int) ceil($expiry->diffInSeconds(now(), false) / 86400));
+    }
+
+    public function needsRenewalPopup(): bool
+    {
+        return $this->isInGracePeriod() || $this->isExpiringSoon(self::SUBSCRIPTION_WARNING_DAYS);
     }
 
     public function isExpiringSoon(int $withinDays = 7): bool
@@ -475,6 +564,12 @@ class Business extends Model
     {
         if ($this->is_manually_suspended || $this->subscription_status === SubscriptionStatus::Suspended) {
             return 'Suspended';
+        }
+
+        if ($this->isInGracePeriod()) {
+            $graceLeft = $this->graceDaysRemaining() ?? 1;
+
+            return "Past Due · {$graceLeft}d grace left";
         }
 
         if ($this->subscription_status === SubscriptionStatus::Trial && $this->trial_ends_at !== null) {

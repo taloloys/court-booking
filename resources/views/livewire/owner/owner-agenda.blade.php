@@ -1,31 +1,49 @@
 <div
     wire:poll.8s
-    x-on:keydown.escape.window="$wire.closeRescheduleModal(); $wire.closeDenialModal(); $wire.closeRefundModal();"
+    x-on:keydown.escape.window="$wire.closeRescheduleModal(); $wire.closeDenialModal(); $wire.closeRefundModal(); $wire.dismissBillingWarningModal();"
 >
     <section class="mx-auto max-w-[1440px] px-4 py-6 pb-20 sm:px-6 lg:px-8">
-        {{-- Pre-Expiry Subscription Reminder Banner --}}
-        @if ($isExpiringSoon)
-            <div role="status" class="mb-5 overflow-hidden rounded-[22px] border border-slot-waitlist-border bg-slot-waitlist-bg/70 shadow-[var(--shadow-rally-card)]">
+        {{-- Past-Due Grace Period & Pre-Expiry Subscription Reminder Banner (Owners Only) --}}
+        @if ($canManageBusiness && ($isPastDueGrace || $isExpiringSoon))
+            <div
+                role="{{ $isPastDueGrace ? 'alert' : 'status' }}"
+                class="mb-5 overflow-hidden rounded-[22px] border shadow-[var(--shadow-rally-card)] {{ $isPastDueGrace ? 'border-slot-danger-fg/40 bg-slot-danger-bg/85' : 'border-slot-waitlist-border bg-slot-waitlist-bg/70' }}"
+            >
                 <div class="flex flex-col justify-between gap-3 px-5 py-4 sm:flex-row sm:items-center">
                     <div>
-                        <div class="font-mono text-xs font-bold tracking-wider text-slot-waitlist-fg uppercase">
-                            Subscription Renewal Reminder · {{ max(1, (int) ($daysUntilExpiry ?? 1)) }} {{ max(1, (int) ($daysUntilExpiry ?? 1)) === 1 ? 'Day' : 'Days' }} Left
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="font-mono text-xs font-bold tracking-wider uppercase {{ $isPastDueGrace ? 'text-slot-danger-fg' : 'text-slot-waitlist-fg' }}">
+                                @if ($isPastDueGrace)
+                                    Payment Overdue · {{ $graceDaysRemaining }} {{ $graceDaysRemaining === 1 ? 'Day' : 'Days' }} Left in 5-Day Grace Period
+                                @else
+                                    Subscription Renewal Reminder · {{ max(1, (int) ($daysUntilExpiry ?? 1)) }} {{ max(1, (int) ($daysUntilExpiry ?? 1)) === 1 ? 'Day' : 'Days' }} Left
+                                @endif
+                            </span>
+                            @if ($hasPendingRenewalPayment)
+                                <span class="inline-flex items-center rounded-full border border-slot-available-border bg-slot-available-bg px-2.5 py-0.5 font-mono text-[10px] font-bold text-slot-available-fg">
+                                    Proof Submitted · Pending Review
+                                </span>
+                            @endif
                         </div>
                         <p class="mt-0.5 text-xs text-rally-charcoal">
-                            Your {{ $business->subscription_status->label() }} window ends on <strong class="font-mono text-rally-ink">{{ $renewalExpiryLabel }}</strong>. Submit your ₱700 GCash / GoTyme / MariBank proof (<span class="font-mono font-bold">09224689057</span>) before cutoff so online bookings stay uninterrupted.
+                            @if ($isPastDueGrace)
+                                Your subscription is past due (Day <strong class="font-mono text-rally-ink">{{ $daysOverdue }}</strong> of {{ \App\Models\Business::SUBSCRIPTION_GRACE_DAYS }}). Please settle your ₱700 GCash / GoTyme / MariBank payment (<span class="font-mono font-bold">09224689057</span>) before <strong class="font-mono text-slot-danger-fg">{{ $graceCutoffLabel }}</strong> so your workspace and online bookings are not paused.
+                            @else
+                                Your {{ $business->subscription_status->label() }} window ends on <strong class="font-mono text-rally-ink">{{ $renewalExpiryLabel }}</strong>. Please settle your ₱700 GCash / GoTyme / MariBank renewal (<span class="font-mono font-bold">09224689057</span>) before cutoff so online bookings stay uninterrupted.
+                            @endif
                         </p>
                     </div>
                     <button
                         type="button"
                         wire:click="toggleRenewalForm"
-                        class="min-h-11 shrink-0 cursor-pointer rounded-[12px] bg-rally-accent px-4 text-xs font-bold text-white transition hover:bg-rally-accent-hover"
+                        class="min-h-11 shrink-0 cursor-pointer rounded-[12px] px-4 text-xs font-bold text-white transition {{ $isPastDueGrace ? 'bg-slot-danger-fg hover:opacity-90' : 'bg-rally-accent hover:bg-rally-accent-hover' }}"
                     >
-                        {{ $showRenewalForm ? 'Hide Proof Form' : 'Upload Renewal Proof' }}
+                        {{ $showRenewalForm ? 'Hide Proof Form' : ($isPastDueGrace ? 'Settle Payment Now' : 'Upload Renewal Proof') }}
                     </button>
                 </div>
 
                 @if ($showRenewalForm)
-                    <div class="border-t border-slot-waitlist-border/40 bg-rally-surface p-5">
+                    <div class="border-t {{ $isPastDueGrace ? 'border-slot-danger-fg/20' : 'border-slot-waitlist-border/40' }} bg-rally-surface p-5">
                         <livewire:owner.subscription-renewal-form :business="$business" :compact="true" :wire:key="'owner-agenda-renewal-'.$business->id" />
                     </div>
                 @endif
@@ -946,6 +964,115 @@
                             <x-rally.button type="button" variant="primary" wire:click="saveConsumableSpend(true)" class="w-full">Save &amp; Mark Balance Paid</x-rally.button>
                         </div>
                     </div>
+                </div>
+            </div>
+        @endif
+
+        {{-- Owner Past-Due Grace Period & Pre-Expiry Settlement Pop-Up Modal --}}
+        @if ($showBillingWarningModal && $canManageBusiness && ($isPastDueGrace || $isExpiringSoon))
+            <div
+                class="rally-modal-backdrop fixed inset-0 z-50 flex items-end justify-center bg-rally-ink-deep/75 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+                wire:click.self="dismissBillingWarningModal"
+            >
+                <div
+                    class="rally-sheet-enter max-h-[92dvh] w-full {{ $showModalRenewalForm ? 'max-w-xl' : 'max-w-lg' }} overflow-y-auto rounded-t-[28px] border {{ $isPastDueGrace ? 'border-slot-danger-fg/40' : 'border-slot-waitlist-border' }} bg-rally-surface p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[var(--shadow-rally-float)] sm:rounded-[28px] sm:p-6"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="owner-billing-warning-title"
+                >
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="flex items-start gap-3.5">
+                            <div
+                                class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl {{ $isPastDueGrace ? 'bg-slot-danger-bg text-slot-danger-fg' : 'bg-slot-waitlist-bg text-slot-waitlist-fg' }}"
+                                aria-hidden="true"
+                            >
+                                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M12 9v4m0 4h.01" />
+                                    <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z" />
+                                </svg>
+                            </div>
+                            <div class="min-w-0">
+                                <span class="inline-flex items-center rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold tracking-wider uppercase {{ $isPastDueGrace ? 'bg-slot-danger-bg text-slot-danger-fg' : 'bg-slot-waitlist-bg text-slot-waitlist-fg' }}">
+                                    {{ $isPastDueGrace ? 'Past Due · 5-Day Grace Period' : 'Renewal Warning' }}
+                                </span>
+                                <h3 id="owner-billing-warning-title" class="font-display mt-1.5 text-xl font-bold tracking-tight text-rally-ink">
+                                    {{ $isPastDueGrace ? 'Payment Overdue — Please Settle Payment' : 'Subscription Expiring Soon — Please Settle Payment' }}
+                                </h3>
+                            </div>
+                        </div>
+                        <button
+                            type="button"
+                            wire:click="dismissBillingWarningModal"
+                            class="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-rally-border text-rally-muted transition hover:border-rally-accent hover:text-rally-ink"
+                            aria-label="Dismiss payment warning"
+                        >
+                            <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15"/></svg>
+                        </button>
+                    </div>
+
+                    <p class="mt-3 text-sm leading-relaxed text-rally-charcoal">
+                        @if ($isPastDueGrace)
+                            <strong class="font-semibold text-rally-ink">{{ $business->name }}</strong> is past due (Day <strong class="font-mono text-slot-danger-fg">{{ $daysOverdue }}</strong> of {{ \App\Models\Business::SUBSCRIPTION_GRACE_DAYS }}). Your workspace and online bookings stay active during your grace window, but access will pause automatically if payment is not settled by <strong class="font-mono text-slot-danger-fg">{{ $graceCutoffLabel }}</strong>.
+                        @else
+                            <strong class="font-semibold text-rally-ink">{{ $business->name }}</strong>'s {{ $business->subscription_status->label() }} window ends on <strong class="font-mono text-rally-ink">{{ $renewalExpiryLabel }}</strong> ({{ max(1, (int) ($daysUntilExpiry ?? 1)) }} {{ max(1, (int) ($daysUntilExpiry ?? 1)) === 1 ? 'day' : 'days' }} remaining). Please settle your ₱700/month renewal to avoid any interruption.
+                        @endif
+                    </p>
+
+                    <dl class="mt-4 grid grid-cols-1 gap-2.5 rounded-[18px] border border-rally-border bg-rally-subtle p-4 text-xs sm:grid-cols-3">
+                        <div>
+                            <dt class="text-rally-muted">{{ $isPastDueGrace ? 'Grace Remaining' : 'Time Remaining' }}</dt>
+                            <dd class="mt-0.5 font-mono font-bold tabular-nums {{ $isPastDueGrace ? 'text-slot-danger-fg' : 'text-slot-waitlist-fg' }}">
+                                @if ($isPastDueGrace)
+                                    {{ $graceDaysRemaining }} {{ $graceDaysRemaining === 1 ? 'Day' : 'Days' }} Left
+                                @else
+                                    {{ max(1, (int) ($daysUntilExpiry ?? 1)) }} {{ max(1, (int) ($daysUntilExpiry ?? 1)) === 1 ? 'Day' : 'Days' }} Left
+                                @endif
+                            </dd>
+                        </div>
+                        <div>
+                            <dt class="text-rally-muted">{{ $isPastDueGrace ? 'Suspension Cutoff' : 'Renewal Due Date' }}</dt>
+                            <dd class="mt-0.5 font-mono font-bold text-rally-ink tabular-nums">
+                                {{ $isPastDueGrace ? $graceCutoffLabel : $renewalExpiryLabel }}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt class="text-rally-muted">Flat Monthly Plan</dt>
+                            <dd class="mt-0.5 font-mono font-bold text-rally-accent tabular-nums">₱700 / mo · 0% Cut</dd>
+                        </div>
+                    </dl>
+
+                    @if ($showModalRenewalForm)
+                        <div class="mt-4 rounded-[20px] border border-rally-border bg-rally-surface p-4">
+                            <livewire:owner.subscription-renewal-form :business="$business" :compact="true" :wire:key="'owner-modal-renewal-'.$business->id" />
+                        </div>
+
+                        <div class="mt-4 flex justify-end">
+                            <button
+                                type="button"
+                                wire:click="dismissBillingWarningModal"
+                                class="min-h-11 cursor-pointer rounded-[12px] border border-rally-border bg-rally-subtle px-5 text-xs font-bold text-rally-charcoal transition hover:border-rally-accent hover:text-rally-ink"
+                            >
+                                Close
+                            </button>
+                        </div>
+                    @else
+                        <div class="mt-5 flex flex-col gap-2.5 sm:flex-row">
+                            <button
+                                type="button"
+                                wire:click="openModalRenewalForm"
+                                class="min-h-11 flex-1 cursor-pointer rounded-[12px] px-4 text-xs font-bold text-white transition {{ $isPastDueGrace ? 'bg-slot-danger-fg hover:opacity-90' : 'bg-rally-accent hover:bg-rally-accent-hover' }}"
+                            >
+                                Settle Payment / Upload Proof
+                            </button>
+                            <button
+                                type="button"
+                                wire:click="dismissBillingWarningModal"
+                                class="min-h-11 cursor-pointer rounded-[12px] border border-rally-border bg-rally-subtle px-4 text-xs font-bold text-rally-charcoal transition hover:border-rally-accent hover:text-rally-ink"
+                            >
+                                Remind Me Later
+                            </button>
+                        </div>
+                    @endif
                 </div>
             </div>
         @endif

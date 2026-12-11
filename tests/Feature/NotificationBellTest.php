@@ -93,11 +93,19 @@ class NotificationBellTest extends TestCase
         $overdueBusiness = Business::factory()->create([
             'name' => 'Overdue Trial Venue',
             'subscription_status' => SubscriptionStatus::Trial,
-            'trial_ends_at' => now()->subDay(),
+            'trial_ends_at' => now()->subDays(Business::SUBSCRIPTION_GRACE_DAYS + 1),
             'subscription_ends_at' => null,
             'is_manually_suspended' => false,
         ]);
         $overdueOwner = User::factory()->businessOwner($overdueBusiness)->create();
+
+        $pastDueGraceBusiness = Business::factory()->create([
+            'name' => 'Past Due Grace Venue',
+            'subscription_status' => SubscriptionStatus::Active,
+            'subscription_ends_at' => now()->subDays(2),
+            'is_manually_suspended' => false,
+        ]);
+        $pastDueGraceOwner = User::factory()->businessOwner($pastDueGraceBusiness)->create();
 
         // 1. Partner application submitted -> notifies Super Admin
         $partnerService = app(PartnerApplicationService::class);
@@ -143,11 +151,11 @@ class NotificationBellTest extends TestCase
             'type' => 'subscription.payment_approved',
         ]);
 
-        // 4. Daily expiration check suspends overdue trial & sends expiring-soon warning
+        // 4. Daily expiration check suspends overdue trial (past 5-day grace), marks Past Due grace venue, & sends 5-day expiring-soon warning
         $expiringTrialBusiness = Business::factory()->create([
-            'name' => 'Two Days Left Salon',
+            'name' => 'Four Days Left Salon',
             'subscription_status' => SubscriptionStatus::Trial,
-            'trial_ends_at' => now()->addDays(2),
+            'trial_ends_at' => now()->addDays(4),
             'subscription_ends_at' => null,
             'is_manually_suspended' => false,
         ]);
@@ -155,6 +163,7 @@ class NotificationBellTest extends TestCase
 
         $suspendedCount = $subscriptionService->expireOverdueSubscriptions();
         $this->assertSame(1, $suspendedCount);
+        $this->assertSame(SubscriptionStatus::PastDue, $pastDueGraceBusiness->fresh()->subscription_status);
 
         $this->assertDatabaseHas('user_notifications', [
             'user_id' => $overdueOwner->id,
@@ -167,10 +176,33 @@ class NotificationBellTest extends TestCase
             'type' => 'subscription.auto_suspended',
         ]);
         $this->assertDatabaseHas('user_notifications', [
+            'user_id' => $pastDueGraceOwner->id,
+            'business_id' => $pastDueGraceBusiness->id,
+            'type' => 'subscription.past_due',
+            'severity' => UserNotification::SEVERITY_DANGER,
+        ]);
+        $this->assertDatabaseHas('user_notifications', [
+            'user_id' => $superAdmin->id,
+            'business_id' => $pastDueGraceBusiness->id,
+            'type' => 'subscription.past_due',
+            'action_url' => '/admin/businesses?subscriptionFilter=past_due',
+        ]);
+        $this->assertDatabaseHas('user_notifications', [
             'user_id' => $expiringTrialOwner->id,
             'business_id' => $expiringTrialBusiness->id,
             'type' => 'subscription.expiring_soon',
         ]);
+
+        // Running expiration check again on the same day does not duplicate Past Due or Expiring notifications
+        $subscriptionService->expireOverdueSubscriptions();
+        $this->assertSame(
+            1,
+            UserNotification::query()
+                ->where('user_id', $pastDueGraceOwner->id)
+                ->where('business_id', $pastDueGraceBusiness->id)
+                ->where('type', 'subscription.past_due')
+                ->count(),
+        );
     }
 
     public function test_booking_payment_waitlist_and_refund_events_enforce_role_permission_and_tenant_isolation(): void

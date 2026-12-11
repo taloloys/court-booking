@@ -128,11 +128,21 @@ class BusinessFactory extends Factory
         ]);
     }
 
+    public function pastDue(int $daysOverdue = 2): static
+    {
+        return $this->state(fn () => [
+            'subscription_status' => SubscriptionStatus::PastDue,
+            'subscription_ends_at' => now()->subDays($daysOverdue),
+            'is_manually_suspended' => false,
+            'suspension_reason' => null,
+        ]);
+    }
+
     public function expiredTrial(): static
     {
         return $this->state(fn () => [
             'subscription_status' => SubscriptionStatus::Trial,
-            'trial_ends_at' => now()->subDay(),
+            'trial_ends_at' => now()->subDays(Business::SUBSCRIPTION_GRACE_DAYS + 1),
             'is_manually_suspended' => false,
         ]);
     }
@@ -141,7 +151,7 @@ class BusinessFactory extends Factory
     {
         return $this->state(fn () => [
             'subscription_status' => SubscriptionStatus::Active,
-            'subscription_ends_at' => now()->subDay(),
+            'subscription_ends_at' => now()->subDays(Business::SUBSCRIPTION_GRACE_DAYS + 1),
             'is_manually_suspended' => false,
         ]);
     }

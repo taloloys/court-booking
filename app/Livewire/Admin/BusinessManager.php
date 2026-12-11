@@ -1095,11 +1095,13 @@ class BusinessManager extends Component
 
         if ($this->subscriptionFilter === 'suspended') {
             $filtered = $allMatching->filter(fn (Business $b) => $b->isSubscriptionSuspended())->values();
+        } elseif ($this->subscriptionFilter === 'past_due') {
+            $filtered = $allMatching->filter(fn (Business $b) => $b->isInGracePeriod())->values();
         } elseif ($this->subscriptionFilter === 'expiring') {
             $filtered = $allMatching->filter(fn (Business $b) => $b->isExpiringSoon(7))->values();
         } elseif ($this->subscriptionFilter !== 'all') {
             $filtered = $allMatching->filter(
-                fn (Business $b) => ! $b->isSubscriptionSuspended() && $b->subscription_status->value === $this->subscriptionFilter
+                fn (Business $b) => ! $b->isSubscriptionSuspended() && ! $b->isInGracePeriod() && $b->subscription_status->value === $this->subscriptionFilter
             )->values();
         } else {
             $filtered = $allMatching->values();

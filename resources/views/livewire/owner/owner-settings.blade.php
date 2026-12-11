@@ -510,7 +510,7 @@
         </div>
 
         {{-- SaaS Subscription Billing & Renewal Proof Upload (REQ-03) --}}
-        <div class="mt-8 rounded-3xl border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-card)]">
+        <div id="subscription-renewal" class="mt-8 scroll-mt-24 rounded-3xl border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-card)]">
             <div class="flex flex-wrap items-center justify-between gap-2 pb-4">
                 <div>
                     <h2 class="text-base font-bold text-rally-ink">Platform Subscription &amp; Renewal Proof</h2>

@@ -210,7 +210,7 @@ class NotificationService
     /**
      * Send deduplicated once-per-day expiry warnings for businesses expiring within $withinDays.
      */
-    public function notifyExpiringSubscriptionsSoon(int $withinDays = 3): int
+    public function notifyExpiringSubscriptionsSoon(int $withinDays = Business::SUBSCRIPTION_WARNING_DAYS): int
     {
         $sent = 0;
         $todayStart = now('Asia/Manila')->startOfDay()->utc();
@@ -239,9 +239,9 @@ class NotificationService
             $sent += $this->notifyBusinessOwners(
                 business: $business,
                 type: 'subscription.expiring_soon',
-                title: 'Subscription Expiring Soon',
-                body: "{$business->name} ({$badge}). Submit your ₱700/mo renewal proof in Settings to avoid interruption.",
-                actionUrl: '/owner/settings',
+                title: 'Subscription Expiring Soon — Please Settle Payment',
+                body: "{$business->name} ({$badge}). Please settle your ₱700/mo renewal in Settings to keep your bookings uninterrupted.",
+                actionUrl: '/owner/settings#subscription-renewal',
                 severity: UserNotification::SEVERITY_WARNING,
             );
 
@@ -250,6 +250,59 @@ class NotificationService
                 title: 'Partner Subscription Expiring Soon',
                 body: "{$business->name} is expiring soon ({$badge}).",
                 actionUrl: '/admin/businesses?subscriptionFilter=expiring',
+                severity: UserNotification::SEVERITY_WARNING,
+                business: $business,
+            );
+        }
+
+        return $sent;
+    }
+
+    /**
+     * Send deduplicated once-per-day high-priority overdue warnings during the 5-day Past Due grace window.
+     */
+    public function notifyPastDueSubscriptions(): int
+    {
+        $sent = 0;
+        $todayStart = now('Asia/Manila')->startOfDay()->utc();
+
+        $businesses = Business::query()
+            ->subscriptionPastDue()
+            ->get();
+
+        foreach ($businesses as $business) {
+            if (! $business->isInGracePeriod()) {
+                continue;
+            }
+
+            $alreadyNotifiedToday = UserNotification::query()
+                ->where('business_id', $business->id)
+                ->where('type', 'subscription.past_due')
+                ->where('created_at', '>=', $todayStart)
+                ->exists();
+
+            if ($alreadyNotifiedToday) {
+                continue;
+            }
+
+            $graceDaysLeft = $business->graceDaysRemaining() ?? 1;
+            $daysLabel = $graceDaysLeft === 1 ? '1 day' : "{$graceDaysLeft} days";
+            $graceCutoffLabel = $business->gracePeriodEndsAt()?->timezone('Asia/Manila')->format('M j, Y') ?? 'cutoff';
+
+            $sent += $this->notifyBusinessOwners(
+                business: $business,
+                type: 'subscription.past_due',
+                title: 'Payment Overdue — Please Settle ₱700/mo',
+                body: "{$business->name} is past due ({$daysLabel} left in your 5-day grace period). Please settle your ₱700/mo payment before {$graceCutoffLabel} to avoid workspace suspension.",
+                actionUrl: '/owner/settings#subscription-renewal',
+                severity: UserNotification::SEVERITY_DANGER,
+            );
+
+            $sent += $this->notifySuperAdmins(
+                type: 'subscription.past_due',
+                title: 'Partner Payment Overdue (Grace Period)',
+                body: "{$business->name} is past due with {$daysLabel} left in the 5-day grace period (cutoff {$graceCutoffLabel}).",
+                actionUrl: '/admin/businesses?subscriptionFilter=past_due',
                 severity: UserNotification::SEVERITY_WARNING,
                 business: $business,
             );

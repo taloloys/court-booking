@@ -123,6 +123,7 @@
                     <option value="active">Active (₱700/mo)</option>
                     <option value="trial">30-Day Trial</option>
                     <option value="expiring">Expiring Within 7 Days</option>
+                    <option value="past_due">Past Due (5-Day Grace)</option>
                     <option value="suspended">Suspended / Expired</option>
                 </select>
 
@@ -149,6 +150,7 @@
                     @foreach ($businesses as $business)
                         @php
                             $isSuspended = $business->isSubscriptionSuspended();
+                            $isPastDue = $business->isInGracePeriod();
                             $isExpiring = $business->isExpiringSoon(7);
                             $ownerCount = $business->owners->count();
                             $staffCount = $business->staff->count();
@@ -156,7 +158,7 @@
                         @endphp
                         <article
                             wire:key="admin-biz-{{ $business->id }}"
-                            class="flex flex-col justify-between rounded-3xl border {{ $isExpiring ? 'border-slot-waitlist-border/60' : 'border-rally-border' }} bg-rally-surface p-6 shadow-[var(--shadow-rally-card)]"
+                            class="flex flex-col justify-between rounded-3xl border {{ $isPastDue ? 'border-slot-danger-fg/50' : ($isExpiring ? 'border-slot-waitlist-border/60' : 'border-rally-border') }} bg-rally-surface p-6 shadow-[var(--shadow-rally-card)]"
                         >
                             <div>
                                 {{-- Header Row --}}
@@ -164,7 +166,7 @@
                                     <div class="min-w-0">
                                         <div class="flex flex-wrap items-center gap-2">
                                             <h2 class="text-xl font-bold tracking-tight text-rally-ink">{{ $business->name }}</h2>
-                                            <x-rally.status-pill :variant="$isSuspended ? 'suspended' : $business->subscription_status->badgeVariant()">
+                                            <x-rally.status-pill :variant="$isSuspended ? 'suspended' : ($isPastDue ? 'waitlisted' : $business->subscription_status->badgeVariant())">
                                                 {{ $business->subscriptionBadgeText() }}
                                             </x-rally.status-pill>
                                             @if ($business->status->value === 'inactive')

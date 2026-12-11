@@ -6,6 +6,7 @@ use App\Enums\BookingStatus;
 use App\Enums\PaymentDenialReason;
 use App\Enums\RefundStatus;
 use App\Enums\StaffPermission;
+use App\Enums\SubscriptionPaymentStatus;
 use App\Http\Middleware\EnsureOwnerHasBusinessAccess;
 use App\Models\BookableUnit;
 use App\Models\Booking;
@@ -19,6 +20,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
@@ -41,8 +43,12 @@ class OwnerAgenda extends Component
 
     public bool $hidePassedSlots = false;
 
-    // Pre-expiry Subscription Renewal Proof Drawer
+    // Pre-expiry & Past-Due Grace Subscription Renewal Warning Modal & Drawer
     public bool $showRenewalForm = false;
+
+    public bool $showBillingWarningModal = false;
+
+    public bool $showModalRenewalForm = false;
 
     // Owner Move / Reschedule Modal
     public bool $showRescheduleModal = false;
@@ -116,9 +122,19 @@ class OwnerAgenda extends Component
     public function mount(): void
     {
         $this->business = $this->resolveBusiness();
-        $this->authorizeOperationalAction();
+        $actor = $this->authorizeOperationalAction();
         $this->date = $this->resolveValidDate($this->date);
         $this->activeUnitId = $this->business->activeUnits()->value('id');
+
+        if ($actor->canManageBusiness($this->business) && $this->business->needsRenewalPopup()) {
+            $hasPendingRenewal = $this->business->subscriptionPayments()
+                ->where('status', SubscriptionPaymentStatus::Pending->value)
+                ->exists();
+
+            if (! $hasPendingRenewal && session()->get($this->billingWarningSessionKey()) !== $this->billingWarningDismissalToken()) {
+                $this->showBillingWarningModal = true;
+            }
+        }
     }
 
     public function selectDate(string $date): void
@@ -200,6 +216,36 @@ class OwnerAgenda extends Component
     {
         $this->authorizeOwnerFinancialAction();
         $this->showRenewalForm = ! $this->showRenewalForm;
+        if ($this->showRenewalForm) {
+            $this->showBillingWarningModal = false;
+            $this->showModalRenewalForm = false;
+        }
+    }
+
+    public function openModalRenewalForm(): void
+    {
+        $this->authorizeOwnerFinancialAction();
+        $this->showRenewalForm = false;
+        $this->showBillingWarningModal = true;
+        $this->showModalRenewalForm = true;
+    }
+
+    public function dismissBillingWarningModal(): void
+    {
+        if (! $this->showBillingWarningModal) {
+            return;
+        }
+
+        $this->showBillingWarningModal = false;
+        $this->showModalRenewalForm = false;
+        session()->put($this->billingWarningSessionKey(), $this->billingWarningDismissalToken());
+    }
+
+    #[On('subscription-renewal-submitted')]
+    public function handleSubscriptionRenewalSubmitted(): void
+    {
+        $this->showRenewalForm = false;
+        session()->put($this->billingWarningSessionKey(), $this->billingWarningDismissalToken());
     }
 
     public function blockWalkIn(int $unitId, string $startTime, WalkInBlockerService $walkInService): void
@@ -762,8 +808,14 @@ class OwnerAgenda extends Component
             }
         }
 
-        $isExpiringSoon = $canManageBusiness && $this->business->isExpiringSoon(7);
+        $isPastDueGrace = $canManageBusiness && $this->business->isInGracePeriod();
+        $isExpiringSoon = $canManageBusiness && ! $isPastDueGrace && $this->business->isExpiringSoon(7);
         $renewalExpiryDate = $canManageBusiness ? $this->business->renewalExpiryDate() : null;
+        $graceCutoffDate = $isPastDueGrace ? $this->business->gracePeriodEndsAt() : null;
+        $hasPendingRenewalPayment = ($isPastDueGrace || $isExpiringSoon)
+            && $this->business->subscriptionPayments()
+                ->where('status', SubscriptionPaymentStatus::Pending->value)
+                ->exists();
 
         $attentionTotal = ($canVerifyQrPayments ? count($pendingVerifications) : 0)
             + ($canManageWaitlists ? count($promotableQueues) : 0)
@@ -793,6 +845,11 @@ class OwnerAgenda extends Component
             'checkedInCount' => $checkedInCount,
             'queueCount' => $queueCount,
             'walkInCount' => $walkInCount,
+            'isPastDueGrace' => $isPastDueGrace,
+            'graceDaysRemaining' => $isPastDueGrace ? ($this->business->graceDaysRemaining() ?? 1) : null,
+            'daysOverdue' => $isPastDueGrace ? $this->business->daysOverdue() : 0,
+            'graceCutoffLabel' => $graceCutoffDate?->timezone('Asia/Manila')->format('M j, Y'),
+            'hasPendingRenewalPayment' => $hasPendingRenewalPayment,
             'isExpiringSoon' => $isExpiringSoon,
             'daysUntilExpiry' => $canManageBusiness ? $this->business->daysUntilRenewalExpiry() : null,
             'renewalExpiryLabel' => $renewalExpiryDate?->timezone('Asia/Manila')->format('M j, Y'),
@@ -889,5 +946,17 @@ class OwnerAgenda extends Component
         }
 
         return $parsed->toDateString();
+    }
+
+    private function billingWarningSessionKey(): string
+    {
+        return "billing_warning_dismissed_{$this->business->id}";
+    }
+
+    private function billingWarningDismissalToken(): string
+    {
+        $phase = $this->business->isInGracePeriod() ? 'grace' : 'expiring';
+
+        return "{$phase}_".CarbonImmutable::now('Asia/Manila')->toDateString();
     }
 }

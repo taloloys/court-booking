@@ -486,10 +486,50 @@ class SubscriptionService
     }
 
     /**
-     * Automatically suspend businesses whose trial or paid subscription window has expired.
+     * Transition newly overdue businesses into the 5-day Past Due grace period,
+     * auto-suspend businesses that remain unpaid past the 5-day grace cutoff,
+     * and dispatch daily renewal/overdue bell notifications.
      */
     public function expireOverdueSubscriptions(): int
     {
+        $pastDueBusinesses = Business::query()->subscriptionPastDue()->get();
+
+        foreach ($pastDueBusinesses as $business) {
+            if ($business->subscription_status === SubscriptionStatus::PastDue) {
+                continue;
+            }
+
+            DB::transaction(function () use ($business): void {
+                $locked = Business::query()->whereKey($business->id)->lockForUpdate()->first();
+                if (
+                    $locked === null
+                    || $locked->is_manually_suspended
+                    || $locked->subscription_status === SubscriptionStatus::PastDue
+                    || ! $locked->isInGracePeriod()
+                ) {
+                    return;
+                }
+
+                $previousStatus = $locked->subscription_status;
+
+                $locked->update([
+                    'subscription_status' => SubscriptionStatus::PastDue,
+                ]);
+
+                $this->auditLogger->log(
+                    user: null,
+                    business: $locked,
+                    action: 'subscription.past_due',
+                    subject: $locked->name,
+                    oldValues: ['subscription_status' => $previousStatus->value],
+                    newValues: [
+                        'subscription_status' => SubscriptionStatus::PastDue->value,
+                        'grace_ends_at' => $locked->gracePeriodEndsAt()?->toIso8601String(),
+                    ],
+                );
+            });
+        }
+
         $expiredBusinesses = Business::query()->subscriptionExpired()->get();
         $suspendedCount = 0;
 
@@ -501,9 +541,11 @@ class SubscriptionService
                 }
 
                 $previousStatus = $locked->subscription_status;
-                $reason = $previousStatus === SubscriptionStatus::Trial
-                    ? '30-day free trial expired. Renew ₱700/mo to restore owner portal access.'
-                    : 'Monthly SaaS subscription expired. Renew ₱700/mo to restore owner portal access.';
+                $wasTrial = $previousStatus === SubscriptionStatus::Trial
+                    || ($previousStatus === SubscriptionStatus::PastDue && $locked->subscription_ends_at === null);
+                $reason = $wasTrial
+                    ? '30-day free trial and 5-day grace period expired. Renew ₱700/mo to restore owner portal access.'
+                    : 'Monthly SaaS subscription and 5-day grace period expired. Renew ₱700/mo to restore owner portal access.';
 
                 $locked->update([
                     'subscription_status' => SubscriptionStatus::Suspended,
@@ -534,7 +576,7 @@ class SubscriptionService
                 $this->notificationService->notifySuperAdmins(
                     type: 'subscription.auto_suspended',
                     title: 'Business Auto-Suspended',
-                    body: "{$locked->name}'s ".($previousStatus === SubscriptionStatus::Trial ? 'free trial' : 'subscription').' expired and workspace access was paused.',
+                    body: "{$locked->name}'s ".($wasTrial ? 'free trial' : 'subscription').' remained unpaid past the 5-day grace period and workspace access was paused.',
                     actionUrl: '/admin/businesses?subscriptionFilter=suspended',
                     severity: UserNotification::SEVERITY_WARNING,
                     business: $locked,
@@ -544,7 +586,8 @@ class SubscriptionService
             });
         }
 
-        $this->notificationService->notifyExpiringSubscriptionsSoon(3);
+        $this->notificationService->notifyPastDueSubscriptions();
+        $this->notificationService->notifyExpiringSubscriptionsSoon(Business::SUBSCRIPTION_WARNING_DAYS);
 
         return $suspendedCount;
     }
