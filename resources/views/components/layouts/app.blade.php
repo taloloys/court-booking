@@ -6,6 +6,7 @@
 
 @php
     $isHome = request()->routeIs('businesses.index');
+    $hideNotificationBell = request()->routeIs('businesses.index', 'businesses.show');
     $isBookingPassRoute = request()->routeIs('bookings.pass');
     $bookSlotHref = $isHome ? '#book-a-slot' : route('businesses.index').'#book-a-slot';
     $bookingPassHref = $isHome ? '#booking-pass' : route('businesses.index').'#booking-pass';
@@ -91,7 +92,7 @@
             </nav>
 
             <div class="flex shrink-0 items-center gap-1.5 sm:gap-2">
-                @if (! $isHome)
+                @if (! $hideNotificationBell)
                     <livewire:shared.notification-bell tone="dark" :compact="true" />
                 @endif
                 <x-rally.theme-toggle tone="dark" :compact="true" />

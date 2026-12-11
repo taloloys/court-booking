@@ -8,6 +8,7 @@ use App\Enums\StaffPermission;
 use App\Enums\SubscriptionStatus;
 use App\Livewire\Shared\NotificationBell;
 use App\Models\BookableUnit;
+use App\Models\Booking;
 use App\Models\Business;
 use App\Models\User;
 use App\Models\UserNotification;
@@ -41,12 +42,18 @@ class NotificationBellTest extends TestCase
         $staff = User::factory()->businessStaff($business)->create();
         $suspendedOwner = User::factory()->businessOwner($suspendedBusiness)->create();
 
-        // Landing page hides the notification bell; venue booking page shows it for guests
+        $booking = Booking::factory()->for($business)->create();
+
+        // Landing page and venue booking page hide the notification bell; booking pass shows it for guests
         $this->get('/')
             ->assertOk()
             ->assertDontSee('aria-label="Notification center"', false);
 
         $this->get("/b/{$business->slug}")
+            ->assertOk()
+            ->assertDontSee('aria-label="Notification center"', false);
+
+        $this->get("/bookings/{$booking->booking_code}")
             ->assertOk()
             ->assertSee('aria-label="Notification center"', false);
 
