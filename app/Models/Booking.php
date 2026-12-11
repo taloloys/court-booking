@@ -25,6 +25,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'queue_position',
     'payment_method',
     'total_amount',
+    'is_consumable',
+    'consumable_credit',
+    'actual_spend_amount',
+    'consumable_balance_due',
+    'consumable_notes',
+    'consumable_settled_at',
+    'consumable_settled_by_user_id',
     'payment_reference_number',
     'payment_proof_path',
     'payment_submitted_at',
@@ -59,6 +66,11 @@ class Booking extends Model
             'queue_position' => 'integer',
             'payment_method' => PaymentMethod::class,
             'total_amount' => 'float',
+            'is_consumable' => 'boolean',
+            'consumable_credit' => 'float',
+            'actual_spend_amount' => 'float',
+            'consumable_balance_due' => 'float',
+            'consumable_settled_at' => 'datetime',
             'payment_submitted_at' => 'datetime',
             'payment_verified_at' => 'datetime',
             'payment_denied_at' => 'datetime',
@@ -113,6 +125,43 @@ class Booking extends Model
     public function paymentDeniedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'payment_denied_by_user_id');
+    }
+
+    public function consumableSettledBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'consumable_settled_by_user_id');
+    }
+
+    public function hasConsumableCredit(): bool
+    {
+        return (bool) $this->is_consumable && (float) $this->consumable_credit > 0;
+    }
+
+    public function remainingConsumableCredit(): float
+    {
+        if (! $this->hasConsumableCredit()) {
+            return 0.0;
+        }
+
+        if ($this->actual_spend_amount === null) {
+            return round((float) $this->consumable_credit, 2);
+        }
+
+        return max(0.0, round((float) $this->consumable_credit - (float) $this->actual_spend_amount, 2));
+    }
+
+    public function computedConsumableBalanceDue(): float
+    {
+        if (! $this->hasConsumableCredit() || $this->actual_spend_amount === null) {
+            return 0.0;
+        }
+
+        return max(0.0, round((float) $this->actual_spend_amount - (float) $this->consumable_credit, 2));
+    }
+
+    public function isConsumableSettled(): bool
+    {
+        return $this->consumable_settled_at !== null;
     }
 
     public function canRevealCheckInQr(): bool

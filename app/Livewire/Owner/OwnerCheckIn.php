@@ -31,8 +31,16 @@ class OwnerCheckIn extends Component
 
     public ?string $resultMessage = null;
 
-    /** @var array{code: string, customer_name: string, slots_summary: string}|null */
+    /** @var array{booking_id: int, code: string, customer_name: string, slots_summary: string, is_consumable: bool, consumable_credit: float, actual_spend_amount: ?float, consumable_balance_due: float, consumable_notes: ?string, consumable_settled: bool}|null */
     public ?array $verifiedDetails = null;
+
+    public string $checkInSpendAmount = '';
+
+    public string $checkInSpendNotes = '';
+
+    public ?string $consumableMessage = null;
+
+    public ?string $consumableError = null;
 
     public function mount(): void
     {
@@ -53,6 +61,70 @@ class OwnerCheckIn extends Component
     {
         $actor = $this->authorizeOwnerAction();
         $this->processVerification($actor, $this->bookingCode, $bookingService);
+    }
+
+    public function loadCheckedInBooking(int $bookingId): void
+    {
+        $this->authorizeOwnerAction();
+        $this->consumableMessage = null;
+        $this->consumableError = null;
+
+        $booking = Booking::query()
+            ->with('slots.bookableUnit')
+            ->where('business_id', $this->business->id)
+            ->where('booking_type', BookingType::Standard->value)
+            ->findOrFail($bookingId);
+
+        $this->populateVerifiedDetails($booking);
+        $this->resultStatus = 'already';
+        $this->resultMessage = "Loaded {$booking->customer_name} ({$booking->booking_code}).";
+    }
+
+    public function saveVerifiedConsumableSpend(SlotBookingService $bookingService, bool $markSettled = false): void
+    {
+        $actor = $this->authorizeOwnerAction();
+        $this->consumableMessage = null;
+        $this->consumableError = null;
+
+        $bookingId = $this->verifiedDetails['booking_id'] ?? null;
+        if ($bookingId === null) {
+            return;
+        }
+
+        $this->validate([
+            'checkInSpendAmount' => ['required', 'numeric', 'min:0', 'max:1000000'],
+            'checkInSpendNotes' => ['nullable', 'string', 'max:255'],
+        ], [
+            'checkInSpendAmount.required' => 'Enter the total on-site spend (coffee, snacks, etc.).',
+        ]);
+
+        $booking = Booking::query()
+            ->with('slots.bookableUnit')
+            ->where('business_id', $this->business->id)
+            ->findOrFail($bookingId);
+
+        try {
+            $updated = $bookingService->recordConsumableSpend(
+                actor: $actor,
+                booking: $booking,
+                actualSpend: (float) $this->checkInSpendAmount,
+                notes: $this->checkInSpendNotes,
+                markSettled: $markSettled,
+            );
+
+            $this->populateVerifiedDetails($updated);
+
+            $spendFmt = '₱'.number_format((float) $updated->actual_spend_amount, 0);
+            $creditFmt = '₱'.number_format($updated->consumable_credit, 0);
+            $balanceFmt = '₱'.number_format($updated->consumable_balance_due, 0);
+
+            $this->consumableMessage = $markSettled
+                ? "Settled! {$spendFmt} orders − {$creditFmt} consumable credit = {$balanceFmt} paid."
+                : "Computed! {$spendFmt} orders − {$creditFmt} consumable credit = {$balanceFmt} remaining balance.";
+            $this->dispatch('rally-toast', message: $this->consumableMessage);
+        } catch (\Throwable $e) {
+            $this->consumableError = $e->getMessage();
+        }
     }
 
     /**
@@ -117,6 +189,10 @@ class OwnerCheckIn extends Component
         $this->resultStatus = null;
         $this->resultMessage = null;
         $this->verifiedDetails = null;
+        $this->consumableMessage = null;
+        $this->consumableError = null;
+        $this->checkInSpendAmount = '';
+        $this->checkInSpendNotes = '';
 
         $rateKey = 'owner:check-in:'.$actor->id;
         if (RateLimiter::tooManyAttempts($rateKey, 60)) {
@@ -163,15 +239,7 @@ class OwnerCheckIn extends Component
 
         try {
             $checked = $bookingService->checkIn($actor, $booking);
-            $summary = $checked->slots
-                ->map(fn ($s) => ($s->bookableUnit?->name ?? 'Unit').' · '.$s->formattedTimeRange())
-                ->implode(' | ');
-
-            $this->verifiedDetails = [
-                'code' => $checked->booking_code,
-                'customer_name' => $checked->customer_name,
-                'slots_summary' => $summary,
-            ];
+            $this->populateVerifiedDetails($checked);
 
             $this->resultStatus = $alreadyCheckedIn ? 'already' : 'success';
             $this->resultMessage = $alreadyCheckedIn
@@ -183,6 +251,31 @@ class OwnerCheckIn extends Component
             $this->resultStatus = 'error';
             $this->resultMessage = $e->getMessage();
         }
+    }
+
+    private function populateVerifiedDetails(Booking $booking): void
+    {
+        $summary = $booking->slots
+            ->map(fn ($s) => ($s->bookableUnit?->name ?? 'Unit').' · '.$s->formattedTimeRange())
+            ->implode(' | ');
+
+        $this->verifiedDetails = [
+            'booking_id' => $booking->id,
+            'code' => $booking->booking_code,
+            'customer_name' => $booking->customer_name,
+            'slots_summary' => $summary,
+            'is_consumable' => $booking->hasConsumableCredit(),
+            'consumable_credit' => (float) $booking->consumable_credit,
+            'actual_spend_amount' => $booking->actual_spend_amount !== null ? (float) $booking->actual_spend_amount : null,
+            'consumable_balance_due' => (float) $booking->consumable_balance_due,
+            'consumable_notes' => $booking->consumable_notes,
+            'consumable_settled' => $booking->isConsumableSettled(),
+        ];
+
+        $this->checkInSpendAmount = $booking->actual_spend_amount !== null
+            ? (string) (float) $booking->actual_spend_amount
+            : '';
+        $this->checkInSpendNotes = (string) ($booking->consumable_notes ?? '');
     }
 
     private function authorizeOwnerAction(): User

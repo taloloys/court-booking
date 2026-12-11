@@ -230,12 +230,28 @@ class SlotBookingService
                     unitsMap: $lockedUnits,
                 );
 
+                $normalizedRequests = $this->applyConsumableTablePricing(
+                    normalizedRequests: $normalizedRequests,
+                    unitsMap: $lockedUnits,
+                );
+
                 $holdMinutes = max(5, (int) $business->payment_hold_minutes);
                 $holdExpiresAt = now()->addMinutes($holdMinutes);
 
                 $totalAmount = array_reduce(
                     $normalizedRequests,
                     static fn (float $sum, array $req): float => $sum + $req['unit_rate'],
+                    0.0,
+                );
+
+                $consumableCredit = array_reduce(
+                    $normalizedRequests,
+                    static function (float $sum, array $req) use ($lockedUnits): float {
+                        /** @var BookableUnit|null $unit */
+                        $unit = $lockedUnits->get($req['bookable_unit_id']);
+
+                        return ($unit && $unit->isConsumable()) ? ($sum + $req['unit_rate']) : $sum;
+                    },
                     0.0,
                 );
 
@@ -249,7 +265,10 @@ class SlotBookingService
                     'status' => BookingStatus::PendingVerification,
                     'queue_position' => null,
                     'payment_method' => $paymentMethod,
-                    'total_amount' => $totalAmount,
+                    'total_amount' => round($totalAmount, 2),
+                    'is_consumable' => $consumableCredit > 0,
+                    'consumable_credit' => round($consumableCredit, 2),
+                    'consumable_balance_due' => 0.0,
                     'payment_reference_number' => null,
                     'payment_proof_path' => null,
                     'payment_submitted_at' => null,
@@ -1812,6 +1831,130 @@ class SlotBookingService
         }
 
         return $normalized;
+    }
+
+    /**
+     * Record a customer's on-site orders/spend (coffee, snacks, food, etc.) against a consumable
+     * reservation deposit and automatically compute remaining balance due:
+     *   balance_due = max(0, actual_spend - consumable_credit)
+     * Example: ₱300 reservation consumable + ₱450 total orders => ₱150 remaining balance to pay.
+     */
+    public function recordConsumableSpend(
+        User $actor,
+        Booking $booking,
+        float $actualSpend,
+        ?string $notes = null,
+        bool $markSettled = false,
+    ): Booking {
+        EnsureOwnerHasBusinessAccess::assertCanPerformAction($actor, $booking->business_id, StaffPermission::CheckIn);
+
+        if ($actualSpend < 0 || $actualSpend > 1000000) {
+            throw new InvalidSlotRequestException('Total on-site spend must be between ₱0 and ₱1,000,000.');
+        }
+
+        return DB::transaction(function () use ($actor, $booking, $actualSpend, $notes, $markSettled): Booking {
+            $locked = Booking::query()->whereKey($booking->id)->lockForUpdate()->firstOrFail();
+
+            if (! $locked->hasConsumableCredit()) {
+                throw new InvalidBookingStateException('This reservation does not have a consumable deposit attached.');
+            }
+
+            if (! in_array($locked->status, [BookingStatus::Confirmed, BookingStatus::CheckedIn], true)) {
+                throw new InvalidBookingStateException('On-site consumable spend can only be recorded after payment is confirmed or checked in.');
+            }
+
+            $oldValues = [
+                'actual_spend_amount' => $locked->actual_spend_amount,
+                'consumable_balance_due' => $locked->consumable_balance_due,
+                'consumable_settled_at' => $locked->consumable_settled_at?->toIso8601String(),
+            ];
+
+            $credit = round((float) $locked->consumable_credit, 2);
+            $spend = round($actualSpend, 2);
+            $balanceDue = max(0.0, round($spend - $credit, 2));
+            $cleanNotes = trim((string) ($notes ?? ''));
+
+            $settledAt = $markSettled ? now() : null;
+            $settledById = $markSettled ? $actor->id : null;
+
+            $locked->update([
+                'actual_spend_amount' => $spend,
+                'consumable_balance_due' => $balanceDue,
+                'consumable_notes' => $cleanNotes !== '' ? mb_substr($cleanNotes, 0, 255) : null,
+                'consumable_settled_at' => $settledAt,
+                'consumable_settled_by_user_id' => $settledById,
+            ]);
+
+            $action = $markSettled ? 'booking.consumable_settled' : 'booking.consumable_spend_recorded';
+            $this->auditLogger->log(
+                user: $actor,
+                business: $locked->business_id,
+                action: $action,
+                subject: "Booking {$locked->booking_code}",
+                oldValues: $oldValues,
+                newValues: [
+                    'consumable_credit' => $credit,
+                    'actual_spend_amount' => $spend,
+                    'consumable_balance_due' => $balanceDue,
+                    'consumable_notes' => $locked->consumable_notes,
+                    'settled' => $markSettled,
+                ],
+            );
+
+            $spendFmt = '₱'.number_format($spend, 0);
+            $creditFmt = '₱'.number_format($credit, 0);
+            $balanceFmt = '₱'.number_format($balanceDue, 0);
+
+            $guestBody = $markSettled
+                ? "Your consumable bill ({$spendFmt} orders − {$creditFmt} reservation credit = {$balanceFmt} balance) has been marked settled."
+                : ($balanceDue > 0
+                    ? "Total orders: {$spendFmt} − {$creditFmt} reservation consumable = {$balanceFmt} remaining balance to pay on-site."
+                    : "Total orders: {$spendFmt} fully covered by your {$creditFmt} reservation consumable credit (₱0 balance).");
+
+            $this->notificationService->notifyGuestBooking(
+                bookingCode: $locked->booking_code,
+                business: $locked->business_id,
+                type: $action,
+                title: $markSettled ? 'Consumable Bill Settled' : 'Consumable Bill Updated',
+                body: $guestBody,
+                severity: $markSettled ? UserNotification::SEVERITY_SUCCESS : UserNotification::SEVERITY_INFO,
+            );
+
+            return $locked->fresh(['business', 'slots.bookableUnit', 'consumableSettledBy']);
+        });
+    }
+
+    /**
+     * For per-table consumable units (e.g. Study Hub / Coffee Shop tables), charge the unit's flat
+     * consumable deposit once per distinct (bookable_unit_id, date) instead of multiplying per hour.
+     * Additional reserved hours on the same table are included at ₱0 so the guest's uploaded
+     * payment matches the table's consumable credit set by the owner.
+     *
+     * @param  array<int, array{bookable_unit_id: int, date: string, start_time: string, end_time: string, duration_minutes: int, unit_rate: float}>  $normalizedRequests
+     * @param  Collection<int, BookableUnit>  $unitsMap
+     * @return array<int, array{bookable_unit_id: int, date: string, start_time: string, end_time: string, duration_minutes: int, unit_rate: float}>
+     */
+    private function applyConsumableTablePricing(array $normalizedRequests, Collection $unitsMap): array
+    {
+        $billedTableDates = [];
+
+        foreach ($normalizedRequests as $idx => $req) {
+            /** @var BookableUnit|null $unit */
+            $unit = $unitsMap->get($req['bookable_unit_id']);
+            if ($unit === null || ! $unit->isConsumable()) {
+                continue;
+            }
+
+            $tableDateKey = "{$req['bookable_unit_id']}|{$req['date']}";
+            if (isset($billedTableDates[$tableDateKey])) {
+                $normalizedRequests[$idx]['unit_rate'] = 0.0;
+            } else {
+                $normalizedRequests[$idx]['unit_rate'] = round((float) $unit->rate, 2);
+                $billedTableDates[$tableDateKey] = true;
+            }
+        }
+
+        return $normalizedRequests;
     }
 
     /**

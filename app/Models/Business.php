@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\BusinessStatus;
 use App\Enums\PaymentMethod;
+use App\Enums\PricingModel;
 use App\Enums\SubscriptionStatus;
 use App\Enums\ThemePreset;
 use App\Enums\UserRole;
@@ -378,6 +379,27 @@ class Business extends Model
         }
 
         return (float) $units->min('rate');
+    }
+
+    public function hasConsumableUnits(): bool
+    {
+        $units = $this->relationLoaded('activeUnits') ? $this->activeUnits : $this->activeUnits()->get();
+
+        return $units->contains(static fn (BookableUnit $unit): bool => $unit->isConsumable());
+    }
+
+    public function allActiveUnitsConsumable(): bool
+    {
+        $units = $this->relationLoaded('activeUnits') ? $this->activeUnits : $this->activeUnits()->get();
+
+        return $units->isNotEmpty() && $units->every(static fn (BookableUnit $unit): bool => $unit->isConsumable());
+    }
+
+    public function defaultPricingModel(): PricingModel
+    {
+        return in_array($this->categorySlug(), ['study_hub', 'coffee_shop'], true)
+            ? PricingModel::PerTableConsumable
+            : PricingModel::PerHour;
     }
 
     public function subscriptionBadgeText(): string

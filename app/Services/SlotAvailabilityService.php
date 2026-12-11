@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\BookingStatus;
 use App\Enums\BookingType;
+use App\Enums\PricingModel;
 use App\Models\BookableUnit;
 use App\Models\BookingSlot;
 use App\Models\Business;
@@ -200,7 +201,10 @@ class SlotAvailabilityService
                     'bookable_unit_id' => $unit->id,
                     'unit_name' => $unit->name,
                     'unit_rate' => (float) $unit->rate,
+                    'pricing_model' => ($unit->pricing_model ?? PricingModel::PerHour)->value,
+                    'is_consumable' => $unit->isConsumable(),
                     'formatted_rate' => $unit->formattedRate(),
+                    'formatted_rate_with_basis' => $unit->formattedRateWithBasis($business->unit_label),
                     'date' => $normalizedDate,
                     'start_time' => $timeDef['start_time'],
                     'end_time' => $timeDef['end_time'],
@@ -220,6 +224,13 @@ class SlotAvailabilityService
                         'status' => $activeBooking->status->value,
                         'booking_type' => $activeBooking->booking_type->value,
                         'payment_method' => $activeBooking->payment_method->value,
+                        'total_amount' => (float) $activeBooking->total_amount,
+                        'is_consumable' => (bool) $activeBooking->is_consumable,
+                        'consumable_credit' => (float) $activeBooking->consumable_credit,
+                        'actual_spend_amount' => $activeBooking->actual_spend_amount !== null ? (float) $activeBooking->actual_spend_amount : null,
+                        'consumable_balance_due' => (float) $activeBooking->consumable_balance_due,
+                        'consumable_notes' => $activeBooking->consumable_notes,
+                        'consumable_settled_at' => $activeBooking->consumable_settled_at?->toIso8601String(),
                         'payment_reference_number' => $activeBooking->payment_reference_number,
                         'has_payment_proof' => is_string($activeBooking->payment_proof_path) && $activeBooking->payment_proof_path !== '',
                         'payment_submitted_at' => $activeBooking->payment_submitted_at?->toIso8601String(),
@@ -278,7 +289,10 @@ class SlotAvailabilityService
                 'name' => $unit->name,
                 'description' => $unit->description,
                 'rate' => (float) $unit->rate,
+                'pricing_model' => ($unit->pricing_model ?? PricingModel::PerHour)->value,
+                'is_consumable' => $unit->isConsumable(),
                 'formatted_rate' => $unit->formattedRate(),
+                'formatted_rate_with_basis' => $unit->formattedRateWithBasis($business->unit_label),
                 'allow_half_hour' => $unit->supportsHalfHour(),
                 'half_hour_rate' => $unit->effectiveHalfHourRate(),
                 'formatted_half_hour_rate' => $unit->formattedHalfHourRate(),

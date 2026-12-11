@@ -531,8 +531,10 @@ class BusinessSlotBooking extends Component
         $selectedDetails = [];
         $groupedSummary = [];
         $selectedTotalAmount = 0.0;
+        $selectedConsumableCredit = 0.0;
 
         $pairedHalfHours = [];
+        $billedConsumableUnits = [];
         foreach ($this->selectedSlots as $key) {
             $parts = explode('|', $key);
             [$uId, , $sTime] = $parts;
@@ -542,8 +544,19 @@ class BusinessSlotBooking extends Component
                 : $this->findSlotInMatrix($matrix, (int) $uId, $sTime);
 
             if ($slot !== null) {
+                $isConsumableSlot = (bool) ($slot['is_consumable'] ?? false);
                 $effectiveRate = (float) $slot['unit_rate'];
-                if ($isHalf) {
+                $includedInTable = false;
+
+                if ($isConsumableSlot) {
+                    if (isset($billedConsumableUnits[$uId])) {
+                        $effectiveRate = 0.0;
+                        $includedInTable = true;
+                    } else {
+                        $billedConsumableUnits[$uId] = true;
+                        $selectedConsumableCredit += $effectiveRate;
+                    }
+                } elseif ($isHalf) {
                     $hourKey = $uId.'|'.substr($sTime, 0, 2);
                     $unitInfo = collect($matrix['units'])->firstWhere('id', (int) $uId);
                     if (isset($pairedHalfHours[$hourKey]) && $unitInfo !== null) {
@@ -553,13 +566,21 @@ class BusinessSlotBooking extends Component
                     }
                 }
 
+                $formattedRate = $includedInTable
+                    ? 'Included'
+                    : ($effectiveRate > 0
+                        ? '₱'.number_format($effectiveRate, 0).($isConsumableSlot ? ' consumable' : '')
+                        : 'Free');
+
                 $selectedDetails[] = [
                     'key' => $key,
                     'unit_name' => $slot['unit_name'],
                     'time_range' => "{$slot['start_label']} – {$slot['end_label']}",
                     'start_label' => $slot['start_label'],
-                    'formatted_rate' => $effectiveRate > 0 ? '₱'.number_format($effectiveRate, 0) : 'Free',
+                    'formatted_rate' => $formattedRate,
                     'unit_rate' => $effectiveRate,
+                    'is_consumable' => $isConsumableSlot,
+                    'included_in_table' => $includedInTable,
                 ];
                 $groupedSummary[$slot['unit_name']][] = $slot['start_label'];
                 $selectedTotalAmount += $effectiveRate;
@@ -620,6 +641,7 @@ class BusinessSlotBooking extends Component
             'selectedDetails' => $selectedDetails,
             'groupedSummary' => $groupedSummary,
             'selectedTotalAmount' => $selectedTotalAmount,
+            'selectedConsumableCredit' => $selectedConsumableCredit,
             'acceptedMethods' => $publicMethods,
             'onlinePaymentReady' => $onlinePaymentReady,
             'requiresQrHold' => $requiresQrHold,

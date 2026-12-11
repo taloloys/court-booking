@@ -434,6 +434,21 @@
                                                                 · Ref: <strong class="text-rally-ink">{{ $iab['payment_reference_number'] }}</strong>
                                                             @endif
                                                         </p>
+                                                        @if (! empty($iab['is_consumable']) && ($iab['consumable_credit'] ?? 0) > 0)
+                                                            <div class="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
+                                                                <span class="inline-flex items-center rounded-full bg-slot-available-bg px-2.5 py-0.5 font-mono font-bold text-slot-available-fg tabular-nums">
+                                                                    Consumable Paid: ₱{{ number_format((float) $iab['consumable_credit'], 0) }}
+                                                                </span>
+                                                                @if ($iab['actual_spend_amount'] !== null)
+                                                                    <span class="inline-flex items-center rounded-full border border-rally-border bg-rally-surface px-2.5 py-0.5 font-mono font-semibold text-rally-ink tabular-nums">
+                                                                        Orders: ₱{{ number_format((float) $iab['actual_spend_amount'], 0) }} · Balance: ₱{{ number_format((float) $iab['consumable_balance_due'], 0) }}
+                                                                    </span>
+                                                                    @if ($iab['consumable_settled_at'])
+                                                                        <span class="inline-flex items-center rounded-full bg-rally-accent-soft px-2.5 py-0.5 font-bold text-rally-accent">Settled ✓</span>
+                                                                    @endif
+                                                                @endif
+                                                            </div>
+                                                        @endif
                                                     @elseif ($inspectedSlot['waitlist_count'] > 0)
                                                         <h3 class="font-display mt-1 text-base font-bold text-rally-ink">
                                                             Open Slot · {{ $inspectedSlot['waitlist_count'] }} in Waitlist
@@ -497,6 +512,11 @@
                                                         <a href="{{ route('owner.bookings.payment-proof', ['booking' => $iab['id']]) }}" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-11 items-center rounded-[12px] border border-rally-border bg-rally-surface px-3.5 text-xs font-bold text-rally-ink hover:border-rally-accent">
                                                             View Receipt ↗
                                                         </a>
+                                                    @endif
+                                                    @if (! empty($iab['is_consumable']) && ($iab['consumable_credit'] ?? 0) > 0 && $canCheckIn)
+                                                        <button type="button" wire:click="openConsumableModal({{ $iab['id'] }})" class="min-h-11 cursor-pointer rounded-[12px] border border-slot-available-border bg-slot-available-bg px-3.5 text-xs font-bold text-slot-available-fg transition hover:bg-slot-available-fg hover:text-white">
+                                                            {{ $iab['actual_spend_amount'] !== null ? 'Update Consumable Bill' : 'Compute Consumable Bill' }}
+                                                        </button>
                                                     @endif
                                                     @if ($iab['status'] !== 'checked_in')
                                                         @if ($canCheckIn)
@@ -844,6 +864,88 @@
                         <x-rally.button type="button" variant="ghost" wire:click="closeRefundModal" class="flex-1">Close</x-rally.button>
                         <x-rally.button type="button" variant="secondary" wire:click="rejectRefundRequest" class="flex-1">Decline</x-rally.button>
                         <x-rally.button type="button" variant="danger" wire:click="approveRefundRequest" class="w-full">Approve &amp; Mark Refunded</x-rally.button>
+                    </div>
+                </div>
+            </div>
+        @endif
+
+        {{-- Consumable Credit & On-Site Balance Calculator Modal --}}
+        @if ($showConsumableModal && $canCheckIn)
+            <div
+                class="rally-modal-backdrop fixed inset-0 z-50 flex items-end justify-center bg-rally-ink-deep/75 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+                wire:click.self="closeConsumableModal"
+            >
+                <div
+                    x-data="{
+                        credit: {{ (float) $consumableCreditAmount }},
+                        spend: @entangle('consumableActualSpend'),
+                        get parsedSpend() { const v = parseFloat(this.spend); return Number.isFinite(v) && v >= 0 ? v : 0; },
+                        get balanceDue() { return Math.max(0, Math.round((this.parsedSpend - this.credit) * 100) / 100); },
+                        get creditLeft() { return Math.max(0, Math.round((this.credit - this.parsedSpend) * 100) / 100); }
+                    }"
+                    class="rally-sheet-enter max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-[28px] border border-rally-border bg-rally-surface p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[var(--shadow-rally-float)] sm:rounded-[28px] sm:p-6"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="owner-consumable-title"
+                >
+                    <h3 id="owner-consumable-title" class="font-display text-xl font-bold tracking-tight text-rally-ink">Consumable Credit &amp; Balance</h3>
+                    <p class="mt-1 font-mono text-xs text-rally-muted">{{ $consumableBookingLabel }}</p>
+
+                    @if ($consumableError)
+                        <div role="alert" class="mt-3 rounded-xl border border-slot-danger-fg/30 bg-slot-danger-bg px-3.5 py-2.5 text-xs font-semibold text-slot-danger-fg">
+                            {{ $consumableError }}
+                        </div>
+                    @endif
+
+                    <div class="mt-4 space-y-3.5">
+                        <div>
+                            <label for="owner-consumable-spend" class="block text-xs font-bold text-rally-charcoal">Total On-Site Orders (Coffee, Snacks, etc.) in ₱</label>
+                            <input
+                                id="owner-consumable-spend"
+                                type="number"
+                                min="0"
+                                step="1"
+                                wire:model="consumableActualSpend"
+                                placeholder="e.g. 450"
+                                class="mt-1 min-h-12 w-full rounded-[12px] border border-rally-border bg-rally-subtle px-3.5 font-mono text-base font-bold text-rally-ink focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                            >
+                            @error('consumableActualSpend') <p class="mt-1 text-xs font-semibold text-slot-danger-fg">{{ $message }}</p> @enderror
+                        </div>
+
+                        <div class="rounded-[18px] border border-rally-border bg-rally-cream p-4 text-xs space-y-2">
+                            <div class="flex items-center justify-between">
+                                <span class="text-rally-muted">Total Orders / Spend</span>
+                                <span class="font-mono font-bold text-rally-ink tabular-nums" x-text="'₱' + parsedSpend.toLocaleString('en-PH', { maximumFractionDigits: 2 })">₱0</span>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <span class="text-rally-muted">Less Reservation Consumable Paid</span>
+                                <span class="font-mono font-bold text-slot-available-fg tabular-nums">−₱{{ number_format((float) $consumableCreditAmount, 0) }}</span>
+                            </div>
+                            <div class="flex items-center justify-between border-t border-rally-border pt-2">
+                                <span class="font-bold text-rally-ink">Remaining Balance Customer Pays</span>
+                                <span class="font-mono text-lg font-bold text-rally-accent tabular-nums" x-text="'₱' + balanceDue.toLocaleString('en-PH', { maximumFractionDigits: 2 })">₱0</span>
+                            </div>
+                            <p x-show="parsedSpend > 0 && creditLeft > 0" x-cloak class="text-[11px] font-semibold text-slot-available-fg">
+                                Fully covered by reservation consumable · <strong x-text="'₱' + creditLeft.toLocaleString('en-PH', { maximumFractionDigits: 2 })"></strong> unused credit remaining.
+                            </p>
+                        </div>
+
+                        <div>
+                            <label for="owner-consumable-notes" class="block text-xs font-bold text-rally-charcoal">Order Notes (Optional)</label>
+                            <input
+                                id="owner-consumable-notes"
+                                type="text"
+                                wire:model="consumableNotes"
+                                placeholder="e.g. 2 Iced Spanish Latte, 1 Pasta"
+                                class="mt-1 min-h-11 w-full rounded-[12px] border border-rally-border bg-rally-subtle px-3.5 text-xs text-rally-charcoal"
+                            >
+                        </div>
+
+                        <div class="flex flex-wrap gap-2.5 pt-1">
+                            <x-rally.button type="button" variant="ghost" wire:click="closeConsumableModal" class="flex-1">Cancel</x-rally.button>
+                            <x-rally.button type="button" variant="secondary" wire:click="saveConsumableSpend(false)" class="flex-1">Save Bill</x-rally.button>
+                            <x-rally.button type="button" variant="primary" wire:click="saveConsumableSpend(true)" class="w-full">Save &amp; Mark Balance Paid</x-rally.button>
+                        </div>
                     </div>
                 </div>
             </div>

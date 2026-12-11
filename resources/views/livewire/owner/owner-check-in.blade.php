@@ -151,6 +151,101 @@
                             @endif
                         </div>
                     @endif
+
+                    @if ($verifiedDetails && ! empty($verifiedDetails['is_consumable']))
+                        <div
+                            x-data="{
+                                credit: {{ (float) $verifiedDetails['consumable_credit'] }},
+                                spend: @entangle('checkInSpendAmount'),
+                                get parsedSpend() { const v = parseFloat(this.spend); return Number.isFinite(v) && v >= 0 ? v : 0; },
+                                get balanceDue() { return Math.max(0, Math.round((this.parsedSpend - this.credit) * 100) / 100); },
+                                get creditLeft() { return Math.max(0, Math.round((this.credit - this.parsedSpend) * 100) / 100); }
+                            }"
+                            class="mt-4 rounded-2xl border border-slot-available-border/60 bg-rally-cream p-4"
+                        >
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span class="text-xs font-bold text-rally-ink uppercase tracking-wide">Consumable Bill Calculator</span>
+                                @if (! empty($verifiedDetails['consumable_settled']))
+                                    <x-rally.status-pill variant="confirmed">Settled ✓</x-rally.status-pill>
+                                @else
+                                    <span class="rounded-full bg-slot-available-bg px-2.5 py-0.5 font-mono text-[11px] font-bold text-slot-available-fg tabular-nums">
+                                        Credit: ₱{{ number_format((float) $verifiedDetails['consumable_credit'], 0) }}
+                                    </span>
+                                @endif
+                            </div>
+
+                            @if ($consumableMessage)
+                                <div role="status" class="mt-2.5 rounded-xl border border-slot-available-border bg-slot-available-bg px-3 py-2 text-xs font-semibold text-slot-available-fg">
+                                    {{ $consumableMessage }}
+                                </div>
+                            @endif
+                            @if ($consumableError)
+                                <div role="alert" class="mt-2.5 rounded-xl border border-slot-danger-fg/30 bg-slot-danger-bg px-3 py-2 text-xs font-semibold text-slot-danger-fg">
+                                    {{ $consumableError }}
+                                </div>
+                            @endif
+
+                            <div class="mt-3 space-y-2.5">
+                                <div>
+                                    <label for="checkin-spend-input" class="block text-xs font-semibold text-rally-charcoal">Total Coffee / Snacks / Orders (₱)</label>
+                                    <input
+                                        id="checkin-spend-input"
+                                        type="number"
+                                        min="0"
+                                        step="1"
+                                        wire:model="checkInSpendAmount"
+                                        placeholder="e.g. 450"
+                                        class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-surface px-3.5 font-mono text-sm font-bold text-rally-ink focus:border-rally-accent focus:outline-none"
+                                    >
+                                    @error('checkInSpendAmount') <p class="mt-1 text-xs font-semibold text-slot-danger-fg">{{ $message }}</p> @enderror
+                                </div>
+
+                                <div class="rounded-xl border border-rally-border bg-rally-surface px-3.5 py-2.5 text-xs space-y-1">
+                                    <div class="flex items-center justify-between">
+                                        <span class="text-rally-muted">Reservation Consumable Paid</span>
+                                        <span class="font-mono font-bold text-slot-available-fg tabular-nums">−₱{{ number_format((float) $verifiedDetails['consumable_credit'], 0) }}</span>
+                                    </div>
+                                    <div class="flex items-center justify-between border-t border-rally-border pt-1.5">
+                                        <span class="font-bold text-rally-ink">Remaining Balance to Pay</span>
+                                        <span class="font-mono text-base font-bold text-rally-accent tabular-nums" x-text="'₱' + balanceDue.toLocaleString('en-PH', { maximumFractionDigits: 2 })">
+                                            ₱{{ number_format((float) $verifiedDetails['consumable_balance_due'], 0) }}
+                                        </span>
+                                    </div>
+                                    <p x-show="parsedSpend > 0 && creditLeft > 0" x-cloak class="text-[11px] font-medium text-slot-available-fg">
+                                        Covered by consumable · <strong x-text="'₱' + creditLeft.toLocaleString('en-PH', { maximumFractionDigits: 2 })"></strong> credit remaining
+                                    </p>
+                                </div>
+
+                                <div>
+                                    <label for="checkin-spend-notes" class="block text-xs font-semibold text-rally-charcoal">Order Notes (Optional)</label>
+                                    <input
+                                        id="checkin-spend-notes"
+                                        type="text"
+                                        wire:model="checkInSpendNotes"
+                                        placeholder="e.g. 2 Iced Coffee, 1 Fries"
+                                        class="mt-1 min-h-10 w-full rounded-xl border border-rally-border bg-rally-surface px-3 text-xs text-rally-charcoal focus:border-rally-accent focus:outline-none"
+                                    >
+                                </div>
+
+                                <div class="flex flex-wrap gap-2 pt-1">
+                                    <button
+                                        type="button"
+                                        wire:click="saveVerifiedConsumableSpend(false)"
+                                        class="min-h-11 flex-1 cursor-pointer rounded-xl border border-rally-border bg-rally-surface px-3 text-xs font-bold text-rally-ink transition hover:border-rally-accent hover:text-rally-accent"
+                                    >
+                                        Save Bill
+                                    </button>
+                                    <button
+                                        type="button"
+                                        wire:click="saveVerifiedConsumableSpend(true)"
+                                        class="min-h-11 flex-1 cursor-pointer rounded-xl bg-rally-accent px-3 text-xs font-bold text-white transition hover:bg-rally-accent-hover"
+                                    >
+                                        Save &amp; Mark Paid
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    @endif
                 </div>
 
                 <div class="mt-6 pt-4">
@@ -162,8 +257,27 @@
                                 <div class="min-w-0">
                                     <span class="font-semibold text-rally-charcoal">{{ $checked->customer_name }}</span>
                                     <span class="ml-1.5 font-mono text-rally-muted">{{ $checked->booking_code }}</span>
+                                    @if ($checked->hasConsumableCredit())
+                                        <span class="ml-1.5 font-mono text-[11px] font-bold text-slot-available-fg">
+                                            · ₱{{ number_format($checked->consumable_credit, 0) }} consumable
+                                            @if ($checked->actual_spend_amount !== null)
+                                                (Bal ₱{{ number_format($checked->consumable_balance_due, 0) }}{{ $checked->isConsumableSettled() ? ' ✓' : '' }})
+                                            @endif
+                                        </span>
+                                    @endif
                                 </div>
-                                <x-rally.status-pill variant="checked_in" class="shrink-0">Checked In</x-rally.status-pill>
+                                <div class="flex items-center gap-1.5">
+                                    @if ($checked->hasConsumableCredit())
+                                        <button
+                                            type="button"
+                                            wire:click="loadCheckedInBooking({{ $checked->id }})"
+                                            class="min-h-9 cursor-pointer rounded-lg border border-rally-accent/35 bg-rally-accent-soft px-2.5 text-[11px] font-bold text-rally-accent transition hover:bg-rally-accent hover:text-white"
+                                        >
+                                            Compute Bill
+                                        </button>
+                                    @endif
+                                    <x-rally.status-pill variant="checked_in" class="shrink-0">Checked In</x-rally.status-pill>
+                                </div>
                             </li>
                         @empty
                             <li class="rounded-xl border border-dashed border-rally-border bg-rally-subtle px-3 py-3 text-center text-rally-muted">

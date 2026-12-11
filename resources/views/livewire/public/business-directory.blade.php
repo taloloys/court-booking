@@ -446,8 +446,21 @@
                                 {{-- Rate, Payment Summary & Onda Signature Arrow-Box Action --}}
                                 <div class="flex flex-wrap items-center justify-between gap-3 border-t border-rally-border/75 bg-rally-subtle/45 px-6 py-4">
                                     <div class="min-w-0">
+                                        @php
+                                            $unitWordLower = strtolower($business->unit_label ?: 'slot');
+                                            $isConsumableBusiness = $business->allActiveUnitsConsumable();
+                                            $hasConsumableOption = $business->hasConsumableUnits();
+                                        @endphp
                                         <div class="font-display text-base font-bold tracking-tight text-rally-ink tabular-nums">
-                                            {{ $startingRate > 0 ? 'From ₱'.number_format($startingRate, 0).'/slot' : 'Free reservation' }}
+                                            @if ($startingRate <= 0)
+                                                Free reservation
+                                            @elseif ($isConsumableBusiness)
+                                                From ₱{{ number_format($startingRate, 0) }}/{{ $unitWordLower }} · Consumable
+                                            @elseif ($hasConsumableOption)
+                                                From ₱{{ number_format($startingRate, 0) }}/slot · Consumable options
+                                            @else
+                                                From ₱{{ number_format($startingRate, 0) }}/slot
+                                            @endif
                                         </div>
                                         <div class="mt-0.5 text-xs text-rally-muted">
                                             {{ $business->auto_confirm_bookings ? 'Instant' : "QR Hold ({$business->payment_hold_minutes}m)" }}@if ($paymentSummary) · {{ $paymentSummary }}@endif

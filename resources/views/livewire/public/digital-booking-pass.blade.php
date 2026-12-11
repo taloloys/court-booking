@@ -105,9 +105,18 @@
                 @if ($booking->status === BookingStatus::PendingVerification)
                     <div class="mb-6 rounded-2xl border border-slot-waitlist-border/60 bg-slot-waitlist-bg/65 p-5">
                         <div class="flex flex-wrap items-center justify-between gap-2">
-                            <span class="text-xs font-bold text-slot-waitlist-fg uppercase">Direct Payment to {{ $booking->business?->name }}</span>
-                            <span class="font-mono text-sm font-bold text-rally-ink tabular-nums">{{ $booking->formattedTotalAmount() }}</span>
+                            <span class="text-xs font-bold text-slot-waitlist-fg uppercase">
+                                {{ $booking->hasConsumableCredit() ? 'Consumable Deposit to ' : 'Direct Payment to ' }}{{ $booking->business?->name }}
+                            </span>
+                            <span class="font-mono text-sm font-bold text-rally-ink tabular-nums">
+                                {{ $booking->formattedTotalAmount() }}@if ($booking->hasConsumableCredit()) <span class="ml-1 rounded-full bg-slot-available-bg px-2 py-0.5 font-sans text-[10px] font-bold text-slot-available-fg">100% Consumable</span>@endif
+                            </span>
                         </div>
+                        @if ($booking->hasConsumableCredit())
+                            <p class="mt-2 rounded-xl border border-slot-available-border/40 bg-slot-available-bg/70 px-3 py-2 text-[11px] font-medium text-slot-available-fg">
+                                Your <strong>₱{{ number_format($booking->consumable_credit, 0) }}</strong> reservation payment is <strong>100% consumable</strong> for coffee, snacks, and on-site orders — any bill above ₱{{ number_format($booking->consumable_credit, 0) }} only pays the remaining difference.
+                            </p>
+                        @endif
 
                         <div class="mt-3 rounded-xl border border-rally-border bg-rally-surface p-3.5 text-xs">
                             <div class="font-semibold text-rally-charcoal">
@@ -297,6 +306,55 @@
                     </div>
                 @endif
 
+                @if ($booking->hasConsumableCredit())
+                    <div class="mt-5 rounded-2xl border border-slot-available-border/50 bg-slot-available-bg/65 p-4 text-xs">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="font-bold text-slot-available-fg uppercase tracking-wide">Consumable Credit &amp; On-Site Bill</span>
+                            @if ($booking->isConsumableSettled())
+                                <x-rally.status-pill variant="confirmed">Settled ✓</x-rally.status-pill>
+                            @elseif ($booking->actual_spend_amount !== null && $booking->consumable_balance_due > 0)
+                                <x-rally.status-pill variant="pending_verification">Balance Due: ₱{{ number_format($booking->consumable_balance_due, 0) }}</x-rally.status-pill>
+                            @else
+                                <span class="rounded-full bg-slot-available-fg/12 px-2.5 py-0.5 font-mono text-[11px] font-bold text-slot-available-fg">100% Consumable</span>
+                            @endif
+                        </div>
+
+                        <div class="mt-3 space-y-1.5 rounded-xl border border-rally-border bg-rally-surface p-3">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-rally-muted">Reservation Payment (Consumable Credit)</span>
+                                <span class="font-mono font-bold text-slot-available-fg tabular-nums">₱{{ number_format($booking->consumable_credit, 0) }}</span>
+                            </div>
+
+                            @if ($booking->actual_spend_amount !== null)
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-rally-muted">Total On-Site Orders (Coffee, Snacks, etc.)</span>
+                                    <span class="font-mono font-bold text-rally-ink tabular-nums">₱{{ number_format($booking->actual_spend_amount, 0) }}</span>
+                                </div>
+                                <div class="flex items-center justify-between gap-2 border-t border-rally-border pt-2">
+                                    <span class="font-bold text-rally-ink">
+                                        {{ $booking->isConsumableSettled() ? 'Balance Settled On-Site' : 'Remaining Balance to Pay' }}
+                                    </span>
+                                    <span class="font-mono text-sm font-bold tabular-nums {{ $booking->consumable_balance_due > 0 && ! $booking->isConsumableSettled() ? 'text-slot-waitlist-fg' : 'text-slot-available-fg' }}">
+                                        ₱{{ number_format($booking->consumable_balance_due, 0) }}
+                                    </span>
+                                </div>
+                                @if ($booking->remainingConsumableCredit() > 0)
+                                    <p class="pt-1 text-[11px] font-medium text-slot-available-fg">
+                                        You still have <strong>₱{{ number_format($booking->remainingConsumableCredit(), 0) }}</strong> unused consumable credit remaining.
+                                    </p>
+                                @endif
+                                @if ($booking->consumable_notes)
+                                    <p class="pt-1 text-[11px] text-rally-muted"><strong>Orders:</strong> {{ $booking->consumable_notes }}</p>
+                                @endif
+                            @else
+                                <p class="pt-1 text-[11px] leading-relaxed text-rally-muted">
+                                    Valid for coffee, snacks, and on-site orders. Your <strong>₱{{ number_format($booking->consumable_credit, 0) }}</strong> reservation payment will automatically be deducted from your total bill.
+                                </p>
+                            @endif
+                        </div>
+                    </div>
+                @endif
+
                 <dl class="mt-6 divide-y divide-rally-border text-sm">
                     <div class="flex items-center justify-between gap-4 py-3.5">
                         <dt class="shrink-0 text-xs font-medium text-rally-muted">Business</dt>
@@ -313,7 +371,15 @@
                                 <div wire:key="pass-slot-{{ $bookedSlot->id }}" class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rally-border bg-rally-subtle px-3.5 py-2.5 text-xs">
                                     <div class="min-w-0">
                                         <span class="font-bold text-rally-ink">{{ $bookedSlot->bookableUnit?->name ?? 'Unit' }}</span>
-                                        <span class="ml-1.5 font-mono text-[11px] text-rally-muted">₱{{ number_format($bookedSlot->unit_rate, 0) }}</span>
+                                        <span class="ml-1.5 font-mono text-[11px] text-rally-muted">
+                                            @if ($booking->is_consumable && $bookedSlot->unit_rate <= 0)
+                                                Included
+                                            @elseif ($booking->is_consumable)
+                                                ₱{{ number_format($bookedSlot->unit_rate, 0) }} consumable
+                                            @else
+                                                ₱{{ number_format($bookedSlot->unit_rate, 0) }}
+                                            @endif
+                                        </span>
                                     </div>
                                     <span class="shrink-0 font-mono font-semibold text-rally-charcoal tabular-nums">{{ $bookedSlot->formattedTimeRange() }}</span>
                                 </div>
@@ -321,7 +387,7 @@
                         </dd>
                     </div>
                     <div class="flex items-center justify-between gap-4 py-3.5">
-                        <dt class="shrink-0 text-xs font-medium text-rally-muted">Payment &amp; Total</dt>
+                        <dt class="shrink-0 text-xs font-medium text-rally-muted">{{ $booking->hasConsumableCredit() ? 'Payment & Consumable Deposit' : 'Payment & Total' }}</dt>
                         <dd class="text-right font-mono text-xs font-bold text-rally-ink tabular-nums">
                             {{ $booking->payment_method->shortLabel() }} · {{ $booking->formattedTotalAmount() }}
                         </dd>

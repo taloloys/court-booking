@@ -3,6 +3,7 @@
 namespace App\Livewire\Owner;
 
 use App\Enums\PaymentMethod;
+use App\Enums\PricingModel;
 use App\Enums\ThemePreset;
 use App\Http\Middleware\EnsureOwnerHasBusinessAccess;
 use App\Models\BookableUnit;
@@ -51,13 +52,15 @@ class OwnerSettings extends Component
     /** @var array<int, string> */
     public array $acceptedPaymentMethods = ['gcash'];
 
-    /** @var array<int, array{id: int, name: string, description: string, rate: float, capacity: int, is_active: bool}> */
+    /** @var array<int, array{id: int, name: string, description: string, rate: float, pricing_model: string, allow_half_hour: bool, half_hour_rate: ?float, capacity: int, is_active: bool}> */
     public array $unitsState = [];
 
     // Self-Service Add New Unit Form
     public string $newUnitName = '';
 
     public string $newUnitDescription = '';
+
+    public string $newUnitPricingModel = 'per_hour';
 
     public float|string $newUnitRate = 300;
 
@@ -114,6 +117,7 @@ class OwnerSettings extends Component
             'unitsState.*.name' => ['required', 'string', 'min:2', 'max:80'],
             'unitsState.*.description' => ['nullable', 'string', 'max:160'],
             'unitsState.*.rate' => ['required', 'numeric', 'min:0', 'max:100000'],
+            'unitsState.*.pricing_model' => ['required', 'string', Rule::in(PricingModel::values())],
             'unitsState.*.allow_half_hour' => ['boolean'],
             'unitsState.*.half_hour_rate' => ['nullable', 'numeric', 'min:0', 'max:100000'],
             'unitsState.*.capacity' => ['required', 'integer', 'min:1', 'max:500'],
@@ -165,6 +169,9 @@ class OwnerSettings extends Component
         }
 
         foreach ($this->unitsState as $row) {
+            $pricingModel = PricingModel::tryFrom((string) ($row['pricing_model'] ?? 'per_hour')) ?? PricingModel::PerHour;
+            $allowHalfHour = $pricingModel->isConsumable() ? false : (bool) ($row['allow_half_hour'] ?? false);
+
             BookableUnit::query()
                 ->where('business_id', $this->business->id)
                 ->whereKey($row['id'])
@@ -172,8 +179,9 @@ class OwnerSettings extends Component
                     'name' => trim((string) $row['name']),
                     'description' => trim((string) ($row['description'] ?? '')) ?: null,
                     'rate' => (float) $row['rate'],
-                    'allow_half_hour' => (bool) ($row['allow_half_hour'] ?? false),
-                    'half_hour_rate' => isset($row['half_hour_rate']) && $row['half_hour_rate'] !== '' && $row['half_hour_rate'] !== null
+                    'pricing_model' => $pricingModel->value,
+                    'allow_half_hour' => $allowHalfHour,
+                    'half_hour_rate' => $allowHalfHour && isset($row['half_hour_rate']) && $row['half_hour_rate'] !== '' && $row['half_hour_rate'] !== null
                         ? (float) $row['half_hour_rate']
                         : null,
                     'capacity' => (int) $row['capacity'],
@@ -210,16 +218,20 @@ class OwnerSettings extends Component
         $this->validate([
             'newUnitName' => ['required', 'string', 'min:2', 'max:80'],
             'newUnitDescription' => ['nullable', 'string', 'max:160'],
+            'newUnitPricingModel' => ['required', 'string', Rule::in(PricingModel::values())],
             'newUnitRate' => ['required', 'numeric', 'min:0', 'max:100000'],
             'newUnitCapacity' => ['required', 'integer', 'min:1', 'max:500'],
         ], [
-            'newUnitName.required' => 'Enter a name for the new '.$this->business->unit_label.' (e.g. Court 3, Room 101).',
+            'newUnitName.required' => 'Enter a name for the new '.$this->business->unit_label.' (e.g. Court 3, Table 1, Room 101).',
         ]);
+
+        $pricingModel = PricingModel::tryFrom($this->newUnitPricingModel) ?? PricingModel::PerHour;
 
         $unit = $this->business->bookableUnits()->create([
             'name' => trim($this->newUnitName),
             'description' => trim($this->newUnitDescription) ?: null,
             'rate' => (float) $this->newUnitRate,
+            'pricing_model' => $pricingModel,
             'slot_duration_minutes' => 60,
             'capacity' => $this->newUnitCapacity,
             'is_active' => true,
@@ -230,7 +242,12 @@ class OwnerSettings extends Component
             business: $this->business,
             action: 'unit.created',
             subject: "{$this->business->name} · {$unit->name}",
-            newValues: ['unit_id' => $unit->id, 'name' => $unit->name, 'rate' => $unit->rate],
+            newValues: [
+                'unit_id' => $unit->id,
+                'name' => $unit->name,
+                'rate' => $unit->rate,
+                'pricing_model' => $pricingModel->value,
+            ],
         );
 
         $this->newUnitName = '';
@@ -374,6 +391,7 @@ class OwnerSettings extends Component
 
         return view('livewire.owner.owner-settings', [
             'paymentMethods' => PaymentMethod::publicOnlineCases(),
+            'pricingModels' => PricingModel::cases(),
             'themePresets' => ThemePreset::cases(),
             'promos' => $this->business->promos()->get(),
         ])->layoutData([
@@ -403,6 +421,7 @@ class OwnerSettings extends Component
             ? array_map(static fn (PaymentMethod $m) => $m->value, $publicMethods)
             : [PaymentMethod::GCash->value];
 
+        $this->newUnitPricingModel = $this->business->defaultPricingModel()->value;
         $this->loadUnitsState();
     }
 
@@ -416,6 +435,7 @@ class OwnerSettings extends Component
                 'name' => $unit->name,
                 'description' => (string) ($unit->description ?? ''),
                 'rate' => (float) $unit->rate,
+                'pricing_model' => ($unit->pricing_model ?? PricingModel::PerHour)->value,
                 'allow_half_hour' => (bool) $unit->allow_half_hour,
                 'half_hour_rate' => $unit->half_hour_rate !== null ? (float) $unit->half_hour_rate : null,
                 'capacity' => (int) $unit->capacity,

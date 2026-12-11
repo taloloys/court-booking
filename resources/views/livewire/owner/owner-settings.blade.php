@@ -186,8 +186,8 @@
 
             {{-- Bookable Units Toggle, Rename & Rates --}}
             <div class="rounded-3xl border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-card)]">
-                <h2 class="text-base font-bold text-rally-ink">{{ $business->unitLabelPlural() }} &amp; Hourly Rates</h2>
-                <p class="mt-1 text-xs text-rally-muted">Rename {{ strtolower($business->unitLabelPlural()) }}, update descriptions/rates, pause without losing history, or delete unused entries.</p>
+                <h2 class="text-base font-bold text-rally-ink">{{ $business->unitLabelPlural() }} &amp; Pricing</h2>
+                <p class="mt-1 text-xs text-rally-muted">Set each {{ strtolower($business->unit_label) }} to <strong>Per Hour / Slot</strong> (e.g. courts, rooms, chairs) or <strong>Per Table · Consumable</strong> (e.g. study hub / cafe tables where the reservation payment is 100% consumable toward coffee, snacks &amp; orders).</p>
 
                 @if ($unitError)
                     <div role="alert" class="mt-4 rounded-2xl border border-slot-danger-fg/30 bg-slot-danger-bg px-4 py-3 text-xs font-semibold text-slot-danger-fg">
@@ -199,9 +199,12 @@
 
                 <div class="divide-y divide-rally-border">
                     @foreach ($unitsState as $index => $unitRow)
+                        @php
+                            $rowIsConsumable = ($unitRow['pricing_model'] ?? 'per_hour') === 'per_table_consumable';
+                        @endphp
                         <div wire:key="unit-setting-{{ $unitRow['id'] }}" class="flex flex-col gap-3 py-4">
                             <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-12">
-                                <div class="sm:col-span-4">
+                                <div class="sm:col-span-3">
                                     <label class="block text-[11px] font-semibold text-rally-muted">Name</label>
                                     <input
                                         type="text"
@@ -210,18 +213,30 @@
                                         class="mt-1 min-h-10 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs font-bold text-rally-ink"
                                     >
                                 </div>
-                                <div class="sm:col-span-4">
-                                    <label class="block text-[11px] font-semibold text-rally-muted">Details / Room Type</label>
+                                <div class="sm:col-span-3">
+                                    <label class="block text-[11px] font-semibold text-rally-muted">Details / Type</label>
                                     <input
                                         type="text"
                                         wire:model="unitsState.{{ $index }}.description"
-                                        placeholder="e.g. Indoor Taraflex, Good for 2"
+                                        placeholder="e.g. Good for 4 · Outlets"
                                         aria-label="Description for {{ $unitRow['name'] }}"
                                         class="mt-1 min-h-10 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs text-rally-charcoal"
                                     >
                                 </div>
+                                <div class="sm:col-span-3">
+                                    <label class="block text-[11px] font-semibold text-rally-muted">Billing Mode</label>
+                                    <select
+                                        wire:model.live="unitsState.{{ $index }}.pricing_model"
+                                        aria-label="Billing mode for {{ $unitRow['name'] }}"
+                                        class="mt-1 min-h-10 w-full rounded-xl border border-rally-border bg-rally-subtle px-2.5 text-xs font-semibold text-rally-ink"
+                                    >
+                                        @foreach ($pricingModels as $modelCase)
+                                            <option value="{{ $modelCase->value }}">{{ $modelCase->label() }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
                                 <div class="sm:col-span-2">
-                                    <label class="block text-[11px] font-semibold text-rally-muted">Rate (₱)</label>
+                                    <label class="block text-[11px] font-semibold text-rally-muted">{{ $rowIsConsumable ? 'Consumable (₱)' : 'Rate / Hr (₱)' }}</label>
                                     <input
                                         type="number"
                                         min="0"
@@ -231,15 +246,15 @@
                                         class="mt-1 min-h-10 w-full rounded-xl border border-rally-border bg-rally-subtle px-2.5 font-mono text-xs font-bold text-rally-ink"
                                     >
                                 </div>
-                                <div class="sm:col-span-2">
-                                    <label class="block text-[11px] font-semibold text-rally-muted">Capacity</label>
+                                <div class="sm:col-span-1">
+                                    <label class="block text-[11px] font-semibold text-rally-muted">Cap.</label>
                                     <input
                                         type="number"
                                         min="1"
                                         max="500"
                                         wire:model="unitsState.{{ $index }}.capacity"
                                         aria-label="Capacity for {{ $unitRow['name'] }}"
-                                        class="mt-1 min-h-10 w-full rounded-xl border border-rally-border bg-rally-subtle px-2.5 font-mono text-xs font-bold text-rally-ink"
+                                        class="mt-1 min-h-10 w-full rounded-xl border border-rally-border bg-rally-subtle px-2 font-mono text-xs font-bold text-rally-ink"
                                     >
                                 </div>
                             </div>
@@ -249,23 +264,29 @@
                                         <input type="checkbox" wire:model="unitsState.{{ $index }}.is_active" class="h-5 w-5 accent-rally-accent">
                                         <span>Active &amp; Bookable</span>
                                     </label>
-                                    <label class="inline-flex min-h-10 cursor-pointer items-center gap-2 text-xs font-semibold text-rally-charcoal">
-                                        <input type="checkbox" wire:model.live="unitsState.{{ $index }}.allow_half_hour" class="h-5 w-5 accent-rally-accent">
-                                        <span>Allow 30-Min Upsell</span>
-                                    </label>
-                                    @if (! empty($unitRow['allow_half_hour']))
-                                        <div class="inline-flex items-center gap-1.5">
-                                            <label class="text-[11px] font-semibold text-rally-muted">30m Rate (₱)</label>
-                                            <input
-                                                type="number"
-                                                min="0"
-                                                step="10"
-                                                wire:model="unitsState.{{ $index }}.half_hour_rate"
-                                                placeholder="e.g. 180"
-                                                aria-label="30-minute rate for {{ $unitRow['name'] }}"
-                                                class="min-h-9 w-24 rounded-lg border border-rally-border bg-rally-subtle px-2 font-mono text-xs font-bold text-rally-ink"
-                                            >
-                                        </div>
+                                    @if ($rowIsConsumable)
+                                        <span class="inline-flex items-center rounded-full border border-slot-available-border/50 bg-slot-available-bg px-3 py-1 text-[11px] font-bold text-slot-available-fg">
+                                            Flat ₱{{ number_format((float) ($unitRow['rate'] ?? 0), 0) }} consumable per {{ strtolower($business->unit_label) }} · Credited to coffee/snacks
+                                        </span>
+                                    @else
+                                        <label class="inline-flex min-h-10 cursor-pointer items-center gap-2 text-xs font-semibold text-rally-charcoal">
+                                            <input type="checkbox" wire:model.live="unitsState.{{ $index }}.allow_half_hour" class="h-5 w-5 accent-rally-accent">
+                                            <span>Allow 30-Min Upsell</span>
+                                        </label>
+                                        @if (! empty($unitRow['allow_half_hour']))
+                                            <div class="inline-flex items-center gap-1.5">
+                                                <label class="text-[11px] font-semibold text-rally-muted">30m Rate (₱)</label>
+                                                <input
+                                                    type="number"
+                                                    min="0"
+                                                    step="10"
+                                                    wire:model="unitsState.{{ $index }}.half_hour_rate"
+                                                    placeholder="e.g. 180"
+                                                    aria-label="30-minute rate for {{ $unitRow['name'] }}"
+                                                    class="min-h-9 w-24 rounded-lg border border-rally-border bg-rally-subtle px-2 font-mono text-xs font-bold text-rally-ink"
+                                                >
+                                            </div>
+                                        @endif
                                     @endif
                                 </div>
                                 <button
@@ -294,22 +315,30 @@
             <p class="mt-1 text-xs text-rally-muted">Add another court, room, table, chair, or hall directly without waiting for admin intervention.</p>
 
             <form wire:submit="addUnit" class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-12">
-                <div class="sm:col-span-4">
+                <div class="sm:col-span-3">
                     <label for="new-unit-name" class="block text-xs font-semibold text-rally-charcoal">{{ $business->unit_label }} Name</label>
-                    <input id="new-unit-name" type="text" wire:model="newUnitName" required placeholder="e.g. Court 3 or Room 201" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs text-rally-charcoal">
+                    <input id="new-unit-name" type="text" wire:model="newUnitName" required placeholder="e.g. Table 1 or Court 3" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs text-rally-charcoal">
                     @error('newUnitName') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                 </div>
-                <div class="sm:col-span-4">
+                <div class="sm:col-span-3">
                     <label for="new-unit-desc" class="block text-xs font-semibold text-rally-charcoal">Description (Optional)</label>
-                    <input id="new-unit-desc" type="text" wire:model="newUnitDescription" placeholder="e.g. Covered · LED Lights" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs text-rally-charcoal">
+                    <input id="new-unit-desc" type="text" wire:model="newUnitDescription" placeholder="e.g. 4-Seater · Power Outlets" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs text-rally-charcoal">
+                </div>
+                <div class="sm:col-span-3">
+                    <label for="new-unit-pricing" class="block text-xs font-semibold text-rally-charcoal">Billing Mode</label>
+                    <select id="new-unit-pricing" wire:model.live="newUnitPricingModel" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs font-semibold text-rally-ink">
+                        @foreach ($pricingModels as $modelCase)
+                            <option value="{{ $modelCase->value }}">{{ $modelCase->label() }}</option>
+                        @endforeach
+                    </select>
                 </div>
                 <div class="sm:col-span-2">
-                    <label for="new-unit-rate" class="block text-xs font-semibold text-rally-charcoal">Rate (₱)</label>
+                    <label for="new-unit-rate" class="block text-xs font-semibold text-rally-charcoal">{{ $newUnitPricingModel === 'per_table_consumable' ? 'Consumable (₱)' : 'Rate / Hr (₱)' }}</label>
                     <input id="new-unit-rate" type="number" min="0" step="10" wire:model="newUnitRate" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-xs font-bold text-rally-ink">
                 </div>
-                <div class="sm:col-span-2">
-                    <label for="new-unit-cap" class="block text-xs font-semibold text-rally-charcoal">Capacity</label>
-                    <input id="new-unit-cap" type="number" min="1" max="500" wire:model="newUnitCapacity" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-xs font-bold text-rally-ink">
+                <div class="sm:col-span-1">
+                    <label for="new-unit-cap" class="block text-xs font-semibold text-rally-charcoal">Cap.</label>
+                    <input id="new-unit-cap" type="number" min="1" max="500" wire:model="newUnitCapacity" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-2 font-mono text-xs font-bold text-rally-ink">
                 </div>
                 <div class="flex justify-end sm:col-span-12">
                     <x-rally.button type="submit" variant="secondary">

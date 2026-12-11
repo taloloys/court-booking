@@ -3,6 +3,7 @@
 namespace App\Livewire\Admin;
 
 use App\Enums\BusinessStatus;
+use App\Enums\PricingModel;
 use App\Enums\StaffPermission;
 use App\Enums\SubscriptionPaymentStatus;
 use App\Enums\UserRole;
@@ -60,6 +61,8 @@ class BusinessManager extends Component
 
     public string $newUnitName = 'Court 1';
 
+    public string $newUnitPricingModel = 'per_hour';
+
     public float $newUnitRate = 350.0;
 
     public int $newSlotDuration = 60;
@@ -109,6 +112,8 @@ class BusinessManager extends Component
     public string $unitName = '';
 
     public string $unitDescription = '';
+
+    public string $unitPricingModel = 'per_hour';
 
     public float $unitRate = 350.0;
 
@@ -273,6 +278,9 @@ class BusinessManager extends Component
             $this->newUnitLabel = $defaultCat->defaultUnitLabel();
             $this->newUnitName = $defaultCat->defaultUnitLabel().' 1';
             $this->newGroupSessionsEnabled = $defaultCat->default_group_sessions_enabled;
+            $this->newUnitPricingModel = in_array($defaultCat->slug, ['study_hub', 'coffee_shop'], true)
+                ? PricingModel::PerTableConsumable->value
+                : PricingModel::PerHour->value;
         }
 
         $this->showOnboardModal = true;
@@ -290,6 +298,9 @@ class BusinessManager extends Component
             $this->newUnitLabel = $cat->defaultUnitLabel();
             $this->newUnitName = $cat->defaultUnitLabel().' 1';
             $this->newGroupSessionsEnabled = $cat->default_group_sessions_enabled;
+            $this->newUnitPricingModel = in_array($cat->slug, ['study_hub', 'coffee_shop'], true)
+                ? PricingModel::PerTableConsumable->value
+                : PricingModel::PerHour->value;
         }
     }
 
@@ -320,6 +331,7 @@ class BusinessManager extends Component
             'newOperatingClose' => ['required', 'date_format:H:i', 'after:newOperatingOpen'],
             'newMaxDailyHours' => ['required', 'integer', 'min:1', 'max:12'],
             'newUnitName' => ['required', 'string', 'min:1', 'max:100'],
+            'newUnitPricingModel' => ['required', 'string', Rule::in(PricingModel::values())],
             'newUnitRate' => ['required', 'numeric', 'min:0', 'max:100000'],
             'newSlotDuration' => ['required', 'integer', 'in:30,45,60,90,120'],
             'newOwnerName' => ['nullable', 'string', 'max:120'],
@@ -341,6 +353,7 @@ class BusinessManager extends Component
                 'max_daily_hours_per_customer' => $this->newMaxDailyHours,
                 'group_sessions_enabled' => $this->newGroupSessionsEnabled,
                 'unit_name' => $this->newUnitName,
+                'unit_pricing_model' => $this->newUnitPricingModel,
                 'unit_rate' => $this->newUnitRate,
                 'slot_duration_minutes' => $this->newSlotDuration,
                 'owner_name' => $this->newOwnerName,
@@ -475,6 +488,7 @@ class BusinessManager extends Component
             $this->editingUnitId = $unit->id;
             $this->unitName = $unit->name;
             $this->unitDescription = (string) ($unit->description ?? '');
+            $this->unitPricingModel = ($unit->pricing_model ?? PricingModel::PerHour)->value;
             $this->unitRate = (float) $unit->rate;
             $this->unitSlotDuration = $unit->slot_duration_minutes;
             $this->unitCapacity = $unit->capacity;
@@ -484,6 +498,7 @@ class BusinessManager extends Component
             $this->editingUnitId = null;
             $this->unitName = "{$business->unit_label} {$nextNumber}";
             $this->unitDescription = '';
+            $this->unitPricingModel = $business->defaultPricingModel()->value;
             $this->unitRate = max(0.0, $business->startingRate() ?: 350.0);
             $this->unitSlotDuration = 60;
             $this->unitCapacity = 1;
@@ -513,6 +528,7 @@ class BusinessManager extends Component
         $this->validate([
             'unitName' => ['required', 'string', 'min:1', 'max:100'],
             'unitDescription' => ['nullable', 'string', 'max:255'],
+            'unitPricingModel' => ['required', 'string', Rule::in(PricingModel::values())],
             'unitRate' => ['required', 'numeric', 'min:0', 'max:100000'],
             'unitSlotDuration' => ['required', 'integer', 'in:30,45,60,90,120'],
             'unitCapacity' => ['required', 'integer', 'min:1', 'max:100'],
@@ -522,6 +538,7 @@ class BusinessManager extends Component
         $payload = [
             'name' => $this->unitName,
             'description' => $this->unitDescription,
+            'pricing_model' => $this->unitPricingModel,
             'rate' => $this->unitRate,
             'slot_duration_minutes' => $this->unitSlotDuration,
             'capacity' => $this->unitCapacity,

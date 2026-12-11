@@ -435,7 +435,14 @@
                                 <input id="new-unit-name" type="text" wire:model="newUnitName" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-sm">
                             </div>
                             <div>
-                                <label for="new-unit-rate" class="block text-xs font-semibold text-rally-charcoal">Rate (₱)</label>
+                                <label for="new-unit-pricing" class="block text-xs font-semibold text-rally-charcoal">Billing Mode</label>
+                                <select id="new-unit-pricing" wire:model.live="newUnitPricingModel" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-2.5 text-xs font-semibold text-rally-ink">
+                                    <option value="per_hour">Per Hour / Slot</option>
+                                    <option value="per_table_consumable">Per Table · Consumable</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="new-unit-rate" class="block text-xs font-semibold text-rally-charcoal">{{ $newUnitPricingModel === 'per_table_consumable' ? 'Consumable (₱)' : 'Rate (₱)' }}</label>
                                 <input id="new-unit-rate" type="number" min="0" wire:model="newUnitRate" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-sm">
                             </div>
                             <div>
@@ -621,9 +628,20 @@
                             <input id="unit-desc-input" type="text" wire:model="unitDescription" placeholder="e.g. Covered tournament court with LED lighting" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 text-sm">
                         </div>
 
+                        <div>
+                            <label for="unit-pricing-input" class="block text-xs font-semibold text-rally-charcoal">Billing Mode</label>
+                            <select id="unit-pricing-input" wire:model.live="unitPricingModel" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-sm font-semibold text-rally-ink">
+                                <option value="per_hour">Per Hour / Slot (e.g. Court, Room, Chair)</option>
+                                <option value="per_table_consumable">Per Table · Consumable (e.g. Study Hub / Cafe)</option>
+                            </select>
+                            @if ($unitPricingModel === 'per_table_consumable')
+                                <p class="mt-1 text-[11px] text-rally-muted">Guest pays this flat consumable deposit per table — 100% credited to coffee, snacks &amp; orders on-site.</p>
+                            @endif
+                        </div>
+
                         <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
                             <div>
-                                <label for="unit-rate-input" class="block text-xs font-semibold text-rally-charcoal">Rate (₱)</label>
+                                <label for="unit-rate-input" class="block text-xs font-semibold text-rally-charcoal">{{ $unitPricingModel === 'per_table_consumable' ? 'Consumable (₱)' : 'Rate (₱)' }}</label>
                                 <input id="unit-rate-input" type="number" min="0" step="10" wire:model="unitRate" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-sm">
                             </div>
                             <div>

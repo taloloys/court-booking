@@ -380,7 +380,11 @@
                                                     <div>
                                                         <div class="text-sm font-bold text-rally-ink">{{ $unit['name'] }}</div>
                                                         <div class="text-[11px] font-medium text-rally-muted">
-                                                            {{ $unit['formatted_rate'] }} · {{ $unit['slot_duration_minutes'] }}m
+                                                            @if (! empty($unit['is_consumable']))
+                                                                <span class="font-semibold text-slot-available-fg">{{ $unit['formatted_rate_with_basis'] }}</span>
+                                                            @else
+                                                                {{ $unit['formatted_rate'] }} · {{ $unit['slot_duration_minutes'] }}m
+                                                            @endif
                                                         </div>
                                                     </div>
                                                     <span class="rounded-full bg-slot-available-bg px-2.5 py-0.5 font-mono text-[11px] font-bold text-slot-available-fg tabular-nums">
@@ -518,7 +522,13 @@
                                 <div class="flex items-center justify-between gap-2 pb-3.5">
                                     <div class="min-w-0">
                                         <h2 class="truncate text-lg font-bold tracking-tight text-rally-ink">{{ $unit['name'] }}</h2>
-                                        <p class="text-xs text-rally-muted">{{ $unit['formatted_rate'] }} · {{ $unit['slot_duration_minutes'] }} min</p>
+                                        <p class="text-xs text-rally-muted">
+                                            @if (! empty($unit['is_consumable']))
+                                                <span class="font-semibold text-slot-available-fg">{{ $unit['formatted_rate_with_basis'] }}</span>
+                                            @else
+                                                {{ $unit['formatted_rate'] }} · {{ $unit['slot_duration_minutes'] }} min
+                                            @endif
+                                        </p>
                                     </div>
                                     <span class="shrink-0 rounded-full bg-slot-available-bg px-3 py-1 font-mono text-xs font-bold text-slot-available-fg tabular-nums">
                                         {{ $unit['open_count'] }} open
@@ -710,9 +720,14 @@
                                 </div>
                             @endforeach
                             <div class="flex items-center justify-between rounded-xl bg-rally-subtle px-3.5 py-2 text-xs font-bold text-rally-ink">
-                                <span>Total Due (Direct to Owner)</span>
+                                <span>{{ $selectedConsumableCredit > 0 ? 'Consumable Deposit (Direct to Owner)' : 'Total Due (Direct to Owner)' }}</span>
                                 <span class="font-mono text-sm tabular-nums">₱{{ number_format($selectedTotalAmount, 0) }}</span>
                             </div>
+                            @if ($selectedConsumableCredit > 0)
+                                <div class="rounded-xl border border-slot-available-border/50 bg-slot-available-bg/70 px-3.5 py-2.5 text-[11px] leading-relaxed text-slot-available-fg">
+                                    <strong class="font-bold">100% Consumable Credit (₱{{ number_format($selectedConsumableCredit, 0) }}):</strong> Credited toward coffee, snacks &amp; orders on-site. If your bill is ₱{{ number_format($selectedConsumableCredit + 150, 0) }}, you only pay the ₱150 remaining balance.
+                                </div>
+                            @endif
                         @endif
                     </div>
 
@@ -850,6 +865,11 @@
                                 <span class="font-mono font-semibold text-rally-charcoal tabular-nums">{{ $item['time_range'] }}</span>
                             </div>
                         @endforeach
+                        @if ($selectedConsumableCredit > 0)
+                            <div class="rounded-xl border border-slot-available-border/50 bg-slot-available-bg/70 px-3.5 py-2.5 text-[11px] leading-relaxed text-slot-available-fg">
+                                <strong class="font-bold">₱{{ number_format($selectedConsumableCredit, 0) }} Consumable Deposit:</strong> 100% credited to your coffee, snacks &amp; orders on-site.
+                            </div>
+                        @endif
                     </div>
 
                     <form wire:submit="confirmBooking" class="mt-4 space-y-3.5">

@@ -96,6 +96,23 @@ class OwnerAgenda extends Component
 
     public string $refundNotes = '';
 
+    // Consumable Credit & On-Site Spend Balance Modal
+    public bool $showConsumableModal = false;
+
+    #[Locked]
+    public ?int $consumableBookingId = null;
+
+    public string $consumableBookingLabel = '';
+
+    #[Locked]
+    public float $consumableCreditAmount = 0.0;
+
+    public string $consumableActualSpend = '';
+
+    public string $consumableNotes = '';
+
+    public ?string $consumableError = null;
+
     public function mount(): void
     {
         $this->business = $this->resolveBusiness();
@@ -502,6 +519,80 @@ class OwnerAgenda extends Component
             $this->dispatch('rally-toast', message: "Declined refund request for {$booking->booking_code}.");
         } catch (\Throwable $e) {
             $this->dispatch('rally-toast', message: $e->getMessage());
+        }
+    }
+
+    public function openConsumableModal(int $bookingId): void
+    {
+        $this->authorizeOperationalAction(StaffPermission::CheckIn);
+
+        $booking = Booking::query()
+            ->where('business_id', $this->business->id)
+            ->findOrFail($bookingId);
+
+        $this->consumableBookingId = $booking->id;
+        $this->consumableBookingLabel = "{$booking->customer_name} ({$booking->booking_code})";
+        $this->consumableCreditAmount = (float) $booking->consumable_credit;
+        $this->consumableActualSpend = $booking->actual_spend_amount !== null
+            ? (string) (float) $booking->actual_spend_amount
+            : '';
+        $this->consumableNotes = (string) ($booking->consumable_notes ?? '');
+        $this->consumableError = null;
+        $this->resetValidation(['consumableActualSpend', 'consumableNotes']);
+        $this->showConsumableModal = true;
+    }
+
+    public function closeConsumableModal(): void
+    {
+        $this->showConsumableModal = false;
+        $this->consumableBookingId = null;
+        $this->consumableActualSpend = '';
+        $this->consumableNotes = '';
+        $this->consumableError = null;
+    }
+
+    public function saveConsumableSpend(SlotBookingService $bookingService, bool $markSettled = false): void
+    {
+        $actor = $this->authorizeOperationalAction(StaffPermission::CheckIn);
+        $this->consumableError = null;
+
+        if ($this->consumableBookingId === null) {
+            return;
+        }
+
+        $this->validate([
+            'consumableActualSpend' => ['required', 'numeric', 'min:0', 'max:1000000'],
+            'consumableNotes' => ['nullable', 'string', 'max:255'],
+        ], [
+            'consumableActualSpend.required' => 'Enter the customer\'s total orders / spend amount (e.g. 450).',
+        ]);
+
+        $booking = Booking::query()
+            ->where('business_id', $this->business->id)
+            ->findOrFail($this->consumableBookingId);
+
+        try {
+            $updated = $bookingService->recordConsumableSpend(
+                actor: $actor,
+                booking: $booking,
+                actualSpend: (float) $this->consumableActualSpend,
+                notes: $this->consumableNotes,
+                markSettled: $markSettled,
+            );
+
+            $balanceFmt = '₱'.number_format($updated->consumable_balance_due, 0);
+            $spendFmt = '₱'.number_format((float) $updated->actual_spend_amount, 0);
+            $creditFmt = '₱'.number_format($updated->consumable_credit, 0);
+
+            $this->closeConsumableModal();
+            $this->dispatch(
+                'rally-toast',
+                message: $markSettled
+                    ? "Settled {$updated->customer_name}: {$spendFmt} − {$creditFmt} consumable = {$balanceFmt} paid."
+                    : "Updated bill: {$spendFmt} − {$creditFmt} consumable = {$balanceFmt} remaining balance.",
+            );
+        } catch (\Throwable $e) {
+            $this->consumableError = $e->getMessage();
         }
     }
 
