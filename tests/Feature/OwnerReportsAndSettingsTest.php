@@ -296,8 +296,23 @@ class OwnerReportsAndSettingsTest extends TestCase
         $newUnit = BookableUnit::query()->where('business_id', $business->id)->where('name', 'Court 2 VIP')->firstOrFail();
         $this->assertSame(450.0, (float) $newUnit->rate);
 
+        // Prompting Delete Unused opens confirm/cancel alert; Cancel keeps the unit intact; Confirm deletes it
         Livewire::test(OwnerSettings::class)
-            ->call('deleteUnit', $newUnit->id)
+            ->call('promptDeleteUnit', $newUnit->id)
+            ->assertSet('confirmingDeleteUnitId', $newUnit->id)
+            ->assertSee('Delete Court 2 VIP?')
+            ->assertSee('Cancel')
+            ->assertSee('Confirm Delete')
+            ->call('cancelDeleteUnit')
+            ->assertSet('confirmingDeleteUnitId', null)
+            ->assertDontSee('Delete Court 2 VIP?');
+
+        $this->assertDatabaseHas('bookable_units', ['id' => $newUnit->id]);
+
+        Livewire::test(OwnerSettings::class)
+            ->call('promptDeleteUnit', $newUnit->id)
+            ->call('confirmDeleteUnit')
+            ->assertSet('confirmingDeleteUnitId', null)
             ->assertHasNoErrors();
 
         $this->assertDatabaseMissing('bookable_units', ['id' => $newUnit->id]);

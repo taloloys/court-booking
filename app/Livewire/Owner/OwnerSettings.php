@@ -81,6 +81,10 @@ class OwnerSettings extends Component
 
     public ?string $unitError = null;
 
+    public ?int $confirmingDeleteUnitId = null;
+
+    public string $confirmingDeleteUnitName = '';
+
     public function mount(): void
     {
         $this->business = $this->resolveBusiness();
@@ -254,6 +258,37 @@ class OwnerSettings extends Component
         $this->newUnitDescription = '';
         $this->loadUnitsState();
         $this->dispatch('rally-toast', message: "Added {$unit->name}.");
+    }
+
+    public function promptDeleteUnit(int $unitId): void
+    {
+        $this->authorizeOwnerAction();
+        $this->unitError = null;
+
+        $unit = BookableUnit::query()
+            ->where('business_id', $this->business->id)
+            ->findOrFail($unitId);
+
+        $this->confirmingDeleteUnitId = $unit->id;
+        $this->confirmingDeleteUnitName = $unit->name;
+    }
+
+    public function cancelDeleteUnit(): void
+    {
+        $this->confirmingDeleteUnitId = null;
+        $this->confirmingDeleteUnitName = '';
+    }
+
+    public function confirmDeleteUnit(AuditLogger $auditLogger): void
+    {
+        $unitId = $this->confirmingDeleteUnitId;
+        $this->cancelDeleteUnit();
+
+        if ($unitId === null) {
+            return;
+        }
+
+        $this->deleteUnit($unitId, $auditLogger);
     }
 
     public function deleteUnit(int $unitId, AuditLogger $auditLogger): void

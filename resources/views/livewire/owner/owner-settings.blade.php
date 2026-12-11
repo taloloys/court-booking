@@ -1,4 +1,4 @@
-<div>
+<div x-on:keydown.escape.window="$wire.cancelDeleteUnit()">
     <section class="mx-auto max-w-3xl px-4 py-6 pb-24 sm:px-6 lg:px-8">
         <div class="flex flex-wrap items-center justify-between gap-4">
             <div>
@@ -291,7 +291,7 @@
                                 </div>
                                 <button
                                     type="button"
-                                    wire:click="deleteUnit({{ $unitRow['id'] }})"
+                                    wire:click="promptDeleteUnit({{ $unitRow['id'] }})"
                                     class="min-h-10 cursor-pointer rounded-lg px-2.5 text-xs font-semibold text-slot-danger-fg hover:bg-slot-danger-bg"
                                 >
                                     Delete Unused
@@ -436,5 +436,68 @@
             </div>
             <livewire:owner.subscription-renewal-form :business="$business" :wire:key="'owner-settings-renewal-'.$business->id" />
         </div>
+
+        {{-- Delete Unused Unit Confirmation Alert --}}
+        @if ($confirmingDeleteUnitId !== null)
+            <div
+                class="rally-modal-backdrop fixed inset-0 z-50 flex items-end justify-center bg-rally-ink-deep/75 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+                wire:click.self="cancelDeleteUnit"
+            >
+                <div
+                    class="rally-sheet-enter w-full max-w-md rounded-t-[28px] border border-rally-border bg-rally-surface p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[var(--shadow-rally-float)] sm:rounded-[28px] sm:p-6"
+                    role="alertdialog"
+                    aria-modal="true"
+                    aria-labelledby="delete-unit-alert-title"
+                    aria-describedby="delete-unit-alert-desc"
+                >
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="flex items-start gap-3">
+                            <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slot-danger-bg text-slot-danger-fg" aria-hidden="true">
+                                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M12 9v4m0 4h.01" />
+                                    <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z" />
+                                </svg>
+                            </div>
+                            <div>
+                                <h3 id="delete-unit-alert-title" class="font-display text-lg font-bold tracking-tight text-rally-ink">
+                                    Delete {{ $confirmingDeleteUnitName }}?
+                                </h3>
+                                <p id="delete-unit-alert-desc" class="mt-1 text-xs leading-relaxed text-rally-muted">
+                                    Are you sure you want to permanently remove <strong class="font-semibold text-rally-ink">{{ $confirmingDeleteUnitName }}</strong>? This cannot be undone.
+                                </p>
+                            </div>
+                        </div>
+                        <button
+                            type="button"
+                            wire:click="cancelDeleteUnit"
+                            class="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-rally-border text-rally-muted hover:border-rally-accent hover:text-rally-ink"
+                            aria-label="Cancel delete"
+                        >
+                            <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15"/></svg>
+                        </button>
+                    </div>
+
+                    <div class="mt-5 flex gap-3">
+                        <button
+                            type="button"
+                            wire:click="cancelDeleteUnit"
+                            class="min-h-11 flex-1 cursor-pointer rounded-[12px] border border-rally-border bg-rally-subtle px-4 text-xs font-bold text-rally-charcoal transition hover:border-rally-accent hover:text-rally-ink"
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            type="button"
+                            wire:click="confirmDeleteUnit"
+                            wire:loading.attr="disabled"
+                            wire:target="confirmDeleteUnit"
+                            class="min-h-11 flex-1 cursor-pointer rounded-[12px] bg-slot-danger-fg px-4 text-xs font-bold text-white transition hover:opacity-90 disabled:opacity-50"
+                        >
+                            <span wire:loading.remove wire:target="confirmDeleteUnit">Confirm Delete</span>
+                            <span wire:loading wire:target="confirmDeleteUnit">Deleting...</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        @endif
     </section>
 </div>
