@@ -90,7 +90,7 @@
                     <dd class="font-display mt-1 text-2xl font-bold text-white tabular-nums">
                         {{ $bookingSummary['auto_confirmed_count'] }}
                     </dd>
-                    <dd class="mt-0.5 text-[11px] text-rally-on-dark-muted">Spot-check anytime</dd>
+                    <dd class="mt-0.5 text-[11px] text-rally-on-dark-muted">Verify receipt on-site or anytime</dd>
                 </div>
 
                 <div class="min-w-0 border-t border-l border-white/10 p-4 sm:p-5 lg:border-t-0">
@@ -147,12 +147,12 @@
 
                 <div class="grid grid-cols-1 gap-3 md:grid-cols-12">
                     <div class="md:col-span-5">
-                        <label for="pay-search" class="sr-only">Search booking code, customer, phone, or reference number</label>
+                        <label for="pay-search" class="sr-only">Search booking code, customer, or phone</label>
                         <input
                             id="pay-search"
                             type="search"
                             wire:model.live.debounce.300ms="search"
-                            placeholder="Search booking code, customer, phone, or ref #..."
+                            placeholder="Search booking code, customer, or phone..."
                             class="min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 text-sm text-rally-charcoal placeholder:text-rally-muted/60 focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
                         >
                     </div>
@@ -202,7 +202,7 @@
                                 <tr class="border-b border-rally-border bg-rally-subtle text-[11px] font-bold tracking-wider text-rally-muted uppercase">
                                     <th class="px-4 py-3">Booking &amp; Customer</th>
                                     <th class="px-4 py-3">Slot Schedule</th>
-                                    <th class="px-4 py-3">Payment &amp; Ref #</th>
+                                    <th class="px-4 py-3">Payment &amp; Receipt</th>
                                     <th class="px-4 py-3">Amount</th>
                                     <th class="px-4 py-3">Verification Status</th>
                                     <th class="px-4 py-3 text-right">Actions</th>
@@ -236,9 +236,11 @@
                                         </td>
                                         <td class="px-4 py-3.5 align-top">
                                             <div class="font-bold text-rally-ink">{{ $paymentBooking->payment_method->shortLabel() }}</div>
-                                            <div class="mt-0.5 font-mono text-[11px] text-rally-charcoal">
-                                                {{ $paymentBooking->payment_reference_number ?: 'Not submitted yet' }}
-                                            </div>
+                                            @if ($hasProof)
+                                                <div class="mt-0.5 text-[11px] font-semibold text-slot-available-fg">Receipt screenshot uploaded</div>
+                                            @else
+                                                <div class="mt-0.5 text-[11px] text-rally-muted">Awaiting receipt</div>
+                                            @endif
                                             @if ($paymentBooking->payment_submitted_at)
                                                 <div class="mt-0.5 text-[10px] text-rally-muted">
                                                     Sent {{ $paymentBooking->payment_submitted_at->timezone('Asia/Manila')->format('M j, g:i A') }}
@@ -366,7 +368,7 @@
                             <thead>
                                 <tr class="border-b border-rally-border bg-rally-subtle text-[11px] font-bold tracking-wider text-rally-muted uppercase">
                                     <th class="px-4 py-3">Submitted</th>
-                                    <th class="px-4 py-3">Reference # &amp; Channel</th>
+                                    <th class="px-4 py-3">Channel &amp; Receipt</th>
                                     <th class="px-4 py-3">Amount &amp; Extension</th>
                                     <th class="px-4 py-3">Status</th>
                                     <th class="px-4 py-3">Reviewed</th>
@@ -383,8 +385,10 @@
                                             {{ $subPayment->created_at?->timezone('Asia/Manila')->format('M j, Y · g:i A') }}
                                         </td>
                                         <td class="px-4 py-3.5 align-top">
-                                            <div class="font-mono font-bold text-rally-ink">{{ $subPayment->reference_number ?: '—' }}</div>
-                                            <div class="mt-0.5 text-[11px] text-rally-muted">{{ $subPayment->payment_channel ?: 'Direct Transfer' }}</div>
+                                            <div class="font-bold text-rally-ink">{{ $subPayment->payment_channel ?: 'Direct Transfer' }}</div>
+                                            <div class="mt-0.5 text-[11px] {{ $hasSubProof ? 'font-semibold text-slot-available-fg' : 'text-rally-muted' }}">
+                                                {{ $hasSubProof ? 'Receipt screenshot uploaded' : 'Recorded directly' }}
+                                            </div>
                                         </td>
                                         <td class="px-4 py-3.5 align-top">
                                             <div class="font-mono text-sm font-bold text-rally-ink tabular-nums">₱{{ number_format((float) $subPayment->amount, 0) }}</div>

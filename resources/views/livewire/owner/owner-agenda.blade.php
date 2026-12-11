@@ -46,7 +46,7 @@
                 </div>
                 <p class="mt-1 text-sm text-rally-muted">
                     <strong class="font-semibold text-rally-ink">{{ $business->name }}</strong>
-                    · {{ $business->auto_confirm_bookings ? 'Auto-Confirm on Proof' : "Manual Verification ({$business->payment_hold_minutes}m hold)" }}
+                    · {{ $business->auto_confirm_bookings ? 'Auto-Accept (Verify On-Site)' : "Manual Verification ({$business->payment_hold_minutes}m hold)" }}
                     · {{ $business->formattedOperatingHours() }}
                 </p>
             </div>
@@ -61,10 +61,10 @@
                         wire:loading.attr="disabled"
                         wire:target="toggleAutoConfirmMode"
                         class="col-span-2 inline-flex min-h-11 cursor-pointer items-center justify-between gap-2.5 rounded-[12px] border px-3.5 text-xs font-bold transition sm:col-span-1 {{ $business->auto_confirm_bookings ? 'border-slot-available-border bg-slot-available-bg text-slot-available-fg hover:opacity-90' : 'border-slot-waitlist-border bg-slot-waitlist-bg text-slot-waitlist-fg hover:opacity-90' }}"
-                        title="Switch between Auto-Confirm on valid proof and Manual owner/staff verification"
+                        title="Switch between Auto-Accept on receipt upload (verified on-site) and Manual owner/staff review"
                     >
                         <span class="truncate">
-                            {{ $business->auto_confirm_bookings ? 'Mode: Auto-Confirm' : 'Mode: Manual Verify' }}
+                            {{ $business->auto_confirm_bookings ? 'Mode: Auto-Accept' : 'Mode: Manual Verify' }}
                         </span>
                         <span class="inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition {{ $business->auto_confirm_bookings ? 'bg-slot-available-fg justify-end' : 'bg-slot-waitlist-fg justify-start' }}">
                             <span class="h-4 w-4 rounded-full bg-white shadow-xs"></span>
@@ -430,9 +430,6 @@
                                                         </div>
                                                         <p class="mt-0.5 font-mono text-[11px] text-rally-muted">
                                                             {{ $iab['booking_code'] }} · {{ $iab['phone'] }}
-                                                            @if ($iab['payment_reference_number'])
-                                                                · Ref: <strong class="text-rally-ink">{{ $iab['payment_reference_number'] }}</strong>
-                                                            @endif
                                                         </p>
                                                         @if (! empty($iab['is_consumable']) && ($iab['consumable_credit'] ?? 0) > 0)
                                                             <div class="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
@@ -699,12 +696,14 @@
                                                 <span class="font-mono font-bold text-rally-ink">{{ $item['unit_name'] }} · {{ $item['slot']['start_label'] }}</span>
                                             </div>
                                             <p class="mt-1 text-xs font-bold text-rally-ink">{{ $item['booking']['customer_name'] }}</p>
-                                            <div class="mt-0.5 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-rally-muted">
-                                                <span>{{ $item['booking']['payment_reference_number'] ? 'Ref: '.$item['booking']['payment_reference_number'] : 'No ref submitted yet' }}</span>
+                                            <div class="mt-1 flex flex-wrap items-center justify-between gap-2 text-[11px] text-rally-muted">
                                                 @if ($item['booking']['has_payment_proof'])
-                                                    <a href="{{ route('owner.bookings.payment-proof', ['booking' => $item['booking']['id']]) }}" target="_blank" rel="noopener noreferrer" class="font-sans font-bold text-rally-accent hover:underline">
-                                                        Receipt ↗
+                                                    <span class="font-semibold text-slot-available-fg">Receipt uploaded</span>
+                                                    <a href="{{ route('owner.bookings.payment-proof', ['booking' => $item['booking']['id']]) }}" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-8 items-center rounded-lg border border-rally-border bg-rally-surface px-2.5 text-[11px] font-bold text-rally-accent transition hover:border-rally-accent">
+                                                        View Receipt ↗
                                                     </a>
+                                                @else
+                                                    <span>Awaiting receipt screenshot</span>
                                                 @endif
                                             </div>
                                             <div class="mt-2.5 flex gap-2">
@@ -853,7 +852,7 @@
 
                     <div class="mt-3.5">
                         <label for="owner-refund-notes" class="block text-xs font-bold text-rally-charcoal">Owner Resolution Notes (Optional)</label>
-                        <input id="owner-refund-notes" type="text" wire:model="refundNotes" placeholder="e.g. Refunded ₱300 via GCash ref #..." class="mt-1 min-h-11 w-full rounded-[12px] border border-rally-border bg-rally-subtle px-3.5 text-xs">
+                        <input id="owner-refund-notes" type="text" wire:model="refundNotes" placeholder="e.g. Refunded ₱300 via GCash" class="mt-1 min-h-11 w-full rounded-[12px] border border-rally-border bg-rally-subtle px-3.5 text-xs">
                     </div>
 
                     <p class="mt-2.5 text-[11px] text-rally-muted">

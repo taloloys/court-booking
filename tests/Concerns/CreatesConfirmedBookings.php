@@ -7,7 +7,6 @@ use App\Enums\PaymentMethod;
 use App\Models\Booking;
 use App\Models\Business;
 use App\Services\SlotBookingService;
-use Illuminate\Support\Str;
 
 trait CreatesConfirmedBookings
 {
@@ -22,7 +21,6 @@ trait CreatesConfirmedBookings
         string $phone,
         array $requestedSlots,
         PaymentMethod $paymentMethod = PaymentMethod::GCash,
-        ?string $referenceNumber = null,
         string $proofPath = 'payment-proofs/test-receipt.jpg',
     ): Booking {
         $service = app(SlotBookingService::class);
@@ -42,7 +40,6 @@ trait CreatesConfirmedBookings
 
         $confirmed = $service->submitPaymentProof(
             booking: $hold,
-            referenceNumber: $referenceNumber ?? 'REF-'.Str::upper(Str::random(10)),
             proofPath: $proofPath,
             paymentMethod: $paymentMethod,
         );

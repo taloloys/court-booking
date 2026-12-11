@@ -231,7 +231,6 @@ class SlotAvailabilityService
                         'consumable_balance_due' => (float) $activeBooking->consumable_balance_due,
                         'consumable_notes' => $activeBooking->consumable_notes,
                         'consumable_settled_at' => $activeBooking->consumable_settled_at?->toIso8601String(),
-                        'payment_reference_number' => $activeBooking->payment_reference_number,
                         'has_payment_proof' => is_string($activeBooking->payment_proof_path) && $activeBooking->payment_proof_path !== '',
                         'payment_submitted_at' => $activeBooking->payment_submitted_at?->toIso8601String(),
                         'payment_verified_at' => $activeBooking->payment_verified_at?->toIso8601String(),

@@ -782,9 +782,9 @@
 
                         <div class="rounded-2xl border border-slot-waitlist-border/50 bg-slot-waitlist-bg/65 p-3 text-[11px] leading-relaxed text-slot-waitlist-fg">
                             @if ($isAutoConfirmMode)
-                                Your slot will be held for <strong>{{ $business->payment_hold_minutes }} minutes</strong>. On the next screen, pay via GCash/Maya and upload your <strong>reference # + receipt screenshot</strong> to instantly unlock your Check-In QR.
+                                Your slot will be held for <strong>{{ $business->payment_hold_minutes }} minutes</strong>. On the next screen, pay via GCash/Maya and upload your <strong>receipt screenshot</strong> to instantly unlock your Check-In QR (verified on-site).
                             @else
-                                Your slot will be held for <strong>{{ $business->payment_hold_minutes }} minutes</strong>. On the next screen, pay via GCash/Maya and upload your <strong>reference # + receipt screenshot</strong> for owner/staff approval.
+                                Your slot will be held for <strong>{{ $business->payment_hold_minutes }} minutes</strong>. On the next screen, pay via GCash/Maya and upload your <strong>receipt screenshot</strong> for owner/staff verification.
                             @endif
                         </div>
 

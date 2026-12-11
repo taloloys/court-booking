@@ -114,7 +114,7 @@ class AdminReports extends Component
         $payment = SubscriptionPayment::query()->with('business')->findOrFail($paymentId);
         $this->rejectPaymentId = $payment->id;
         $this->rejectPaymentLabel = "{$payment->business?->name} ({$payment->formattedAmount()} · {$payment->payment_channel})";
-        $this->rejectionReason = 'Reference number does not match received digital bank transfer.';
+        $this->rejectionReason = 'Uploaded screenshot does not match received digital bank transfer.';
         $this->showRejectModal = true;
     }
 
@@ -255,8 +255,7 @@ class AdminReports extends Component
         if ($trimmedSearch !== '') {
             $like = '%'.mb_strtolower($trimmedSearch).'%';
             $query->where(function (Builder $q) use ($like): void {
-                $q->whereRaw("LOWER(COALESCE(reference_number, '')) LIKE ?", [$like])
-                    ->orWhereRaw('LOWER(payment_channel) LIKE ?', [$like])
+                $q->whereRaw('LOWER(payment_channel) LIKE ?', [$like])
                     ->orWhereRaw("LOWER(COALESCE(notes, '')) LIKE ?", [$like])
                     ->orWhereHas('business', fn (Builder $bq) => $bq->whereRaw('LOWER(name) LIKE ?', [$like]));
             });

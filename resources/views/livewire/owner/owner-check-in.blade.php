@@ -148,6 +148,24 @@
                             <div class="text-xs font-bold">{{ $resultMessage }}</div>
                             @if ($verifiedDetails)
                                 <div class="mt-1 font-mono text-xs text-rally-charcoal">{{ $verifiedDetails['code'] }} · {{ $verifiedDetails['slots_summary'] }}</div>
+                                <div class="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                                    <span class="font-mono font-semibold text-rally-charcoal">
+                                        {{ $verifiedDetails['payment_method_label'] }} · {{ $verifiedDetails['total_amount_formatted'] }}
+                                        @if (! empty($verifiedDetails['is_auto_confirmed']))
+                                            <span class="ml-1 rounded-full bg-rally-surface px-2 py-0.5 font-sans text-[10px] font-bold text-rally-ink ring-1 ring-rally-border">Auto-Accepted · Verify On-Site</span>
+                                        @endif
+                                    </span>
+                                    @if ($canViewPaymentProof && ! empty($verifiedDetails['has_payment_proof']))
+                                        <a
+                                            href="{{ route('owner.bookings.payment-proof', ['booking' => $verifiedDetails['booking_id']]) }}"
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            class="inline-flex min-h-9 items-center rounded-lg border border-rally-border bg-rally-surface px-2.5 text-xs font-bold text-rally-ink transition hover:border-rally-accent hover:text-rally-accent"
+                                        >
+                                            View Receipt ↗
+                                        </a>
+                                    @endif
+                                </div>
                             @endif
                         </div>
                     @endif
@@ -267,6 +285,16 @@
                                     @endif
                                 </div>
                                 <div class="flex items-center gap-1.5">
+                                    @if ($canViewPaymentProof && is_string($checked->payment_proof_path) && $checked->payment_proof_path !== '')
+                                        <a
+                                            href="{{ route('owner.bookings.payment-proof', ['booking' => $checked->id]) }}"
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            class="inline-flex min-h-9 items-center rounded-lg border border-rally-border bg-rally-surface px-2.5 text-[11px] font-bold text-rally-ink transition hover:border-rally-accent hover:text-rally-accent"
+                                        >
+                                            Receipt ↗
+                                        </a>
+                                    @endif
                                     @if ($checked->hasConsumableCredit())
                                         <button
                                             type="button"

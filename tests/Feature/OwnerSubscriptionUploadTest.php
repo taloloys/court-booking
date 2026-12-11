@@ -45,13 +45,13 @@ class OwnerSubscriptionUploadTest extends TestCase
             ->assertSee('Subscription Renewal Reminder')
             ->assertSee('09224689057');
 
-        // Owner uploads renewal proof screenshot
+        // Owner uploads renewal proof screenshot (no reference number input required)
         $proofFile = UploadedFile::fake()->image('gcash-renewal.png', 600, 900);
 
         Livewire::test(SubscriptionRenewalForm::class, ['business' => $business])
+            ->assertDontSee('Transfer Reference Number')
             ->set('paymentChannel', 'GoTyme')
             ->set('months', 1)
-            ->set('referenceNumber', 'GT-99887766')
             ->set('proofScreenshot', $proofFile)
             ->set('notes', 'Paid for month 1')
             ->call('submitProof')
@@ -59,7 +59,8 @@ class OwnerSubscriptionUploadTest extends TestCase
 
         $payment = SubscriptionPayment::query()
             ->where('business_id', $business->id)
-            ->where('reference_number', 'GT-99887766')
+            ->where('payment_channel', 'GoTyme')
+            ->latest('id')
             ->firstOrFail();
 
         $this->assertSame(SubscriptionPaymentStatus::Pending, $payment->status);
@@ -67,15 +68,6 @@ class OwnerSubscriptionUploadTest extends TestCase
         $this->assertSame(30, $payment->days_extended);
         $this->assertNotNull($payment->proof_path);
         Storage::disk('local')->assertExists($payment->proof_path);
-
-        // Duplicate reference number is rejected for same business
-        Livewire::test(SubscriptionRenewalForm::class, ['business' => $business])
-            ->set('paymentChannel', 'GoTyme')
-            ->set('months', 1)
-            ->set('referenceNumber', 'GT-99887766')
-            ->set('proofScreenshot', UploadedFile::fake()->image('dup.png'))
-            ->call('submitProof')
-            ->assertSee('has already been submitted');
 
         // Private proof screenshot endpoint is restricted strictly to Super Admin
         $this->actingAs($otherOwner)
@@ -93,7 +85,8 @@ class OwnerSubscriptionUploadTest extends TestCase
 
         // Super Admin sees proof link & approves payment, activating business
         Livewire::test(AdminReports::class)
-            ->assertSee('GT-99887766')
+            ->assertSee('Bayfront Pickleball')
+            ->assertSee('GoTyme')
             ->assertSee('View Screenshot')
             ->call('approvePayment', $payment->id);
 
@@ -121,7 +114,6 @@ class OwnerSubscriptionUploadTest extends TestCase
         Livewire::test(SubscriptionRenewalForm::class, ['business' => $business])
             ->set('paymentChannel', 'MariBank')
             ->set('months', 2)
-            ->set('referenceNumber', 'MB-55443322')
             ->set('proofScreenshot', UploadedFile::fake()->image('maribank.png'))
             ->call('submitProof')
             ->assertHasNoErrors();
@@ -129,7 +121,6 @@ class OwnerSubscriptionUploadTest extends TestCase
         $this->assertDatabaseHas('subscription_payments', [
             'business_id' => $business->id,
             'payment_channel' => 'MariBank',
-            'reference_number' => 'MB-55443322',
             'amount' => 1400.00,
             'days_extended' => 60,
             'status' => SubscriptionPaymentStatus::Pending->value,

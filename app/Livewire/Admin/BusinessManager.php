@@ -170,8 +170,6 @@ class BusinessManager extends Component
 
     public string $billingChannel = 'GCash';
 
-    public string $billingReference = '';
-
     public int $trialExtendDays = 14;
 
     // Manual Suspend Modal
@@ -819,7 +817,6 @@ class BusinessManager extends Component
         $this->billingBusinessName = $business->name;
         $this->billingDays = 30;
         $this->billingChannel = 'GCash';
-        $this->billingReference = '';
         $this->trialExtendDays = 14;
         $this->showBillingModal = true;
     }
@@ -828,7 +825,6 @@ class BusinessManager extends Component
     {
         $this->showBillingModal = false;
         $this->billingBusinessId = null;
-        $this->billingReference = '';
     }
 
     public function recordCustomPayment(SubscriptionService $subscriptionService): void
@@ -844,7 +840,6 @@ class BusinessManager extends Component
         $this->validate([
             'billingDays' => ['required', 'integer', 'in:30,60,90,180,365'],
             'billingChannel' => ['required', 'string', 'in:GCash,GoTyme,MariBank,Cash'],
-            'billingReference' => ['nullable', 'string', 'max:80'],
         ]);
 
         $business = Business::query()->findOrFail($this->billingBusinessId);
@@ -852,7 +847,6 @@ class BusinessManager extends Component
             actor: $actor,
             business: $business,
             days: $this->billingDays,
-            paymentReference: $this->billingReference,
             paymentChannel: $this->billingChannel,
         );
 

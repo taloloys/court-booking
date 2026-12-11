@@ -7,7 +7,7 @@ enum PaymentDenialReason: string
     case PaymentNotReceived = 'payment_not_received';
     case WrongAmount = 'wrong_amount';
     case InvalidReceipt = 'invalid_receipt';
-    case DuplicateReference = 'duplicate_reference';
+    case DuplicateReceipt = 'duplicate_receipt';
     case SlotUnavailable = 'slot_unavailable';
     case Other = 'other';
 
@@ -17,7 +17,7 @@ enum PaymentDenialReason: string
             self::PaymentNotReceived => 'Payment not received in GCash/Maya',
             self::WrongAmount => 'Wrong or insufficient amount paid',
             self::InvalidReceipt => 'Invalid, blurry, or edited receipt screenshot',
-            self::DuplicateReference => 'Duplicate or mismatched reference number',
+            self::DuplicateReceipt => 'Duplicate or reused receipt screenshot',
             self::SlotUnavailable => 'Slot unavailable / maintenance / weather',
             self::Other => 'Other — specify below',
         };

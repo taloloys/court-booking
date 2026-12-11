@@ -184,8 +184,7 @@ class OwnerReports extends Component
             $query->where(function (Builder $q) use ($like): void {
                 $q->whereRaw('LOWER(booking_code) LIKE ?', [$like])
                     ->orWhereRaw('LOWER(customer_name) LIKE ?', [$like])
-                    ->orWhereRaw('LOWER(phone) LIKE ?', [$like])
-                    ->orWhereRaw("LOWER(COALESCE(payment_reference_number, '')) LIKE ?", [$like]);
+                    ->orWhereRaw('LOWER(phone) LIKE ?', [$like]);
             });
         }
 

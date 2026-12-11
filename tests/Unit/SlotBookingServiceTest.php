@@ -7,7 +7,6 @@ use App\Enums\BookingType;
 use App\Enums\PaymentMethod;
 use App\Exceptions\AlreadyWaitlistedException;
 use App\Exceptions\DailyBookingLimitExceededException;
-use App\Exceptions\DuplicatePaymentReferenceException;
 use App\Exceptions\EmptyWaitlistException;
 use App\Exceptions\SlotAlreadyTakenException;
 use App\Exceptions\SlotNotBookedException;
@@ -47,7 +46,7 @@ class SlotBookingServiceTest extends TestCase
         $this->assertSame(BookingStatus::PendingVerification, $hold->status);
         $this->assertNotNull($hold->hold_expires_at);
 
-        $booking = $this->service->submitPaymentProof($hold, 'GCASH-INSTANT-01', 'payment-proofs/instant.jpg');
+        $booking = $this->service->submitPaymentProof($hold, 'payment-proofs/instant.jpg');
 
         $this->assertSame(BookingStatus::Confirmed, $booking->status);
         $this->assertSame(BookingType::Standard, $booking->booking_type);
@@ -65,7 +64,7 @@ class SlotBookingServiceTest extends TestCase
         ]);
     }
 
-    public function test_manual_qr_approval_mode_creates_hold_blocks_duplicate_reference_and_allows_owner_approval(): void
+    public function test_manual_qr_approval_mode_creates_hold_accepts_receipt_screenshot_and_allows_owner_decision(): void
     {
         $business = Business::factory()->salonSpa()->manualPaymentApproval(15)->create();
         $chair = BookableUnit::factory()->for($business)->create(['name' => 'Chair 1', 'rate' => 450.00]);
@@ -84,11 +83,10 @@ class SlotBookingServiceTest extends TestCase
         $this->assertNotNull($hold1->hold_expires_at);
         $this->assertNotNull($hold1->slots->first()->active_lock_key);
 
-        $submitted = $this->service->submitPaymentProof($hold1, 'gcash-ref-1001', 'payment-proofs/receipt.jpg');
-        $this->assertSame('GCASH-REF-1001', $submitted->payment_reference_number);
+        $submitted = $this->service->submitPaymentProof($hold1, 'payment-proofs/receipt.jpg');
+        $this->assertSame('payment-proofs/receipt.jpg', $submitted->payment_proof_path);
         $this->assertNotNull($submitted->payment_submitted_at);
 
-        // Second customer cannot reuse the same GCash reference number at the same business
         $hold2 = $this->service->bookAvailableSlots(
             $business,
             'Mark Santos',
@@ -96,20 +94,9 @@ class SlotBookingServiceTest extends TestCase
             [['bookable_unit_id' => $chair->id, 'date' => $date, 'start_time' => '11:00:00']],
             PaymentMethod::GCash,
         );
+        $hold2 = $this->service->submitPaymentProof($hold2, 'payment-proofs/blurry.jpg');
 
-        try {
-            $this->service->submitPaymentProof($hold2, 'GCASH-REF-1001', 'payment-proofs/dup.jpg');
-            $this->fail('Expected DuplicatePaymentReferenceException.');
-        } catch (DuplicatePaymentReferenceException) {
-            $this->addToAssertionCount(1);
-        }
-
-        $this->assertDatabaseHas('audit_logs', [
-            'business_id' => $business->id,
-            'action' => 'payment.duplicate_reference_blocked',
-        ]);
-
-        // Owner approves hold1 -> Confirmed; rejects hold2 -> Cancelled and slot lock released
+        // Owner approves hold1 -> Confirmed; rejects hold2 with reason -> Cancelled and slot lock released
         $approved = $this->service->approvePendingBooking($owner, $hold1);
         $this->assertSame(BookingStatus::Confirmed, $approved->status);
         $this->assertNotNull($approved->payment_verified_at);

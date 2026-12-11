@@ -27,12 +27,10 @@ class BookingFactory extends Factory
             'queue_position' => null,
             'payment_method' => PaymentMethod::GCash,
             'total_amount' => 350.00,
-            'payment_reference_number' => null,
             'payment_proof_path' => null,
             'payment_submitted_at' => null,
             'payment_verified_at' => null,
             'hold_expires_at' => null,
-            'is_duplicate_reference_flagged' => false,
             'external_bridge_url' => null,
             'cancelled_reason' => null,
         ];

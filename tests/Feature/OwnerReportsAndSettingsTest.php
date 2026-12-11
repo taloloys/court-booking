@@ -144,7 +144,7 @@ class OwnerReportsAndSettingsTest extends TestCase
             requestedSlots: [['bookable_unit_id' => $courtA->id, 'date' => '2026-12-10', 'start_time' => '09:00:00']],
             paymentMethod: PaymentMethod::GCash,
         );
-        $gcashBooking = $bookingService->submitPaymentProof($gcashBooking, 'GCASH-881122', 'payment-proofs/ana.jpg');
+        $gcashBooking = $bookingService->submitPaymentProof($gcashBooking, 'payment-proofs/ana.jpg');
         $bookingService->approvePendingBooking($owner, $gcashBooking);
 
         // 2. Pending QR Verification Maya hold (₱500)
@@ -155,7 +155,7 @@ class OwnerReportsAndSettingsTest extends TestCase
             requestedSlots: [['bookable_unit_id' => $courtB->id, 'date' => '2026-12-10', 'start_time' => '10:00:00']],
             paymentMethod: PaymentMethod::Maya,
         );
-        $pendingQr = $bookingService->submitPaymentProof($pendingQr, 'MAYA-993344', 'payment-proofs/ben.jpg');
+        $pendingQr = $bookingService->submitPaymentProof($pendingQr, 'payment-proofs/ben.jpg');
 
         // 3. On-site Walk-In block on Court A (₱400)
         $walkInService->blockSlot($owner, $courtA, '2026-12-10', '11:00:00');
@@ -249,7 +249,7 @@ class OwnerReportsAndSettingsTest extends TestCase
             ->assertSee($pendingQr->booking_code)
             ->assertDontSee('Ana Verified')
             ->set('ledgerFilter', 'all')
-            ->set('ledgerSearch', 'GCASH-881122')
+            ->set('ledgerSearch', $gcashBooking->booking_code)
             ->assertSee('Ana Verified')
             ->assertDontSee('Ben PendingQR')
             ->call('resetLedgerFilters')

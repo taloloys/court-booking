@@ -121,7 +121,7 @@
             {{-- Direct-to-Owner Payment Verification & Auto-Accept Toggle --}}
             <div class="rounded-3xl border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-card)]">
                 <h2 class="text-base font-bold text-rally-ink">Direct-to-Owner Payment &amp; Approval Mode</h2>
-                <p class="mt-1 text-xs text-rally-muted">All public online reservations require direct GCash or Maya payment (reference # + receipt screenshot) before unlocking the Check-In QR. myreservation.space takes 0% commission.</p>
+                <p class="mt-1 text-xs text-rally-muted">All public online reservations require a direct GCash or Maya receipt screenshot before unlocking the Check-In QR. Staff or owners check the uploaded file directly. myreservation.space takes 0% commission.</p>
 
                 <x-rally.section-divider class="my-5" />
 
@@ -129,12 +129,12 @@
                     <label class="flex cursor-pointer items-start justify-between gap-4">
                         <div>
                             <div class="text-sm font-bold text-rally-ink">
-                                {{ $autoConfirmBookings ? 'Auto-Confirm on Valid Proof' : 'Manual Payment Verification (Owner / Staff Approval)' }}
+                                {{ $autoConfirmBookings ? 'Auto-Accept on Receipt Upload (Verify On-Site)' : 'Manual Verification (Approve or Deny Uploaded Receipt)' }}
                             </div>
                             <p class="mt-1 text-xs leading-relaxed text-rally-muted">
                                 {{ $autoConfirmBookings
-                                    ? "Both modes require a GCash/Maya reference # + receipt screenshot before unlocking the Check-In QR. With Auto-Confirm enabled, slots hold for {$paymentHoldMinutes} minutes and confirm immediately upon valid proof upload — while keeping every receipt inspectable and disapprovable anytime by you."
-                                    : "Both modes require a GCash/Maya reference # + receipt screenshot before unlocking the Check-In QR. With Manual Verification enabled, slots hold for {$paymentHoldMinutes} minutes and keep the Check-In QR locked even after upload until you (or authorized staff) explicitly approve." }}
+                                    ? "Guests upload their GCash/Maya receipt screenshot within {$paymentHoldMinutes} minutes to immediately unlock their Check-In QR. Staff or the owner verify the uploaded receipt on-site during check-in — and you can still disapprove with a reason anytime."
+                                    : "Guests upload their GCash/Maya receipt screenshot within {$paymentHoldMinutes} minutes. The Check-In QR stays locked until you (or authorized staff) check the uploaded file and decide to approve or deny with a reason." }}
                             </p>
                         </div>
                         <input type="checkbox" wire:model.live="autoConfirmBookings" class="mt-1 h-5 w-5 shrink-0 accent-rally-accent">

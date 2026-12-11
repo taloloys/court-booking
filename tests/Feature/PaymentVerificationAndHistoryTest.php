@@ -11,6 +11,7 @@ use App\Enums\SubscriptionPaymentStatus;
 use App\Exceptions\InvalidBookingStateException;
 use App\Exceptions\InvalidSlotRequestException;
 use App\Livewire\Owner\OwnerAgenda;
+use App\Livewire\Owner\OwnerCheckIn;
 use App\Livewire\Owner\OwnerPayments;
 use App\Livewire\Owner\OwnerSettings;
 use App\Livewire\Public\BusinessSlotBooking;
@@ -127,7 +128,6 @@ class PaymentVerificationAndHistoryTest extends TestCase
         Livewire::test(DigitalBookingPass::class, ['booking' => $booking])
             ->assertSee('Check-In QR Locked')
             ->assertDontSee('Scannable QR code for booking')
-            ->set('paymentReferenceNumber', 'GCASH-AUTO-991')
             ->call('submitPaymentProof')
             ->assertHasErrors(['paymentProof' => 'required']);
 
@@ -138,11 +138,10 @@ class PaymentVerificationAndHistoryTest extends TestCase
             $this->assertTrue(true);
         }
 
-        // Submitting BOTH reference # and receipt screenshot immediately confirms and unlocks QR
+        // Submitting receipt screenshot immediately confirms and unlocks QR
         $receipt = UploadedFile::fake()->image('gcash-receipt.jpg', 800, 1200);
 
         Livewire::test(DigitalBookingPass::class, ['booking' => $booking])
-            ->set('paymentReferenceNumber', 'GCASH-AUTO-991')
             ->set('paymentProof', $receipt)
             ->call('submitPaymentProof')
             ->assertHasNoErrors()
@@ -184,7 +183,6 @@ class PaymentVerificationAndHistoryTest extends TestCase
         $receipt = UploadedFile::fake()->image('maya-receipt.png', 720, 1080);
 
         Livewire::test(DigitalBookingPass::class, ['booking' => $booking])
-            ->set('paymentReferenceNumber', 'MAYA-MAN-551')
             ->set('paymentProof', $receipt)
             ->call('submitPaymentProof')
             ->assertHasNoErrors()
@@ -271,7 +269,6 @@ class PaymentVerificationAndHistoryTest extends TestCase
         Livewire::test(DigitalBookingPass::class, ['booking' => $promoted])
             ->assertSee('Select E-Wallet Used')
             ->set('selectedPaymentMethod', PaymentMethod::GCash->value)
-            ->set('paymentReferenceNumber', 'GCASH-WL-777')
             ->set('paymentProof', $receipt)
             ->call('submitPaymentProof')
             ->assertHasNoErrors()
@@ -306,7 +303,7 @@ class PaymentVerificationAndHistoryTest extends TestCase
             requestedSlots: [['bookable_unit_id' => $unit->id, 'date' => $date, 'start_time' => '09:00:00']],
             paymentMethod: PaymentMethod::GCash,
         );
-        $pendingHold = $service->submitPaymentProof($pendingHold, 'REF-PENDING-01', 'payment-proofs/spotcheck.jpg');
+        $pendingHold = $service->submitPaymentProof($pendingHold, 'payment-proofs/spotcheck.jpg');
 
         // Staff cannot toggle mode
         $this->actingAs($staffWithVerify);
@@ -364,7 +361,6 @@ class PaymentVerificationAndHistoryTest extends TestCase
             customerName: 'Auto Spotcheck Guest',
             phone: '09173334455',
             requestedSlots: [['bookable_unit_id' => $unit->id, 'date' => $date, 'start_time' => '10:00:00']],
-            referenceNumber: 'REF-SPOT-02',
             proofPath: 'payment-proofs/spotcheck.jpg',
         );
 
@@ -373,7 +369,6 @@ class PaymentVerificationAndHistoryTest extends TestCase
         Livewire::test(OwnerAgenda::class, ['date' => $date])
             ->call('inspectSlot', $slotKey)
             ->assertSee('Auto-Confirmed')
-            ->assertSee('REF-SPOT-02')
             ->assertSee('View Receipt ↗')
             ->call('openDisapproveModal', $confirmedBooking->id)
             ->set('denialReasonCode', PaymentDenialReason::InvalidReceipt->value)
@@ -409,14 +404,14 @@ class PaymentVerificationAndHistoryTest extends TestCase
         // 1. Auto-confirmed booking (GCash)
         $autoBooking = $this->createConfirmedBooking($businessA, 'Auto Player', '09171110001', [
             ['bookable_unit_id' => $unitA->id, 'date' => $date, 'start_time' => '08:00:00'],
-        ], PaymentMethod::GCash, 'REF-AUTO-1', 'payment-proofs/p1.jpg');
+        ], PaymentMethod::GCash, 'payment-proofs/p1.jpg');
 
         // 2. Manually verified booking (Maya)
         $businessA->update(['auto_confirm_bookings' => false]);
         $manualHold = $service->bookAvailableSlots($businessA->fresh(), 'Manual Player', '09171110002', [
             ['bookable_unit_id' => $unitA->id, 'date' => $date, 'start_time' => '09:00:00'],
         ], PaymentMethod::Maya);
-        $manualHold = $service->submitPaymentProof($manualHold, 'REF-MAN-2', 'payment-proofs/p1.jpg');
+        $manualHold = $service->submitPaymentProof($manualHold, 'payment-proofs/p1.jpg');
         $service->approvePendingBooking($ownerA, $manualHold);
 
         // 3. Pending hold (GCash)
@@ -440,14 +435,14 @@ class PaymentVerificationAndHistoryTest extends TestCase
         // 6. Refunded booking
         $refundedBooking = $this->createConfirmedBooking($businessA, 'Refund Player', '09171110006', [
             ['bookable_unit_id' => $unitA->id, 'date' => $date, 'start_time' => '13:00:00'],
-        ], PaymentMethod::GCash, 'REF-RF-6', 'payment-proofs/p1.jpg');
+        ], PaymentMethod::GCash, 'payment-proofs/p1.jpg');
         $service->requestRefund($refundedBooking, 'Rained out before game');
         $service->resolveRefund($ownerA, $refundedBooking->fresh(), RefundStatus::Approved, 'Sent via GCash');
 
         // 7. Tenant B booking (must NEVER leak into Business A)
         $otherTenantBooking = $this->createConfirmedBooking($businessB, 'Secret Tenant B', '09179990009', [
             ['bookable_unit_id' => $unitB->id, 'date' => $date, 'start_time' => '08:00:00'],
-        ], PaymentMethod::GCash, 'REF-SECRET-B', 'payment-proofs/p1.jpg');
+        ], PaymentMethod::GCash, 'payment-proofs/p1.jpg');
 
         // Platform Subscription Payments (Tab 2)
         $subA = SubscriptionPayment::query()->create([
@@ -456,7 +451,7 @@ class PaymentVerificationAndHistoryTest extends TestCase
             'amount' => 700,
             'days_extended' => 30,
             'payment_channel' => 'GCash',
-            'reference_number' => 'SUB-ALPHA-700',
+            'notes' => 'Alpha renewal receipt',
             'proof_path' => 'subscription-proofs/sub-owner.jpg',
             'status' => SubscriptionPaymentStatus::Approved,
             'paid_at' => now(),
@@ -469,7 +464,7 @@ class PaymentVerificationAndHistoryTest extends TestCase
             'amount' => 700,
             'days_extended' => 30,
             'payment_channel' => 'GoTyme',
-            'reference_number' => 'SUB-BETA-999',
+            'notes' => 'Beta renewal receipt',
             'proof_path' => 'subscription-proofs/sub-other.jpg',
             'status' => SubscriptionPaymentStatus::Pending,
             'paid_at' => now(),
@@ -508,7 +503,7 @@ class PaymentVerificationAndHistoryTest extends TestCase
             ->assertSee($manualHold->booking_code)
             ->assertDontSee($autoBooking->booking_code)
             ->set('methodFilter', 'all')
-            ->set('search', 'REF-AUTO-1')
+            ->set('search', 'Auto Player')
             ->assertSee($autoBooking->booking_code)
             ->assertDontSee($manualHold->booking_code)
             // Inline Approve on pending hold from /owner/payments
@@ -517,8 +512,8 @@ class PaymentVerificationAndHistoryTest extends TestCase
             ->assertHasNoErrors()
             // Switch to Tab 2 (My Platform Subscription Payments)
             ->call('setTab', 'subscriptions')
-            ->assertSee('SUB-ALPHA-700')
-            ->assertDontSee('SUB-BETA-999');
+            ->assertSee('Alpha renewal receipt')
+            ->assertDontSee('Beta renewal receipt');
 
         $this->assertSame(BookingStatus::Confirmed, $pendingHold->fresh()->status);
 
@@ -528,5 +523,165 @@ class PaymentVerificationAndHistoryTest extends TestCase
         $this->actingAs($suspendedOwner)
             ->get(route('owner.payments'))
             ->assertRedirect(route('owner.billing-locked'));
+    }
+
+    public function test_guest_pass_omits_reference_input_and_allows_screenshot_only_auto_accept_with_onsite_receipt_link(): void
+    {
+        Storage::fake();
+
+        $business = Business::factory()->create([
+            'auto_confirm_bookings' => true,
+            'payment_hold_minutes' => 15,
+            'accepted_payment_methods' => [PaymentMethod::GCash->value, PaymentMethod::Maya->value],
+        ]);
+        $unit = BookableUnit::factory()->for($business)->create(['rate' => 300]);
+        $owner = User::factory()->businessOwner($business)->create();
+        $frontDeskOnlyStaff = User::factory()->businessStaff($business, [
+            StaffPermission::CheckIn->value,
+        ])->create();
+        $date = now('Asia/Manila')->addDay()->toDateString();
+
+        $service = app(SlotBookingService::class);
+        $bookingA = $service->bookAvailableSlots(
+            business: $business,
+            customerName: 'Alex Reyes',
+            phone: '09171110011',
+            requestedSlots: [['bookable_unit_id' => $unit->id, 'date' => $date, 'start_time' => '09:00:00']],
+            paymentMethod: PaymentMethod::GCash,
+        );
+        $bookingB = $service->bookAvailableSlots(
+            business: $business,
+            customerName: 'Bianca Cruz',
+            phone: '09171110022',
+            requestedSlots: [['bookable_unit_id' => $unit->id, 'date' => $date, 'start_time' => '10:00:00']],
+            paymentMethod: PaymentMethod::Maya,
+        );
+
+        // Pass omits reference number input and accepts screenshot-only submission for multiple bookings on same business
+        Livewire::test(DigitalBookingPass::class, ['booking' => $bookingA])
+            ->assertDontSeeHtml('id="pass-ref-number"')
+            ->assertDontSee('GCash / Maya Reference Number')
+            ->set('paymentProof', UploadedFile::fake()->image('receipt-a.jpg', 720, 1280))
+            ->call('submitPaymentProof')
+            ->assertHasNoErrors()
+            ->assertSee('Scannable QR code for booking')
+            ->assertSee('on-site verification');
+
+        Livewire::test(DigitalBookingPass::class, ['booking' => $bookingB])
+            ->set('paymentProof', UploadedFile::fake()->image('receipt-b.png', 720, 1280))
+            ->call('submitPaymentProof')
+            ->assertHasNoErrors()
+            ->assertSee('Scannable QR code for booking');
+
+        $bookingA->refresh();
+        $bookingB->refresh();
+
+        $this->assertSame(BookingStatus::Confirmed, $bookingA->status);
+        $this->assertSame(BookingStatus::Confirmed, $bookingB->status);
+        $this->assertArrayNotHasKey('payment_reference_number', $bookingA->getAttributes());
+        $this->assertTrue($bookingA->isAutoConfirmedPayment());
+        Storage::disk()->assertExists((string) $bookingA->payment_proof_path);
+        Storage::disk()->assertExists((string) $bookingB->payment_proof_path);
+
+        // Owner checking in guest on-site sees Auto-Accepted badge and View Receipt link
+        $this->actingAs($owner);
+        Livewire::test(OwnerCheckIn::class)
+            ->set('bookingCode', $bookingA->booking_code)
+            ->call('verifyAndCheckIn')
+            ->assertSee('Auto-Accepted')
+            ->assertSee('View Receipt ↗');
+
+        // Front-desk staff without verify_qr_payments can check in guest B, without exposing payment proof route link
+        $this->actingAs($frontDeskOnlyStaff);
+        Livewire::test(OwnerCheckIn::class)
+            ->set('bookingCode', $bookingB->booking_code)
+            ->call('verifyAndCheckIn')
+            ->assertSee('Auto-Accepted')
+            ->assertDontSee('View Receipt ↗');
+    }
+
+    public function test_screenshot_only_manual_verification_shows_receipt_uploaded_and_supports_approve_or_deny_with_reason(): void
+    {
+        Storage::fake();
+
+        $business = Business::factory()->manualPaymentApproval(15)->create();
+        $unit = BookableUnit::factory()->for($business)->create(['rate' => 350]);
+        $owner = User::factory()->businessOwner($business)->create();
+        $cashierStaff = User::factory()->businessStaff($business, [
+            StaffPermission::VerifyQrPayments->value,
+        ])->create();
+        $date = now('Asia/Manila')->addDay()->toDateString();
+
+        $service = app(SlotBookingService::class);
+        $holdApprove = $service->bookAvailableSlots(
+            business: $business,
+            customerName: 'Carlo Dizon',
+            phone: '09172220011',
+            requestedSlots: [['bookable_unit_id' => $unit->id, 'date' => $date, 'start_time' => '14:00:00']],
+            paymentMethod: PaymentMethod::GCash,
+        );
+        $holdDeny = $service->bookAvailableSlots(
+            business: $business,
+            customerName: 'Dana Flores',
+            phone: '09172220022',
+            requestedSlots: [['bookable_unit_id' => $unit->id, 'date' => $date, 'start_time' => '15:00:00']],
+            paymentMethod: PaymentMethod::Maya,
+        );
+
+        // Both guests submit receipt screenshot ONLY (no reference number typed)
+        Livewire::test(DigitalBookingPass::class, ['booking' => $holdApprove])
+            ->set('paymentProof', UploadedFile::fake()->image('carlo-receipt.jpg', 720, 1280))
+            ->call('submitPaymentProof')
+            ->assertHasNoErrors()
+            ->assertSee('Receipt Uploaded')
+            ->assertDontSee('(Ref:')
+            ->assertDontSee('Scannable QR code for booking');
+
+        Livewire::test(DigitalBookingPass::class, ['booking' => $holdDeny])
+            ->set('paymentProof', UploadedFile::fake()->image('dana-blurry.jpg', 720, 1280))
+            ->call('submitPaymentProof')
+            ->assertHasNoErrors()
+            ->assertSee('Receipt Uploaded')
+            ->assertDontSee('(Ref:');
+
+        $this->assertNotNull($holdApprove->fresh()->payment_proof_path);
+        $this->assertNotNull($holdDeny->fresh()->payment_proof_path);
+
+        // Owner & staff see "Receipt uploaded" + "View Receipt ↗" (never "No ref submitted yet" or "Not submitted yet")
+        $this->actingAs($owner);
+        Livewire::test(OwnerPayments::class)
+            ->assertSee('Receipt screenshot uploaded')
+            ->assertSee('View Receipt ↗')
+            ->assertDontSee('Not submitted yet');
+
+        $this->actingAs($cashierStaff);
+        Livewire::test(OwnerAgenda::class, ['date' => $date])
+            ->assertSee('Receipt uploaded')
+            ->assertSee('View Receipt ↗')
+            ->assertDontSee('No ref submitted yet')
+            // Staff approves acceptable receipt
+            ->call('approvePayment', $holdApprove->id)
+            ->assertHasNoErrors()
+            // Staff denies unacceptable receipt with reason
+            ->call('openRejectModal', $holdDeny->id)
+            ->set('denialReasonCode', PaymentDenialReason::InvalidReceipt->value)
+            ->set('denialCustomNote', 'Receipt image is cropped and blurry')
+            ->call('confirmDenial')
+            ->assertHasNoErrors();
+
+        $this->assertSame(BookingStatus::Confirmed, $holdApprove->fresh()->status);
+        $this->assertSame($cashierStaff->id, $holdApprove->fresh()->payment_verified_by_user_id);
+
+        $holdDeny->refresh();
+        $this->assertSame(BookingStatus::Cancelled, $holdDeny->status);
+        $this->assertSame($cashierStaff->id, $holdDeny->payment_denied_by_user_id);
+        $this->assertStringContainsString('Receipt image is cropped and blurry', (string) $holdDeny->cancelled_reason);
+
+        Livewire::test(DigitalBookingPass::class, ['booking' => $holdApprove->fresh()])
+            ->assertSee('Scannable QR code for booking');
+
+        Livewire::test(DigitalBookingPass::class, ['booking' => $holdDeny])
+            ->assertSee('Payment Denied')
+            ->assertSee('Receipt image is cropped and blurry');
     }
 }

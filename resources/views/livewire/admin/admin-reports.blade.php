@@ -111,9 +111,6 @@
                                     <span class="rounded-md bg-rally-subtle px-2 py-0.5 font-mono text-[11px] font-semibold text-rally-charcoal ring-1 ring-rally-border">
                                         {{ $pending->payment_channel }}
                                     </span>
-                                    @if ($pending->reference_number)
-                                        <span class="font-mono text-xs font-bold text-rally-ink">Ref: {{ $pending->reference_number }}</span>
-                                    @endif
                                 </div>
                                 <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-rally-muted">
                                     <span>Phone: <strong class="font-mono text-rally-charcoal tabular-nums">{{ $pending->business?->contact_phone }}</strong></span>
@@ -517,7 +514,7 @@
                         <input
                             type="search"
                             wire:model.live.debounce.250ms="ledgerSearch"
-                            placeholder="Search ref # or business…"
+                            placeholder="Search channel, notes, or business…"
                             aria-label="Search payment ledger"
                             class="min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle pl-8.5 pr-3 text-xs text-rally-charcoal placeholder:font-normal placeholder:text-rally-muted/45 focus:border-rally-accent focus:bg-rally-surface focus:outline-none sm:min-h-10"
                         >
@@ -580,7 +577,7 @@
                         <tr>
                             <th class="px-5 py-3">Date</th>
                             <th class="px-4 py-3">Partner Business</th>
-                            <th class="px-4 py-3">Channel &amp; Ref #</th>
+                            <th class="px-4 py-3">Channel &amp; Proof</th>
                             <th class="px-4 py-3">Status</th>
                             <th class="px-4 py-3">Reviewed By</th>
                             <th class="px-5 py-3 text-right">Amount / Days</th>
@@ -597,9 +594,6 @@
                                 </td>
                                 <td class="px-4 py-3.5 font-mono">
                                     <span class="font-bold text-rally-charcoal">{{ $payment->payment_channel }}</span>
-                                    @if ($payment->reference_number)
-                                        <span class="ml-1.5 text-rally-muted">· {{ $payment->reference_number }}</span>
-                                    @endif
                                     @if ($payment->proof_path)
                                         <a
                                             href="{{ route('admin.subscription-payments.proof', ['payment' => $payment->id]) }}"

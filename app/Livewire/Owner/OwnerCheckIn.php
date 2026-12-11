@@ -31,7 +31,7 @@ class OwnerCheckIn extends Component
 
     public ?string $resultMessage = null;
 
-    /** @var array{booking_id: int, code: string, customer_name: string, slots_summary: string, is_consumable: bool, consumable_credit: float, actual_spend_amount: ?float, consumable_balance_due: float, consumable_notes: ?string, consumable_settled: bool}|null */
+    /** @var array{booking_id: int, code: string, customer_name: string, slots_summary: string, has_payment_proof: bool, payment_method_label: string, total_amount_formatted: string, is_auto_confirmed: bool, is_consumable: bool, consumable_credit: float, actual_spend_amount: ?float, consumable_balance_due: float, consumable_notes: ?string, consumable_settled: bool}|null */
     public ?array $verifiedDetails = null;
 
     public string $checkInSpendAmount = '';
@@ -163,7 +163,7 @@ class OwnerCheckIn extends Component
 
     public function render(): View
     {
-        $this->authorizeOwnerAction();
+        $actor = $this->authorizeOwnerAction();
 
         $recentCheckIns = Booking::query()
             ->with('slots.bookableUnit')
@@ -176,6 +176,7 @@ class OwnerCheckIn extends Component
 
         return view('livewire.owner.owner-check-in', [
             'recentCheckIns' => $recentCheckIns,
+            'canViewPaymentProof' => $actor->hasStaffPermission(StaffPermission::VerifyQrPayments),
         ])->layoutData([
             'portal' => 'owner',
             'title' => "QR Check-In — {$this->business->name} | myreservation.space",
@@ -264,6 +265,10 @@ class OwnerCheckIn extends Component
             'code' => $booking->booking_code,
             'customer_name' => $booking->customer_name,
             'slots_summary' => $summary,
+            'has_payment_proof' => is_string($booking->payment_proof_path) && $booking->payment_proof_path !== '',
+            'payment_method_label' => $booking->payment_method->shortLabel(),
+            'total_amount_formatted' => $booking->formattedTotalAmount(),
+            'is_auto_confirmed' => $booking->isAutoConfirmedPayment(),
             'is_consumable' => $booking->hasConsumableCredit(),
             'consumable_credit' => (float) $booking->consumable_credit,
             'actual_spend_amount' => $booking->actual_spend_amount !== null ? (float) $booking->actual_spend_amount : null,

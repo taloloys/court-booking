@@ -176,7 +176,7 @@ class OwnerStaffManagementTest extends TestCase
             [['bookable_unit_id' => $unitA->id, 'date' => $date, 'start_time' => '11:00:00']],
             PaymentMethod::GCash,
         );
-        $pendingQrBooking = $bookingService->submitPaymentProof($pendingQrBooking, 'GCASH-TEST-881', $proofPath);
+        $pendingQrBooking = $bookingService->submitPaymentProof($pendingQrBooking, $proofPath);
 
         $session = app(GroupSessionService::class)->createSession(
             actor: $owner,
@@ -312,7 +312,6 @@ class OwnerStaffManagementTest extends TestCase
             phone: '09172223333',
             requestedSlots: [['bookable_unit_id' => $unit->id, 'date' => $date, 'start_time' => '14:00:00']],
             paymentMethod: PaymentMethod::GCash,
-            referenceNumber: 'GCASH-PAID-001',
         );
         $bookingService->requestRefund($paidBooking, 'Rainy weather refund request');
 
@@ -357,7 +356,7 @@ class OwnerStaffManagementTest extends TestCase
 
         // Direct service calls are strictly rejected
         foreach ([
-            fn () => app(SubscriptionService::class)->submitOwnerPaymentProof($staff, $business, 'GCash', 'SUB-TEST-1'),
+            fn () => app(SubscriptionService::class)->submitOwnerPaymentProof($staff, $business, 'GCash', 1, 'subscription-proofs/staff-attempt.png'),
             fn () => $bookingService->resolveRefund($staff, $paidBooking->fresh(), RefundStatus::Approved, 'Attempted bypass'),
             fn () => $bookingService->disapproveConfirmedBooking($staff, $paidBooking->fresh(), 'Attempted bypass'),
             fn () => $bookingService->cancelOrMarkNoShow($paidBooking->fresh(), $staff, BookingStatus::Cancelled, 'Attempted cancel'),

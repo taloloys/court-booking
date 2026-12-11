@@ -8,7 +8,6 @@ use App\Enums\PaymentMethod;
 use App\Enums\RegistrationStatus;
 use App\Exceptions\AlreadyWaitlistedException;
 use App\Exceptions\DailyBookingLimitExceededException;
-use App\Exceptions\DuplicatePaymentReferenceException;
 use App\Exceptions\InvalidSlotRequestException;
 use App\Exceptions\SlotAlreadyTakenException;
 use App\Exceptions\SlotNotBookedException;
@@ -347,7 +346,7 @@ class BusinessSlotBooking extends Component
             NotificationService::trackGuestBookingCode($booking->booking_code);
 
             return $this->redirectRoute('bookings.pass', ['booking' => $booking->booking_code]);
-        } catch (DailyBookingLimitExceededException|InvalidSlotRequestException|DuplicatePaymentReferenceException $e) {
+        } catch (DailyBookingLimitExceededException|InvalidSlotRequestException $e) {
             $this->bookingError = $e->getMessage();
         } catch (SlotAlreadyTakenException $e) {
             $this->bookingError = $e->getMessage();

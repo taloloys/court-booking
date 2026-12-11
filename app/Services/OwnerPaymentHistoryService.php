@@ -142,8 +142,7 @@ class OwnerPaymentHistoryService
             $query->where(function (Builder $q) use ($like): void {
                 $q->where('booking_code', 'like', $like)
                     ->orWhere('customer_name', 'like', $like)
-                    ->orWhere('phone', 'like', $like)
-                    ->orWhere('payment_reference_number', 'like', $like);
+                    ->orWhere('phone', 'like', $like);
             });
         }
 

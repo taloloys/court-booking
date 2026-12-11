@@ -113,7 +113,6 @@ class AdminDashboard extends Component
                 $q->whereRaw('LOWER(booking_code) LIKE ?', [$like])
                     ->orWhereRaw('LOWER(customer_name) LIKE ?', [$like])
                     ->orWhereRaw('LOWER(phone) LIKE ?', [$like])
-                    ->orWhereRaw('LOWER(COALESCE(payment_reference_number, \'\')) LIKE ?', [$like])
                     ->orWhereHas('business', fn ($bq) => $bq->whereRaw('LOWER(name) LIKE ?', [$like]));
             });
         }

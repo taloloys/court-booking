@@ -26,8 +26,6 @@ class SubscriptionRenewalForm extends Component
 
     public int $months = 1;
 
-    public string $referenceNumber = '';
-
     public string $notes = '';
 
     public mixed $proofScreenshot = null;
@@ -58,11 +56,9 @@ class SubscriptionRenewalForm extends Component
         $this->validate([
             'paymentChannel' => ['required', 'in:GCash,GoTyme,MariBank'],
             'months' => ['required', 'integer', 'in:1,2,3,6,12'],
-            'referenceNumber' => ['required', 'string', 'min:4', 'max:80'],
             'proofScreenshot' => ['required', 'image', 'max:4096'],
             'notes' => ['nullable', 'string', 'max:250'],
         ], [
-            'referenceNumber.required' => 'Enter the transfer reference number from your digital bank receipt.',
             'proofScreenshot.required' => 'Attach a screenshot of your GCash, GoTyme, or MariBank transfer.',
         ]);
 
@@ -73,16 +69,14 @@ class SubscriptionRenewalForm extends Component
                 actor: $actor,
                 business: $this->business,
                 paymentChannel: $this->paymentChannel,
-                referenceNumber: $this->referenceNumber,
                 months: $this->months,
                 proofPath: $storedPath,
                 notes: $this->notes,
             );
 
-            $this->referenceNumber = '';
             $this->notes = '';
             $this->proofScreenshot = null;
-            $this->submitSuccess = "Submitted {$payment->formattedAmount()} ({$payment->payment_channel} · Ref {$payment->reference_number}) for Super Admin verification.";
+            $this->submitSuccess = "Submitted {$payment->formattedAmount()} ({$payment->payment_channel} receipt screenshot) for Super Admin verification.";
             $this->dispatch('rally-toast', message: 'Subscription renewal proof submitted for approval.');
         } catch (InvalidArgumentException $e) {
             if (is_string($storedPath) && $storedPath !== '') {

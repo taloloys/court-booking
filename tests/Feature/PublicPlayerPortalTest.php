@@ -188,7 +188,6 @@ class PublicPlayerPortalTest extends TestCase
 
         Livewire::test(DigitalBookingPass::class, ['booking' => $booking])
             ->assertSee('Check-In QR Locked')
-            ->set('paymentReferenceNumber', 'GCASH-MULTI-01')
             ->set('paymentProof', $receipt)
             ->call('submitPaymentProof')
             ->assertHasNoErrors()
@@ -201,7 +200,7 @@ class PublicPlayerPortalTest extends TestCase
             ->assertSeeHtml('<svg');
     }
 
-    public function test_manual_qr_hold_pass_accepts_reference_and_blocks_duplicates(): void
+    public function test_manual_qr_hold_pass_accepts_receipt_screenshot_and_awaits_owner_approval(): void
     {
         $business = Business::factory()->salonSpa()->manualPaymentApproval(15)->create();
         $chair = BookableUnit::factory()->for($business)->create(['name' => 'Chair 1', 'rate' => 450]);
@@ -218,27 +217,17 @@ class PublicPlayerPortalTest extends TestCase
         $booking = Booking::query()->firstOrFail();
         $this->assertSame(BookingStatus::PendingVerification, $booking->status);
 
-        // Pre-existing booking with REF-8888
-        Booking::factory()->for($business)->create([
-            'payment_method' => PaymentMethod::GCash,
-            'payment_reference_number' => 'REF-8888',
-        ]);
-
         Storage::fake();
-        $dupReceipt = UploadedFile::fake()->image('dup-receipt.jpg', 640, 960);
         $goodReceipt = UploadedFile::fake()->image('good-receipt.jpg', 640, 960);
 
         Livewire::test(DigitalBookingPass::class, ['booking' => $booking])
             ->assertSee('Slot Held — Submit Payment Proof to Unlock QR')
-            ->set('paymentReferenceNumber', 'REF-8888')
-            ->set('paymentProof', $dupReceipt)
-            ->call('submitPaymentProof')
-            ->assertSee('already been submitted')
-            ->set('paymentReferenceNumber', 'REF-9999')
+            ->assertDontSeeHtml('id="pass-ref-number"')
             ->set('paymentProof', $goodReceipt)
             ->call('submitPaymentProof')
+            ->assertHasNoErrors()
             ->assertSee('Proof Submitted')
-            ->assertSee('REF-9999');
+            ->assertSee('Awaiting Owner Approval');
     }
 
     public function test_concurrent_slot_collision_prompts_second_customer_to_join_waitlist_queue(): void

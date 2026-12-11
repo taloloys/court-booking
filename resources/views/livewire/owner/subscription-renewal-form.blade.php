@@ -68,32 +68,18 @@
             </div>
         </div>
 
-        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-                <label for="sub-ref-{{ $this->getId() }}" class="block text-xs font-semibold text-rally-charcoal">Transfer Reference Number</label>
-                <input
-                    id="sub-ref-{{ $this->getId() }}"
-                    type="text"
-                    wire:model="referenceNumber"
-                    required
-                    placeholder="e.g. GCASH-902819482"
-                    class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 font-mono text-sm uppercase text-rally-charcoal focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
-                >
-                @error('referenceNumber') <p class="mt-1 text-xs font-semibold text-slot-danger-fg">{{ $message }}</p> @enderror
-            </div>
-
-            <div>
-                <label for="sub-proof-{{ $this->getId() }}" class="block text-xs font-semibold text-rally-charcoal">Payment Screenshot (Required)</label>
-                <input
-                    id="sub-proof-{{ $this->getId() }}"
-                    type="file"
-                    accept="image/*"
-                    wire:model="proofScreenshot"
-                    required
-                    class="mt-1 block w-full text-xs text-rally-muted file:mr-3 file:min-h-10 file:cursor-pointer file:rounded-xl file:border-0 file:bg-rally-ink file:px-3.5 file:text-xs file:font-bold file:text-white"
-                >
-                @error('proofScreenshot') <p class="mt-1 text-xs font-semibold text-slot-danger-fg">{{ $message }}</p> @enderror
-            </div>
+        <div>
+            <label for="sub-proof-{{ $this->getId() }}" class="block text-xs font-semibold text-rally-charcoal">Payment Screenshot (Required)</label>
+            <input
+                id="sub-proof-{{ $this->getId() }}"
+                type="file"
+                accept="image/*"
+                wire:model="proofScreenshot"
+                required
+                class="mt-1 block w-full text-xs text-rally-muted file:mr-3 file:min-h-10 file:cursor-pointer file:rounded-xl file:border-0 file:bg-rally-ink file:px-3.5 file:text-xs file:font-bold file:text-white"
+            >
+            <p class="mt-1 text-[11px] text-rally-muted">Upload a clear screenshot of your GCash, GoTyme, or MariBank transfer receipt for Super Admin verification.</p>
+            @error('proofScreenshot') <p class="mt-1 text-xs font-semibold text-slot-danger-fg">{{ $message }}</p> @enderror
         </div>
 
         <div>
@@ -122,9 +108,6 @@
                         <div>
                             <span class="font-mono font-bold text-rally-ink">{{ $pay->formattedAmount() }}</span>
                             <span class="text-rally-muted">· {{ $pay->payment_channel }}</span>
-                            @if ($pay->reference_number)
-                                <span class="font-mono text-rally-charcoal">· {{ $pay->reference_number }}</span>
-                            @endif
                             @if ($pay->rejection_reason)
                                 <div class="mt-0.5 text-[11px] text-slot-danger-fg">{{ $pay->rejection_reason }}</div>
                             @endif

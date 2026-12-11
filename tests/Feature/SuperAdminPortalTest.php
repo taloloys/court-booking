@@ -219,19 +219,17 @@ class SuperAdminPortalTest extends TestCase
             ->assertSee('Expiring Soon Venue')
             ->assertDontSee('Healthy Paid Venue');
 
-        // Record custom 60-day GoTyme payment with reference
+        // Record custom 60-day GoTyme payment
         Livewire::test(BusinessManager::class)
             ->call('openBillingModal', $expiringTrial->id)
             ->set('billingDays', 60)
             ->set('billingChannel', 'GoTyme')
-            ->set('billingReference', 'GT-884120')
             ->call('recordCustomPayment')
             ->assertHasNoErrors();
 
         $this->assertSame(SubscriptionStatus::Active, $expiringTrial->fresh()->subscription_status);
         $paymentAudit = AuditLog::query()->where('action', 'subscription.payment_recorded')->latest('id')->firstOrFail();
         $this->assertSame('GoTyme', $paymentAudit->new_values['payment_channel']);
-        $this->assertSame('GT-884120', $paymentAudit->new_values['payment_reference']);
 
         // Extend trial on overdue venue restores trial access
         Livewire::test(BusinessManager::class)
@@ -262,7 +260,6 @@ class SuperAdminPortalTest extends TestCase
             'booking_code' => 'RL-20261204-ALPH',
             'customer_name' => 'Rafael Dizon',
             'phone' => '09179990001',
-            'payment_reference_number' => 'GCASH-ALPHA-01',
         ]);
         Booking::factory()->for($bizB)->create([
             'booking_code' => 'RL-20261204-BETA',
@@ -284,7 +281,7 @@ class SuperAdminPortalTest extends TestCase
         $this->actingAs($admin);
 
         Livewire::test(AdminDashboard::class)
-            ->set('search', 'GCASH-ALPHA-01')
+            ->set('search', 'Rafael Dizon')
             ->assertSee('RL-20261204-ALPH')
             ->assertDontSee('RL-20261204-BETA')
             ->set('auditSearch', 'Beta renewal')
@@ -336,21 +333,19 @@ class SuperAdminPortalTest extends TestCase
             'amount' => 700,
             'days_extended' => 30,
             'payment_channel' => 'GCash',
-            'reference_number' => 'GCASH-APPR-01',
         ]);
         $pendingReject = SubscriptionPayment::factory()->pending()->create([
             'business_id' => $bizB->id,
             'amount' => 700,
             'days_extended' => 30,
             'payment_channel' => 'MariBank',
-            'reference_number' => 'MB-BAD-02',
         ]);
 
         $this->actingAs($admin);
 
         Livewire::test(AdminReports::class)
-            ->assertSee('GCASH-APPR-01')
-            ->assertSee('MB-BAD-02')
+            ->assertSee('Apex Courts')
+            ->assertSee('Zen Spa')
             ->call('approvePayment', $pendingApprove->id)
             ->call('openRejectModal', $pendingReject->id)
             ->set('rejectionReason', 'Screenshot amount mismatch')
@@ -400,7 +395,7 @@ class SuperAdminPortalTest extends TestCase
             'amount' => 700,
             'days_extended' => 30,
             'payment_channel' => 'GCash',
-            'reference_number' => 'GC-FIN-100',
+            'notes' => 'Metro monthly renewal',
             'status' => SubscriptionPaymentStatus::Approved,
             'paid_at' => now(),
         ]);
@@ -409,7 +404,7 @@ class SuperAdminPortalTest extends TestCase
             'amount' => 700,
             'days_extended' => 30,
             'payment_channel' => 'GoTyme',
-            'reference_number' => 'GT-FIN-200',
+            'notes' => 'Harbor trial upgrade',
             'paid_at' => now(),
         ]);
         SubscriptionPayment::factory()->create([
@@ -417,7 +412,7 @@ class SuperAdminPortalTest extends TestCase
             'amount' => 700,
             'days_extended' => 30,
             'payment_channel' => 'MariBank',
-            'reference_number' => 'MB-FIN-300',
+            'notes' => 'Paused reactivation attempt',
             'status' => SubscriptionPaymentStatus::Rejected,
             'rejection_reason' => 'Wrong account',
             'paid_at' => now(),
@@ -472,22 +467,23 @@ class SuperAdminPortalTest extends TestCase
         $this->assertSame(400.0, $report['bookings']['refunded_amount']);
         $this->assertSame(300.0, $report['bookings']['lost_volume']);
 
-        // UI Render, Ledger Channel/Ref Filtering, and Ledger CSV Export
+        // UI Render, Ledger Channel/Search Filtering, and Ledger CSV Export
         $this->actingAs($admin);
         Livewire::test(AdminReports::class)
             ->assertSee('Platform SaaS Revenue')
             ->assertSee('Partner Venue Customer Money Flow')
             ->assertSee('Partner Customer Payments by Method')
-            ->assertSee('GC-FIN-100')
-            ->assertSee('GT-FIN-200')
-            ->assertSee('MB-FIN-300')
+            ->assertSee('Metro Sports Complex')
+            ->assertSee('Harbor Pension House')
+            ->assertSee('Paused Studio')
             ->set('ledgerChannelFilter', 'GCash')
-            ->assertSee('GC-FIN-100')
-            ->assertDontSee('MB-FIN-300')
+            ->assertSee('1 transaction shown')
+            ->assertSee('Metro Sports Complex')
+            ->assertDontSee('Wrong account')
             ->call('resetLedgerFilters')
-            ->set('ledgerSearch', 'MB-FIN-300')
-            ->assertSee('MB-FIN-300')
-            ->assertDontSee('GC-FIN-100')
+            ->set('ledgerSearch', 'Paused reactivation attempt')
+            ->assertSee('1 transaction shown')
+            ->assertSee('Wrong account')
             ->call('exportLedgerCsv')
             ->assertFileDownloaded();
     }

@@ -6,7 +6,6 @@ use App\Enums\BookingStatus;
 use App\Enums\BookingType;
 use App\Enums\PaymentMethod;
 use App\Exceptions\DailyBookingLimitExceededException;
-use App\Exceptions\DuplicatePaymentReferenceException;
 use App\Exceptions\InvalidBookingStateException;
 use App\Exceptions\InvalidSlotRequestException;
 use App\Exceptions\SlotAlreadyTakenException;
@@ -40,8 +39,6 @@ class DigitalBookingPass extends Component
 
     public string $selectedPaymentMethod = 'gcash';
 
-    public string $paymentReferenceNumber = '';
-
     public mixed $paymentProof = null;
 
     public ?string $paymentSuccess = null;
@@ -74,7 +71,6 @@ class DigitalBookingPass extends Component
         $this->selectedPaymentMethod = $this->booking->payment_method->requiresQrProof()
             ? $this->booking->payment_method->value
             : ($publicMethods[0]->value ?? PaymentMethod::GCash->value);
-        $this->paymentReferenceNumber = (string) ($this->booking->payment_reference_number ?? '');
         $firstSlot = $this->booking->slots->first();
         $this->rescheduleDate = $firstSlot?->date?->toDateString() ?? CarbonImmutable::now('Asia/Manila')->toDateString();
         $this->rescheduleUnitId = $firstSlot?->bookable_unit_id ?? $this->booking->business?->activeUnits->first()?->id;
@@ -104,12 +100,9 @@ class DigitalBookingPass extends Component
 
         $this->validate([
             'selectedPaymentMethod' => ['required', 'string', 'in:gcash,maya'],
-            'paymentReferenceNumber' => ['required', 'string', 'min:4', 'max:80'],
             'paymentProof' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ], [
             'selectedPaymentMethod.required' => 'Select GCash or Maya to submit your payment proof.',
-            'paymentReferenceNumber.required' => 'Enter the GCash or Maya transaction reference number.',
-            'paymentReferenceNumber.min' => 'Reference number looks too short.',
             'paymentProof.required' => 'Upload a screenshot of your GCash or Maya payment receipt.',
             'paymentProof.image' => 'Receipt proof must be a valid image file (JPG, PNG, or WebP).',
             'paymentProof.mimes' => 'Receipt proof must be JPG, PNG, or WebP.',
@@ -131,7 +124,6 @@ class DigitalBookingPass extends Component
         try {
             $this->booking = $bookingService->submitPaymentProof(
                 booking: $this->booking,
-                referenceNumber: $this->paymentReferenceNumber,
                 proofPath: $storedPath,
                 paymentMethod: $chosenMethod,
             );
@@ -142,13 +134,13 @@ class DigitalBookingPass extends Component
 
             $this->paymentProof = null;
             if ($this->booking->status === BookingStatus::Confirmed) {
-                $this->paymentSuccess = 'Payment proof received! Your reservation is confirmed and your Check-In QR is now unlocked.';
+                $this->paymentSuccess = 'Receipt uploaded! Your reservation is auto-accepted and your Check-In QR is now unlocked (verified on-site).';
                 $this->dispatch('rally-toast', message: 'Booking confirmed! Check-In QR unlocked.');
             } else {
-                $this->paymentSuccess = 'Payment proof submitted! Your Check-In QR will unlock once the business approves your payment.';
-                $this->dispatch('rally-toast', message: 'Payment proof submitted for verification.');
+                $this->paymentSuccess = 'Payment proof submitted! Staff or the owner will review your uploaded receipt to approve your pass.';
+                $this->dispatch('rally-toast', message: 'Payment receipt submitted for review.');
             }
-        } catch (DuplicatePaymentReferenceException|InvalidBookingStateException $e) {
+        } catch (InvalidBookingStateException $e) {
             Storage::disk()->delete($storedPath);
             $this->actionError = $e->getMessage();
         }

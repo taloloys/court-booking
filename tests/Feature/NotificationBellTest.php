@@ -6,7 +6,6 @@ use App\Enums\PaymentMethod;
 use App\Enums\RefundStatus;
 use App\Enums\StaffPermission;
 use App\Enums\SubscriptionStatus;
-use App\Exceptions\DuplicatePaymentReferenceException;
 use App\Livewire\Shared\NotificationBell;
 use App\Models\BookableUnit;
 use App\Models\Business;
@@ -118,7 +117,6 @@ class NotificationBellTest extends TestCase
             actor: $activeOwner,
             business: $activeBusiness,
             paymentChannel: 'GCash',
-            referenceNumber: 'GCASH-SUB-998811',
             months: 1,
             proofPath: 'subscription-proofs/sample.jpg',
         );
@@ -231,7 +229,7 @@ class NotificationBellTest extends TestCase
         ]);
 
         // 2. Guest submits QR payment proof -> ownerA + cashierStaffA notified; frontDeskStaffA NOT notified
-        $bookingService->submitPaymentProof($booking, 'GCASH-REF-555111', 'payment-proofs/proof1.jpg');
+        $bookingService->submitPaymentProof($booking, 'payment-proofs/proof1.jpg');
 
         $this->assertDatabaseHas('user_notifications', [
             'user_id' => $ownerA->id,
@@ -246,33 +244,7 @@ class NotificationBellTest extends TestCase
             'type' => 'payment.proof_submitted',
         ]);
 
-        // 3. Another booking attempts to reuse the same payment reference -> fraud alert to ownerA & cashierStaffA
-        $secondBooking = $bookingService->bookAvailableSlots(
-            business: $businessA,
-            customerName: 'Fraud Tester',
-            phone: '09179998888',
-            requestedSlots: [[
-                'bookable_unit_id' => $unitA2->id,
-                'date' => '2026-12-10',
-                'start_time' => '16:00:00',
-            ]],
-            paymentMethod: PaymentMethod::GCash,
-        );
-
-        try {
-            $bookingService->submitPaymentProof($secondBooking, 'GCASH-REF-555111', 'payment-proofs/proof2.jpg');
-            $this->fail('Expected DuplicatePaymentReferenceException to be thrown.');
-        } catch (DuplicatePaymentReferenceException) {
-            // expected
-        }
-
-        $this->assertDatabaseHas('user_notifications', [
-            'user_id' => $ownerA->id,
-            'type' => 'payment.duplicate_reference_blocked',
-            'severity' => UserNotification::SEVERITY_DANGER,
-        ]);
-
-        // 4. Owner A approves first booking -> Guest notified
+        // 3. Owner A approves first booking -> Guest notified
         $booking = $bookingService->approvePendingBooking($ownerA, $booking->fresh());
         $this->assertDatabaseHas('user_notifications', [
             'user_id' => null,

@@ -252,7 +252,6 @@ class OwnerReportService
             'Refund Status',
             'Refund Reason',
             'Payment Method',
-            'Reference #',
             'Amount (PHP)',
         ]];
 
@@ -275,7 +274,6 @@ class OwnerReportService
                     $booking->refund_status?->label() ?? 'None',
                     (string) ($booking->refund_reason ?? ''),
                     $booking->payment_method->shortLabel(),
-                    (string) ($booking->payment_reference_number ?? ''),
                     number_format((float) $booking->total_amount, 2, '.', ''),
                 ],
             );

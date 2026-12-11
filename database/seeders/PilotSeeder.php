@@ -187,7 +187,7 @@ class PilotSeeder extends Seeder
                 'lng' => 124.6061000,
                 'contact_phone' => '09178005566',
                 'description' => 'Boutique hair styling, scalp spa, and nail studio with direct GCash/Maya QR slot holds and zero-waiting chair scheduling.',
-                'rules' => "Pay booking deposit via GCash or Maya QR within 15 minutes to lock your chair.\nEnter your exact reference number on your booking pass.\nPlease arrive 10 minutes before your appointment.",
+                'rules' => "Pay booking deposit via GCash or Maya QR within 15 minutes to lock your chair.\nUpload your receipt screenshot on your booking pass.\nPlease arrive 10 minutes before your appointment.",
                 'operating_open_time' => '09:00:00',
                 'operating_close_time' => '20:00:00',
                 'max_daily_hours_per_customer' => 2,
@@ -284,7 +284,7 @@ class PilotSeeder extends Seeder
                 'lng' => 124.6130000,
                 'contact_phone' => '09178009900',
                 'description' => 'Acoustically treated podcast booth and cyclorama photography studio with direct GCash/Maya booking holds and batch workshop queues.',
-                'rules' => "Upload GCash or Maya screenshot + reference number within 20 minutes to confirm your studio hold.\nRespect studio turnaround buffers between sessions.",
+                'rules' => "Upload GCash or Maya receipt screenshot within 20 minutes to confirm your studio hold.\nRespect studio turnaround buffers between sessions.",
                 'operating_open_time' => '08:00:00',
                 'operating_close_time' => '22:00:00',
                 'max_daily_hours_per_customer' => 3,
@@ -348,50 +348,53 @@ class PilotSeeder extends Seeder
             );
         }
 
-        // Sample SaaS Subscription Payment Ledger (Idempotent by reference_number)
+        // Sample SaaS Subscription Payment Ledger (Idempotent by business + channel + notes)
         SubscriptionPayment::query()->updateOrCreate(
-            ['reference_number' => 'GCASH-PILOT-OPH01'],
             [
                 'business_id' => $pickleHub->id,
+                'payment_channel' => 'GCash',
+                'notes' => 'Monthly ₱700 SaaS renewal',
+            ],
+            [
                 'submitted_by_user_id' => $superAdmin->id,
                 'reviewed_by_user_id' => $superAdmin->id,
                 'amount' => 700.00,
                 'days_extended' => 30,
-                'payment_channel' => 'GCash',
                 'status' => SubscriptionPaymentStatus::Approved,
-                'notes' => 'Monthly ₱700 SaaS renewal',
                 'paid_at' => now()->subDays(5),
                 'reviewed_at' => now()->subDays(5),
             ],
         );
 
         SubscriptionPayment::query()->updateOrCreate(
-            ['reference_number' => 'GOTYME-PILOT-CVD01'],
             [
                 'business_id' => $clearViewClinic->id,
+                'payment_channel' => 'GoTyme',
+                'notes' => 'Monthly ₱700 SaaS renewal',
+            ],
+            [
                 'submitted_by_user_id' => $superAdmin->id,
                 'reviewed_by_user_id' => $superAdmin->id,
                 'amount' => 700.00,
                 'days_extended' => 30,
-                'payment_channel' => 'GoTyme',
                 'status' => SubscriptionPaymentStatus::Approved,
-                'notes' => 'Monthly ₱700 SaaS renewal',
                 'paid_at' => now()->subDays(2),
                 'reviewed_at' => now()->subDays(2),
             ],
         );
 
         SubscriptionPayment::query()->updateOrCreate(
-            ['reference_number' => 'MARIBANK-PILOT-PLS01'],
             [
                 'business_id' => $pulseStudio->id,
+                'payment_channel' => 'MariBank',
+                'notes' => 'Early conversion from 30-day trial',
+            ],
+            [
                 'submitted_by_user_id' => null,
                 'reviewed_by_user_id' => null,
                 'amount' => 700.00,
                 'days_extended' => 30,
-                'payment_channel' => 'MariBank',
                 'status' => SubscriptionPaymentStatus::Pending,
-                'notes' => 'Early conversion from 30-day trial',
                 'paid_at' => now()->subHours(3),
                 'reviewed_at' => null,
             ],

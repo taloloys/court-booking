@@ -868,7 +868,7 @@
         @endif
 
         {{-- =================================================================
-             MODAL 5: BILLING & RENEWAL OPTIONS (CHANNEL, REF # & TRIAL EXTEND)
+             MODAL 5: BILLING & RENEWAL OPTIONS (CHANNEL & TRIAL EXTEND)
         ================================================================== --}}
         @if ($showBillingModal)
             <div class="fixed inset-0 z-50 flex items-end justify-center bg-rally-ink-deep/75 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" wire:click.self="closeBillingModal">
@@ -904,11 +904,6 @@
                                     <option value="Cash">Cash</option>
                                 </select>
                             </div>
-                        </div>
-
-                        <div>
-                            <label for="billing-ref" class="block text-xs font-semibold text-rally-charcoal">Payment Reference # (Optional)</label>
-                            <input id="billing-ref" type="text" wire:model="billingReference" placeholder="e.g. GCASH-90812412" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 font-mono text-xs uppercase">
                         </div>
 
                         <x-rally.button type="submit" variant="primary" :arrow="true" class="w-full justify-between">

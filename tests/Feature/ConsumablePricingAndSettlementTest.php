@@ -150,7 +150,6 @@ class ConsumablePricingAndSettlementTest extends TestCase
 
         Livewire::test(DigitalBookingPass::class, ['booking' => $booking])
             ->assertSee('100% Consumable')
-            ->set('paymentReferenceNumber', 'GCASH-STUDY-300')
             ->set('paymentProof', $receipt)
             ->call('submitPaymentProof')
             ->assertHasNoErrors()
@@ -256,7 +255,7 @@ class ConsumablePricingAndSettlementTest extends TestCase
         $hourlyBooking = $bookingService->bookAvailableSlots($studyHub, 'Hourly Guest', '09175550005', [
             ['bookable_unit_id' => $court->id, 'date' => $tomorrow, 'start_time' => '16:00:00'],
         ]);
-        $bookingService->submitPaymentProof($hourlyBooking, 'REF-HOURLY-01', 'payment-proofs/hourly.jpg');
+        $bookingService->submitPaymentProof($hourlyBooking, 'payment-proofs/hourly.jpg');
 
         try {
             $bookingService->recordConsumableSpend($hubOwner, $hourlyBooking->fresh(), 450.0);

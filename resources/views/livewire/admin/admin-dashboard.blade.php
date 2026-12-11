@@ -160,7 +160,7 @@
                             <input
                                 type="search"
                                 wire:model.live.debounce.250ms="search"
-                                placeholder="Search booking code, customer, phone, or GCash/Maya ref…"
+                                placeholder="Search booking code, customer, phone, or business…"
                                 aria-label="Search bookings"
                                 class="min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle pl-9 pr-3 text-xs text-rally-charcoal placeholder:font-normal placeholder:text-rally-muted/45 focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
                             >
@@ -232,9 +232,6 @@
                                     </td>
                                     <td class="px-5 py-3.5 text-right align-top font-mono text-xs tabular-nums">
                                         <div class="font-bold text-rally-ink">{{ $b->formattedTotalAmount() }} · {{ $b->payment_method->shortLabel() }}</div>
-                                        @if ($b->payment_reference_number)
-                                            <div class="mt-0.5 text-[11px] text-rally-muted">Ref: {{ $b->payment_reference_number }}</div>
-                                        @endif
                                     </td>
                                 </tr>
                             @empty
