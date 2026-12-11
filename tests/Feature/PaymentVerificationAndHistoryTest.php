@@ -56,7 +56,7 @@ class PaymentVerificationAndHistoryTest extends TestCase
             ->set('customerPhone', '09175550111')
             ->set('paymentMethod', PaymentMethod::OnSite->value)
             ->call('confirmBooking')
-            ->assertSee('Online reservations require GCash or Maya payment.');
+            ->assertSee('Online reservations require an accepted online payment method.');
 
         $this->assertSame(0, Booking::query()->count());
 
@@ -72,7 +72,7 @@ class PaymentVerificationAndHistoryTest extends TestCase
             );
             $this->fail('Expected InvalidSlotRequestException for public on_site booking.');
         } catch (InvalidSlotRequestException $e) {
-            $this->assertStringContainsString('GCash or Maya', $e->getMessage());
+            $this->assertStringContainsString('online payment', mb_strtolower($e->getMessage()));
         }
 
         // Walk-In Blocker still records PaymentMethod::OnSite internally
@@ -683,5 +683,101 @@ class PaymentVerificationAndHistoryTest extends TestCase
         Livewire::test(DigitalBookingPass::class, ['booking' => $holdDeny])
             ->assertSee('Payment Denied')
             ->assertSee('Receipt image is cropped and blurry');
+    }
+
+    public function test_owner_can_configure_additional_payment_channels_and_separate_per_method_account_numbers(): void
+    {
+        Storage::fake();
+
+        $business = Business::factory()->activeSubscription(20)->create([
+            'name' => 'Montillano Wellness Studio',
+            'auto_confirm_bookings' => true,
+            'gcash_account_name' => 'Janilla Marie Montillano',
+            'gcash_account_number' => '09677506811',
+            'accepted_payment_methods' => [PaymentMethod::GCash->value, PaymentMethod::Maya->value],
+            'payment_accounts' => null,
+        ]);
+        $unit = BookableUnit::factory()->for($business)->create(['name' => 'Room 1', 'rate' => 500]);
+        $owner = User::factory()->businessOwner($business)->create();
+        $date = now('Asia/Manila')->addDay()->toDateString();
+
+        // 1. By default (same number mode), both GCash and Maya resolve to the shared default account
+        $this->assertSame('09677506811', $business->paymentAccountFor(PaymentMethod::GCash)['account_number']);
+        $this->assertSame('09677506811', $business->paymentAccountFor(PaymentMethod::Maya)['account_number']);
+
+        // 2. Owner enables GoTyme, MariBank, and Bank Transfer + turns on separate per-method account details
+        $this->actingAs($owner);
+        Livewire::test(OwnerSettings::class)
+            ->assertSet('useSeparatePaymentAccounts', false)
+            ->set('acceptedPaymentMethods', [
+                PaymentMethod::GCash->value,
+                PaymentMethod::Maya->value,
+                PaymentMethod::GoTyme->value,
+                PaymentMethod::MariBank->value,
+                PaymentMethod::BankTransfer->value,
+            ])
+            ->set('useSeparatePaymentAccounts', true)
+            ->set('paymentAccounts.maya.account_name', 'Janilla Maya Biz')
+            ->set('paymentAccounts.maya.account_number', '09181112222')
+            ->set('paymentAccounts.gotyme.account_number', '019283746512')
+            ->set('paymentAccounts.bank_transfer.bank_name', 'BDO')
+            ->set('paymentAccounts.bank_transfer.account_name', 'Montillano OPC')
+            ->set('paymentAccounts.bank_transfer.account_number', '001234567890')
+            ->call('saveSettings')
+            ->assertHasNoErrors();
+
+        $business->refresh();
+
+        // GCash & MariBank left blank -> fall back to shared default; Maya/GoTyme/BankTransfer use custom values
+        $this->assertSame('09677506811', $business->paymentAccountFor(PaymentMethod::GCash)['account_number']);
+        $this->assertSame('09677506811', $business->paymentAccountFor(PaymentMethod::MariBank)['account_number']);
+        $this->assertSame('Janilla Maya Biz', $business->paymentAccountFor(PaymentMethod::Maya)['account_name']);
+        $this->assertSame('09181112222', $business->paymentAccountFor(PaymentMethod::Maya)['account_number']);
+        $this->assertSame('019283746512', $business->paymentAccountFor(PaymentMethod::GoTyme)['account_number']);
+        $this->assertSame('BDO', $business->paymentAccountFor(PaymentMethod::BankTransfer)['bank_name']);
+        $this->assertSame('001234567890', $business->paymentAccountFor(PaymentMethod::BankTransfer)['account_number']);
+
+        // 3. Public storefront dynamically switches recipient name, bank, and number per selected method
+        Livewire::test(BusinessSlotBooking::class, ['business' => $business])
+            ->set('paymentMethod', PaymentMethod::GCash->value)
+            ->assertSee('Janilla Marie Montillano')
+            ->assertSee('09677506811')
+            ->set('paymentMethod', PaymentMethod::Maya->value)
+            ->assertSee('Janilla Maya Biz')
+            ->assertSee('09181112222')
+            ->set('paymentMethod', PaymentMethod::GoTyme->value)
+            ->assertSee('019283746512')
+            ->set('paymentMethod', PaymentMethod::BankTransfer->value)
+            ->assertSee('Bank Transfer (BDO)')
+            ->assertSee('Montillano OPC')
+            ->assertSee('001234567890')
+            ->call('selectDate', $date)
+            ->call('toggleSlot', $unit->id, '10:00:00')
+            ->set('customerName', 'Paolo Lim')
+            ->set('customerPhone', '09174445566')
+            ->call('confirmBooking')
+            ->assertHasNoErrors();
+
+        $bankBooking = Booking::query()->where('customer_name', 'Paolo Lim')->firstOrFail();
+        $this->assertSame(PaymentMethod::BankTransfer, $bankBooking->payment_method);
+
+        // 4. Digital Booking Pass displays BDO Bank Transfer account details and accepts screenshot upload
+        Livewire::test(DigitalBookingPass::class, ['booking' => $bankBooking])
+            ->assertSee('BDO')
+            ->assertSee('Montillano OPC')
+            ->assertSee('001234567890')
+            ->set('paymentProof', UploadedFile::fake()->image('bdo-transfer.jpg', 720, 1280))
+            ->call('submitPaymentProof')
+            ->assertHasNoErrors()
+            ->assertSee('Scannable QR code for booking');
+
+        $this->assertSame(BookingStatus::Confirmed, $bankBooking->fresh()->status);
+
+        // 5. Owner Payment History includes and filters by Bank Transfer cleanly
+        Livewire::test(OwnerPayments::class)
+            ->set('methodFilter', PaymentMethod::BankTransfer->value)
+            ->assertSee($bankBooking->booking_code)
+            ->set('methodFilter', PaymentMethod::GoTyme->value)
+            ->assertDontSee($bankBooking->booking_code);
     }
 }

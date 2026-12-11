@@ -48,6 +48,7 @@ use Illuminate\Support\Str;
     'maya_qr_path',
     'gcash_account_name',
     'gcash_account_number',
+    'payment_accounts',
     'accepted_payment_methods',
     'auto_confirm_bookings',
     'payment_hold_minutes',
@@ -71,6 +72,7 @@ class Business extends Model
             'trial_ends_at' => 'datetime',
             'subscription_ends_at' => 'datetime',
             'is_manually_suspended' => 'boolean',
+            'payment_accounts' => 'array',
             'accepted_payment_methods' => 'array',
             'auto_confirm_bookings' => 'boolean',
             'payment_hold_minutes' => 'integer',
@@ -351,15 +353,82 @@ class Business extends Model
         return $method->requiresQrProof() && in_array($method, $this->publicPaymentMethods(), true);
     }
 
+    /**
+     * Resolve recipient account details for a specific online payment method,
+     * falling back to the business's shared default account when no per-method override is configured.
+     *
+     * @return array{channel_label: string, bank_name: ?string, account_name: ?string, account_number: ?string}
+     */
+    public function paymentAccountFor(PaymentMethod $method): array
+    {
+        $accounts = is_array($this->payment_accounts) ? $this->payment_accounts : [];
+        $override = is_array($accounts[$method->value] ?? null) ? $accounts[$method->value] : [];
+
+        $bankName = trim((string) ($override['bank_name'] ?? ''));
+        $accountName = trim((string) ($override['account_name'] ?? ''));
+        $accountNumber = trim((string) ($override['account_number'] ?? ''));
+
+        $resolvedName = $accountName !== ''
+            ? $accountName
+            : (trim((string) ($this->gcash_account_name ?? '')) ?: null);
+        $resolvedNumber = $accountNumber !== ''
+            ? $accountNumber
+            : (trim((string) ($this->gcash_account_number ?? '')) ?: null);
+
+        $channelLabel = $method === PaymentMethod::BankTransfer && $bankName !== ''
+            ? "Bank Transfer ({$bankName})"
+            : $method->shortLabel();
+
+        return [
+            'channel_label' => $channelLabel,
+            'bank_name' => $bankName !== '' ? $bankName : null,
+            'account_name' => $resolvedName,
+            'account_number' => $resolvedNumber,
+        ];
+    }
+
+    public function hasCustomPaymentAccounts(): bool
+    {
+        $accounts = is_array($this->payment_accounts) ? $this->payment_accounts : [];
+
+        foreach ($accounts as $entry) {
+            if (! is_array($entry)) {
+                continue;
+            }
+            if (
+                trim((string) ($entry['account_name'] ?? '')) !== ''
+                || trim((string) ($entry['account_number'] ?? '')) !== ''
+                || trim((string) ($entry['bank_name'] ?? '')) !== ''
+            ) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function hasOnlinePaymentConfigured(): bool
     {
-        if ($this->publicPaymentMethods() === []) {
+        $publicMethods = $this->publicPaymentMethods();
+        if ($publicMethods === []) {
             return false;
         }
 
-        return trim((string) ($this->gcash_account_number ?? '')) !== ''
+        if (
+            trim((string) ($this->gcash_account_number ?? '')) !== ''
             || trim((string) ($this->gcash_qr_path ?? '')) !== ''
-            || trim((string) ($this->maya_qr_path ?? '')) !== '';
+            || trim((string) ($this->maya_qr_path ?? '')) !== ''
+        ) {
+            return true;
+        }
+
+        foreach ($publicMethods as $method) {
+            if (($this->paymentAccountFor($method)['account_number'] ?? null) !== null) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function formattedOperatingHours(): string

@@ -121,7 +121,7 @@
             {{-- Direct-to-Owner Payment Verification & Auto-Accept Toggle --}}
             <div class="rounded-3xl border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-card)]">
                 <h2 class="text-base font-bold text-rally-ink">Direct-to-Owner Payment &amp; Approval Mode</h2>
-                <p class="mt-1 text-xs text-rally-muted">All public online reservations require a direct GCash or Maya receipt screenshot before unlocking the Check-In QR. Staff or owners check the uploaded file directly. myreservation.space takes 0% commission.</p>
+                <p class="mt-1 text-xs text-rally-muted">All public online reservations require a direct online payment receipt screenshot (GCash, Maya, GoTyme, MariBank, or Bank Transfer) before unlocking the Check-In QR. Staff or owners check the uploaded file directly. myreservation.space takes 0% commission.</p>
 
                 <x-rally.section-divider class="my-5" />
 
@@ -133,8 +133,8 @@
                             </div>
                             <p class="mt-1 text-xs leading-relaxed text-rally-muted">
                                 {{ $autoConfirmBookings
-                                    ? "Guests upload their GCash/Maya receipt screenshot within {$paymentHoldMinutes} minutes to immediately unlock their Check-In QR. Staff or the owner verify the uploaded receipt on-site during check-in — and you can still disapprove with a reason anytime."
-                                    : "Guests upload their GCash/Maya receipt screenshot within {$paymentHoldMinutes} minutes. The Check-In QR stays locked until you (or authorized staff) check the uploaded file and decide to approve or deny with a reason." }}
+                                    ? "Guests upload their payment receipt screenshot within {$paymentHoldMinutes} minutes to immediately unlock their Check-In QR. Staff or the owner verify the uploaded receipt on-site during check-in — and you can still disapprove with a reason anytime."
+                                    : "Guests upload their payment receipt screenshot within {$paymentHoldMinutes} minutes. The Check-In QR stays locked until you (or authorized staff) check the uploaded file and decide to approve or deny with a reason." }}
                             </p>
                         </div>
                         <input type="checkbox" wire:model.live="autoConfirmBookings" class="mt-1 h-5 w-5 shrink-0 accent-rally-accent">
@@ -148,11 +148,11 @@
                         @error('paymentHoldMinutes') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                     </div>
                     <div>
-                        <label for="gcash-name" class="block text-xs font-semibold text-rally-charcoal">GCash / Maya Account Name</label>
-                        <input id="gcash-name" type="text" wire:model="gcashAccountName" class="mt-1.5 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 text-sm focus:border-rally-accent focus:bg-rally-surface focus:outline-none">
+                        <label for="gcash-name" class="block text-xs font-semibold text-rally-charcoal">Default Account Name (Shared)</label>
+                        <input id="gcash-name" type="text" wire:model="gcashAccountName" placeholder="e.g. Juan Dela Cruz" class="mt-1.5 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 text-sm placeholder:font-normal placeholder:text-rally-muted/45 focus:border-rally-accent focus:bg-rally-surface focus:outline-none">
                     </div>
                     <div>
-                        <label for="gcash-number" class="block text-xs font-semibold text-rally-charcoal">GCash / Maya Mobile #</label>
+                        <label for="gcash-number" class="block text-xs font-semibold text-rally-charcoal">Default Mobile # (Shared)</label>
                         <input
                             id="gcash-number"
                             type="tel"
@@ -169,18 +169,101 @@
                         @error('gcashAccountNumber') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                     </div>
                 </div>
+                <p class="mt-1.5 text-[11px] text-rally-muted">Used automatically for all selected payment methods when they share the same name and mobile number.</p>
 
                 <div class="mt-4">
-                    <span class="block text-xs font-semibold text-rally-charcoal">Accepted Online E-Wallet Methods (Public Checkout)</span>
-                    <p class="mt-0.5 text-[11px] text-rally-muted">Public checkout supports GCash and Maya only. Walk-in cash bookings remain tracked internally via 1-Tap Walk-In Blocks.</p>
+                    <span class="block text-xs font-semibold text-rally-charcoal">Accepted Online Payment Methods (Public Checkout)</span>
+                    <p class="mt-0.5 text-[11px] text-rally-muted">Choose every e-wallet or bank channel customers can pay into directly. Walk-in cash bookings remain tracked internally via 1-Tap Walk-In Blocks.</p>
                     <div class="mt-2 flex flex-wrap gap-2.5">
                         @foreach ($paymentMethods as $method)
-                            <label class="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-rally-border bg-rally-subtle px-3.5 text-xs font-semibold text-rally-charcoal">
-                                <input type="checkbox" wire:model="acceptedPaymentMethods" value="{{ $method->value }}" class="h-4 w-4 accent-rally-accent">
+                            <label wire:key="accepted-method-{{ $method->value }}" class="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3.5 text-xs font-semibold transition {{ in_array($method->value, $acceptedPaymentMethods, true) ? 'border-rally-accent bg-rally-accent-soft text-rally-accent font-bold' : 'border-rally-border bg-rally-subtle text-rally-charcoal hover:border-rally-accent/50' }}">
+                                <input type="checkbox" wire:model.live="acceptedPaymentMethods" value="{{ $method->value }}" class="h-4 w-4 accent-rally-accent">
                                 <span>{{ $method->label() }}</span>
                             </label>
                         @endforeach
                     </div>
+                    @error('acceptedPaymentMethods') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
+                </div>
+
+                @php
+                    $bankTransferSelected = in_array('bank_transfer', $acceptedPaymentMethods, true);
+                    $showPerMethodAccounts = $useSeparatePaymentAccounts || $bankTransferSelected;
+                    $visibleAccountMethods = collect($paymentMethods)->filter(
+                        fn ($m) => in_array($m->value, $acceptedPaymentMethods, true)
+                            && ($useSeparatePaymentAccounts || $m->value === 'bank_transfer')
+                    );
+                @endphp
+
+                <div class="mt-4 rounded-2xl border border-rally-border bg-rally-subtle p-4">
+                    <label class="flex cursor-pointer items-start justify-between gap-4">
+                        <div>
+                            <div class="text-xs font-bold text-rally-ink sm:text-sm">
+                                Use different account name or number per payment method
+                            </div>
+                            <p class="mt-0.5 text-[11px] leading-relaxed text-rally-muted">
+                                Leave unchecked if GCash, Maya, and your other methods use the same account details above. Turn this on if Maya, GoTyme, MariBank, or Bank Transfer uses a different number or account name.
+                            </p>
+                        </div>
+                        <input type="checkbox" wire:model.live="useSeparatePaymentAccounts" class="mt-0.5 h-5 w-5 shrink-0 accent-rally-accent">
+                    </label>
+
+                    @if ($showPerMethodAccounts && $visibleAccountMethods->isNotEmpty())
+                        <div class="mt-4 space-y-3 border-t border-rally-border pt-4">
+                            @foreach ($visibleAccountMethods as $m)
+                                @php
+                                    $isBank = $m->value === 'bank_transfer';
+                                    $usesBankDigits = $m->usesBankAccountNumber();
+                                @endphp
+                                <div wire:key="pay-acct-{{ $m->value }}" class="rounded-xl border border-rally-border bg-rally-surface p-3.5">
+                                    <div class="flex flex-wrap items-center justify-between gap-2">
+                                        <span class="text-xs font-bold text-rally-ink">{{ $m->label() }}</span>
+                                        <span class="text-[11px] text-rally-muted">Blank fields fall back to default above</span>
+                                    </div>
+                                    <div class="mt-2.5 grid grid-cols-1 gap-3 {{ $isBank ? 'sm:grid-cols-3' : 'sm:grid-cols-2' }}">
+                                        @if ($isBank)
+                                            <div>
+                                                <label for="pay-bank-{{ $m->value }}" class="block text-[11px] font-semibold text-rally-charcoal">Bank Name</label>
+                                                <input
+                                                    id="pay-bank-{{ $m->value }}"
+                                                    type="text"
+                                                    wire:model="paymentAccounts.{{ $m->value }}.bank_name"
+                                                    placeholder="e.g. BDO, BPI, UnionBank"
+                                                    class="mt-1 min-h-10 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs text-rally-ink placeholder:text-rally-muted/50 focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                                                >
+                                                @error("paymentAccounts.{$m->value}.bank_name") <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
+                                            </div>
+                                        @endif
+                                        <div>
+                                            <label for="pay-name-{{ $m->value }}" class="block text-[11px] font-semibold text-rally-charcoal">Account Name</label>
+                                            <input
+                                                id="pay-name-{{ $m->value }}"
+                                                type="text"
+                                                wire:model="paymentAccounts.{{ $m->value }}.account_name"
+                                                placeholder="{{ $gcashAccountName !== '' ? 'Same as default: '.$gcashAccountName : 'e.g. Juan Dela Cruz' }}"
+                                                class="mt-1 min-h-10 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs text-rally-ink placeholder:text-rally-muted/50 focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                                            >
+                                            @error("paymentAccounts.{$m->value}.account_name") <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
+                                        </div>
+                                        <div>
+                                            <label for="pay-num-{{ $m->value }}" class="block text-[11px] font-semibold text-rally-charcoal">{{ $usesBankDigits ? 'Account / Mobile #' : 'Mobile #' }}</label>
+                                            <input
+                                                id="pay-num-{{ $m->value }}"
+                                                type="tel"
+                                                inputmode="numeric"
+                                                maxlength="{{ $usesBankDigits ? 20 : 13 }}"
+                                                data-digits-only
+                                                wire:model="paymentAccounts.{{ $m->value }}.account_number"
+                                                placeholder="{{ $usesBankDigits ? 'e.g. 001234567890' : ($gcashAccountNumber !== '' ? 'Same as default: '.$gcashAccountNumber : '09178001122') }}"
+                                                oninput="this.value = this.value.replace(/\D/g, '').slice(0, {{ $usesBankDigits ? 20 : 13 }});"
+                                                class="mt-1 min-h-10 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-xs text-rally-ink placeholder:font-sans placeholder:text-rally-muted/50 focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                                            >
+                                            @error("paymentAccounts.{$m->value}.account_number") <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
+                                        </div>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    @endif
                 </div>
             </div>
 

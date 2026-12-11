@@ -300,7 +300,7 @@ class BusinessSlotBooking extends Component
 
         $method = PaymentMethod::tryFrom($this->paymentMethod);
         if ($method === null || ! $method->requiresQrProof()) {
-            $this->bookingError = 'Online reservations require GCash or Maya payment.';
+            $this->bookingError = 'Online reservations require an accepted online payment method.';
 
             return null;
         }
@@ -610,6 +610,11 @@ class BusinessSlotBooking extends Component
         $publicMethods = $this->business->publicPaymentMethods();
         $onlinePaymentReady = $this->business->hasOnlinePaymentConfigured();
         $requiresQrHold = true;
+        $activeMethodEnum = PaymentMethod::tryFrom($this->paymentMethod);
+        if ($activeMethodEnum === null || ! in_array($activeMethodEnum, $publicMethods, true)) {
+            $activeMethodEnum = $publicMethods[0] ?? PaymentMethod::GCash;
+        }
+        $selectedPaymentAccount = $this->business->paymentAccountFor($activeMethodEnum);
 
         $upcomingSessions = $this->business->group_sessions_enabled
             ? $this->business->groupSessions()
@@ -642,6 +647,7 @@ class BusinessSlotBooking extends Component
             'selectedTotalAmount' => $selectedTotalAmount,
             'selectedConsumableCredit' => $selectedConsumableCredit,
             'acceptedMethods' => $publicMethods,
+            'selectedPaymentAccount' => $selectedPaymentAccount,
             'onlinePaymentReady' => $onlinePaymentReady,
             'requiresQrHold' => $requiresQrHold,
             'isAutoConfirmMode' => (bool) $this->business->auto_confirm_bookings,

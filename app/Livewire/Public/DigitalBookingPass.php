@@ -20,6 +20,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 use Livewire\WithFileUploads;
@@ -99,11 +100,11 @@ class DigitalBookingPass extends Component
         RateLimiter::hit($throttleKey, 60);
 
         $this->validate([
-            'selectedPaymentMethod' => ['required', 'string', 'in:gcash,maya'],
+            'selectedPaymentMethod' => ['required', 'string', Rule::in(PaymentMethod::publicOnlineValues())],
             'paymentProof' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ], [
-            'selectedPaymentMethod.required' => 'Select GCash or Maya to submit your payment proof.',
-            'paymentProof.required' => 'Upload a screenshot of your GCash or Maya payment receipt.',
+            'selectedPaymentMethod.required' => 'Select a payment method to submit your payment proof.',
+            'paymentProof.required' => 'Upload a screenshot of your payment receipt.',
             'paymentProof.image' => 'Receipt proof must be a valid image file (JPG, PNG, or WebP).',
             'paymentProof.mimes' => 'Receipt proof must be JPG, PNG, or WebP.',
             'paymentProof.max' => 'Receipt screenshot must be 5 MB or smaller.',
@@ -389,10 +390,18 @@ class DigitalBookingPass extends Component
             },
         )->values();
 
+        $publicMethods = $business?->publicPaymentMethods() ?: PaymentMethod::publicOnlineCases();
+        $activePaymentMethod = $this->booking->payment_method->requiresQrProof()
+            ? $this->booking->payment_method
+            : (PaymentMethod::tryFrom($this->selectedPaymentMethod) ?? $publicMethods[0] ?? PaymentMethod::GCash);
+        $activePaymentAccount = $business?->paymentAccountFor($activePaymentMethod);
+
         return view('livewire.public.digital-booking-pass', [
             'canRevealCheckInQr' => $canRevealCheckInQr,
             'qrSvg' => $qrSvg,
-            'publicPaymentMethods' => $business?->publicPaymentMethods() ?: PaymentMethod::publicOnlineCases(),
+            'publicPaymentMethods' => $publicMethods,
+            'activePaymentMethod' => $activePaymentMethod,
+            'activePaymentAccount' => $activePaymentAccount,
             'needsMethodPicker' => ! $this->booking->payment_method->requiresQrProof(),
             'formattedPhone' => PhoneNormalizer::format($this->booking->phone),
             'displayDate' => $firstSlotDate ? $firstSlotDate->format('D, M j, Y') : $this->booking->created_at?->format('D, M j, Y'),

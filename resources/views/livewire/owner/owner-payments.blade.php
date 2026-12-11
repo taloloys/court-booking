@@ -159,9 +159,10 @@
                     <div class="md:col-span-3">
                         <label for="pay-method-filter" class="sr-only">Filter by payment method</label>
                         <select id="pay-method-filter" wire:model.live="methodFilter" class="min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs font-semibold text-rally-charcoal">
-                            <option value="all">All E-Wallets (GCash &amp; Maya)</option>
-                            <option value="gcash">GCash Only</option>
-                            <option value="maya">Maya Only</option>
+                            <option value="all">All Online Payment Methods</option>
+                            @foreach (\App\Enums\PaymentMethod::publicOnlineCases() as $methodCase)
+                                <option value="{{ $methodCase->value }}">{{ $methodCase->shortLabel() }} Only</option>
+                            @endforeach
                         </select>
                     </div>
                     <div class="md:col-span-3">

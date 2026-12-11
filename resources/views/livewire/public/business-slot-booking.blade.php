@@ -778,19 +778,19 @@
                                     </label>
                                 @endforeach
                             </div>
-                            @if ($business->gcash_account_name || $business->gcash_account_number)
+                            @if ($selectedPaymentAccount && ($selectedPaymentAccount['account_name'] || $selectedPaymentAccount['account_number']))
                                 <div class="mt-2.5 rounded-xl border border-rally-border bg-rally-subtle px-3.5 py-2.5">
                                     <div class="text-[11px] font-semibold text-rally-muted">
-                                        Send {{ $paymentMethod === 'maya' ? 'Maya' : 'GCash' }} Payment To
+                                        Send {{ $selectedPaymentAccount['channel_label'] }} Payment To
                                     </div>
-                                    @if ($business->gcash_account_name)
+                                    @if ($selectedPaymentAccount['account_name'])
                                         <div class="mt-0.5 text-sm font-bold text-rally-ink">
-                                            {{ $business->gcash_account_name }}
+                                            {{ $selectedPaymentAccount['account_name'] }}
                                         </div>
                                     @endif
-                                    @if ($business->gcash_account_number)
+                                    @if ($selectedPaymentAccount['account_number'])
                                         <div class="mt-0.5 font-mono text-sm font-bold tracking-wide text-rally-accent tabular-nums">
-                                            {{ $business->gcash_account_number }}
+                                            {{ $selectedPaymentAccount['account_number'] }}
                                         </div>
                                     @endif
                                 </div>
@@ -799,9 +799,9 @@
 
                         <div class="rounded-2xl border border-slot-waitlist-border/50 bg-slot-waitlist-bg/65 p-3 text-[11px] leading-relaxed text-slot-waitlist-fg">
                             @if ($isAutoConfirmMode)
-                                Your slot will be held for <strong>{{ $business->payment_hold_minutes }} minutes</strong>. On the next screen, pay via GCash/Maya and upload your <strong>receipt screenshot</strong> to instantly unlock your Check-In QR (verified on-site).
+                                Your slot will be held for <strong>{{ $business->payment_hold_minutes }} minutes</strong>. On the next screen, pay via your chosen channel and upload your <strong>receipt screenshot</strong> to instantly unlock your Check-In QR (verified on-site).
                             @else
-                                Your slot will be held for <strong>{{ $business->payment_hold_minutes }} minutes</strong>. On the next screen, pay via GCash/Maya and upload your <strong>receipt screenshot</strong> for owner/staff verification.
+                                Your slot will be held for <strong>{{ $business->payment_hold_minutes }} minutes</strong>. On the next screen, pay via your chosen channel and upload your <strong>receipt screenshot</strong> for owner/staff verification.
                             @endif
                         </div>
 
@@ -934,19 +934,19 @@
                                     </label>
                                 @endforeach
                             </div>
-                            @if ($business->gcash_account_name || $business->gcash_account_number)
+                            @if ($selectedPaymentAccount && ($selectedPaymentAccount['account_name'] || $selectedPaymentAccount['account_number']))
                                 <div class="mt-2 rounded-xl border border-rally-border bg-rally-subtle px-3.5 py-2.5">
                                     <div class="text-[11px] font-semibold text-rally-muted">
-                                        Send {{ $paymentMethod === 'maya' ? 'Maya' : 'GCash' }} Payment To
+                                        Send {{ $selectedPaymentAccount['channel_label'] }} Payment To
                                     </div>
-                                    @if ($business->gcash_account_name)
+                                    @if ($selectedPaymentAccount['account_name'])
                                         <div class="mt-0.5 text-sm font-bold text-rally-ink">
-                                            {{ $business->gcash_account_name }}
+                                            {{ $selectedPaymentAccount['account_name'] }}
                                         </div>
                                     @endif
-                                    @if ($business->gcash_account_number)
+                                    @if ($selectedPaymentAccount['account_number'])
                                         <div class="mt-0.5 font-mono text-sm font-bold tracking-wide text-rally-accent tabular-nums">
-                                            {{ $business->gcash_account_number }}
+                                            {{ $selectedPaymentAccount['account_number'] }}
                                         </div>
                                     @endif
                                 </div>

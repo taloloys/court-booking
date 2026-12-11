@@ -127,11 +127,11 @@ class SlotBookingService
         }
 
         if (! $business->hasOnlinePaymentConfigured()) {
-            throw new InvalidSlotRequestException("{$business->name} has not finished setting up online GCash/Maya payment details yet.");
+            throw new InvalidSlotRequestException("{$business->name} has not finished setting up online payment details yet.");
         }
 
         if (! $paymentMethod->requiresQrProof()) {
-            throw new InvalidSlotRequestException('Online reservations require direct GCash or Maya payment.');
+            throw new InvalidSlotRequestException('Online reservations require direct online payment (GCash, Maya, GoTyme, MariBank, or Bank Transfer).');
         }
 
         if (! $business->acceptsPublicPaymentMethod($paymentMethod)) {

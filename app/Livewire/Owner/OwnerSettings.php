@@ -49,6 +49,11 @@ class OwnerSettings extends Component
 
     public string $gcashAccountNumber = '';
 
+    public bool $useSeparatePaymentAccounts = false;
+
+    /** @var array<string, array{bank_name: string, account_name: string, account_number: string}> */
+    public array $paymentAccounts = [];
+
     /** @var array<int, string> */
     public array $acceptedPaymentMethods = ['gcash'];
 
@@ -113,11 +118,41 @@ class OwnerSettings extends Component
                 function (string $attribute, mixed $value, \Closure $fail): void {
                     $trimmed = trim((string) $value);
                     if ($trimmed !== '' && ! PhoneNormalizer::isValid($trimmed)) {
-                        $fail('GCash / Maya mobile number must contain digits only (10–13 digits, e.g. 09178001122).');
+                        $fail('Default mobile number must contain digits only (10–13 digits, e.g. 09178001122).');
                     }
                 },
             ],
             'acceptedPaymentMethods' => ['required', 'array', 'min:1'],
+            'paymentAccounts.*.bank_name' => ['nullable', 'string', 'max:60'],
+            'paymentAccounts.*.account_name' => ['nullable', 'string', 'max:120'],
+            'paymentAccounts.*.account_number' => [
+                'nullable',
+                'string',
+                'max:32',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    $trimmed = trim((string) $value);
+                    if ($trimmed === '') {
+                        return;
+                    }
+
+                    $parts = explode('.', $attribute);
+                    $methodKey = $parts[1] ?? '';
+                    $methodEnum = PaymentMethod::tryFrom($methodKey);
+
+                    if ($methodEnum !== null && $methodEnum->usesBankAccountNumber()) {
+                        if (preg_match('/^\d{8,20}$/', $trimmed) !== 1) {
+                            $fail("{$methodEnum->shortLabel()} account/mobile number must contain 8 to 20 digits only.");
+                        }
+
+                        return;
+                    }
+
+                    if (! PhoneNormalizer::isValid($trimmed)) {
+                        $label = $methodEnum?->shortLabel() ?? 'E-wallet';
+                        $fail("{$label} mobile number must contain digits only (10–13 digits, e.g. 09178001122).");
+                    }
+                },
+            ],
             'unitsState.*.name' => ['required', 'string', 'min:2', 'max:80'],
             'unitsState.*.description' => ['nullable', 'string', 'max:160'],
             'unitsState.*.rate' => ['required', 'numeric', 'min:0', 'max:100000'],
@@ -152,6 +187,33 @@ class OwnerSettings extends Component
         $maxDailySlots = (int) $this->maxDailyHoursPerCustomer;
         $this->maxDailyHoursPerCustomer = $maxDailySlots;
 
+        $cleanPaymentAccounts = [];
+        foreach (PaymentMethod::publicOnlineCases() as $methodCase) {
+            if (! in_array($methodCase->value, $validMethods, true)) {
+                continue;
+            }
+            if (! $this->useSeparatePaymentAccounts && $methodCase !== PaymentMethod::BankTransfer) {
+                continue;
+            }
+
+            $rawEntry = $this->paymentAccounts[$methodCase->value] ?? [];
+            $entryBankName = $methodCase === PaymentMethod::BankTransfer
+                ? trim((string) ($rawEntry['bank_name'] ?? ''))
+                : '';
+            $entryAccountName = trim((string) ($rawEntry['account_name'] ?? ''));
+            $entryAccountNumber = preg_replace('/\D+/', '', trim((string) ($rawEntry['account_number'] ?? ''))) ?? '';
+
+            if ($entryBankName === '' && $entryAccountName === '' && $entryAccountNumber === '') {
+                continue;
+            }
+
+            $cleanPaymentAccounts[$methodCase->value] = array_filter([
+                'bank_name' => $entryBankName !== '' ? $entryBankName : null,
+                'account_name' => $entryAccountName !== '' ? $entryAccountName : null,
+                'account_number' => $entryAccountNumber !== '' ? $entryAccountNumber : null,
+            ], static fn ($v): bool => $v !== null);
+        }
+
         $this->business->update([
             'operating_open_time' => $this->operatingOpenTime.':00',
             'operating_close_time' => $this->operatingCloseTime.':00',
@@ -165,6 +227,7 @@ class OwnerSettings extends Component
             'payment_hold_minutes' => $this->paymentHoldMinutes,
             'gcash_account_name' => trim($this->gcashAccountName) ?: null,
             'gcash_account_number' => $cleanGcashNumber !== '' ? $cleanGcashNumber : null,
+            'payment_accounts' => $cleanPaymentAccounts !== [] ? $cleanPaymentAccounts : null,
             'accepted_payment_methods' => $validMethods,
         ]);
 
@@ -455,6 +518,27 @@ class OwnerSettings extends Component
         $this->acceptedPaymentMethods = $publicMethods !== []
             ? array_map(static fn (PaymentMethod $m) => $m->value, $publicMethods)
             : [PaymentMethod::GCash->value];
+
+        $savedAccounts = is_array($this->business->payment_accounts) ? $this->business->payment_accounts : [];
+        $this->paymentAccounts = [];
+        $hasNonBankOverride = false;
+        foreach (PaymentMethod::publicOnlineCases() as $methodCase) {
+            $entry = is_array($savedAccounts[$methodCase->value] ?? null) ? $savedAccounts[$methodCase->value] : [];
+            $bankName = trim((string) ($entry['bank_name'] ?? ''));
+            $acctName = trim((string) ($entry['account_name'] ?? ''));
+            $acctNumber = preg_replace('/\D+/', '', trim((string) ($entry['account_number'] ?? ''))) ?? '';
+
+            $this->paymentAccounts[$methodCase->value] = [
+                'bank_name' => $bankName,
+                'account_name' => $acctName,
+                'account_number' => $acctNumber,
+            ];
+
+            if ($methodCase !== PaymentMethod::BankTransfer && ($acctName !== '' || $acctNumber !== '')) {
+                $hasNonBankOverride = true;
+            }
+        }
+        $this->useSeparatePaymentAccounts = $hasNonBankOverride;
 
         $this->newUnitPricingModel = $this->business->defaultPricingModel()->value;
         $this->loadUnitsState();

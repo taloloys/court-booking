@@ -108,7 +108,7 @@ class OwnerPaymentHistoryService
             ->with(['slots.bookableUnit', 'paymentVerifiedBy', 'paymentDeniedBy']);
 
         $method = (string) ($filters['method'] ?? 'all');
-        if (in_array($method, [PaymentMethod::GCash->value, PaymentMethod::Maya->value], true)) {
+        if (in_array($method, PaymentMethod::publicOnlineValues(), true)) {
             $query->where('payment_method', $method);
         }
 
@@ -198,10 +198,7 @@ class OwnerPaymentHistoryService
         $query = Booking::query()
             ->where('business_id', $business->id)
             ->where('booking_type', BookingType::Standard->value)
-            ->whereIn('payment_method', [
-                PaymentMethod::GCash->value,
-                PaymentMethod::Maya->value,
-            ]);
+            ->whereIn('payment_method', PaymentMethod::publicOnlineValues());
 
         if ($range['start'] !== null && $range['end'] !== null) {
             $query->whereBetween('created_at', [

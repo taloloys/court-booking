@@ -15,8 +15,8 @@
                 'subtitle' => ($booking->hold_expires_at
                     ? 'Hold expires at '.$booking->hold_expires_at->timezone('Asia/Manila')->format('h:i A').'. '
                     : '').($booking->business?->auto_confirm_bookings
-                    ? 'Upload your GCash/Maya receipt screenshot below to immediately unlock your Check-In QR (verified on-site).'
-                    : 'Upload your GCash/Maya receipt screenshot below for owner/staff verification.'),
+                    ? 'Upload your payment receipt screenshot below to immediately unlock your Check-In QR (verified on-site).'
+                    : 'Upload your payment receipt screenshot below for owner/staff verification.'),
                 'pill' => 'Payment Required',
             ],
         BookingStatus::Waitlisted => [
@@ -122,11 +122,14 @@
 
                         <div class="mt-3.5 rounded-xl border border-rally-border bg-rally-surface p-4 sm:p-5">
                             <div class="text-sm font-semibold text-rally-charcoal">
-                                Method: <strong class="text-rally-ink">{{ $booking->payment_method->label() }}</strong>
+                                Method: <strong class="text-rally-ink">{{ $activePaymentMethod->label() }}</strong>
+                                @if (! empty($activePaymentAccount['bank_name']))
+                                    <span class="ml-1 rounded-full bg-rally-accent-soft px-2 py-0.5 text-xs font-bold text-rally-accent">{{ $activePaymentAccount['bank_name'] }}</span>
+                                @endif
                             </div>
-                            @if ($booking->business?->gcash_account_number)
+                            @if ($activePaymentAccount && ($activePaymentAccount['account_name'] || $activePaymentAccount['account_number']))
                                 <div class="mt-1.5 font-mono text-base font-semibold tracking-wide text-rally-ink sm:text-lg">
-                                    {{ $booking->business->gcash_account_name }} · <strong class="font-bold">{{ $booking->business->gcash_account_number }}</strong>
+                                    {{ $activePaymentAccount['account_name'] }}@if ($activePaymentAccount['account_name'] && $activePaymentAccount['account_number']) · @endif<strong class="font-bold">{{ $activePaymentAccount['account_number'] }}</strong>
                                 </div>
                             @endif
                             @if ($booking->payment_submitted_at)
