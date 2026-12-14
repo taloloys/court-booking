@@ -45,9 +45,9 @@
                     </div>
 
                     <div class="rounded-[18px] border border-rally-border bg-rally-subtle p-5">
-                        <h3 class="text-xs font-bold tracking-wider text-rally-ink uppercase">Submit Renewal Proof (₱700 / Month)</h3>
+                        <h3 class="text-xs font-bold tracking-wider text-rally-ink uppercase">Submit Renewal Proof (₱{{ number_format((int) config('billing.monthly_rate', 700), 0) }} / Month)</h3>
                         <p class="mt-1 text-xs text-rally-muted">
-                            Send ₱700/month via GCash, GoTyme, or MariBank to <strong>Jude Alexes M. Ramas (09224689057)</strong> and upload your payment screenshot directly below. Super Admin will verify and restore your access immediately.
+                            Send ₱{{ number_format((int) config('billing.monthly_rate', 700), 0) }}/month via GCash, GoTyme, or MariBank to <strong>{{ config('billing.account_name') }} ({{ config('billing.account_number') }})</strong> and upload your payment screenshot directly below. Super Admin will verify and restore your access immediately.
                         </p>
                         @if ($business)
                             <div class="mt-4">

@@ -108,7 +108,7 @@ class BusinessAdminService
             ]);
 
             $newOwner = null;
-            $ownerEmail = trim((string) ($payload['owner_email'] ?? ''));
+            $ownerEmail = mb_strtolower(trim((string) ($payload['owner_email'] ?? '')));
             if ($ownerEmail !== '') {
                 $ownerName = trim((string) ($payload['owner_name'] ?? ''));
                 $newOwner = User::query()->create([
@@ -133,12 +133,12 @@ class BusinessAdminService
                 ],
             );
 
-            if ($newOwner !== null) {
+            if ($newOwner !== null && empty($payload['skip_welcome_notification'])) {
                 $this->notificationService->notifyUser(
                     user: $newOwner,
                     type: 'business.welcome',
                     title: "Welcome to {$business->name}",
-                    body: 'Your partner business portal is live with a 30-day free trial. Configure your payment QR codes and operating hours in Settings.',
+                    body: 'Your partner business portal is live with a 30-day free trial. Configure your payment accounts and operating hours in Settings.',
                     actionUrl: '/owner/settings',
                     severity: UserNotification::SEVERITY_SUCCESS,
                     business: $business,

@@ -11,7 +11,7 @@
         ],
         [
             'title' => 'Direct-to-Owner Settlement',
-            'detail' => 'Customers pay your GCash, Maya, or counter directly — 0% cut, timed QR holds, duplicate-ref blocking.',
+            'detail' => 'Customers pay your GCash, Maya, GoTyme, MariBank, or Bank account directly — 0% cut, timed holds, and receipt screenshot verification.',
             'icon' => 'wallet',
         ],
         [
@@ -27,9 +27,9 @@
     ];
 
     $paymentChannels = [
-        ['name' => 'GCash Direct QR', 'fee' => '0% platform cut', 'note' => 'Paid straight to your GCash'],
-        ['name' => 'Maya Direct QR', 'fee' => '0% platform cut', 'note' => 'Paid straight to your Maya'],
-        ['name' => 'On-Site Counter', 'fee' => 'Free · Instant', 'note' => 'Cash or front-desk check-in'],
+        ['name' => 'GCash & Maya Direct', 'fee' => '0% platform cut', 'note' => 'Paid straight to your e-wallet + QR'],
+        ['name' => 'GoTyme, MariBank & Bank', 'fee' => '0% platform cut', 'note' => 'Direct digital bank or bank transfer'],
+        ['name' => 'Front-Desk Walk-Ins', 'fee' => 'Free · Instant', 'note' => '1-Tap Walk-In slot blocker on-site'],
     ];
 
     $previewIndustries = [
@@ -449,8 +449,8 @@
                         <div>
                             <div class="font-mono text-[11px] font-bold tracking-wider text-rally-accent uppercase">Or Contact Onboarding Directly</div>
                             <div class="mt-1 flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-                                <span class="text-sm font-bold text-rally-ink">Jude Alexes M. Ramas</span>
-                                <span class="font-mono text-sm font-bold text-rally-charcoal tabular-nums">09224689057</span>
+                                <span class="text-sm font-bold text-rally-ink">{{ config('billing.account_name') }}</span>
+                                <span class="font-mono text-sm font-bold text-rally-charcoal tabular-nums">{{ config('billing.account_number') }}</span>
                             </div>
                             <div class="mt-0.5 text-[11px] text-rally-muted">
                                 SMS / Call · GCash · GoTyme · MariBank
@@ -459,13 +459,13 @@
                         <div class="flex flex-wrap items-center gap-2">
                             <button
                                 type="button"
-                                data-copy-text="09224689057"
+                                data-copy-text="{{ config('billing.account_number') }}"
                                 class="min-h-11 cursor-pointer rounded-[12px] border border-rally-border bg-rally-surface px-3.5 text-xs font-bold text-rally-ink transition duration-200 hover:border-rally-accent hover:text-rally-accent"
                             >
                                 Copy Number
                             </button>
                             <a
-                                href="tel:09224689057"
+                                href="tel:{{ config('billing.account_number') }}"
                                 class="inline-flex min-h-11 items-center rounded-[12px] bg-rally-ink px-4 text-xs font-bold text-white transition duration-200 hover:opacity-90 dark:bg-rally-accent dark:hover:bg-rally-accent-hover"
                             >
                                 Call / Text

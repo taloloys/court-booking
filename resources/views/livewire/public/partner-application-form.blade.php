@@ -109,8 +109,8 @@
                         wire:model="unitsCount"
                         required
                         aria-required="true"
-                        onkeydown="if (['e', 'E', '+', '-', '.'].includes(event.key)) event.preventDefault();"
-                        oninput="this.value = this.value.replace(/\D/g, '');"
+                        onkeydown="if (['e', 'E', '+', '-'].includes(event.key)) event.preventDefault();"
+                        oninput="const base = String(this.value).split('.')[0]; this.value = base.replace(/\D/g, '');"
                         class="mt-1 h-12 w-full rounded-[12px] border border-rally-border bg-rally-subtle px-3 font-mono text-sm text-rally-charcoal focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
                     >
                     @error('unitsCount') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
@@ -130,8 +130,8 @@
                         wire:model="startingRate"
                         required
                         aria-required="true"
-                        onkeydown="if (['e', 'E', '+', '-', '.'].includes(event.key)) event.preventDefault();"
-                        oninput="this.value = this.value.replace(/\D/g, '');"
+                        onkeydown="if (['e', 'E', '+', '-'].includes(event.key)) event.preventDefault();"
+                        oninput="const base = String(this.value).split('.')[0]; this.value = base.replace(/\D/g, '');"
                         class="mt-1 h-12 w-full rounded-[12px] border border-rally-border bg-rally-subtle px-3 font-mono text-sm text-rally-charcoal focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
                     >
                     @error('startingRate') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
@@ -180,14 +180,14 @@
                         type="tel"
                         inputmode="numeric"
                         pattern="[0-9]{10,13}"
-                        maxlength="13"
+                        maxlength="24"
                         data-digits-only
                         wire:model="contactPhone"
                         required
                         aria-required="true"
                         title="Enter 10 to 13 digits only (e.g. 09170000000)"
                         placeholder="09170000000"
-                        oninput="this.value = this.value.replace(/\D/g, '').slice(0, 13);"
+                        oninput="const d = this.value.replace(/\D/g, ''); this.value = (d.length > 13 ? d.slice(-11) : d).slice(0, 13);"
                         class="mt-1 h-12 w-full rounded-[12px] border border-rally-border bg-rally-subtle px-3 font-mono text-sm text-rally-charcoal placeholder:font-normal placeholder:text-rally-muted/45 focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
                     >
                     <p class="mt-1 text-[11px] text-rally-muted">Digits only · We'll follow up via SMS or call.</p>

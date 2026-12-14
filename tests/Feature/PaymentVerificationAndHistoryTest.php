@@ -267,7 +267,7 @@ class PaymentVerificationAndHistoryTest extends TestCase
 
         $receipt = UploadedFile::fake()->image('waitlist-gcash.jpg', 600, 900);
         Livewire::test(DigitalBookingPass::class, ['booking' => $promoted])
-            ->assertSee('Select E-Wallet Used')
+            ->assertSee('Select Payment Method Used')
             ->set('selectedPaymentMethod', PaymentMethod::GCash->value)
             ->set('paymentProof', $receipt)
             ->call('submitPaymentProof')

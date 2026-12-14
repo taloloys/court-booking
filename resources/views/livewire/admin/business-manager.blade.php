@@ -302,7 +302,10 @@
                                 <button
                                     type="button"
                                     wire:click="recordPayment({{ $business->id }})"
-                                    class="min-h-11 flex-1 cursor-pointer rounded-xl bg-rally-accent px-3.5 text-xs font-bold text-white transition duration-200 hover:bg-rally-accent-hover"
+                                    wire:confirm="Record a ₱700 (+30 days) subscription payment for {{ addslashes($business->name) }}?"
+                                    wire:loading.attr="disabled"
+                                    wire:target="recordPayment({{ $business->id }})"
+                                    class="min-h-11 flex-1 cursor-pointer rounded-xl bg-rally-accent px-3.5 text-xs font-bold text-white transition duration-200 hover:bg-rally-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
                                 >
                                     Record ₱700 (+30 Days)
                                 </button>
@@ -427,25 +430,32 @@
                             </div>
                         </div>
 
-                        <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                        <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                             <div>
                                 <label for="new-unit-label" class="block text-xs font-semibold text-rally-charcoal">Unit Label</label>
                                 <input id="new-unit-label" type="text" wire:model="newUnitLabel" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-sm">
+                                @error('newUnitLabel') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                             </div>
                             <div>
                                 <label for="new-unit-name" class="block text-xs font-semibold text-rally-charcoal">First Unit</label>
                                 <input id="new-unit-name" type="text" wire:model="newUnitName" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-sm">
+                                @error('newUnitName') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                             </div>
-                            <div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                            <div class="col-span-2 sm:col-span-1">
                                 <label for="new-unit-pricing" class="block text-xs font-semibold text-rally-charcoal">Billing Mode</label>
                                 <select id="new-unit-pricing" wire:model.live="newUnitPricingModel" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-2.5 text-xs font-semibold text-rally-ink">
                                     <option value="per_hour">Per Hour / Slot</option>
                                     <option value="per_table_consumable">Per Table · Consumable</option>
                                 </select>
+                                @error('newUnitPricingModel') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                             </div>
                             <div>
                                 <label for="new-unit-rate" class="block text-xs font-semibold text-rally-charcoal">{{ $newUnitPricingModel === 'per_table_consumable' ? 'Consumable (₱)' : 'Rate (₱)' }}</label>
-                                <input id="new-unit-rate" type="number" min="0" wire:model="newUnitRate" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-sm">
+                                <input id="new-unit-rate" type="number" min="0" step="1" wire:model="newUnitRate" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-sm">
+                                @error('newUnitRate') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                             </div>
                             <div>
                                 <label for="new-slot-duration" class="block text-xs font-semibold text-rally-charcoal">Duration</label>
@@ -456,6 +466,7 @@
                                     <option value="90">90m</option>
                                     <option value="120">120m</option>
                                 </select>
+                                @error('newSlotDuration') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                             </div>
                         </div>
 
@@ -644,7 +655,8 @@
                         <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
                             <div>
                                 <label for="unit-rate-input" class="block text-xs font-semibold text-rally-charcoal">{{ $unitPricingModel === 'per_table_consumable' ? 'Consumable (₱)' : 'Rate (₱)' }}</label>
-                                <input id="unit-rate-input" type="number" min="0" step="10" wire:model="unitRate" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-sm">
+                                <input id="unit-rate-input" type="number" min="0" step="1" wire:model="unitRate" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-sm">
+                                @error('unitRate') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                             </div>
                             <div>
                                 <label for="unit-duration-input" class="block text-xs font-semibold text-rally-charcoal">Duration</label>
@@ -655,10 +667,12 @@
                                     <option value="90">90 min</option>
                                     <option value="120">120 min</option>
                                 </select>
+                                @error('unitSlotDuration') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                             </div>
                             <div class="col-span-2 sm:col-span-1">
                                 <label for="unit-cap-input" class="block text-xs font-semibold text-rally-charcoal">Capacity</label>
                                 <input id="unit-cap-input" type="number" min="1" max="100" wire:model="unitCapacity" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-sm">
+                                @error('unitCapacity') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                             </div>
                         </div>
 
@@ -913,21 +927,23 @@
                         </x-rally.button>
                     </form>
 
-                    <x-rally.section-divider class="my-5" />
+                    @if (! $billingBusinessIsActivePaid)
+                        <x-rally.section-divider class="my-5" />
 
-                    <form wire:submit="extendBusinessTrial" class="flex items-end gap-2.5">
-                        <div class="flex-1">
-                            <label for="trial-extend-days" class="block text-xs font-semibold text-rally-charcoal">Or Extend Free Trial</label>
-                            <select id="trial-extend-days" wire:model="trialExtendDays" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs font-semibold">
-                                <option value="7">+7 Days Trial</option>
-                                <option value="14">+14 Days Trial</option>
-                                <option value="30">+30 Days Trial</option>
-                            </select>
-                        </div>
-                        <x-rally.button type="submit" variant="outline" class="shrink-0">
-                            Extend Trial
-                        </x-rally.button>
-                    </form>
+                        <form wire:submit="extendBusinessTrial" class="flex items-end gap-2.5">
+                            <div class="flex-1">
+                                <label for="trial-extend-days" class="block text-xs font-semibold text-rally-charcoal">Or Extend Free Trial</label>
+                                <select id="trial-extend-days" wire:model="trialExtendDays" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs font-semibold">
+                                    <option value="7">+7 Days Trial</option>
+                                    <option value="14">+14 Days Trial</option>
+                                    <option value="30">+30 Days Trial</option>
+                                </select>
+                            </div>
+                            <x-rally.button type="submit" variant="outline" class="shrink-0">
+                                Extend Trial
+                            </x-rally.button>
+                        </form>
+                    @endif
                 </div>
             </div>
         @endif
@@ -945,6 +961,7 @@
                         <div>
                             <label for="suspend-reason" class="block text-xs font-semibold text-rally-charcoal">Suspension Reason</label>
                             <input id="suspend-reason" type="text" wire:model="suspensionReason" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 text-sm">
+                            @error('suspensionReason') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                         </div>
                         <div class="flex gap-3">
                             <x-rally.button type="button" variant="ghost" wire:click="closeSuspendModal" class="flex-1">Cancel</x-rally.button>

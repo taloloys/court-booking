@@ -116,9 +116,12 @@ class GroupSessionService
                     throw new InvalidSlotRequestException('Cannot create a session on an inactive unit.');
                 }
 
-                $lockKeys = array_column($intervals, 'lock_key');
                 $conflictingSlot = BookingSlot::query()
-                    ->whereIn('active_lock_key', $lockKeys)
+                    ->where('bookable_unit_id', $lockedUnit->id)
+                    ->whereDate('date', $normalizedDate)
+                    ->whereNotNull('active_lock_key')
+                    ->where('start_time', '<', $normalizedEnd)
+                    ->where('end_time', '>', $normalizedStart)
                     ->first();
 
                 if ($conflictingSlot !== null) {

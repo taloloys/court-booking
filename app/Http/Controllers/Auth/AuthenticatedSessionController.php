@@ -64,6 +64,11 @@ class AuthenticatedSessionController extends Controller
         /** @var User $user */
         $user = $request->user();
 
+        $request->session()->put([
+            'auth.user_id' => $user->id,
+            'auth.password_hash' => $user->getAuthPassword(),
+        ]);
+
         $request->session()->flash('rally_alert', [
             'type' => 'welcome',
             'title' => 'Successfully Logged In',

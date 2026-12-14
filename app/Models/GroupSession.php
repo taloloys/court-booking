@@ -65,11 +65,22 @@ class GroupSession extends Model
 
     public function isAcceptingRegistrations(): bool
     {
-        return in_array($this->status, [
+        if (! in_array($this->status, [
             GroupSessionStatus::Open,
             GroupSessionStatus::Full,
             GroupSessionStatus::InProgress,
-        ], true);
+        ], true)) {
+            return false;
+        }
+
+        if ($this->session_date !== null && $this->end_time) {
+            $sessionEnd = CarbonImmutable::parse($this->session_date->toDateString().' '.$this->end_time, 'Asia/Manila');
+            if ($sessionEnd->lessThanOrEqualTo(CarbonImmutable::now('Asia/Manila'))) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     public function formattedTimeWindow(): string

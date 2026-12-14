@@ -188,8 +188,14 @@ class BusinessSlotBooking extends Component
             return;
         }
 
-        if (! $this->business->hasOnlinePaymentConfigured()) {
-            $this->bookingError = 'Online booking is temporarily unavailable until this business finishes GCash/Maya payment setup.';
+        $unitRateCheck = BookableUnit::query()
+            ->where('business_id', $this->business->id)
+            ->whereKey($unitId)
+            ->value('rate');
+        $isUnitFree = $unitRateCheck !== null && (float) $unitRateCheck <= 0.0;
+
+        if (! $isUnitFree && ! $this->business->hasOnlinePaymentConfigured()) {
+            $this->bookingError = 'Online booking is temporarily unavailable until this business finishes online payment setup.';
 
             return;
         }
@@ -213,6 +219,7 @@ class BusinessSlotBooking extends Component
 
         if ($slotData === null || $slotData['is_past'] || $slotData['status'] !== 'available') {
             $this->bookingError = 'That slot is no longer available for booking.';
+            $this->dispatch('rally-toast', message: $this->bookingError);
 
             return;
         }
@@ -225,8 +232,8 @@ class BusinessSlotBooking extends Component
         $nextMinutes = $selectedMinutes + ($isHalfHour ? 30 : 60);
 
         if ($nextMinutes > $this->business->max_daily_hours_per_customer * 60) {
-            $this->bookingError = "Daily limit reached: you can select up to {$this->business->max_daily_hours_per_customer} slots per day at {$this->business->name}.";
-            $this->dispatch('rally-toast', message: "Max {$this->business->max_daily_hours_per_customer} slots/day at this business.");
+            $this->bookingError = "Daily limit reached: you can select up to {$this->business->max_daily_hours_per_customer} hrs per day at {$this->business->name}.";
+            $this->dispatch('rally-toast', message: "Max {$this->business->max_daily_hours_per_customer} hrs/day at this business.");
 
             return;
         }
@@ -264,12 +271,6 @@ class BusinessSlotBooking extends Component
             return null;
         }
 
-        if (! $this->business->hasOnlinePaymentConfigured()) {
-            $this->bookingError = 'Online booking is temporarily unavailable until this business finishes GCash/Maya payment setup.';
-
-            return null;
-        }
-
         $throttleKey = 'public:book-slots:'.request()->ip();
         if (RateLimiter::tooManyAttempts($throttleKey, 10)) {
             $seconds = RateLimiter::availableIn($throttleKey);
@@ -292,18 +293,11 @@ class BusinessSlotBooking extends Component
                     $fail('Mobile number must contain digits only (10–13 digits, e.g. 09175550194).');
                 }
             }],
-            'paymentMethod' => ['required', 'string'],
+            'paymentMethod' => ['nullable', 'string'],
         ], [
             'customerName.required' => 'Enter your name to continue.',
             'customerPhone.required' => 'Enter your mobile number so the business can verify your pass.',
         ]);
-
-        $method = PaymentMethod::tryFrom($this->paymentMethod);
-        if ($method === null || ! $method->requiresQrProof()) {
-            $this->bookingError = 'Online reservations require an accepted online payment method.';
-
-            return null;
-        }
 
         $requestedSlots = [];
         foreach ($this->selectedSlots as $slotKey) {
@@ -333,6 +327,17 @@ class BusinessSlotBooking extends Component
             return null;
         }
 
+        $configuredMethods = $this->business->configuredPublicPaymentMethods();
+        $method = PaymentMethod::tryFrom($this->paymentMethod);
+        if ($method === PaymentMethod::OnSite || ($this->paymentMethod !== '' && $method === null)) {
+            $this->bookingError = 'Online reservations require an accepted online payment method.';
+
+            return null;
+        }
+        if ($method === null) {
+            $method = $configuredMethods[0] ?? PaymentMethod::GCash;
+        }
+
         try {
             $booking = $bookingService->bookAvailableSlots(
                 business: $this->business,
@@ -355,15 +360,23 @@ class BusinessSlotBooking extends Component
             $this->selectedSlots = array_values(array_filter(
                 $this->selectedSlots,
                 function (string $key) use ($matrix): bool {
-                    [$uId, , $sTime] = explode('|', $key);
-                    $slot = $this->findSlotInMatrix($matrix, (int) $uId, $sTime);
+                    $parts = explode('|', $key);
+                    if (count($parts) < 3) {
+                        return false;
+                    }
+                    [$uId, , $sTime] = $parts;
+                    $isHalf = count($parts) === 4 && (int) $parts[3] === 30;
+                    $slot = $isHalf
+                        ? $this->findHalfHourSlotInMatrix($matrix, (int) $uId, $sTime)
+                        : $this->findSlotInMatrix($matrix, (int) $uId, $sTime);
 
                     return $slot !== null && $slot['status'] === 'available' && ! $slot['is_past'];
                 },
             ));
 
             if ($e->bookableUnitId !== null && $e->startTime !== null) {
-                $slot = $this->findSlotInMatrix($matrix, $e->bookableUnitId, $e->startTime);
+                $slot = $this->findSlotInMatrix($matrix, $e->bookableUnitId, $e->startTime)
+                    ?? $this->findHalfHourSlotInMatrix($matrix, $e->bookableUnitId, $e->startTime);
                 if ($slot !== null && in_array($slot['status'], ['booked', 'pending_verification'], true)) {
                     $this->collisionSlot = [
                         'bookable_unit_id' => $slot['bookable_unit_id'],
@@ -607,15 +620,29 @@ class BusinessSlotBooking extends Component
             array_map('trim', preg_split('/\r\n|\r|\n/', (string) $this->business->rules) ?: []),
         ));
 
-        $publicMethods = $this->business->publicPaymentMethods();
-        $onlinePaymentReady = $this->business->hasOnlinePaymentConfigured();
-        $requiresQrHold = true;
+        $publicMethods = $this->business->configuredPublicPaymentMethods();
+        $onlinePaymentReady = $publicMethods !== [];
+        $hasFreeUnit = collect($matrix['units'])->contains(static fn (array $u): bool => (float) ($u['rate'] ?? 0) <= 0.0);
+        $isFreeSelection = count($selectedDetails) > 0 && round($selectedTotalAmount, 2) <= 0.0;
+        $requiresQrHold = ! $isFreeSelection;
         $activeMethodEnum = PaymentMethod::tryFrom($this->paymentMethod);
         if ($activeMethodEnum === null || ! in_array($activeMethodEnum, $publicMethods, true)) {
             $activeMethodEnum = $publicMethods[0] ?? PaymentMethod::GCash;
         }
         $selectedPaymentAccount = $this->business->paymentAccountFor($activeMethodEnum);
+        $selectedPaymentQrUrl = $this->business->paymentQrUrlFor($activeMethodEnum);
 
+        $selectedMinutes = array_reduce(
+            $this->selectedSlots,
+            static fn (int $sum, string $k): int => $sum + (count(explode('|', $k)) === 4 ? 30 : 60),
+            0,
+        );
+        $selectedHoursValue = $selectedMinutes / 60;
+        $selectedHoursLabel = fmod($selectedHoursValue, 1.0) === 0.0
+            ? (string) (int) $selectedHoursValue
+            : number_format($selectedHoursValue, 1);
+
+        $nowManila = CarbonImmutable::now('Asia/Manila');
         $upcomingSessions = $this->business->group_sessions_enabled
             ? $this->business->groupSessions()
                 ->with(['bookableUnit'])
@@ -634,8 +661,11 @@ class BusinessSlotBooking extends Component
                 ])
                 ->orderBy('session_date')
                 ->orderBy('start_time')
-                ->limit(4)
+                ->limit(8)
                 ->get()
+                ->filter(fn ($session): bool => CarbonImmutable::parse($session->session_date->toDateString().' '.$session->end_time, 'Asia/Manila')->greaterThan($nowManila))
+                ->take(4)
+                ->values()
             : collect();
 
         return view('livewire.public.business-slot-booking', [
@@ -646,14 +676,21 @@ class BusinessSlotBooking extends Component
             'groupedSummary' => $groupedSummary,
             'selectedTotalAmount' => $selectedTotalAmount,
             'selectedConsumableCredit' => $selectedConsumableCredit,
+            'selectedHoursLabel' => $selectedHoursLabel,
+            'selectedHoursValue' => $selectedHoursValue,
+            'isFreeSelection' => $isFreeSelection,
+            'hasFreeUnit' => $hasFreeUnit,
             'acceptedMethods' => $publicMethods,
             'selectedPaymentAccount' => $selectedPaymentAccount,
+            'selectedPaymentQrUrl' => $selectedPaymentQrUrl,
             'onlinePaymentReady' => $onlinePaymentReady,
             'requiresQrHold' => $requiresQrHold,
             'isAutoConfirmMode' => (bool) $this->business->auto_confirm_bookings,
             'isPaused' => ! $this->business->isAcceptingPublicBookings(),
-            'bookingBlocked' => ! $this->business->isAcceptingPublicBookings() || ! $onlinePaymentReady,
+            'bookingBlocked' => ! $this->business->isAcceptingPublicBookings() || (! $onlinePaymentReady && ! $isFreeSelection && ! $hasFreeUnit),
             'dateStrip' => $dateStrip,
+            'minDate' => $today->toDateString(),
+            'maxDate' => $today->addDays(14)->toDateString(),
             'activeDateLabel' => $activeCarbon->format('D, M j, Y'),
             'canGoPrevious' => $activeCarbon->greaterThan($today),
             'canGoNext' => $activeCarbon->lessThan($today->addDays(14)),

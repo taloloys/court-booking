@@ -90,7 +90,7 @@
                             Pending SaaS Payment Approvals ({{ $pendingQueue->count() }})
                         </h2>
                         <p class="mt-0.5 text-xs text-rally-charcoal">
-                            Verify GCash, GoTyme, or MariBank transfers to <span class="font-mono font-semibold">09224689057</span> before extending partner access.
+                            Verify GCash, GoTyme, or MariBank transfers to <span class="font-mono font-semibold">{{ config('billing.account_number') }}</span> before extending partner access.
                         </p>
                     </div>
                     <span class="rounded-full bg-rally-surface px-3 py-1 font-mono text-xs font-bold text-slot-waitlist-fg ring-1 ring-slot-waitlist-border/40 tabular-nums">
@@ -135,7 +135,9 @@
                                 <button
                                     type="button"
                                     wire:click="approvePayment({{ $pending->id }})"
-                                    class="min-h-11 cursor-pointer rounded-xl bg-rally-accent px-4 text-xs font-bold text-white transition duration-200 hover:bg-rally-accent-hover"
+                                    wire:loading.attr="disabled"
+                                    wire:target="approvePayment({{ $pending->id }})"
+                                    class="min-h-11 cursor-pointer rounded-xl bg-rally-accent px-4 text-xs font-bold text-white transition duration-200 hover:bg-rally-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
                                 >
                                     Approve &amp; Extend (+{{ $pending->days_extended }}d)
                                 </button>
@@ -162,7 +164,7 @@
                     <div class="flex flex-wrap items-center gap-2">
                         <h2 class="text-sm font-bold text-rally-on-dark">Platform SaaS Revenue</h2>
                         <span class="rounded-full bg-rally-accent/25 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-rally-accent-light">
-                            Your Income · ₱700/mo Flat · 09224689057
+                            Your Income · ₱{{ number_format((int) config('billing.monthly_rate', 700), 0) }}/mo Flat · {{ config('billing.account_number') }}
                         </span>
                     </div>
                     <div class="font-mono text-xs text-rally-on-dark-muted tabular-nums">

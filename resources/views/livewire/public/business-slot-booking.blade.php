@@ -53,13 +53,13 @@
                     </x-rally.button>
                 </div>
             </div>
-        @elseif (! $onlinePaymentReady)
+        @elseif (! $onlinePaymentReady && ! $hasFreeUnit)
             <div role="alert" class="mb-6 rounded-3xl border border-slot-waitlist-border bg-slot-waitlist-bg p-6 text-slot-waitlist-fg">
                 <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                         <h2 class="text-lg font-bold">Online Booking Unavailable</h2>
                         <p class="mt-1 text-sm">
-                            {{ $business->name }} has not finished setting up its GCash/Maya e-wallet payment details yet. Please contact {{ $business->contact_phone }} directly for reservations.
+                            {{ $business->name }} has not finished setting up its online payment details yet. Please contact {{ $business->contact_phone }} directly for reservations.
                         </p>
                     </div>
                     <x-rally.button :href="route('businesses.index')" variant="secondary" :arrow="true" class="shrink-0">
@@ -111,7 +111,7 @@
                             Upcoming {{ $business->session_label ?: 'Open Play' }} Sessions
                         </h2>
                     </div>
-                    <span class="text-xs text-rally-on-dark-muted">Join solo or with friends · Live 4-player paddle queue</span>
+                    <span class="text-xs text-rally-on-dark-muted">Join solo or with friends · Live rotating queue</span>
                 </div>
 
                 <div class="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -134,7 +134,7 @@
                                 :arrow="true"
                                 class="shrink-0"
                             >
-                                {{ $upcoming->active_roster_count >= $upcoming->max_participants ? 'Join Waitlist' : 'Join Open Play' }}
+                                {{ $upcoming->active_roster_count >= $upcoming->max_participants ? 'Join Waitlist' : 'Join '.($business->session_label ?: 'Session') }}
                             </x-rally.button>
                         </div>
                     @endforeach
@@ -197,6 +197,15 @@
                     >
                         <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 5l5 5-5 5"/></svg>
                     </button>
+
+                    <input
+                        type="date"
+                        wire:model.live="date"
+                        min="{{ $minDate }}"
+                        max="{{ $maxDate }}"
+                        aria-label="Pick any booking date within 14 days"
+                        class="hidden h-12 shrink-0 rounded-xl border border-rally-border bg-rally-subtle px-2.5 font-mono text-xs font-bold text-rally-ink focus:border-rally-accent focus:bg-rally-surface focus:outline-none sm:block"
+                    >
                 </div>
 
                 <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
@@ -269,6 +278,22 @@
             </div>
         </div>
 
+        {{-- Mobile / Tablet Error & Waitlist Recovery Alert (Visible < 1024px) --}}
+        @if ($bookingError && ! $showMobileBookingSheet)
+            <div role="alert" class="mt-4 rounded-2xl border border-slot-waitlist-border bg-slot-waitlist-bg px-4 py-3 text-xs font-semibold text-slot-waitlist-fg lg:hidden">
+                <p>{{ $bookingError }}</p>
+                @if ($collisionSlot)
+                    <button
+                        type="button"
+                        wire:click="openWaitlistSheet({{ $collisionSlot['bookable_unit_id'] }}, '{{ $collisionSlot['start_time'] }}')"
+                        class="mt-2 inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg bg-rally-ink px-3 text-xs font-bold text-white transition hover:bg-rally-ink-deep"
+                    >
+                        <span>Join Waitlist for {{ $collisionSlot['unit_name'] }} ({{ $collisionSlot['time_label'] }}) →</span>
+                    </button>
+                @endif
+            </div>
+        @endif
+
         {{-- 2-Column Workspace --}}
         <div class="mt-6 grid grid-cols-1 gap-7 lg:grid-cols-12">
             <div class="space-y-6 lg:col-span-8">
@@ -313,9 +338,19 @@
                     @endif
 
                     @if ($durationMode === 30 && $anyHalfHourEnabled)
+                        @php $visibleHalfHourUnits = collect($visibleUnits)->filter(fn ($u) => ! empty($u['allow_half_hour']))->values(); @endphp
+                        @if ($visibleHalfHourUnits->isEmpty())
+                            <div class="rounded-3xl border border-dashed border-rally-border bg-rally-surface p-8 text-center">
+                                <p class="text-sm font-bold text-rally-ink">30-minute slots are not enabled for this {{ strtolower($business->unit_label) }}.</p>
+                                <p class="mt-1 text-xs text-rally-muted">Switch back to 1 Hour or choose All {{ $business->unitLabelPlural() }} to view half-hour options.</p>
+                                <button type="button" wire:click="setDurationMode(60)" class="mt-3 inline-flex min-h-10 cursor-pointer items-center rounded-xl bg-rally-accent px-4 text-xs font-bold text-white">
+                                    Switch to 1 Hour
+                                </button>
+                            </div>
+                        @else
                         {{-- 30-Minute Sub-Slot Picker Grid --}}
                         <div class="space-y-4">
-                            @foreach ($visibleUnits as $unit)
+                            @foreach ($visibleHalfHourUnits as $unit)
                                 @if (! empty($unit['allow_half_hour']))
                                     <div wire:key="half-unit-{{ $unit['id'] }}" class="rounded-3xl border border-rally-border bg-rally-surface p-4 shadow-[var(--shadow-rally-card)] sm:p-5">
                                         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-rally-border pb-3">
@@ -364,6 +399,7 @@
                                 @endif
                             @endforeach
                         </div>
+                        @endif
                     @else
                     {{-- Desktop Matrix --}}
                     <div class="hidden overflow-hidden rounded-3xl border border-rally-border bg-rally-surface shadow-[var(--shadow-rally-card)] md:block">
@@ -672,10 +708,10 @@
                 <div class="sticky top-24 rounded-3xl border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-card)]">
                     <div class="flex items-center justify-between pb-4">
                         <h2 class="text-lg font-bold tracking-tight text-rally-ink">
-                            Hold &amp; Pay via QR
+                            {{ $isFreeSelection ? 'Reserve Free Slot' : 'Hold & Pay Direct' }}
                         </h2>
-                        <span class="rounded-full px-3 py-1 font-mono text-xs font-bold tabular-nums {{ count($selectedSlots) >= $business->max_daily_hours_per_customer ? 'bg-rally-accent text-white' : 'bg-rally-subtle text-rally-ink ring-1 ring-rally-border' }}">
-                            {{ count($selectedSlots) }} / {{ $business->max_daily_hours_per_customer }} slots
+                        <span class="rounded-full px-3 py-1 font-mono text-xs font-bold tabular-nums {{ $selectedHoursValue >= $business->max_daily_hours_per_customer ? 'bg-rally-accent text-white' : 'bg-rally-subtle text-rally-ink ring-1 ring-rally-border' }}">
+                            {{ $selectedHoursLabel }} / {{ $business->max_daily_hours_per_customer }} hrs
                         </span>
                     </div>
 
@@ -700,7 +736,7 @@
                     <div class="space-y-2">
                         @if (count($selectedDetails) === 0)
                             <div class="rounded-2xl border border-dashed border-rally-border bg-rally-subtle px-4 py-5 text-center text-xs text-rally-muted">
-                                Select up to {{ $business->max_daily_hours_per_customer }} <strong class="font-semibold text-slot-available-fg">Available</strong> slots to reserve.
+                                Select up to {{ $business->max_daily_hours_per_customer }} hrs of <strong class="font-semibold text-slot-available-fg">Available</strong> slots to reserve.
                             </div>
                         @else
                             @foreach ($selectedDetails as $item)
@@ -720,8 +756,8 @@
                                 </div>
                             @endforeach
                             <div class="flex items-center justify-between rounded-xl bg-rally-subtle px-3.5 py-2 text-xs font-bold text-rally-ink">
-                                <span>{{ $selectedConsumableCredit > 0 ? 'Consumable Deposit (Direct to Owner)' : 'Total Due (Direct to Owner)' }}</span>
-                                <span class="font-mono text-sm tabular-nums">₱{{ number_format($selectedTotalAmount, 0) }}</span>
+                                <span>{{ $isFreeSelection ? 'Total Due' : ($selectedConsumableCredit > 0 ? 'Consumable Deposit (Direct to Owner)' : 'Total Due (Direct to Owner)') }}</span>
+                                <span class="font-mono text-sm tabular-nums">{{ $isFreeSelection ? 'Free' : '₱'.number_format($selectedTotalAmount, 0) }}</span>
                             </div>
                             @if ($selectedConsumableCredit > 0)
                                 <div class="rounded-xl border border-slot-available-border/50 bg-slot-available-bg/70 px-3.5 py-2.5 text-[11px] leading-relaxed text-slot-available-fg">
@@ -754,13 +790,13 @@
                                 type="tel"
                                 inputmode="numeric"
                                 pattern="[0-9]{10,13}"
-                                maxlength="13"
+                                maxlength="24"
                                 data-digits-only
                                 wire:model="customerPhone"
                                 required
                                 title="Enter 10 to 13 digits only (e.g. 09175550194)"
                                 placeholder="09175550194"
-                                oninput="this.value = this.value.replace(/\D/g, '').slice(0, 13);"
+                                oninput="const d = this.value.replace(/\D/g, ''); this.value = (d.length > 13 ? d.slice(-11) : d).slice(0, 13);"
                                 class="mt-1.5 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 font-mono text-sm text-rally-charcoal placeholder:font-normal placeholder:text-rally-muted/45 focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
                             >
                             @error('customerPhone')
@@ -768,42 +804,58 @@
                             @enderror
                         </div>
 
-                        <div>
-                            <span class="block text-xs font-semibold text-rally-charcoal">Payment Method (Direct to Business)</span>
-                            <div class="mt-1.5 grid gap-1.5 {{ count($acceptedMethods) === 1 ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2' }}">
-                                @foreach ($acceptedMethods as $method)
-                                    <label class="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 text-xs font-semibold transition {{ $paymentMethod === $method->value ? 'border-rally-accent bg-rally-accent-soft text-rally-accent font-bold' : 'border-rally-border bg-rally-subtle text-rally-charcoal' }}">
-                                        <input type="radio" wire:model.live="paymentMethod" value="{{ $method->value }}" class="accent-rally-accent">
-                                        <span>{{ $method->shortLabel() }}</span>
-                                    </label>
-                                @endforeach
-                            </div>
-                            @if ($selectedPaymentAccount && ($selectedPaymentAccount['account_name'] || $selectedPaymentAccount['account_number']))
-                                <div class="mt-2.5 rounded-xl border border-rally-border bg-rally-subtle px-3.5 py-2.5">
-                                    <div class="text-[11px] font-semibold text-rally-muted">
-                                        Send {{ $selectedPaymentAccount['channel_label'] }} Payment To
-                                    </div>
-                                    @if ($selectedPaymentAccount['account_name'])
-                                        <div class="mt-0.5 text-sm font-bold text-rally-ink">
-                                            {{ $selectedPaymentAccount['account_name'] }}
-                                        </div>
-                                    @endif
-                                    @if ($selectedPaymentAccount['account_number'])
-                                        <div class="mt-0.5 font-mono text-sm font-bold tracking-wide text-rally-accent tabular-nums">
-                                            {{ $selectedPaymentAccount['account_number'] }}
-                                        </div>
-                                    @endif
+                        @if (! $isFreeSelection && count($acceptedMethods) > 0)
+                            <div>
+                                <span class="block text-xs font-semibold text-rally-charcoal">Payment Method (Direct to Business)</span>
+                                <div class="mt-1.5 grid gap-1.5 {{ count($acceptedMethods) === 1 ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2' }}">
+                                    @foreach ($acceptedMethods as $method)
+                                        <label class="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 text-xs font-semibold transition {{ $paymentMethod === $method->value ? 'border-rally-accent bg-rally-accent-soft text-rally-accent font-bold' : 'border-rally-border bg-rally-subtle text-rally-charcoal' }}">
+                                            <input type="radio" name="desktop_payment_method" wire:model.live="paymentMethod" value="{{ $method->value }}" class="accent-rally-accent">
+                                            <span>{{ $method->shortLabel() }}</span>
+                                        </label>
+                                    @endforeach
                                 </div>
-                            @endif
-                        </div>
+                                @if ($selectedPaymentAccount && ($selectedPaymentAccount['account_name'] || $selectedPaymentAccount['account_number']))
+                                    <div class="mt-2.5 rounded-xl border border-rally-border bg-rally-subtle px-3.5 py-2.5">
+                                        <div class="text-[11px] font-semibold text-rally-muted">
+                                            Send {{ $selectedPaymentAccount['channel_label'] }} Payment To
+                                        </div>
+                                        @if ($selectedPaymentAccount['account_name'])
+                                            <div class="mt-0.5 text-sm font-bold text-rally-ink">
+                                                {{ $selectedPaymentAccount['account_name'] }}
+                                            </div>
+                                        @endif
+                                        @if ($selectedPaymentAccount['account_number'])
+                                            <div class="mt-1 flex items-center justify-between gap-2">
+                                                <div class="font-mono text-sm font-bold tracking-wide text-rally-accent tabular-nums">
+                                                    {{ $selectedPaymentAccount['account_number'] }}
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    data-copy-text="{{ $selectedPaymentAccount['account_number'] }}"
+                                                    data-copy-message="Account number copied!"
+                                                    class="inline-flex min-h-8 shrink-0 cursor-pointer items-center rounded-lg border border-rally-border bg-rally-surface px-2.5 text-[11px] font-bold text-rally-ink transition hover:border-rally-accent hover:text-rally-accent"
+                                                >
+                                                    Copy
+                                                </button>
+                                            </div>
+                                        @endif
+                                    </div>
+                                @endif
+                            </div>
 
-                        <div class="rounded-2xl border border-slot-waitlist-border/50 bg-slot-waitlist-bg/65 p-3 text-[11px] leading-relaxed text-slot-waitlist-fg">
-                            @if ($isAutoConfirmMode)
-                                Your slot will be held for <strong>{{ $business->payment_hold_minutes }} minutes</strong>. On the next screen, pay via your chosen channel and upload your <strong>receipt screenshot</strong> to instantly unlock your Check-In QR (verified on-site).
-                            @else
-                                Your slot will be held for <strong>{{ $business->payment_hold_minutes }} minutes</strong>. On the next screen, pay via your chosen channel and upload your <strong>receipt screenshot</strong> for owner/staff verification.
-                            @endif
-                        </div>
+                            <div class="rounded-2xl border border-slot-waitlist-border/50 bg-slot-waitlist-bg/65 p-3 text-[11px] leading-relaxed text-slot-waitlist-fg">
+                                @if ($isAutoConfirmMode)
+                                    Your slot will be held for <strong>{{ $business->payment_hold_minutes }} minutes</strong>. On the next screen, pay via your chosen channel and upload your <strong>receipt screenshot</strong> to instantly unlock your Check-In QR (verified on-site).
+                                @else
+                                    Your slot will be held for <strong>{{ $business->payment_hold_minutes }} minutes</strong>. On the next screen, pay via your chosen channel and upload your <strong>receipt screenshot</strong> for owner/staff verification.
+                                @endif
+                            </div>
+                        @elseif ($isFreeSelection)
+                            <div class="rounded-2xl border border-slot-available-border/50 bg-slot-available-bg/70 p-3 text-[11px] leading-relaxed text-slot-available-fg">
+                                This is a <strong>Free (₱0)</strong> reservation — your Check-In QR unlocks immediately with no receipt upload required.
+                            </div>
+                        @endif
 
                         <x-rally.button
                             type="submit"
@@ -815,7 +867,7 @@
                             wire:target="confirmBooking"
                         >
                             <span wire:loading.remove wire:target="confirmBooking">
-                                Hold Slot &amp; Pay via QR
+                                {{ $isFreeSelection ? 'Confirm Free Reservation' : 'Hold Slot & Proceed to Pay' }}
                             </span>
                             <span wire:loading wire:target="confirmBooking">Locking Slot...</span>
                         </x-rally.button>
@@ -830,7 +882,7 @@
                 <div class="mx-auto flex max-w-lg items-center justify-between gap-3">
                     <div class="min-w-0">
                         <div class="text-xs font-bold text-rally-accent-light">
-                            {{ count($selectedDetails) }} {{ count($selectedDetails) === 1 ? 'slot' : 'slots' }} · ₱{{ number_format($selectedTotalAmount, 0) }}
+                            {{ count($selectedDetails) }} {{ count($selectedDetails) === 1 ? 'slot' : 'slots' }} · {{ $isFreeSelection ? 'Free' : '₱'.number_format($selectedTotalAmount, 0) }}
                         </div>
                         <div class="truncate font-mono text-[11px] text-rally-on-dark-muted">
                             @foreach ($groupedSummary as $uName => $timesList)
@@ -860,7 +912,7 @@
                     <div class="mx-auto mb-4 h-1.5 w-12 rounded-full bg-rally-border" aria-hidden="true"></div>
                     <div class="flex items-start justify-between gap-4">
                         <div>
-                            <x-rally.status-pill variant="accent">QR Hold ({{ $business->payment_hold_minutes }}m)</x-rally.status-pill>
+                            <x-rally.status-pill variant="accent">{{ $isFreeSelection ? 'Free Reservation' : "Payment Hold ({$business->payment_hold_minutes}m)" }}</x-rally.status-pill>
                             <h3 id="mobile-booking-sheet-title" class="mt-2 text-xl font-bold tracking-tight text-rally-ink">Complete Reservation</h3>
                             <p class="mt-0.5 font-mono text-xs text-rally-muted">{{ $activeDateLabel }} · {{ $business->name }}</p>
                         </div>
@@ -872,16 +924,35 @@
                     @if ($bookingError)
                         <div role="alert" class="mt-4 rounded-2xl border border-slot-waitlist-border bg-slot-waitlist-bg px-3.5 py-3 text-xs font-semibold text-slot-waitlist-fg">
                             <p>{{ $bookingError }}</p>
+                            @if ($collisionSlot)
+                                <button
+                                    type="button"
+                                    wire:click="openWaitlistSheet({{ $collisionSlot['bookable_unit_id'] }}, '{{ $collisionSlot['start_time'] }}')"
+                                    class="mt-2 inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg bg-rally-ink px-3 text-xs font-bold text-white transition hover:bg-rally-ink-deep"
+                                >
+                                    <span>Join Waitlist for {{ $collisionSlot['unit_name'] }} ({{ $collisionSlot['time_label'] }}) →</span>
+                                </button>
+                            @endif
                         </div>
                     @endif
 
                     <div class="mt-4 space-y-2">
-                        @foreach ($selectedDetails as $item)
-                            <div wire:key="sheet-picked-{{ $item['key'] }}" class="flex items-center justify-between rounded-xl border border-rally-border bg-rally-subtle px-3.5 py-2.5 text-xs">
-                                <span class="font-bold text-rally-ink">{{ $item['unit_name'] }} · {{ $item['formatted_rate'] }}</span>
-                                <span class="font-mono font-semibold text-rally-charcoal tabular-nums">{{ $item['time_range'] }}</span>
+                        @if (count($selectedDetails) === 0)
+                            <div class="rounded-xl border border-dashed border-rally-border bg-rally-subtle px-3.5 py-4 text-center text-xs text-rally-muted">
+                                Your selected slot was taken or cleared. Tap <strong>Back</strong> to pick another open slot.
                             </div>
-                        @endforeach
+                        @else
+                            @foreach ($selectedDetails as $item)
+                                <div wire:key="sheet-picked-{{ $item['key'] }}" class="flex items-center justify-between rounded-xl border border-rally-border bg-rally-subtle px-3.5 py-2.5 text-xs">
+                                    <span class="font-bold text-rally-ink">{{ $item['unit_name'] }} · {{ $item['formatted_rate'] }}</span>
+                                    <span class="font-mono font-semibold text-rally-charcoal tabular-nums">{{ $item['time_range'] }}</span>
+                                </div>
+                            @endforeach
+                            <div class="flex items-center justify-between rounded-xl bg-rally-subtle px-3.5 py-2.5 text-xs font-bold text-rally-ink">
+                                <span>{{ $isFreeSelection ? 'Total Due' : ($selectedConsumableCredit > 0 ? 'Consumable Deposit (Direct to Owner)' : 'Total Due (Direct to Owner)') }}</span>
+                                <span class="font-mono text-sm tabular-nums">{{ $isFreeSelection ? 'Free' : '₱'.number_format($selectedTotalAmount, 0) }}</span>
+                            </div>
+                        @endif
                         @if ($selectedConsumableCredit > 0)
                             <div class="rounded-xl border border-slot-available-border/50 bg-slot-available-bg/70 px-3.5 py-2.5 text-[11px] leading-relaxed text-slot-available-fg">
                                 <strong class="font-bold">₱{{ number_format($selectedConsumableCredit, 0) }} Consumable Deposit:</strong> 100% credited to your coffee, snacks &amp; orders on-site.
@@ -911,51 +982,71 @@
                                 type="tel"
                                 inputmode="numeric"
                                 pattern="[0-9]{10,13}"
-                                maxlength="13"
+                                maxlength="24"
                                 data-digits-only
                                 wire:model="customerPhone"
                                 required
                                 title="Enter 10 to 13 digits only (e.g. 09175550194)"
                                 placeholder="09175550194"
-                                oninput="this.value = this.value.replace(/\D/g, '').slice(0, 13);"
+                                oninput="const d = this.value.replace(/\D/g, ''); this.value = (d.length > 13 ? d.slice(-11) : d).slice(0, 13);"
                                 class="mt-1 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 font-mono text-sm text-rally-charcoal placeholder:font-normal placeholder:text-rally-muted/45 focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
                             >
                             @error('customerPhone')
                                 <p class="mt-1 text-xs font-semibold text-slot-danger-fg">{{ $message }}</p>
                             @enderror
                         </div>
-                        <div>
-                            <span class="block text-xs font-semibold text-rally-charcoal">Payment Method (Direct to Business)</span>
-                            <div class="mt-1.5 grid gap-1.5 {{ count($acceptedMethods) === 1 ? 'grid-cols-1' : 'grid-cols-2' }}">
-                                @foreach ($acceptedMethods as $method)
-                                    <label class="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 text-xs font-semibold {{ $paymentMethod === $method->value ? 'border-rally-accent bg-rally-accent-soft text-rally-accent font-bold' : 'border-rally-border bg-rally-subtle text-rally-charcoal' }}">
-                                        <input type="radio" wire:model.live="paymentMethod" value="{{ $method->value }}" class="accent-rally-accent">
-                                        <span>{{ $method->shortLabel() }}</span>
-                                    </label>
-                                @endforeach
-                            </div>
-                            @if ($selectedPaymentAccount && ($selectedPaymentAccount['account_name'] || $selectedPaymentAccount['account_number']))
-                                <div class="mt-2 rounded-xl border border-rally-border bg-rally-subtle px-3.5 py-2.5">
-                                    <div class="text-[11px] font-semibold text-rally-muted">
-                                        Send {{ $selectedPaymentAccount['channel_label'] }} Payment To
-                                    </div>
-                                    @if ($selectedPaymentAccount['account_name'])
-                                        <div class="mt-0.5 text-sm font-bold text-rally-ink">
-                                            {{ $selectedPaymentAccount['account_name'] }}
-                                        </div>
-                                    @endif
-                                    @if ($selectedPaymentAccount['account_number'])
-                                        <div class="mt-0.5 font-mono text-sm font-bold tracking-wide text-rally-accent tabular-nums">
-                                            {{ $selectedPaymentAccount['account_number'] }}
-                                        </div>
-                                    @endif
+                        @if (! $isFreeSelection && count($acceptedMethods) > 0)
+                            <div>
+                                <span class="block text-xs font-semibold text-rally-charcoal">Payment Method (Direct to Business)</span>
+                                <div class="mt-1.5 grid gap-1.5 {{ count($acceptedMethods) === 1 ? 'grid-cols-1' : 'grid-cols-2' }}">
+                                    @foreach ($acceptedMethods as $method)
+                                        <label class="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 text-xs font-semibold {{ $paymentMethod === $method->value ? 'border-rally-accent bg-rally-accent-soft text-rally-accent font-bold' : 'border-rally-border bg-rally-subtle text-rally-charcoal' }}">
+                                            <input type="radio" name="mobile_payment_method" wire:model.live="paymentMethod" value="{{ $method->value }}" class="accent-rally-accent">
+                                            <span>{{ $method->shortLabel() }}</span>
+                                        </label>
+                                    @endforeach
                                 </div>
-                            @endif
-                        </div>
+                                @if ($selectedPaymentAccount && ($selectedPaymentAccount['account_name'] || $selectedPaymentAccount['account_number']))
+                                    <div class="mt-2 rounded-xl border border-rally-border bg-rally-subtle px-3.5 py-2.5">
+                                        <div class="text-[11px] font-semibold text-rally-muted">
+                                            Send {{ $selectedPaymentAccount['channel_label'] }} Payment To
+                                        </div>
+                                        @if ($selectedPaymentAccount['account_name'])
+                                            <div class="mt-0.5 text-sm font-bold text-rally-ink">
+                                                {{ $selectedPaymentAccount['account_name'] }}
+                                            </div>
+                                        @endif
+                                        @if ($selectedPaymentAccount['account_number'])
+                                            <div class="mt-1 flex items-center justify-between gap-2">
+                                                <div class="font-mono text-sm font-bold tracking-wide text-rally-accent tabular-nums">
+                                                    {{ $selectedPaymentAccount['account_number'] }}
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    data-copy-text="{{ $selectedPaymentAccount['account_number'] }}"
+                                                    data-copy-message="Account number copied!"
+                                                    class="inline-flex min-h-8 shrink-0 cursor-pointer items-center rounded-lg border border-rally-border bg-rally-surface px-2.5 text-[11px] font-bold text-rally-ink"
+                                                >
+                                                    Copy
+                                                </button>
+                                            </div>
+                                        @endif
+                                    </div>
+                                @endif
+                            </div>
+
+                            <div class="rounded-2xl border border-slot-waitlist-border/50 bg-slot-waitlist-bg/65 p-3 text-[11px] leading-relaxed text-slot-waitlist-fg">
+                                @if ($isAutoConfirmMode)
+                                    Held for <strong>{{ $business->payment_hold_minutes }} minutes</strong>. Pay via your chosen channel and upload your receipt screenshot on the next screen to unlock your Check-In QR immediately.
+                                @else
+                                    Held for <strong>{{ $business->payment_hold_minutes }} minutes</strong>. Upload your receipt screenshot on the next screen for owner/staff verification.
+                                @endif
+                            </div>
+                        @endif
                         <div class="flex gap-3 pt-1">
                             <x-rally.button type="button" variant="ghost" wire:click="closeMobileBookingSheet" class="shrink-0 px-5">Back</x-rally.button>
-                            <x-rally.button type="submit" variant="primary" :arrow="true" class="flex-1 justify-between whitespace-nowrap" :disabled="$bookingBlocked" wire:loading.attr="disabled" wire:target="confirmBooking">
-                                Hold &amp; Pay QR
+                            <x-rally.button type="submit" variant="primary" :arrow="true" class="flex-1 justify-between whitespace-nowrap" :disabled="count($selectedSlots) === 0 || $bookingBlocked" wire:loading.attr="disabled" wire:target="confirmBooking">
+                                {{ $isFreeSelection ? 'Confirm Free Slot' : 'Hold & Pay Direct' }}
                             </x-rally.button>
                         </div>
                     </form>
@@ -1023,13 +1114,13 @@
                                 type="tel"
                                 inputmode="numeric"
                                 pattern="[0-9]{10,13}"
-                                maxlength="13"
+                                maxlength="24"
                                 data-digits-only
                                 wire:model="waitlistPhone"
                                 required
                                 title="Enter 10 to 13 digits only (e.g. 09182304411)"
                                 placeholder="09182304411"
-                                oninput="this.value = this.value.replace(/\D/g, '').slice(0, 13);"
+                                oninput="const d = this.value.replace(/\D/g, ''); this.value = (d.length > 13 ? d.slice(-11) : d).slice(0, 13);"
                                 class="mt-1 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 font-mono text-sm text-rally-charcoal placeholder:font-normal placeholder:text-rally-muted/45 focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
                             >
                             @error('waitlistPhone')

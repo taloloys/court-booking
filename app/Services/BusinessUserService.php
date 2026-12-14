@@ -49,10 +49,11 @@ class BusinessUserService
             $staffCount = User::query()
                 ->where('business_id', $lockedBusiness->id)
                 ->where('role', UserRole::BusinessStaff->value)
+                ->where('is_active', true)
                 ->count();
 
             if ($staffCount >= self::MAX_STAFF_PER_BUSINESS) {
-                throw new DomainException('This business has reached the maximum limit of '.self::MAX_STAFF_PER_BUSINESS.' staff accounts.');
+                throw new DomainException('This business has reached the maximum limit of '.self::MAX_STAFF_PER_BUSINESS.' active staff accounts.');
             }
 
             $this->assertEmailAvailable($normalizedEmail);

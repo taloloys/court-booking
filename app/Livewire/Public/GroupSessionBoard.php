@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Public;
 
+use App\Enums\BusinessStatus;
 use App\Enums\RegistrationStatus;
 use App\Exceptions\InvalidBookingStateException;
 use App\Models\GroupSession;
@@ -33,6 +34,9 @@ class GroupSessionBoard extends Component
     public function mount(GroupSession $session): void
     {
         $this->session = $session->load(['business', 'bookableUnit']);
+        if ($this->session->business === null || $this->session->business->status !== BusinessStatus::Active) {
+            abort(404);
+        }
     }
 
     public function openJoinModal(): void

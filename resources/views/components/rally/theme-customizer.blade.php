@@ -19,7 +19,7 @@
     aria-controls="rally-theme-drawer"
     aria-expanded="false"
     title="Personalize Theme"
-    class="no-print group fixed top-1/2 right-0 z-40 inline-flex h-12 -translate-y-1/2 cursor-pointer items-center gap-2 rounded-l-2xl border border-r-0 border-rally-border bg-rally-surface/95 pr-2.5 pl-3 text-xs font-bold text-rally-ink shadow-[var(--shadow-rally-float)] backdrop-blur-md transition duration-200 hover:pr-3.5 hover:border-rally-accent hover:text-rally-accent"
+    class="no-print group fixed right-3 bottom-20 z-30 inline-flex h-11 cursor-pointer items-center gap-2 rounded-2xl border border-rally-border bg-rally-surface/95 px-3 text-xs font-bold text-rally-ink shadow-[var(--shadow-rally-float)] backdrop-blur-md transition duration-200 hover:border-rally-accent hover:text-rally-accent sm:top-1/2 sm:right-0 sm:bottom-auto sm:z-40 sm:h-12 sm:-translate-y-1/2 sm:rounded-r-none sm:rounded-l-2xl sm:border-r-0 sm:pr-2.5 sm:pl-3 sm:hover:pr-3.5"
 >
     <svg class="h-4 w-4 text-rally-accent transition-transform duration-300 group-hover:rotate-45" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/>

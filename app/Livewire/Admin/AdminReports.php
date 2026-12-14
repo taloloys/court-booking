@@ -99,12 +99,16 @@ class AdminReports extends Component
         abort_unless($actor?->isSuperAdmin(), 403);
 
         $payment = SubscriptionPayment::query()->with('business')->findOrFail($paymentId);
-        $approved = $subscriptionService->approveSubscriptionPayment($actor, $payment);
 
-        $this->dispatch(
-            'rally-toast',
-            message: "Approved {$approved->formattedAmount()} from {$approved->business?->name} (+{$approved->days_extended} days).",
-        );
+        try {
+            $approved = $subscriptionService->approveSubscriptionPayment($actor, $payment);
+            $this->dispatch(
+                'rally-toast',
+                message: "Approved {$approved->formattedAmount()} from {$approved->business?->name} (+{$approved->days_extended} days).",
+            );
+        } catch (\InvalidArgumentException $e) {
+            $this->dispatch('rally-toast', message: $e->getMessage());
+        }
     }
 
     public function openRejectModal(int $paymentId): void
@@ -141,10 +145,15 @@ class AdminReports extends Component
         ]);
 
         $payment = SubscriptionPayment::query()->findOrFail($this->rejectPaymentId);
-        $rejected = $subscriptionService->rejectSubscriptionPayment($actor, $payment, $this->rejectionReason);
 
-        $this->closeRejectModal();
-        $this->dispatch('rally-toast', message: "Rejected subscription payment for {$rejected->business?->name}.");
+        try {
+            $rejected = $subscriptionService->rejectSubscriptionPayment($actor, $payment, $this->rejectionReason);
+            $this->closeRejectModal();
+            $this->dispatch('rally-toast', message: "Rejected subscription payment for {$rejected->business?->name}.");
+        } catch (\InvalidArgumentException $e) {
+            $this->closeRejectModal();
+            $this->dispatch('rally-toast', message: $e->getMessage());
+        }
     }
 
     public function exportCsv(AdminReportService $reportService): StreamedResponse

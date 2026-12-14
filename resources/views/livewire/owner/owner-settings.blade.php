@@ -250,7 +250,7 @@
                                                 id="pay-num-{{ $m->value }}"
                                                 type="tel"
                                                 inputmode="numeric"
-                                                maxlength="{{ $usesBankDigits ? 20 : 13 }}"
+                                                maxlength="{{ $usesBankDigits ? 28 : 24 }}"
                                                 data-digits-only
                                                 wire:model="paymentAccounts.{{ $m->value }}.account_number"
                                                 placeholder="{{ $usesBankDigits ? 'e.g. 001234567890' : ($gcashAccountNumber !== '' ? 'Same as default: '.$gcashAccountNumber : '09178001122') }}"
@@ -264,6 +264,39 @@
                             @endforeach
                         </div>
                     @endif
+                </div>
+
+                {{-- Optional Payment QR Image Uploads Per Active Channel --}}
+                <div class="mt-4 rounded-2xl border border-rally-border bg-rally-subtle p-4">
+                    <div class="text-xs font-bold text-rally-ink sm:text-sm">Payment QR Code Images (Optional)</div>
+                    <p class="mt-0.5 text-[11px] leading-relaxed text-rally-muted">
+                        Upload your static GCash, Maya, GoTyme, MariBank, or Bank InstaPay QR image so customers can scan directly on their booking pass (JPG, PNG, or WebP, max 4 MB).
+                    </p>
+                    <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        @foreach ($paymentMethods as $qrMethod)
+                            @if (in_array($qrMethod->value, $acceptedPaymentMethods, true))
+                                @php $existingQrUrl = $business->paymentQrUrlFor($qrMethod); @endphp
+                                <div wire:key="pay-qr-{{ $qrMethod->value }}" class="rounded-xl border border-rally-border bg-rally-surface p-3">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="text-xs font-bold text-rally-ink">{{ $qrMethod->shortLabel() }} QR</span>
+                                        @if ($existingQrUrl)
+                                            <div class="flex items-center gap-2">
+                                                <a href="{{ $existingQrUrl }}" target="_blank" rel="noopener noreferrer" class="text-[11px] font-bold text-rally-accent hover:underline">View ↗</a>
+                                                <button type="button" wire:click="removePaymentQr('{{ $qrMethod->value }}')" class="cursor-pointer text-[11px] font-bold text-slot-danger-fg hover:underline">Remove</button>
+                                            </div>
+                                        @endif
+                                    </div>
+                                    <input
+                                        type="file"
+                                        accept="image/jpeg,image/png,image/webp"
+                                        wire:model="paymentQrUploads.{{ $qrMethod->value }}"
+                                        class="mt-2 block w-full text-[11px] text-rally-muted file:mr-2.5 file:min-h-9 file:cursor-pointer file:rounded-lg file:border-0 file:bg-rally-ink file:px-3 file:text-[11px] file:font-bold file:text-white"
+                                    >
+                                    @error("paymentQrUploads.{$qrMethod->value}") <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
+                                </div>
+                            @endif
+                        @endforeach
+                    </div>
                 </div>
             </div>
 
@@ -323,7 +356,7 @@
                                     <input
                                         type="number"
                                         min="0"
-                                        step="10"
+                                        step="1"
                                         wire:model="unitsState.{{ $index }}.rate"
                                         aria-label="Rate for {{ $unitRow['name'] }}"
                                         class="mt-1 min-h-10 w-full rounded-xl border border-rally-border bg-rally-subtle px-2.5 font-mono text-xs font-bold text-rally-ink"
@@ -362,7 +395,7 @@
                                                 <input
                                                     type="number"
                                                     min="0"
-                                                    step="10"
+                                                    step="1"
                                                     wire:model="unitsState.{{ $index }}.half_hour_rate"
                                                     placeholder="e.g. 180"
                                                     aria-label="30-minute rate for {{ $unitRow['name'] }}"
@@ -417,11 +450,13 @@
                 </div>
                 <div class="sm:col-span-2">
                     <label for="new-unit-rate" class="block text-xs font-semibold text-rally-charcoal">{{ $newUnitPricingModel === 'per_table_consumable' ? 'Consumable (₱)' : 'Rate / Hr (₱)' }}</label>
-                    <input id="new-unit-rate" type="number" min="0" step="10" wire:model="newUnitRate" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-xs font-bold text-rally-ink">
+                    <input id="new-unit-rate" type="number" min="0" step="1" wire:model="newUnitRate" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-xs font-bold text-rally-ink">
+                    @error('newUnitRate') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                 </div>
                 <div class="sm:col-span-1">
                     <label for="new-unit-cap" class="block text-xs font-semibold text-rally-charcoal">Cap.</label>
                     <input id="new-unit-cap" type="number" min="1" max="500" wire:model="newUnitCapacity" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-2 font-mono text-xs font-bold text-rally-ink">
+                    @error('newUnitCapacity') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                 </div>
                 <div class="flex justify-end sm:col-span-12">
                     <x-rally.button type="submit" variant="secondary">
@@ -465,10 +500,12 @@
                     <div>
                         <label for="promo-start" class="block text-xs font-semibold text-rally-charcoal">Starts On</label>
                         <input id="promo-start" type="date" wire:model="promoStartsOn" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-2.5 font-mono text-xs text-rally-charcoal">
+                        @error('promoStartsOn') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                     </div>
                     <div>
                         <label for="promo-end" class="block text-xs font-semibold text-rally-charcoal">Ends On</label>
                         <input id="promo-end" type="date" wire:model="promoEndsOn" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-2.5 font-mono text-xs text-rally-charcoal">
+                        @error('promoEndsOn') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                     </div>
                 </div>
                 <div class="flex justify-end">

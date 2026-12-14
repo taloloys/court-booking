@@ -904,15 +904,42 @@ function initRevenueCalculators() {
         const copyTrigger = e.target.closest('[data-copy-text]');
         if (copyTrigger) {
             const value = copyTrigger.dataset.copyText;
-            if (value && navigator.clipboard) {
-                navigator.clipboard.writeText(value).then(() => {
+            if (value) {
+                const onCopied = () => {
                     const original = copyTrigger.textContent;
                     copyTrigger.textContent = 'Copied!';
                     showToast(`Copied ${value} to clipboard.`);
                     setTimeout(() => {
                         copyTrigger.textContent = original;
                     }, 2200);
-                });
+                };
+
+                const fallbackCopy = () => {
+                    try {
+                        const ta = document.createElement('textarea');
+                        ta.value = value;
+                        ta.setAttribute('readonly', '');
+                        ta.style.position = 'fixed';
+                        ta.style.opacity = '0';
+                        document.body.appendChild(ta);
+                        ta.select();
+                        const ok = document.execCommand('copy');
+                        document.body.removeChild(ta);
+                        if (ok) {
+                            onCopied();
+                        } else {
+                            showToast({ type: 'error', title: 'Copy Failed', message: 'Press and hold to copy manually.' });
+                        }
+                    } catch {
+                        showToast({ type: 'error', title: 'Copy Failed', message: 'Press and hold to copy manually.' });
+                    }
+                };
+
+                if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                    navigator.clipboard.writeText(value).then(onCopied).catch(fallbackCopy);
+                } else {
+                    fallbackCopy();
+                }
             }
         }
     });
@@ -926,22 +953,28 @@ function closeThemeDrawer() {
     trigger?.setAttribute('aria-expanded', 'false');
 }
 
-function persistThemePreference(payload) {
+async function persistThemePreference(payload) {
     const drawer = document.getElementById('rally-theme-drawer');
-    if (!drawer || drawer.dataset.authenticated !== 'true') return;
+    if (!drawer || drawer.dataset.authenticated !== 'true') return false;
     const url = drawer.dataset.saveUrl;
     const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
-    if (!url || !csrf) return;
+    if (!url || !csrf) return false;
 
-    fetch(url, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            Accept: 'application/json',
-            'X-CSRF-TOKEN': csrf,
-        },
-        body: JSON.stringify(payload),
-    }).catch(() => {});
+    try {
+        const res = await fetch(url, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                'Content-Type': 'application/json',
+                Accept: 'application/json',
+                'X-CSRF-TOKEN': csrf,
+            },
+            body: JSON.stringify(payload),
+        });
+        return res.ok;
+    } catch {
+        return false;
+    }
 }
 
 function syncThemeCustomizerUi() {
@@ -1060,28 +1093,27 @@ async function applyThemeToPublicLanding() {
     }
 }
 
-function applyThemePreset(preset, { persist = true, notify = false, label = null } = {}) {
+async function applyThemePreset(preset, { persist = true, notify = false, label = null } = {}) {
     if (!preset) return;
     document.documentElement.dataset.themePreset = preset;
 
+    let savedToAccount = false;
     if (persist) {
         try {
             localStorage.setItem('rally-theme-preset', preset);
         } catch {
             // Ignore restricted storage
         }
-        persistThemePreference({ theme_preset: preset });
+        savedToAccount = await persistThemePreference({ theme_preset: preset });
     }
 
     syncThemeCustomizerUi();
 
     if (notify) {
-        const drawer = document.getElementById('rally-theme-drawer');
-        const synced = drawer?.dataset.authenticated === 'true';
         showToast({
             type: 'info',
             title: 'Theme Updated',
-            message: synced
+            message: savedToAccount
                 ? `Switched to ${label || preset} and saved to your account.`
                 : `Switched to ${label || preset} on this browser.`,
         });
@@ -1098,28 +1130,27 @@ function syncThemeToggleButtons() {
     syncThemeCustomizerUi();
 }
 
-function applyTheme(theme, { persist = true, notify = false } = {}) {
+async function applyTheme(theme, { persist = true, notify = false } = {}) {
     const isDark = theme === 'dark';
     document.documentElement.classList.toggle('dark', isDark);
 
+    let savedToAccount = false;
     if (persist) {
         try {
             localStorage.setItem('rally-theme', isDark ? 'dark' : 'light');
         } catch {
             // Ignore storage errors in restricted browsing modes
         }
-        persistThemePreference({ theme_mode: isDark ? 'dark' : 'light' });
+        savedToAccount = await persistThemePreference({ theme_mode: isDark ? 'dark' : 'light' });
     }
 
     syncThemeToggleButtons();
 
     if (notify) {
-        const drawer = document.getElementById('rally-theme-drawer');
-        const synced = drawer?.dataset.authenticated === 'true';
         showToast({
             type: 'info',
             title: isDark ? 'Dark Mode Enabled' : 'Light Mode Enabled',
-            message: synced
+            message: savedToAccount
                 ? 'Display mode saved to your account.'
                 : 'Display mode updated on this browser.',
         });
@@ -1415,6 +1446,9 @@ function initPageExitTransition() {
         window.setTimeout(() => {
             window.location.href = url.href;
         }, 165);
+        window.setTimeout(() => {
+            document.documentElement.classList.remove('rally-page-leaving');
+        }, 1600);
     });
 }
 

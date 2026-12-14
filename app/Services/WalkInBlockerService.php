@@ -46,15 +46,21 @@ class WalkInBlockerService
         $normalizedStart = $start->format('H:i:s');
         $normalizedEnd = $end->format('H:i:s');
 
-        if ($start->second !== 0 || ($duration === 60 && $start->minute !== 0)) {
+        $openCarbon = $business !== null
+            ? CarbonImmutable::parse($business->operating_open_time)
+            : CarbonImmutable::parse('00:00:00');
+        $openMinutes = ($openCarbon->hour * 60) + $openCarbon->minute;
+        $startMinutes = ($start->hour * 60) + $start->minute;
+
+        if ($start->second !== 0 || (($startMinutes - $openMinutes) % $duration !== 0)) {
             throw new InvalidSlotRequestException('Walk-in blocks must align to unit slot boundaries.');
         }
 
         if ($business !== null) {
-            $open = CarbonImmutable::parse($business->operating_open_time)->format('H:i:s');
-            $close = CarbonImmutable::parse($business->operating_close_time)->format('H:i:s');
+            $closeCarbon = CarbonImmutable::parse($business->operating_close_time);
+            $openTime = $openCarbon->format('H:i:s');
 
-            if ($normalizedStart < $open || $normalizedEnd > $close) {
+            if ($normalizedStart < $openTime || $end->greaterThan($closeCarbon)) {
                 throw new InvalidSlotRequestException('Cannot block a slot outside business operating hours.');
             }
         }
@@ -69,7 +75,15 @@ class WalkInBlockerService
                     throw new InvalidSlotRequestException('Cannot block an inactive resource.');
                 }
 
-                if (BookingSlot::query()->where('active_lock_key', $lockKey)->exists()) {
+                $hasOverlap = BookingSlot::query()
+                    ->where('bookable_unit_id', $unit->id)
+                    ->whereDate('date', $normalizedDate)
+                    ->whereNotNull('active_lock_key')
+                    ->where('start_time', '<', $normalizedEnd)
+                    ->where('end_time', '>', $normalizedStart)
+                    ->exists();
+
+                if ($hasOverlap) {
                     throw new SlotAlreadyTakenException(
                         message: 'This slot already has an active booking or walk-in block.',
                         bookableUnitId: $unit->id,

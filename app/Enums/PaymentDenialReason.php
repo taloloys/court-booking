@@ -14,7 +14,7 @@ enum PaymentDenialReason: string
     public function label(): string
     {
         return match ($this) {
-            self::PaymentNotReceived => 'Payment not received in GCash/Maya',
+            self::PaymentNotReceived => 'Payment not received in business account',
             self::WrongAmount => 'Wrong or insufficient amount paid',
             self::InvalidReceipt => 'Invalid, blurry, or edited receipt screenshot',
             self::DuplicateReceipt => 'Duplicate or reused receipt screenshot',

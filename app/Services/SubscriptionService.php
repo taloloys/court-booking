@@ -46,7 +46,9 @@ class SubscriptionService
 
             $baseDate = ($locked->subscription_ends_at !== null && $locked->subscription_ends_at->isFuture())
                 ? $locked->subscription_ends_at
-                : now();
+                : (($locked->subscription_status === SubscriptionStatus::Trial && $locked->trial_ends_at !== null && $locked->trial_ends_at->isFuture())
+                    ? $locked->trial_ends_at
+                    : now());
 
             $newEnd = $baseDate->copy()->addDays($days);
 
@@ -57,7 +59,9 @@ class SubscriptionService
                 'suspension_reason' => null,
             ]);
 
-            $computedAmount = round(($days / 30) * 700, 2);
+            $computedAmount = in_array($days, [360, 365], true)
+                ? 8400.0
+                : round(($days / 30) * 700, 2);
             SubscriptionPayment::query()->create([
                 'business_id' => $locked->id,
                 'submitted_by_user_id' => $actor->id,
@@ -212,7 +216,9 @@ class SubscriptionService
 
             $baseDate = ($lockedBusiness->subscription_ends_at !== null && $lockedBusiness->subscription_ends_at->isFuture())
                 ? $lockedBusiness->subscription_ends_at
-                : now();
+                : (($lockedBusiness->subscription_status === SubscriptionStatus::Trial && $lockedBusiness->trial_ends_at !== null && $lockedBusiness->trial_ends_at->isFuture())
+                    ? $lockedBusiness->trial_ends_at
+                    : now());
 
             $newEnd = $baseDate->copy()->addDays($lockedPayment->days_extended);
 
@@ -302,12 +308,16 @@ class SubscriptionService
             );
 
             if ($lockedPayment->business !== null) {
+                $targetUrl = $lockedPayment->business->isSubscriptionSuspended()
+                    ? '/owner/billing-locked'
+                    : '/owner/settings#subscription-renewal';
+
                 $this->notificationService->notifyBusinessOwners(
                     business: $lockedPayment->business,
                     type: 'subscription.payment_rejected',
                     title: 'Renewal Proof Declined',
                     body: "Your {$lockedPayment->formattedAmount()} ({$lockedPayment->payment_channel}) renewal proof was declined: {$cleanReason}",
-                    actionUrl: '/owner/settings',
+                    actionUrl: $targetUrl,
                     severity: UserNotification::SEVERITY_DANGER,
                 );
             }

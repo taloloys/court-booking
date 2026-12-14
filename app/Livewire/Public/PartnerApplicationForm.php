@@ -76,7 +76,8 @@ class PartnerApplicationForm extends Component
         $rateKey = 'partner-application:'.(request()->ip() ?? 'unknown');
         if (RateLimiter::tooManyAttempts($rateKey, 5)) {
             $seconds = RateLimiter::availableIn($rateKey);
-            $this->rateLimitError = "Too many applications submitted recently. Please try again in {$seconds} seconds or text 09224689057.";
+            $billingPhone = (string) config('billing.account_number', '09224689057');
+            $this->rateLimitError = "Too many applications submitted recently. Please try again in {$seconds} seconds or text {$billingPhone}.";
 
             return;
         }

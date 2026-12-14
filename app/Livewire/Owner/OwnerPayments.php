@@ -13,6 +13,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -71,6 +72,13 @@ class OwnerPayments extends Component
         $today = CarbonImmutable::now('Asia/Manila');
         $this->customFrom = $today->startOfMonth()->toDateString();
         $this->customTo = $today->toDateString();
+    }
+
+    #[On('subscription-renewal-submitted')]
+    public function handleSubscriptionRenewalSubmitted(): void
+    {
+        $this->showRenewalForm = false;
+        $this->resetPage('subsPage');
     }
 
     public function setTab(string $tab): void

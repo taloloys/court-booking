@@ -84,7 +84,7 @@ class FrontendRoutesTest extends TestCase
         $this->get('/b/ormoc-pickleball-hub?date='.$date)
             ->assertOk()
             ->assertSee('Ormoc Pickleball Hub')
-            ->assertSee('Hold & Pay via QR');
+            ->assertSee('Hold & Pay Direct');
 
         $this->get('/b/atelier-glow-salon-spa?date='.$date)
             ->assertOk()

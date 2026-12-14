@@ -49,7 +49,7 @@
                     Slots, queues &amp; direct payments in <em class="italic text-rally-accent-light">one tap.</em>
                 </h1>
                 <p class="rally-hero-beat-2 mt-3 text-sm leading-relaxed text-rally-on-dark-muted sm:mt-4">
-                    Sign in to manage daily bookings, verify direct GCash or Maya QR holds, lock walk-in slots, and promote waitlisted customers when spots open.
+                    Sign in to manage daily bookings, verify direct online payment receipts, lock walk-in slots, and promote waitlisted customers when spots open.
                 </p>
 
                 <x-rally.section-divider theme="dark" class="my-5 hidden sm:block lg:my-7" />
@@ -87,8 +87,14 @@
             <div class="w-full max-w-md rounded-[28px] border border-rally-border bg-rally-surface p-5 shadow-[var(--shadow-rally-card)] sm:p-9">
                 <h2 class="font-display text-2xl font-bold tracking-[-0.02em] text-rally-ink sm:text-3xl">Staff Sign In</h2>
                 <p class="mt-1.5 text-sm text-rally-muted">
-                    Customers do not need an account to book slots. This portal is for Business Owners and Super Admins.
+                    Customers do not need an account to book slots. This portal is for Business Owners, Staff, and Super Admins.
                 </p>
+
+                @if (session('status'))
+                    <div role="status" class="mt-4 rounded-2xl border border-slot-available-border bg-slot-available-bg px-4 py-3 text-xs font-semibold text-slot-available-fg">
+                        {{ session('status') }}
+                    </div>
+                @endif
 
                 {{-- Live Lockout Banner --}}
                 <div
@@ -229,7 +235,7 @@
                         </div>
                     @endif
 
-                    <div class="flex items-center justify-between pt-0.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
                         <label for="staff-remember" class="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-rally-muted">
                             <input
                                 id="staff-remember"
@@ -241,6 +247,9 @@
                             >
                             <span>Keep me signed in on this desk device</span>
                         </label>
+                        <a href="{{ route('password.request') }}" class="text-xs font-semibold text-rally-accent hover:underline">
+                            Forgot password?
+                        </a>
                     </div>
 
                     <button
@@ -272,8 +281,6 @@
             </div>
         </div>
     </div>
-
-    <x-rally.toast />
 
     <script>
         (() => {
@@ -523,6 +530,8 @@
                 return null;
             };
 
+            let altchaExpiryTimer = null;
+
             const runVerification = async () => {
                 if (state.verified || state.loading) return;
                 state.loading = true;
@@ -544,6 +553,17 @@
                     }
                     state.verified = true;
                     syncSubmitButton();
+
+                    if (altchaExpiryTimer) {
+                        clearTimeout(altchaExpiryTimer);
+                    }
+                    altchaExpiryTimer = setTimeout(() => {
+                        state.verified = false;
+                        if (altchaInput) altchaInput.value = '';
+                        setBoxVisual();
+                        syncSubmitButton();
+                        showAltchaError('Verification expired after 5 minutes. Please check the box again to sign in.');
+                    }, 285000);
                 } catch {
                     showAltchaError('Verification failed. Please click the checkbox to try again.');
                     state.verified = false;

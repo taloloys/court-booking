@@ -125,18 +125,18 @@
                                     default => 'checked_in',
                                 }"
                             >
-                                {{ $myRegistration->status === RegistrationStatus::Active ? 'On Court Now' : $myRegistration->status->label() }}
+                                {{ $myRegistration->status === RegistrationStatus::Active ? 'Active Now' : $myRegistration->status->label() }}
                             </x-rally.status-pill>
                         </div>
                         <p class="mt-0.5 text-xs text-rally-on-dark-muted">
                             @if ($myRegistration->status === RegistrationStatus::Registered)
-                                Show your name &amp; #{{ $myRegistration->queue_number }} at the court desk to check in and pay {{ $session->formattedRate() }}.
+                                Show your name &amp; #{{ $myRegistration->queue_number }} at the front desk to check in and pay {{ $session->formattedRate() }}.
                             @elseif ($myRegistration->status === RegistrationStatus::Waitlist)
-                                You are on the waitlist. The court host will promote you if a spot opens.
+                                You are on the waitlist. The host will promote you if a spot opens.
                             @elseif ($myRegistration->status === RegistrationStatus::Active)
-                                You are currently active on {{ $session->bookableUnit?->name }}. Have a great game!
+                                You are currently active on {{ $session->bookableUnit?->name }}. Have a great session!
                             @else
-                                Checked in · {{ $myRegistration->games_played }} {{ $myRegistration->games_played === 1 ? 'game' : 'games' }} played · Watch the board for your turn.
+                                Checked in · {{ $myRegistration->games_played }} {{ $myRegistration->games_played === 1 ? 'round' : 'rounds' }} completed · Watch the board for your turn.
                             @endif
                         </p>
                     </div>
@@ -146,7 +146,7 @@
                     <button
                         type="button"
                         wire:click="leaveSession"
-                        wire:confirm="Leave this Open Play session and release your spot?"
+                        wire:confirm="Leave this {{ strtolower($sessionLabel) }} session and release your spot?"
                         class="min-h-11 shrink-0 cursor-pointer rounded-xl border border-white/18 bg-rally-ink-deep px-4 text-xs font-bold text-rally-on-dark-muted transition hover:border-slot-danger-fg hover:text-white"
                     >
                         Leave Session
@@ -352,13 +352,13 @@
                                 type="tel"
                                 inputmode="numeric"
                                 pattern="[0-9]{10,13}"
-                                maxlength="13"
+                                maxlength="24"
                                 data-digits-only
                                 wire:model="contact"
                                 required
                                 title="Enter 10 to 13 digits only (e.g. 09178882210)"
                                 placeholder="09178882210"
-                                oninput="this.value = this.value.replace(/\D/g, '').slice(0, 13);"
+                                oninput="const d = this.value.replace(/\D/g, ''); this.value = (d.length > 13 ? d.slice(-11) : d).slice(0, 13);"
                                 class="mt-1 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 font-mono text-sm placeholder:font-normal placeholder:text-rally-muted/45 focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
                             >
                             @error('contact')
@@ -383,8 +383,9 @@
                             <x-rally.button type="button" variant="ghost" wire:click="closeJoinModal" class="flex-1">
                                 Cancel
                             </x-rally.button>
-                            <x-rally.button type="submit" variant="primary" :arrow="true" class="flex-1">
-                                {{ $board['isFull'] ? 'Join Waitlist' : 'Confirm Spot' }}
+                            <x-rally.button type="submit" variant="primary" :arrow="true" class="flex-1" wire:loading.attr="disabled" wire:target="submitRegistration">
+                                <span wire:loading.remove wire:target="submitRegistration">{{ $board['isFull'] ? 'Join Waitlist' : 'Confirm Spot' }}</span>
+                                <span wire:loading wire:target="submitRegistration">Submitting...</span>
                             </x-rally.button>
                         </div>
                     </form>

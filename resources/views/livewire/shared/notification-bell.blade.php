@@ -22,7 +22,7 @@
 @endphp
 
 <div
-    wire:poll.10s
+    wire:poll.10s.visible
     x-data="{ open: false }"
     x-on:click.outside="open = false"
     x-on:keydown.escape.window="open = false"

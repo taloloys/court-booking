@@ -12,7 +12,7 @@
                     </x-rally.status-pill>
                 </div>
                 <p class="mt-1 text-sm text-rally-muted">
-                    {{ $business->name }} · Spot-check customer GCash/Maya receipts, approve or deny holds, and track your ₱700/mo platform renewals.
+                    {{ $business->name }} · Spot-check customer online payment receipts, approve or deny holds, and track your ₱700/mo platform renewals.
                 </p>
             </div>
 

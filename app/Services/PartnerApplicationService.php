@@ -122,9 +122,10 @@ class PartnerApplicationService
             }
 
             $trimmedPassword = trim((string) $ownerPassword);
+            $normalizedEmail = mb_strtolower(trim((string) $locked->contact_email));
             $createOwnerEmail = '';
-            if ($trimmedPassword !== '' && $locked->contact_email !== '' && ! User::query()->where('email', $locked->contact_email)->exists()) {
-                $createOwnerEmail = $locked->contact_email;
+            if ($trimmedPassword !== '' && $normalizedEmail !== '' && ! User::query()->whereRaw('LOWER(email) = ?', [$normalizedEmail])->exists()) {
+                $createOwnerEmail = $normalizedEmail;
             }
 
             $category = $locked->businessCategory ?? $this->categoryService->fallbackCategory();
@@ -142,10 +143,11 @@ class PartnerApplicationService
                 'owner_name' => $locked->contact_name,
                 'owner_email' => $createOwnerEmail,
                 'owner_password' => $createOwnerEmail !== '' ? $trimmedPassword : '',
+                'skip_welcome_notification' => true,
             ]);
 
-            // Auto-provision additional initial units (capped safely at 20 during approval)
-            $extraUnits = min(20, max(1, $locked->units_count));
+            // Auto-provision additional initial units (up to form max of 50)
+            $extraUnits = min(50, max(1, $locked->units_count));
             for ($i = 2; $i <= $extraUnits; $i++) {
                 $this->businessAdminService->addUnit($actor, $business, [
                     'name' => "{$locked->unit_label} {$i}",

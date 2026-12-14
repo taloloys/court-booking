@@ -227,7 +227,7 @@
                         <div class="font-mono text-[11px] font-bold tracking-[0.12em] text-rally-on-dark-muted uppercase">Customers</div>
                         <ul class="mt-3 space-y-2.5 text-sm text-white/85">
                             <li><a href="{{ $bookSlotHref }}" class="hover:text-rally-accent-light transition-colors duration-200">Book a Slot</a></li>
-                            <li><a href="{{ route('sessions.show', ['session' => 'friday-night-pickleball']) }}" class="hover:text-rally-accent-light transition-colors duration-200">Group Sessions &amp; Queues</a></li>
+                            <li><a href="{{ route('businesses.index') }}#partner-businesses" class="hover:text-rally-accent-light transition-colors duration-200">Partner Venues</a></li>
                             <li><a href="{{ $bookingPassHref }}" class="hover:text-rally-accent-light transition-colors duration-200">Find My Booking Pass</a></li>
                         </ul>
                     </div>
@@ -243,7 +243,7 @@
                         <ul class="mt-3 space-y-2.5 text-sm text-rally-on-dark-muted">
                             <li class="font-mono text-xs text-white/85">Asia/Manila (GMT+8)</li>
                             <li>0% Booking Commission</li>
-                            <li class="font-mono text-xs text-rally-accent-light">Direct GCash · Maya · Cash</li>
+                            <li class="font-mono text-xs text-rally-accent-light">Direct GCash · Maya · GoTyme · MariBank · Bank</li>
                         </ul>
                     </div>
                 </div>

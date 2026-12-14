@@ -6,6 +6,7 @@ use App\Enums\BusinessStatus;
 use App\Enums\PricingModel;
 use App\Enums\StaffPermission;
 use App\Enums\SubscriptionPaymentStatus;
+use App\Enums\SubscriptionStatus;
 use App\Enums\UserRole;
 use App\Models\BookableUnit;
 use App\Models\Business;
@@ -246,6 +247,7 @@ class BusinessManager extends Component
         $this->search = '';
         $this->categoryFilter = 'all';
         $this->subscriptionFilter = 'all';
+        $this->resetPage('businessesPage');
     }
 
     public function runExpirationCheck(SubscriptionService $subscriptionService): void
@@ -969,11 +971,13 @@ class BusinessManager extends Component
 
         $application = PartnerApplication::query()->findOrFail($this->reviewingAppId);
 
+        $requestedOwnerLogin = $this->approveOwnerPassword !== '';
+
         try {
             $business = $applicationService->approveApplication(
                 actor: $actor,
                 application: $application,
-                ownerPassword: $this->approveOwnerPassword !== '' ? $this->approveOwnerPassword : null,
+                ownerPassword: $requestedOwnerLogin ? $this->approveOwnerPassword : null,
             );
         } catch (DomainException $e) {
             $this->approveAppError = $e->getMessage();
@@ -983,8 +987,15 @@ class BusinessManager extends Component
             return;
         }
 
+        $ownerSkippedDueToExistingEmail = $requestedOwnerLogin && $business->owners->isEmpty();
+
         $this->closeApproveApplicationModal();
-        $this->dispatch('rally-toast', message: "Approved {$business->name} on a 30-day free trial.");
+        $this->dispatch(
+            'rally-toast',
+            message: $ownerSkippedDueToExistingEmail
+                ? "Approved {$business->name} on a 30-day free trial. Note: {$application->contact_email} already has an account — assign an owner manually under Team."
+                : "Approved {$business->name} on a 30-day free trial."
+        );
     }
 
     public function openRejectApplicationModal(int $applicationId): void
@@ -1124,6 +1135,13 @@ class BusinessManager extends Component
             ? Business::query()->with(['teamUsers' => fn ($q) => $q->orderBy('role')->orderByDesc('is_active')->orderBy('name')])->find($this->ownerBusinessId)
             : null;
 
+        $billingBusiness = $this->billingBusinessId !== null
+            ? Business::query()->find($this->billingBusinessId)
+            : null;
+        $billingBusinessIsActivePaid = $billingBusiness !== null
+            && $billingBusiness->subscription_status === SubscriptionStatus::Active
+            && ! $billingBusiness->isSubscriptionSuspended();
+
         $editCategories = $activeCategories;
         if ($this->editCategory !== '' && ! $activeCategories->contains(fn ($cat) => $cat->slug === $this->editCategory)) {
             $currentArchived = $allCategories->first(fn ($cat) => $cat->slug === $this->editCategory);
@@ -1141,6 +1159,7 @@ class BusinessManager extends Component
             'editCategories' => $editCategories,
             'statuses' => BusinessStatus::cases(),
             'managedOwners' => $managedOwnerBusiness?->teamUsers ?? collect(),
+            'billingBusinessIsActivePaid' => $billingBusinessIsActivePaid,
             'staffPermissionsCatalog' => StaffPermission::cases(),
             'hasActiveFilters' => $trimmedSearch !== '' || $this->categoryFilter !== 'all' || $this->subscriptionFilter !== 'all',
         ])->layoutData([

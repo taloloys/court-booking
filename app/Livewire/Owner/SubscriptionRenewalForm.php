@@ -63,6 +63,11 @@ class SubscriptionRenewalForm extends Component
         ]);
 
         $storedPath = $this->proofScreenshot->store('subscription-proofs');
+        if (! is_string($storedPath) || $storedPath === '') {
+            $this->submitError = 'Unable to save your receipt image right now. Please try again.';
+
+            return;
+        }
 
         try {
             $payment = $subscriptionService->submitOwnerPaymentProof(
@@ -80,10 +85,12 @@ class SubscriptionRenewalForm extends Component
             $this->dispatch('subscription-renewal-submitted');
             $this->dispatch('rally-toast', message: 'Subscription renewal proof submitted for approval.');
         } catch (InvalidArgumentException $e) {
-            if (is_string($storedPath) && $storedPath !== '') {
-                Storage::disk()->delete($storedPath);
-            }
+            Storage::disk()->delete($storedPath);
             $this->submitError = $e->getMessage();
+        } catch (\Throwable $e) {
+            Storage::disk()->delete($storedPath);
+            report($e);
+            $this->submitError = 'Something went wrong while submitting your renewal proof. Please try again.';
         }
     }
 

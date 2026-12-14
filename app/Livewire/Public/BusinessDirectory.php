@@ -36,6 +36,8 @@ class BusinessDirectory extends Component
 
     public int $visibleLimit = self::PER_PAGE;
 
+    public bool $dateManuallyOverridden = false;
+
     public function mount(): void
     {
         $this->date = $this->normalizeDateForUrl($this->date);
@@ -60,6 +62,7 @@ class BusinessDirectory extends Component
     public function submitSearch(): void
     {
         $this->search = trim($this->search);
+        $this->dateManuallyOverridden = false;
         $this->syncDropdownsWithNaturalSearch();
         $this->visibleLimit = self::PER_PAGE;
         $this->dispatch('directory-search-submitted');
@@ -67,6 +70,7 @@ class BusinessDirectory extends Component
 
     public function updatedSearch(): void
     {
+        $this->dateManuallyOverridden = false;
         $this->syncDropdownsWithNaturalSearch();
         $this->visibleLimit = self::PER_PAGE;
     }
@@ -103,12 +107,14 @@ class BusinessDirectory extends Component
     public function selectDate(string $date): void
     {
         $this->date = $this->normalizeDateForUrl($date);
+        $this->dateManuallyOverridden = true;
         $this->visibleLimit = self::PER_PAGE;
     }
 
     public function updatedDate(string $value): void
     {
         $this->date = $this->normalizeDateForUrl($value);
+        $this->dateManuallyOverridden = true;
         $this->visibleLimit = self::PER_PAGE;
     }
 
@@ -130,6 +136,7 @@ class BusinessDirectory extends Component
     public function clearSearch(): void
     {
         $this->search = '';
+        $this->dateManuallyOverridden = false;
         $this->visibleLimit = self::PER_PAGE;
     }
 
@@ -137,6 +144,11 @@ class BusinessDirectory extends Component
     {
         $this->search = trim($term);
         $this->category = 'all';
+        $this->timeFilter = 'all';
+        $this->durationHours = 0;
+        $this->date = '';
+        $this->dateManuallyOverridden = false;
+        $this->syncDropdownsWithNaturalSearch();
         $this->visibleLimit = self::PER_PAGE;
     }
 
@@ -147,6 +159,7 @@ class BusinessDirectory extends Component
         $this->timeFilter = 'all';
         $this->durationHours = 0;
         $this->date = '';
+        $this->dateManuallyOverridden = false;
         $this->visibleLimit = self::PER_PAGE;
     }
 
@@ -176,7 +189,9 @@ class BusinessDirectory extends Component
         $totalActiveBusinesses = array_sum($activeCountsByCategoryId);
 
         $parsedSearch = $searchParser->parse($this->search, $today, 14);
-        $effectiveDate = $parsedSearch['detected_date'] ?? $selectedDate;
+        $effectiveDate = $this->dateManuallyOverridden
+            ? $selectedDate
+            : ($parsedSearch['detected_date'] ?? $selectedDate);
         $effectiveTimeFilter = $this->timeFilter !== 'all'
             ? $this->timeFilter
             : ($parsedSearch['detected_time'] ?? 'all');
@@ -197,6 +212,8 @@ class BusinessDirectory extends Component
             $endMinutes = ($h * 60) + $m + ($effectiveDurationHours * 60);
             if ($endMinutes <= (23 * 60) + 59) {
                 $effectiveEndTime = sprintf('%02d:%02d:00', intdiv($endMinutes, 60), $endMinutes % 60);
+            } else {
+                $effectiveEndTime = '23:59:00';
             }
         }
 
@@ -260,11 +277,13 @@ class BusinessDirectory extends Component
             );
 
             $shouldRequireOpen = $effectiveTimeFilter !== 'all'
-                || ($effectiveDurationHours !== null && $effectiveDurationHours > 1);
+                || ($effectiveDurationHours !== null && $effectiveDurationHours >= 1);
 
             if ($shouldRequireOpen) {
                 $businesses = $businesses
-                    ->filter(fn (Business $b) => ($openCounts[$b->id] ?? 0) > 0 && $b->hasActiveSubscription())
+                    ->filter(fn (Business $b) => ($openCounts[$b->id] ?? 0) > 0
+                        && $b->hasActiveSubscription()
+                        && ($b->hasOnlinePaymentConfigured() || $b->startingRate() <= 0.0))
                     ->values();
             }
 

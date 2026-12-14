@@ -1,6 +1,6 @@
 <div
-    wire:poll.8s
-    x-on:keydown.escape.window="$wire.closeRescheduleModal(); $wire.closeDenialModal(); $wire.closeRefundModal(); $wire.dismissBillingWarningModal();"
+    @if (! $anyModalOpen) wire:poll.8s @endif
+    x-on:keydown.escape.window="if ($event.target && $event.target.tagName === 'SELECT') return; $wire.closeRescheduleModal(); $wire.closeDenialModal(); $wire.closeRefundModal(); $wire.closeConsumableModal(); $wire.dismissBillingWarningModal();"
 >
     <section class="mx-auto max-w-[1440px] px-4 py-6 pb-20 sm:px-6 lg:px-8">
         {{-- Past-Due Grace Period & Pre-Expiry Subscription Reminder Banner (Owners Only) --}}
@@ -27,9 +27,9 @@
                         </div>
                         <p class="mt-0.5 text-xs text-rally-charcoal">
                             @if ($isPastDueGrace)
-                                Your subscription is past due (Day <strong class="font-mono text-rally-ink">{{ $daysOverdue }}</strong> of {{ \App\Models\Business::SUBSCRIPTION_GRACE_DAYS }}). Please settle your ₱700 GCash / GoTyme / MariBank payment (<span class="font-mono font-bold">09224689057</span>) before <strong class="font-mono text-slot-danger-fg">{{ $graceCutoffLabel }}</strong> so your workspace and online bookings are not paused.
+                                Your subscription is past due (Day <strong class="font-mono text-rally-ink">{{ $daysOverdue }}</strong> of {{ \App\Models\Business::SUBSCRIPTION_GRACE_DAYS }}). Please settle your ₱{{ number_format((int) config('billing.monthly_rate', 700), 0) }} GCash / GoTyme / MariBank payment (<span class="font-mono font-bold">{{ config('billing.account_number') }}</span>) before <strong class="font-mono text-slot-danger-fg">{{ $graceCutoffLabel }}</strong> so your workspace and online bookings are not paused.
                             @else
-                                Your {{ $business->subscription_status->label() }} window ends on <strong class="font-mono text-rally-ink">{{ $renewalExpiryLabel }}</strong>. Please settle your ₱700 GCash / GoTyme / MariBank renewal (<span class="font-mono font-bold">09224689057</span>) before cutoff so online bookings stay uninterrupted.
+                                Your {{ $business->subscription_status->label() }} window ends on <strong class="font-mono text-rally-ink">{{ $renewalExpiryLabel }}</strong>. Please settle your ₱{{ number_format((int) config('billing.monthly_rate', 700), 0) }} GCash / GoTyme / MariBank renewal (<span class="font-mono font-bold">{{ config('billing.account_number') }}</span>) before cutoff so online bookings stay uninterrupted.
                             @endif
                         </p>
                     </div>
@@ -134,11 +134,7 @@
                     {{ $attentionTotal }}
                 </dd>
                 <dd class="mt-0.5 text-[11px] text-rally-on-dark-muted tabular-nums">
-                    @if ($canManageBusiness)
-                        {{ $canVerifyQrPayments ? count($pendingVerifications).' QR hold · ' : '' }}{{ $pendingRefundRequests->count() }} refund
-                    @else
-                        {{ $canVerifyQrPayments ? count($pendingVerifications).' QR hold · ' : '' }}{{ count($promotableQueues) }} queue · {{ count($awaitingCheckIn) }} check-in
-                    @endif
+                    {{ $canVerifyQrPayments ? count($pendingVerifications).' hold · ' : '' }}{{ $canManageBusiness ? $pendingRefundRequests->count().' refund · ' : '' }}{{ count($promotableQueues) }} queue · {{ count($awaitingCheckIn) }} check-in
                 </dd>
             </div>
 
@@ -352,7 +348,7 @@
                                         @foreach ($visibleUnitSlots as $slot)
                                             @php
                                                 $ab = $slot['active_booking'];
-                                                $isPast = (bool) ($slot['is_past'] ?? false);
+                                                $isPast = (bool) ($slot['has_ended'] ?? $slot['is_past'] ?? false);
                                                 $isSelected = $inspectedSlotKey === $slot['key'];
                                                 $isPassedOpen = $slot['status'] === 'available' && $isPast;
 
@@ -549,11 +545,11 @@
                                                                 Disapprove
                                                             </button>
                                                         @endif
-                                                    @endif
-                                                    @if ($canMarkNoShow)
-                                                        <button type="button" wire:click="markNoShow({{ $iab['id'] }})" class="min-h-11 cursor-pointer rounded-[12px] border border-slot-danger-fg/30 bg-slot-danger-bg px-3.5 text-xs font-bold text-slot-danger-fg hover:bg-slot-danger-fg hover:text-white">
-                                                            Mark No-Show
-                                                        </button>
+                                                        @if ($canMarkNoShow)
+                                                            <button type="button" wire:click="markNoShow({{ $iab['id'] }})" wire:confirm="Mark this reservation as No-Show and release the slot?" class="min-h-11 cursor-pointer rounded-[12px] border border-slot-danger-fg/30 bg-slot-danger-bg px-3.5 text-xs font-bold text-slot-danger-fg hover:bg-slot-danger-fg hover:text-white">
+                                                                Mark No-Show
+                                                            </button>
+                                                        @endif
                                                     @endif
                                                 @endif
                                             </div>
@@ -619,13 +615,18 @@
                                             @foreach ($units as $u)
                                                 @php
                                                     $s = $u['slots'][$t['start_time']] ?? null;
-                                                    $isPastCell = (bool) ($s['is_past'] ?? false);
+                                                    $isPastCell = (bool) ($s['has_ended'] ?? $s['is_past'] ?? false);
                                                 @endphp
                                                 <td class="border-l border-rally-border p-2">
                                                     @if ($s && $s['status'] === 'available' && $isPastCell)
                                                         <div class="flex min-h-11 items-center rounded-[10px] bg-rally-subtle/50 px-3 text-[11px] text-rally-muted opacity-60">
                                                             Passed
                                                         </div>
+                                                    @elseif ($s && $s['status'] === 'available' && ($s['waitlist_count'] ?? 0) > 0)
+                                                        <button type="button" wire:click="inspectUnitSlot({{ $u['id'] }}, '{{ $s['key'] }}')" class="flex min-h-11 w-full cursor-pointer items-center justify-between rounded-[10px] border border-slot-waitlist-border bg-slot-waitlist-bg/65 px-3 py-2 text-[11px] font-bold text-slot-waitlist-fg transition hover:border-rally-accent">
+                                                            <span>Open</span>
+                                                            <span class="rounded-full bg-rally-surface px-1.5 py-0.5 font-mono text-[10px]">Q:{{ $s['waitlist_count'] }}</span>
+                                                        </button>
                                                     @elseif ($s && $s['status'] === 'available')
                                                         @if ($canManageWalkIns)
                                                             <button type="button" wire:click="blockWalkIn({{ $u['id'] }}, '{{ $s['start_time'] }}')" class="flex min-h-11 w-full cursor-pointer items-center justify-between rounded-[10px] border border-slot-available-border/35 bg-slot-available-bg/70 px-3 py-2 text-[11px] font-bold text-slot-available-fg transition hover:border-rally-accent hover:bg-rally-accent-soft hover:text-rally-accent">
@@ -638,17 +639,22 @@
                                                             </div>
                                                         @endif
                                                     @elseif ($s && $s['status'] === 'walk_in_blocked' && $s['active_booking'])
-                                                        <button type="button" wire:click="inspectUnit({{ $u['id'] }})" class="w-full cursor-pointer rounded-[10px] border border-dashed border-rally-muted/40 bg-slot-blocked-bg px-3 py-2 text-left transition hover:border-rally-accent">
+                                                        <button type="button" wire:click="inspectUnitSlot({{ $u['id'] }}, '{{ $s['key'] }}')" class="w-full cursor-pointer rounded-[10px] border border-dashed border-rally-muted/40 bg-slot-blocked-bg px-3 py-2 text-left transition hover:border-rally-accent">
                                                             <div class="truncate font-bold text-slot-blocked-fg">Walk-In Blocked</div>
                                                             <div class="font-mono text-[10px] text-rally-muted">{{ $s['active_booking']['booking_code'] }}</div>
                                                         </button>
+                                                    @elseif ($s && $s['status'] === 'group_session' && $s['active_booking'])
+                                                        <button type="button" wire:click="inspectUnitSlot({{ $u['id'] }}, '{{ $s['key'] }}')" class="w-full cursor-pointer rounded-[10px] border border-rally-accent/35 bg-rally-accent-soft/80 px-3 py-2 text-left transition hover:border-rally-accent">
+                                                            <div class="truncate font-bold text-rally-accent">{{ $s['active_booking']['customer_name'] }}</div>
+                                                            <div class="font-mono text-[10px] text-rally-muted">{{ $business->session_label ?: 'Group Session' }}</div>
+                                                        </button>
                                                     @elseif ($s && $s['status'] === 'pending_verification' && $s['active_booking'])
-                                                        <button type="button" wire:click="inspectUnit({{ $u['id'] }})" class="w-full cursor-pointer rounded-[10px] border border-slot-waitlist-border bg-slot-waitlist-bg/70 px-3 py-2 text-left transition hover:border-rally-accent">
+                                                        <button type="button" wire:click="inspectUnitSlot({{ $u['id'] }}, '{{ $s['key'] }}')" class="w-full cursor-pointer rounded-[10px] border border-slot-waitlist-border bg-slot-waitlist-bg/70 px-3 py-2 text-left transition hover:border-rally-accent">
                                                             <div class="truncate font-bold text-slot-waitlist-fg">{{ $s['active_booking']['customer_name'] }}</div>
-                                                            <div class="font-mono text-[10px] text-slot-waitlist-fg/80">Pending QR</div>
+                                                            <div class="font-mono text-[10px] text-slot-waitlist-fg/80">Pending Payment</div>
                                                         </button>
                                                     @elseif ($s && $s['active_booking'])
-                                                        <button type="button" wire:click="inspectUnit({{ $u['id'] }})" class="w-full cursor-pointer rounded-[10px] border border-rally-accent/30 bg-rally-accent-soft px-3 py-2 text-left transition hover:border-rally-accent">
+                                                        <button type="button" wire:click="inspectUnitSlot({{ $u['id'] }}, '{{ $s['key'] }}')" class="w-full cursor-pointer rounded-[10px] border border-rally-accent/30 bg-rally-accent-soft px-3 py-2 text-left transition hover:border-rally-accent">
                                                             <div class="truncate font-bold text-rally-ink">{{ $s['active_booking']['customer_name'] }}</div>
                                                             <div class="font-mono text-[10px] text-rally-muted">{{ $s['active_booking']['status'] === 'checked_in' ? 'Checked In' : $s['active_booking']['booking_code'] }}</div>
                                                         </button>

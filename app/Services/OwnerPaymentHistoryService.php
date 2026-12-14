@@ -51,6 +51,7 @@ class OwnerPaymentHistoryService
             ->count();
 
         $autoConfirmedCount = (clone $base)
+            ->whereIn('status', [BookingStatus::Confirmed->value, BookingStatus::CheckedIn->value])
             ->whereNotNull('payment_verified_at')
             ->whereNull('payment_verified_by_user_id')
             ->whereNull('payment_denied_at')
@@ -61,6 +62,7 @@ class OwnerPaymentHistoryService
             ->count();
 
         $manuallyVerifiedCount = (clone $base)
+            ->whereIn('status', [BookingStatus::Confirmed->value, BookingStatus::CheckedIn->value])
             ->whereNotNull('payment_verified_by_user_id')
             ->whereNull('payment_denied_at')
             ->where(function (Builder $q): void {
@@ -116,6 +118,7 @@ class OwnerPaymentHistoryService
         match ($status) {
             'pending_verification' => $query->where('status', BookingStatus::PendingVerification->value),
             'auto_confirmed' => $query
+                ->whereIn('status', [BookingStatus::Confirmed->value, BookingStatus::CheckedIn->value])
                 ->whereNotNull('payment_verified_at')
                 ->whereNull('payment_verified_by_user_id')
                 ->whereNull('payment_denied_at')
@@ -124,6 +127,7 @@ class OwnerPaymentHistoryService
                         ->orWhere('refund_status', '!=', RefundStatus::Approved->value);
                 }),
             'manually_verified' => $query
+                ->whereIn('status', [BookingStatus::Confirmed->value, BookingStatus::CheckedIn->value])
                 ->whereNotNull('payment_verified_by_user_id')
                 ->whereNull('payment_denied_at')
                 ->where(function (Builder $q): void {

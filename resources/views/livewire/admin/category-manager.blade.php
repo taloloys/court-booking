@@ -230,7 +230,7 @@
                                 <input
                                     id="cat-slug"
                                     type="text"
-                                    wire:model="formSlug"
+                                    wire:model.blur="formSlug"
                                     @readonly($editingCategoryId !== null)
                                     required
                                     placeholder="pension_house"

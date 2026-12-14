@@ -207,6 +207,13 @@ class OwnerAgenda extends Component
         $this->inspectedSlotKey = $this->inspectedSlotKey === $slotKey ? null : $slotKey;
     }
 
+    public function inspectUnitSlot(int $unitId, string $slotKey): void
+    {
+        $this->activeUnitId = $unitId;
+        $this->viewMode = 'grid';
+        $this->inspectedSlotKey = $slotKey;
+    }
+
     public function closeSlotDrawer(): void
     {
         $this->inspectedSlotKey = null;
@@ -715,9 +722,9 @@ class OwnerAgenda extends Component
             ];
         }
 
-        $pendingVerifications = [];
+        $pendingVerificationsByBooking = [];
         $promotableQueues = [];
-        $awaitingCheckIn = [];
+        $awaitingCheckInByBooking = [];
         $bookedCount = 0;
         $checkedInCount = 0;
         $queueCount = 0;
@@ -732,23 +739,35 @@ class OwnerAgenda extends Component
                 if ($slot['status'] === 'walk_in_blocked') {
                     $walkInCount++;
                 } elseif ($slot['status'] === 'pending_verification' && $slot['active_booking']) {
-                    $pendingVerifications[] = [
-                        'unit_name' => $unit['name'],
-                        'slot' => $slot,
-                        'booking' => $slot['active_booking'],
-                    ];
+                    $bId = (int) $slot['active_booking']['id'];
+                    if (! isset($pendingVerificationsByBooking[$bId])) {
+                        $pendingVerificationsByBooking[$bId] = [
+                            'unit_name' => $unit['name'],
+                            'slot' => $slot,
+                            'booking' => $slot['active_booking'],
+                            'slot_count' => 1,
+                        ];
+                    } else {
+                        $pendingVerificationsByBooking[$bId]['slot_count']++;
+                    }
                 } elseif ($slot['status'] === 'booked' && $slot['active_booking']) {
                     $bookedCount++;
                     if ($slot['active_booking']['status'] === BookingStatus::CheckedIn->value) {
                         $checkedInCount++;
                     } elseif ($slot['active_booking']['status'] === BookingStatus::Confirmed->value) {
-                        $awaitingCheckIn[] = [
-                            'unit_name' => $unit['name'],
-                            'slot' => $slot,
-                            'booking' => $slot['active_booking'],
-                        ];
+                        $bId = (int) $slot['active_booking']['id'];
+                        if (! isset($awaitingCheckInByBooking[$bId])) {
+                            $awaitingCheckInByBooking[$bId] = [
+                                'unit_name' => $unit['name'],
+                                'slot' => $slot,
+                                'booking' => $slot['active_booking'],
+                                'slot_count' => 1,
+                            ];
+                        } else {
+                            $awaitingCheckInByBooking[$bId]['slot_count']++;
+                        }
                     }
-                } elseif ($slot['status'] === 'available' && ! $slot['is_past'] && $slot['waitlist_count'] > 0) {
+                } elseif ($slot['status'] === 'available' && ! ($slot['has_ended'] ?? $slot['is_past']) && $slot['waitlist_count'] > 0) {
                     $promotableQueues[] = [
                         'unit_id' => $unit['id'],
                         'unit_name' => $unit['name'],
@@ -758,6 +777,9 @@ class OwnerAgenda extends Component
                 }
             }
         }
+
+        $pendingVerifications = array_values($pendingVerificationsByBooking);
+        $awaitingCheckIn = array_values($awaitingCheckInByBooking);
 
         $passedSlotCount = $activeUnit !== null
             ? collect($activeUnit['slots'])->where('is_past', true)->count()
@@ -777,10 +799,33 @@ class OwnerAgenda extends Component
         $availableRescheduleSlots = [];
         $rescheduleUnits = $units;
         if ($this->showRescheduleModal && $canReschedule) {
+            $rescheduleBookingModel = $this->rescheduleBookingId !== null
+                ? Booking::query()->with('slots')->find($this->rescheduleBookingId)
+                : null;
+            $firstReschedSlot = $rescheduleBookingModel?->slots->first();
+            $isRescheduleHalfHour = $firstReschedSlot !== null
+                && (int) CarbonImmutable::parse((string) $firstReschedSlot->start_time)->diffInMinutes(CarbonImmutable::parse((string) $firstReschedSlot->end_time)) === 30;
+
             if ($actor->isBusinessStaff()) {
                 $rescheduleUnits = array_values(array_filter(
                     $units,
-                    fn (array $u): bool => round((float) $u['rate'] * max(1, $this->rescheduleRequiredSlots), 2) === round($this->rescheduleBookingTotalAmount, 2),
+                    function (array $u) use ($isRescheduleHalfHour): bool {
+                        if ($isRescheduleHalfHour && empty($u['allow_half_hour'])) {
+                            return false;
+                        }
+
+                        $isConsumableUnit = (bool) ($u['is_consumable'] ?? false);
+                        $expectedCost = $isConsumableUnit
+                            ? (float) $u['rate']
+                            : (($isRescheduleHalfHour ? (float) ($u['half_hour_rate'] ?? $u['rate']) : (float) $u['rate']) * max(1, $this->rescheduleRequiredSlots));
+
+                        return round($expectedCost, 2) === round($this->rescheduleBookingTotalAmount, 2);
+                    },
+                ));
+            } elseif ($isRescheduleHalfHour) {
+                $rescheduleUnits = array_values(array_filter(
+                    $units,
+                    static fn (array $u): bool => ! empty($u['allow_half_hour']),
                 ));
             }
 
@@ -795,7 +840,10 @@ class OwnerAgenda extends Component
             $reschedMatrix = $availabilityService->getDailyMatrix($this->business, $this->resolveValidDate($this->rescheduleDate));
             $targetUnitMatrix = collect($reschedMatrix['units'])->firstWhere('id', (int) $this->rescheduleUnitId);
             if (is_array($targetUnitMatrix)) {
-                foreach ($targetUnitMatrix['slots'] as $slot) {
+                $candidateSlots = $isRescheduleHalfHour
+                    ? ($targetUnitMatrix['half_hour_slots'] ?? [])
+                    : ($targetUnitMatrix['slots'] ?? []);
+                foreach ($candidateSlots as $slot) {
                     $isOwned = ($slot['active_booking']['id'] ?? null) === $this->rescheduleBookingId;
                     if (! $slot['is_past'] && ($slot['status'] === 'available' || $isOwned)) {
                         $availableRescheduleSlots[] = [
@@ -864,6 +912,12 @@ class OwnerAgenda extends Component
             'canMarkNoShow' => $canMarkNoShow,
             'canVerifyQrPayments' => $canVerifyQrPayments,
             'canHostOpenPlay' => $canHostOpenPlay,
+            'anyModalOpen' => $this->showRescheduleModal
+                || $this->showDenialModal
+                || $this->showRefundModal
+                || $this->showConsumableModal
+                || $this->showBillingWarningModal
+                || $this->showRenewalForm,
         ])->layoutData([
             'portal' => 'owner',
             'title' => "Today's Agenda — {$this->business->name} | myreservation.space",

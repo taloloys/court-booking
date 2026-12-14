@@ -408,6 +408,6 @@ class OwnerReportsAndSettingsTest extends TestCase
         $this->get("/b/{$fresh->slug}")
             ->assertOk()
             ->assertSee('Max 5 slots/day')
-            ->assertSee('0 / 5 slots');
+            ->assertSee('0 / 5 hrs');
     }
 }

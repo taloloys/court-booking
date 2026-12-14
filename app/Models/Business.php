@@ -446,7 +446,7 @@ class Business extends Model
      * Resolve recipient account details for a specific online payment method,
      * falling back to the business's shared default account when no per-method override is configured.
      *
-     * @return array{channel_label: string, bank_name: ?string, account_name: ?string, account_number: ?string}
+     * @return array{channel_label: string, bank_name: ?string, account_name: ?string, account_number: ?string, qr_path: ?string}
      */
     public function paymentAccountFor(PaymentMethod $method): array
     {
@@ -456,13 +456,14 @@ class Business extends Model
         $bankName = trim((string) ($override['bank_name'] ?? ''));
         $accountName = trim((string) ($override['account_name'] ?? ''));
         $accountNumber = trim((string) ($override['account_number'] ?? ''));
+        $qrPath = $this->paymentQrPathFor($method);
 
         $resolvedName = $accountName !== ''
             ? $accountName
             : (trim((string) ($this->gcash_account_name ?? '')) ?: null);
         $resolvedNumber = $accountNumber !== ''
             ? $accountNumber
-            : (trim((string) ($this->gcash_account_number ?? '')) ?: null);
+            : ($method === PaymentMethod::BankTransfer ? null : (trim((string) ($this->gcash_account_number ?? '')) ?: null));
 
         $channelLabel = $method === PaymentMethod::BankTransfer && $bankName !== ''
             ? "Bank Transfer ({$bankName})"
@@ -473,7 +474,76 @@ class Business extends Model
             'bank_name' => $bankName !== '' ? $bankName : null,
             'account_name' => $resolvedName,
             'account_number' => $resolvedNumber,
+            'qr_path' => $qrPath,
         ];
+    }
+
+    public function paymentQrPathFor(PaymentMethod $method): ?string
+    {
+        $accounts = is_array($this->payment_accounts) ? $this->payment_accounts : [];
+        $override = is_array($accounts[$method->value] ?? null) ? $accounts[$method->value] : [];
+        $overrideQr = trim((string) ($override['qr_path'] ?? ''));
+
+        if ($overrideQr !== '') {
+            return $overrideQr;
+        }
+
+        if ($method === PaymentMethod::GCash) {
+            $path = trim((string) ($this->gcash_qr_path ?? ''));
+
+            return $path !== '' ? $path : null;
+        }
+
+        if ($method === PaymentMethod::Maya) {
+            $path = trim((string) ($this->maya_qr_path ?? ''));
+
+            return $path !== '' ? $path : null;
+        }
+
+        return null;
+    }
+
+    public function paymentQrUrlFor(PaymentMethod $method): ?string
+    {
+        if ($this->paymentQrPathFor($method) === null) {
+            return null;
+        }
+
+        return route('businesses.payment-qr', [
+            'business' => $this->slug,
+            'method' => $method->value,
+        ]);
+    }
+
+    public function isPaymentMethodConfigured(PaymentMethod $method): bool
+    {
+        if (! $method->requiresQrProof()) {
+            return false;
+        }
+
+        if ($this->paymentQrPathFor($method) !== null) {
+            return true;
+        }
+
+        $account = $this->paymentAccountFor($method);
+        if ($method === PaymentMethod::BankTransfer) {
+            return $account['account_number'] !== null && $account['bank_name'] !== null;
+        }
+
+        return $account['account_number'] !== null;
+    }
+
+    /**
+     * Public online payment methods that are BOTH enabled AND have valid account details or QR configured.
+     *
+     * @return array<int, PaymentMethod>
+     */
+    public function configuredPublicPaymentMethods(): array
+    {
+        return array_values(array_filter(
+            $this->publicPaymentMethods(),
+            fn (PaymentMethod $method): bool => $this->isPaymentMethodConfigured($method),
+        ));
     }
 
     public function hasCustomPaymentAccounts(): bool
@@ -498,26 +568,7 @@ class Business extends Model
 
     public function hasOnlinePaymentConfigured(): bool
     {
-        $publicMethods = $this->publicPaymentMethods();
-        if ($publicMethods === []) {
-            return false;
-        }
-
-        if (
-            trim((string) ($this->gcash_account_number ?? '')) !== ''
-            || trim((string) ($this->gcash_qr_path ?? '')) !== ''
-            || trim((string) ($this->maya_qr_path ?? '')) !== ''
-        ) {
-            return true;
-        }
-
-        foreach ($publicMethods as $method) {
-            if (($this->paymentAccountFor($method)['account_number'] ?? null) !== null) {
-                return true;
-            }
-        }
-
-        return false;
+        return $this->configuredPublicPaymentMethods() !== [];
     }
 
     public function formattedOperatingHours(): string

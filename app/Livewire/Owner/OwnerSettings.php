@@ -13,14 +13,18 @@ use App\Models\User;
 use App\Services\AuditLogger;
 use App\Support\PhoneNormalizer;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 
 #[Layout('components.layouts.staff')]
 class OwnerSettings extends Component
 {
+    use WithFileUploads;
+
     #[Locked]
     public Business $business;
 
@@ -53,6 +57,9 @@ class OwnerSettings extends Component
 
     /** @var array<string, array{bank_name: string, account_name: string, account_number: string}> */
     public array $paymentAccounts = [];
+
+    /** @var array<string, mixed> */
+    public array $paymentQrUploads = [];
 
     /** @var array<int, string> */
     public array $acceptedPaymentMethods = ['gcash'];
@@ -123,6 +130,7 @@ class OwnerSettings extends Component
                 },
             ],
             'acceptedPaymentMethods' => ['required', 'array', 'min:1'],
+            'paymentQrUploads.*' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
             'paymentAccounts.*.bank_name' => ['nullable', 'string', 'max:60'],
             'paymentAccounts.*.account_name' => ['nullable', 'string', 'max:120'],
             'paymentAccounts.*.account_number' => [
@@ -130,13 +138,22 @@ class OwnerSettings extends Component
                 'string',
                 'max:32',
                 function (string $attribute, mixed $value, \Closure $fail): void {
+                    $parts = explode('.', $attribute);
+                    $methodKey = $parts[1] ?? '';
+
+                    if (! in_array($methodKey, $this->acceptedPaymentMethods, true)) {
+                        return;
+                    }
+
+                    if (! $this->useSeparatePaymentAccounts && $methodKey !== PaymentMethod::BankTransfer->value) {
+                        return;
+                    }
+
                     $trimmed = trim((string) $value);
                     if ($trimmed === '') {
                         return;
                     }
 
-                    $parts = explode('.', $attribute);
-                    $methodKey = $parts[1] ?? '';
                     $methodEnum = PaymentMethod::tryFrom($methodKey);
 
                     if ($methodEnum !== null && $methodEnum->usesBankAccountNumber()) {
@@ -187,32 +204,63 @@ class OwnerSettings extends Component
         $maxDailySlots = (int) $this->maxDailyHoursPerCustomer;
         $this->maxDailyHoursPerCustomer = $maxDailySlots;
 
+        $existingAccounts = is_array($this->business->payment_accounts) ? $this->business->payment_accounts : [];
+        $gcashQrPath = $this->business->gcash_qr_path;
+        $mayaQrPath = $this->business->maya_qr_path;
+
         $cleanPaymentAccounts = [];
         foreach (PaymentMethod::publicOnlineCases() as $methodCase) {
             if (! in_array($methodCase->value, $validMethods, true)) {
                 continue;
             }
-            if (! $this->useSeparatePaymentAccounts && $methodCase !== PaymentMethod::BankTransfer) {
-                continue;
+
+            $existingQr = trim((string) ($existingAccounts[$methodCase->value]['qr_path'] ?? ''));
+            $uploadedFile = $this->paymentQrUploads[$methodCase->value] ?? null;
+            $storedQrPath = $existingQr !== '' ? $existingQr : null;
+
+            if ($uploadedFile !== null) {
+                $newPath = $uploadedFile->store('payment-qrs');
+                if (is_string($newPath) && $newPath !== '') {
+                    if ($storedQrPath !== null && $storedQrPath !== $newPath) {
+                        Storage::disk()->delete($storedQrPath);
+                    }
+                    $storedQrPath = $newPath;
+
+                    if ($methodCase === PaymentMethod::GCash) {
+                        if ($gcashQrPath !== null && $gcashQrPath !== $newPath) {
+                            Storage::disk()->delete($gcashQrPath);
+                        }
+                        $gcashQrPath = $newPath;
+                    } elseif ($methodCase === PaymentMethod::Maya) {
+                        if ($mayaQrPath !== null && $mayaQrPath !== $newPath) {
+                            Storage::disk()->delete($mayaQrPath);
+                        }
+                        $mayaQrPath = $newPath;
+                    }
+                }
             }
 
-            $rawEntry = $this->paymentAccounts[$methodCase->value] ?? [];
+            $includeOverrides = $this->useSeparatePaymentAccounts || $methodCase === PaymentMethod::BankTransfer;
+            $rawEntry = $includeOverrides ? ($this->paymentAccounts[$methodCase->value] ?? []) : [];
             $entryBankName = $methodCase === PaymentMethod::BankTransfer
                 ? trim((string) ($rawEntry['bank_name'] ?? ''))
                 : '';
             $entryAccountName = trim((string) ($rawEntry['account_name'] ?? ''));
             $entryAccountNumber = preg_replace('/\D+/', '', trim((string) ($rawEntry['account_number'] ?? ''))) ?? '';
 
-            if ($entryBankName === '' && $entryAccountName === '' && $entryAccountNumber === '') {
-                continue;
-            }
-
-            $cleanPaymentAccounts[$methodCase->value] = array_filter([
+            $entryData = array_filter([
                 'bank_name' => $entryBankName !== '' ? $entryBankName : null,
                 'account_name' => $entryAccountName !== '' ? $entryAccountName : null,
                 'account_number' => $entryAccountNumber !== '' ? $entryAccountNumber : null,
+                'qr_path' => $storedQrPath,
             ], static fn ($v): bool => $v !== null);
+
+            if ($entryData !== []) {
+                $cleanPaymentAccounts[$methodCase->value] = $entryData;
+            }
         }
+
+        $this->paymentQrUploads = [];
 
         $this->business->update([
             'operating_open_time' => $this->operatingOpenTime.':00',
@@ -227,6 +275,8 @@ class OwnerSettings extends Component
             'payment_hold_minutes' => $this->paymentHoldMinutes,
             'gcash_account_name' => trim($this->gcashAccountName) ?: null,
             'gcash_account_number' => $cleanGcashNumber !== '' ? $cleanGcashNumber : null,
+            'gcash_qr_path' => $gcashQrPath,
+            'maya_qr_path' => $mayaQrPath,
             'payment_accounts' => $cleanPaymentAccounts !== [] ? $cleanPaymentAccounts : null,
             'accepted_payment_methods' => $validMethods,
         ]);
@@ -319,8 +369,60 @@ class OwnerSettings extends Component
 
         $this->newUnitName = '';
         $this->newUnitDescription = '';
-        $this->loadUnitsState();
+        $this->unitsState[] = [
+            'id' => $unit->id,
+            'name' => $unit->name,
+            'description' => (string) ($unit->description ?? ''),
+            'rate' => (float) $unit->rate,
+            'pricing_model' => ($unit->pricing_model ?? PricingModel::PerHour)->value,
+            'allow_half_hour' => (bool) $unit->allow_half_hour,
+            'half_hour_rate' => $unit->half_hour_rate !== null ? (float) $unit->half_hour_rate : null,
+            'capacity' => (int) $unit->capacity,
+            'is_active' => (bool) $unit->is_active,
+        ];
         $this->dispatch('rally-toast', message: "Added {$unit->name}.");
+    }
+
+    public function removePaymentQr(string $methodValue, AuditLogger $auditLogger): void
+    {
+        $actor = $this->authorizeOwnerAction();
+        $method = PaymentMethod::tryFrom($methodValue);
+        if ($method === null || ! $method->requiresQrProof()) {
+            return;
+        }
+
+        $accounts = is_array($this->business->payment_accounts) ? $this->business->payment_accounts : [];
+        $oldPath = $this->business->paymentQrPathFor($method);
+
+        if (isset($accounts[$method->value]['qr_path'])) {
+            unset($accounts[$method->value]['qr_path']);
+            if ($accounts[$method->value] === []) {
+                unset($accounts[$method->value]);
+            }
+        }
+
+        $update = ['payment_accounts' => $accounts !== [] ? $accounts : null];
+        if ($method === PaymentMethod::GCash) {
+            $update['gcash_qr_path'] = null;
+        } elseif ($method === PaymentMethod::Maya) {
+            $update['maya_qr_path'] = null;
+        }
+
+        $this->business->update($update);
+        $this->business->refresh();
+
+        if ($oldPath !== null) {
+            Storage::disk()->delete($oldPath);
+        }
+
+        $auditLogger->log(
+            user: $actor,
+            business: $this->business,
+            action: 'business.payment_qr_removed',
+            subject: "{$this->business->name} ({$method->shortLabel()})",
+        );
+
+        $this->dispatch('rally-toast', message: "Removed {$method->shortLabel()} QR image.");
     }
 
     public function promptDeleteUnit(int $unitId): void
@@ -381,7 +483,10 @@ class OwnerSettings extends Component
             oldValues: ['unit_id' => $unitId, 'name' => $unitName],
         );
 
-        $this->loadUnitsState();
+        $this->unitsState = array_values(array_filter(
+            $this->unitsState,
+            static fn (array $row): bool => (int) ($row['id'] ?? 0) !== $unitId,
+        ));
         $this->dispatch('rally-toast', message: "Removed {$unitName}.");
     }
 
@@ -406,12 +511,17 @@ class OwnerSettings extends Component
     {
         $actor = $this->authorizeOwnerAction();
 
+        $endsRules = ['nullable', 'date'];
+        if (trim($this->promoStartsOn) !== '') {
+            $endsRules[] = 'after_or_equal:promoStartsOn';
+        }
+
         $this->validate([
             'promoTitle' => ['required', 'string', 'min:3', 'max:120'],
             'promoBadge' => ['nullable', 'string', 'max:40'],
             'promoDescription' => ['nullable', 'string', 'max:300'],
             'promoStartsOn' => ['nullable', 'date'],
-            'promoEndsOn' => ['nullable', 'date', 'after_or_equal:promoStartsOn'],
+            'promoEndsOn' => $endsRules,
         ], [
             'promoTitle.required' => 'Enter a promo headline (e.g. 3+1 Hours or Free Water).',
         ]);

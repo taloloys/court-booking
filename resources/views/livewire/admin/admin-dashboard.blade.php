@@ -31,7 +31,7 @@
             <div class="min-w-0 p-4 sm:p-5">
                 <dt class="text-xs font-medium text-rally-muted">Estimated Monthly MRR</dt>
                 <dd class="mt-1.5 break-words font-mono text-xl font-bold text-rally-ink tabular-nums sm:text-3xl">₱{{ number_format($estimatedMrr) }}</dd>
-                <dd class="mt-1 text-xs text-rally-muted tabular-nums">{{ $paidCount }} paid · {{ $trialCount }} trial · {{ $suspendedCount }} suspended</dd>
+                <dd class="mt-1 text-xs text-rally-muted tabular-nums">{{ $paidCount }} paid · {{ $trialCount }} trial @if ($pastDueCount > 0) · <span class="font-semibold text-slot-danger-fg">{{ $pastDueCount }} past due</span>@endif · {{ $suspendedCount }} suspended</dd>
             </div>
 
             <div class="min-w-0 border-l border-rally-border p-4 sm:p-5">
@@ -77,6 +77,32 @@
                     </div>
                     <x-rally.button :href="route('admin.businesses').'#pending-applications'" variant="primary" :arrow="true" class="shrink-0">
                         Review Applications
+                    </x-rally.button>
+                </div>
+            </div>
+        @endif
+
+        {{-- Past-Due Grace Period Alert Strip --}}
+        @if ($pastDueBusinesses->isNotEmpty())
+            <div class="mt-5 rounded-2xl border border-slot-danger-fg/35 bg-slot-danger-bg/80 p-4 sm:px-5">
+                <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                        <h2 class="text-sm font-bold text-slot-danger-fg">
+                            {{ $pastDueBusinesses->count() }} {{ $pastDueBusinesses->count() === 1 ? 'partner business is' : 'partner businesses are' }} past due (5-day grace period)
+                        </h2>
+                        <div class="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-rally-charcoal">
+                            @foreach ($pastDueBusinesses as $pastDue)
+                                <span class="inline-flex items-center gap-1.5">
+                                    <strong class="font-semibold text-rally-ink">{{ $pastDue->name }}</strong>
+                                    <span class="font-mono text-slot-danger-fg tabular-nums">
+                                        ({{ $pastDue->subscriptionBadgeText() }} · {{ $pastDue->contact_phone }})
+                                    </span>
+                                </span>
+                            @endforeach
+                        </div>
+                    </div>
+                    <x-rally.button :href="route('admin.businesses', ['subscriptionFilter' => 'past_due'])" variant="danger" :arrow="true" class="shrink-0">
+                        Review Past Due
                     </x-rally.button>
                 </div>
             </div>
@@ -134,10 +160,11 @@
                     <div class="mt-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter bookings by status">
                         @foreach ([
                             'all' => 'All',
-                            'pending_verification' => 'Pending QR',
+                            'pending_verification' => 'Pending Payment',
                             'confirmed' => 'Confirmed',
                             'waitlisted' => 'Waitlisted',
                             'checked_in' => 'Checked In',
+                            'no_show' => 'No-Show',
                             'cancelled' => 'Cancelled',
                             'expired' => 'Expired',
                         ] as $key => $label)
@@ -196,7 +223,7 @@
                                 <th class="px-4 py-3">Business · Slot</th>
                                 <th class="px-4 py-3">Customer</th>
                                 <th class="px-4 py-3">Status</th>
-                                <th class="px-5 py-3 text-right">Amount / Ref</th>
+                                <th class="px-5 py-3 text-right">Amount / Channel</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-rally-border">
@@ -204,14 +231,18 @@
                                 @php $firstSlot = $b->slots->first(); @endphp
                                 <tr wire:key="admin-booking-{{ $b->id }}" class="transition-colors duration-150 hover:bg-rally-subtle/75">
                                     <td class="px-5 py-3.5 align-top">
-                                        <a
-                                            href="{{ route('bookings.pass', ['booking' => $b->booking_code]) }}"
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            class="font-mono text-xs font-bold text-rally-accent hover:underline"
-                                        >
-                                            {{ $b->booking_code }} ↗
-                                        </a>
+                                        @if ($b->booking_type === \App\Enums\BookingType::Standard)
+                                            <a
+                                                href="{{ route('bookings.pass', ['booking' => $b->booking_code]) }}"
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                class="font-mono text-xs font-bold text-rally-accent hover:underline"
+                                            >
+                                                {{ $b->booking_code }} ↗
+                                            </a>
+                                        @else
+                                            <span class="font-mono text-xs font-bold text-rally-ink">{{ $b->booking_code }}</span>
+                                        @endif
                                         <div class="mt-0.5 text-[11px] text-rally-muted">{{ $b->booking_type->label() }}</div>
                                     </td>
                                     <td class="px-4 py-3.5 align-top text-xs">

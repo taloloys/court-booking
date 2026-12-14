@@ -168,6 +168,8 @@ class UserProfile extends Component
             if (request()->hasSession()) {
                 request()->session()->put([
                     'password_hash_web' => $updated->getAuthPassword(),
+                    'auth.user_id' => $updated->id,
+                    'auth.password_hash' => $updated->getAuthPassword(),
                 ]);
                 request()->session()->regenerate();
             }

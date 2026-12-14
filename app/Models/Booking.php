@@ -200,6 +200,14 @@ class Booking extends Model
             return ['label' => 'Expired', 'variant' => 'cancelled'];
         }
 
+        if ($this->status === BookingStatus::Cancelled) {
+            return ['label' => 'Cancelled', 'variant' => 'cancelled'];
+        }
+
+        if ($this->status === BookingStatus::NoShow) {
+            return ['label' => 'No-Show', 'variant' => 'cancelled'];
+        }
+
         if ($this->status === BookingStatus::PendingVerification) {
             return $this->payment_submitted_at !== null
                 ? ['label' => 'Proof Submitted · Awaiting Approval', 'variant' => 'pending_verification']

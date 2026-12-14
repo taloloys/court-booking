@@ -1,25 +1,31 @@
+@php
+    $billingAccountName = (string) config('billing.account_name', 'Jude Alexes M. Ramas');
+    $billingAccountNumber = (string) config('billing.account_number', '09224689057');
+    $billingRate = (int) config('billing.monthly_rate', 700);
+@endphp
+
 <div class="space-y-4">
     <div class="rounded-2xl border border-rally-border bg-rally-subtle p-4 text-xs">
         <div class="flex flex-wrap items-center justify-between gap-2">
-            <span class="font-bold tracking-wider text-rally-ink uppercase">Official Subscription Channels (₱700 / Month)</span>
+            <span class="font-bold tracking-wider text-rally-ink uppercase">Official Subscription Channels (₱{{ number_format($billingRate, 0) }} / Month)</span>
             <span class="font-mono font-bold text-rally-accent">0% Booking Cut</span>
         </div>
         <div class="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
             <div class="rounded-xl border border-rally-border bg-rally-surface px-3 py-2">
                 <div class="font-bold text-rally-ink">GCash</div>
-                <div class="font-mono text-[11px] text-rally-charcoal">09224689057</div>
+                <div class="font-mono text-[11px] text-rally-charcoal">{{ $billingAccountNumber }}</div>
             </div>
             <div class="rounded-xl border border-rally-border bg-rally-surface px-3 py-2">
                 <div class="font-bold text-rally-ink">GoTyme</div>
-                <div class="font-mono text-[11px] text-rally-charcoal">09224689057</div>
+                <div class="font-mono text-[11px] text-rally-charcoal">{{ $billingAccountNumber }}</div>
             </div>
             <div class="rounded-xl border border-rally-border bg-rally-surface px-3 py-2">
                 <div class="font-bold text-rally-ink">MariBank</div>
-                <div class="font-mono text-[11px] text-rally-charcoal">09224689057</div>
+                <div class="font-mono text-[11px] text-rally-charcoal">{{ $billingAccountNumber }}</div>
             </div>
         </div>
         <p class="mt-2 text-[11px] text-rally-muted">
-            Account Name: <strong class="font-semibold text-rally-ink">Jude Alexes M. Ramas</strong> (same mobile number across all 3 digital banks). Upload your screenshot below so Super Admin can verify and extend your access.
+            Account Name: <strong class="font-semibold text-rally-ink">{{ $billingAccountName }}</strong> (same mobile number across all 3 digital banks). Upload your screenshot below so Super Admin can verify and extend your access.
         </p>
     </div>
 
@@ -44,9 +50,9 @@
                     wire:model="paymentChannel"
                     class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-sm font-semibold text-rally-charcoal focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
                 >
-                    <option value="GCash">GCash (09224689057)</option>
-                    <option value="GoTyme">GoTyme (09224689057)</option>
-                    <option value="MariBank">MariBank (09224689057)</option>
+                    <option value="GCash">GCash ({{ $billingAccountNumber }})</option>
+                    <option value="GoTyme">GoTyme ({{ $billingAccountNumber }})</option>
+                    <option value="MariBank">MariBank ({{ $billingAccountNumber }})</option>
                 </select>
                 @error('paymentChannel') <p class="mt-1 text-xs font-semibold text-slot-danger-fg">{{ $message }}</p> @enderror
             </div>

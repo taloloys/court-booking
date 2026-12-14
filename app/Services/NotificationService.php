@@ -213,7 +213,7 @@ class NotificationService
     public function notifyExpiringSubscriptionsSoon(int $withinDays = Business::SUBSCRIPTION_WARNING_DAYS): int
     {
         $sent = 0;
-        $todayStart = now('Asia/Manila')->startOfDay()->utc();
+        $todayStart = now('Asia/Manila')->startOfDay()->timezone(config('app.timezone', 'Asia/Manila'));
 
         $businesses = Business::query()
             ->where('is_manually_suspended', false)
@@ -264,7 +264,7 @@ class NotificationService
     public function notifyPastDueSubscriptions(): int
     {
         $sent = 0;
-        $todayStart = now('Asia/Manila')->startOfDay()->utc();
+        $todayStart = now('Asia/Manila')->startOfDay()->timezone(config('app.timezone', 'Asia/Manila'));
 
         $businesses = Business::query()
             ->subscriptionPastDue()

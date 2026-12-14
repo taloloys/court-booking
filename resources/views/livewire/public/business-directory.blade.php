@@ -24,8 +24,8 @@
         ],
         [
             'category' => 'Payments & Fees',
-            'question' => 'Do you take a cut from my GCash, Maya, or counter bookings?',
-            'answer' => 'Never — 0% booking commission at any volume. Customers pay directly to your own GCash QR, Maya QR, or front desk. myreservation.space never holds or splits your customer funds.',
+            'question' => 'Do you take a cut from my GCash, Maya, or bank transfer bookings?',
+            'answer' => 'Never — 0% booking commission at any volume. Online customers pay directly to your own GCash, Maya, GoTyme, MariBank, or Bank account and upload their receipt screenshot. Walk-in cash guests are logged via 1-Tap Walk-In Block. myreservation.space never holds or splits your customer funds.',
         ],
         [
             'category' => 'Walk-Ins & Queues',
@@ -400,8 +400,13 @@
                                                     {{ $business->name }}
                                                 </h3>
                                             </div>
+                                            @php
+                                                $isSetupPending = ! $isPaused && ! $business->hasOnlinePaymentConfigured() && $startingRate > 0;
+                                            @endphp
                                             @if ($isPaused)
                                                 <x-rally.status-pill variant="suspended" class="shrink-0">Paused</x-rally.status-pill>
+                                            @elseif ($isSetupPending)
+                                                <x-rally.status-pill variant="waitlisted" class="shrink-0">Setup In Progress</x-rally.status-pill>
                                             @else
                                                 <x-rally.status-pill :variant="$openSlots > 0 ? 'confirmed' : 'waitlisted'" class="shrink-0 font-mono tabular-nums">
                                                     {{ $slotStatusLabel }}
@@ -463,15 +468,19 @@
                                             @endif
                                         </div>
                                         <div class="mt-0.5 text-xs text-rally-muted">
-                                            {{ $business->auto_confirm_bookings ? 'Instant' : "QR Hold ({$business->payment_hold_minutes}m)" }}@if ($paymentSummary) · {{ $paymentSummary }}@endif
+                                            @if ($isSetupPending)
+                                                Payment setup in progress
+                                            @else
+                                                {{ $business->auto_confirm_bookings ? 'Auto-Accept' : "Manual Review ({$business->payment_hold_minutes}m hold)" }}@if ($paymentSummary) · {{ $paymentSummary }}@endif
+                                            @endif
                                         </div>
                                     </div>
                                     <x-rally.button
-                                        variant="{{ $hasDirectSchedule && $openSlots > 0 ? 'primary' : 'secondary' }}"
+                                        variant="{{ $hasDirectSchedule && ! $isSetupPending && $openSlots > 0 ? 'primary' : 'secondary' }}"
                                         :href="route('businesses.show', array_merge(['business' => $business->slug], $bookingLinkParams))"
                                         :arrow="true"
                                     >
-                                        {{ $hasDirectSchedule && $openSlots > 0 ? 'Reserve Now' : 'View Slots' }}
+                                        {{ $isSetupPending ? 'View Venue' : ($hasDirectSchedule && $openSlots > 0 ? 'Reserve Now' : 'View Slots') }}
                                     </x-rally.button>
                                 </div>
                             </article>
@@ -776,7 +785,7 @@
                             <span class="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-rally-accent-light/40 bg-rally-accent-light/12 font-mono text-xs font-bold text-rally-accent-light">3</span>
                             <div>
                                 <div class="font-bold text-white">Collect 100% directly to your wallet</div>
-                                <div class="mt-0.5 text-xs text-rally-on-dark-muted">Direct GCash, Maya, or front-desk payments with zero booking commissions.</div>
+                                <div class="mt-0.5 text-xs text-rally-on-dark-muted">Direct GCash, Maya, GoTyme, MariBank, or Bank payments with zero booking commissions.</div>
                             </div>
                         </li>
                     </ol>
@@ -826,21 +835,21 @@
                             <div>
                                 <div class="font-mono text-[11px] font-semibold tracking-wider text-rally-on-dark-muted uppercase">Direct Contact</div>
                                 <div class="mt-1 flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-                                    <span class="text-base font-bold text-white">Jude Alexes M. Ramas</span>
-                                    <span class="font-mono text-sm font-bold text-rally-accent-light tabular-nums">09224689057</span>
+                                    <span class="text-base font-bold text-white">{{ config('billing.account_name') }}</span>
+                                    <span class="font-mono text-sm font-bold text-rally-accent-light tabular-nums">{{ config('billing.account_number') }}</span>
                                 </div>
                                 <div class="mt-0.5 text-xs text-rally-on-dark-muted">SMS / Call · GCash · GoTyme · MariBank</div>
                             </div>
                             <div class="flex items-center gap-2">
                                 <button
                                     type="button"
-                                    data-copy-text="09224689057"
+                                    data-copy-text="{{ config('billing.account_number') }}"
                                     class="min-h-11 cursor-pointer rounded-[12px] border border-white/18 bg-white/8 px-3.5 text-xs font-bold text-white transition duration-200 hover:border-rally-accent-light/60 hover:text-rally-accent-light"
                                 >
                                     Copy Number
                                 </button>
                                 <a
-                                    href="tel:09224689057"
+                                    href="tel:{{ config('billing.account_number') }}"
                                     class="inline-flex min-h-11 items-center rounded-[12px] bg-white px-4 text-xs font-bold text-rally-ink-deep transition duration-200 hover:bg-rally-accent-soft"
                                 >
                                     Call / Text

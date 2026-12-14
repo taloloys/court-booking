@@ -148,11 +148,18 @@
                             <div class="text-xs font-bold">{{ $resultMessage }}</div>
                             @if ($verifiedDetails)
                                 <div class="mt-1 font-mono text-xs text-rally-charcoal">{{ $verifiedDetails['code'] }} · {{ $verifiedDetails['slots_summary'] }}</div>
+                                @if (! empty($verifiedDetails['is_different_date']))
+                                    <div role="alert" class="mt-2 rounded-xl border border-slot-waitlist-border bg-slot-waitlist-bg px-3 py-2 text-[11px] font-bold text-slot-waitlist-fg">
+                                        Schedule Date Notice: This pass is booked for {{ $verifiedDetails['scheduled_date_label'] ?? 'a different date' }} (not today). Double-check the date before assigning a slot.
+                                    </div>
+                                @endif
                                 <div class="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
                                     <span class="font-mono font-semibold text-rally-charcoal">
                                         {{ $verifiedDetails['payment_method_label'] }} · {{ $verifiedDetails['total_amount_formatted'] }}
                                         @if (! empty($verifiedDetails['is_auto_confirmed']))
-                                            <span class="ml-1 rounded-full bg-rally-surface px-2 py-0.5 font-sans text-[10px] font-bold text-rally-ink ring-1 ring-rally-border">Auto-Accepted · Verify On-Site</span>
+                                            <span class="ml-1 rounded-full bg-rally-surface px-2 py-0.5 font-sans text-[10px] font-bold text-rally-ink ring-1 ring-rally-border">
+                                                {{ $canViewPaymentProof ? 'Auto-Accepted · Verify On-Site' : 'Auto-Accepted · Ask Owner/Cashier to Verify Receipt' }}
+                                            </span>
                                         @endif
                                     </span>
                                     @if ($canViewPaymentProof && ! empty($verifiedDetails['has_payment_proof']))
@@ -172,6 +179,7 @@
 
                     @if ($verifiedDetails && ! empty($verifiedDetails['is_consumable']))
                         <div
+                            wire:key="checkin-consumable-{{ $verifiedDetails['booking_id'] }}-{{ $verifiedDetails['consumable_credit'] }}"
                             x-data="{
                                 credit: {{ (float) $verifiedDetails['consumable_credit'] }},
                                 spend: @entangle('checkInSpendAmount'),

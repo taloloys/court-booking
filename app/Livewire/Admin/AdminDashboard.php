@@ -156,11 +156,13 @@ class AdminDashboard extends Component
         $totalBusinesses = $businesses->count();
         $totalUnits = BookableUnit::query()->where('is_active', true)->count();
         $paidCount = $businesses->filter(
-            fn (Business $b) => ! $b->isSubscriptionSuspended() && $b->subscription_status === SubscriptionStatus::Active
+            fn (Business $b) => ! $b->isSubscriptionSuspended() && ! $b->isInGracePeriod() && $b->subscription_status === SubscriptionStatus::Active
         )->count();
         $trialCount = $businesses->filter(
-            fn (Business $b) => ! $b->isSubscriptionSuspended() && $b->subscription_status === SubscriptionStatus::Trial
+            fn (Business $b) => ! $b->isSubscriptionSuspended() && ! $b->isInGracePeriod() && $b->subscription_status === SubscriptionStatus::Trial
         )->count();
+        $pastDueBusinesses = $businesses->filter(fn (Business $b) => $b->isInGracePeriod())->values();
+        $pastDueCount = $pastDueBusinesses->count();
         $suspendedCount = $businesses->filter(fn (Business $b) => $b->isSubscriptionSuspended())->count();
         $expiringSoonBusinesses = $businesses->filter(fn (Business $b) => $b->isExpiringSoon(7))->values();
         $estimatedMrr = $paidCount * 700;
@@ -189,6 +191,8 @@ class AdminDashboard extends Component
             'totalUnits' => $totalUnits,
             'paidCount' => $paidCount,
             'trialCount' => $trialCount,
+            'pastDueCount' => $pastDueCount,
+            'pastDueBusinesses' => $pastDueBusinesses,
             'suspendedCount' => $suspendedCount,
             'estimatedMrr' => $estimatedMrr,
             'expiringSoonBusinesses' => $expiringSoonBusinesses,

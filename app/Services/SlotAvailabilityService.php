@@ -91,8 +91,14 @@ class SlotAvailabilityService
             ];
         }
 
-        $defaultDuration = (int) ($units->first()?->slot_duration_minutes ?? 60);
-        $times = $this->generateSlotTimes($business, $defaultDuration);
+        $timesByStart = [];
+        foreach ($units as $unit) {
+            foreach ($this->generateSlotTimes($business, $unit->slot_duration_minutes) as $timeRow) {
+                $timesByStart[$timeRow['start_time']] ??= $timeRow;
+            }
+        }
+        ksort($timesByStart);
+        $times = array_values($timesByStart);
 
         $bookingSlots = BookingSlot::query()
             ->with('booking')
@@ -177,7 +183,9 @@ class SlotAvailabilityService
                 $waitlist = $waitlistByCoord[$coord] ?? [];
 
                 $slotStart = CarbonImmutable::parse($normalizedDate.' '.$timeDef['start_time'], 'Asia/Manila');
+                $slotEnd = CarbonImmutable::parse($normalizedDate.' '.$timeDef['end_time'], 'Asia/Manila');
                 $isPast = $slotStart->lessThan($nowManila);
+                $hasEnded = $slotEnd->lessThanOrEqualTo($nowManila);
 
                 if ($activeBooking === null) {
                     $status = 'available';
@@ -214,6 +222,7 @@ class SlotAvailabilityService
                     'period' => $timeDef['period'],
                     'status' => $status,
                     'is_past' => $isPast,
+                    'has_ended' => $hasEnded,
                     'waitlist_count' => count($waitlist),
                     'waitlist' => $waitlist,
                     'active_booking' => $activeBooking ? [

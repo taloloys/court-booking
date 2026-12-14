@@ -11,6 +11,7 @@ use App\Models\Booking;
 use App\Models\Business;
 use App\Models\User;
 use App\Services\SlotBookingService;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Attributes\Layout;
@@ -189,6 +190,9 @@ class OwnerCheckIn extends Component
     {
         $this->resultStatus = null;
         $this->resultMessage = null;
+        $previousBookingId = $this->verifiedDetails['booking_id'] ?? null;
+        $previousSpendAmount = $this->checkInSpendAmount;
+        $previousSpendNotes = $this->checkInSpendNotes;
         $this->verifiedDetails = null;
         $this->consumableMessage = null;
         $this->consumableError = null;
@@ -215,7 +219,7 @@ class OwnerCheckIn extends Component
         $code = self::extractBookingCode($rawInput);
         if ($code === null) {
             $this->resultStatus = 'error';
-            $this->resultMessage = 'Unrecognized QR code or booking code format. Scan a RALLY Digital Booking Pass or enter an RL-... code.';
+            $this->resultMessage = 'Unrecognized QR code or booking code format. Scan a Digital Booking Pass or enter an RL-... code.';
 
             return;
         }
@@ -242,6 +246,12 @@ class OwnerCheckIn extends Component
             $checked = $bookingService->checkIn($actor, $booking);
             $this->populateVerifiedDetails($checked);
 
+            // Preserve in-progress counter inputs if the camera re-scanned the same open QR pass
+            if ($previousBookingId === $checked->id && ($previousSpendAmount !== '' || $previousSpendNotes !== '')) {
+                $this->checkInSpendAmount = $previousSpendAmount;
+                $this->checkInSpendNotes = $previousSpendNotes;
+            }
+
             $this->resultStatus = $alreadyCheckedIn ? 'already' : 'success';
             $this->resultMessage = $alreadyCheckedIn
                 ? "{$checked->customer_name} was already checked in."
@@ -256,8 +266,17 @@ class OwnerCheckIn extends Component
 
     private function populateVerifiedDetails(Booking $booking): void
     {
+        $todayManila = CarbonImmutable::now('Asia/Manila')->toDateString();
+        $slotDates = $booking->slots
+            ->map(fn ($s) => $s->date?->toDateString())
+            ->filter()
+            ->unique()
+            ->values();
+        $isDifferentDate = $slotDates->isNotEmpty() && ! $slotDates->contains($todayManila);
+        $scheduledDateLabel = $booking->slots->first()?->date?->format('D, M j, Y');
+
         $summary = $booking->slots
-            ->map(fn ($s) => ($s->bookableUnit?->name ?? 'Unit').' · '.$s->formattedTimeRange())
+            ->map(fn ($s) => ($s->date ? $s->date->format('M j, Y').' · ' : '').($s->bookableUnit?->name ?? 'Unit').' · '.$s->formattedTimeRange())
             ->implode(' | ');
 
         $this->verifiedDetails = [
@@ -265,6 +284,8 @@ class OwnerCheckIn extends Component
             'code' => $booking->booking_code,
             'customer_name' => $booking->customer_name,
             'slots_summary' => $summary,
+            'scheduled_date_label' => $scheduledDateLabel,
+            'is_different_date' => $isDifferentDate,
             'has_payment_proof' => is_string($booking->payment_proof_path) && $booking->payment_proof_path !== '',
             'payment_method_label' => $booking->payment_method->shortLabel(),
             'total_amount_formatted' => $booking->formattedTotalAmount(),
