@@ -6,9 +6,11 @@
 
 @php
     $isHome = request()->routeIs('businesses.index');
+    $isShowroomRoute = request()->routeIs('showroom.index');
     $isBookingPassRoute = request()->routeIs('bookings.pass');
     $bookSlotHref = $isHome ? '#book-a-slot' : route('businesses.index').'#book-a-slot';
     $bookingPassHref = $isHome ? '#booking-pass' : route('businesses.index').'#booking-pass';
+    $showroomHref = route('showroom.index');
     $forOwnersHref = $isHome ? '#for-business-owners' : route('businesses.index').'#for-business-owners';
 @endphp
 
@@ -79,6 +81,14 @@
                     class="relative z-10 inline-flex h-8 items-center rounded-full px-3.5 text-xs font-semibold transition-colors duration-200 {{ $isBookingPassRoute ? 'text-white font-bold' : 'text-rally-on-dark-muted hover:text-white' }}"
                 >
                     My Booking Pass
+                </a>
+                <a
+                    href="{{ $showroomHref }}"
+                    data-nav-section="showroom"
+                    data-nav-active="{{ $isShowroomRoute ? 'true' : 'false' }}"
+                    class="relative z-10 inline-flex h-8 items-center rounded-full px-3.5 text-xs font-semibold transition-colors duration-200 {{ $isShowroomRoute ? 'text-white font-bold' : 'text-rally-on-dark-muted hover:text-white' }}"
+                >
+                    Showroom
                 </a>
                 <a
                     href="{{ $forOwnersHref }}"
@@ -172,6 +182,14 @@
                         class="font-display flex min-h-14 items-center justify-between text-xl font-bold tracking-tight transition-colors duration-200 sm:min-h-16 sm:text-2xl {{ $isBookingPassRoute ? 'text-rally-accent-light' : 'text-white' }}"
                     >
                         <span>My Booking Pass</span>
+                        <svg class="h-5 w-5 shrink-0" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5"/></svg>
+                    </a>
+                    <a
+                        href="{{ $showroomHref }}"
+                        data-mobile-nav-link
+                        class="font-display flex min-h-14 items-center justify-between text-xl font-bold tracking-tight transition-colors duration-200 sm:min-h-16 sm:text-2xl {{ $isShowroomRoute ? 'text-rally-accent-light' : 'text-white' }}"
+                    >
+                        <span>Showroom</span>
                         <svg class="h-5 w-5 shrink-0" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5"/></svg>
                     </a>
                     <a

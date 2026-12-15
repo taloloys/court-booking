@@ -1,6 +1,7 @@
 <div
     wire:poll.8s
     x-on:keydown.escape.window="$wire.closeWaitlistSheet(); $wire.closeMobileBookingSheet();"
+    x-on:scroll-to-booking-matrix.window="document.getElementById('booking-slot-matrix')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })"
 >
     {{-- Business Header Strip (Smoked Espresso & Champagne) --}}
     <section data-hero-spotlight class="rally-hero-band relative overflow-hidden text-white">
@@ -158,8 +159,226 @@
             </div>
         @endif
 
+        {{-- Interactive Facility Showroom (Spotlight Bento Gallery + Playful Lightbox) --}}
+        @if ($showroomTotalCount > 0)
+            <div
+                id="facility-showroom"
+                x-data="{
+                    lightboxOpen: false,
+                    activeIndex: 0,
+                    photos: @js($showroomPhotos),
+                    openLightbox(idx) {
+                        this.activeIndex = idx;
+                        this.lightboxOpen = true;
+                        document.body.classList.add('overflow-hidden');
+                    },
+                    closeLightbox() {
+                        this.lightboxOpen = false;
+                        document.body.classList.remove('overflow-hidden');
+                    },
+                    prev() {
+                        if (!this.photos.length) return;
+                        this.activeIndex = (this.activeIndex - 1 + this.photos.length) % this.photos.length;
+                    },
+                    next() {
+                        if (!this.photos.length) return;
+                        this.activeIndex = (this.activeIndex + 1) % this.photos.length;
+                    },
+                    get current() {
+                        return this.photos[this.activeIndex] || null;
+                    }
+                }"
+                x-effect="photos = @js($showroomPhotos); if (activeIndex >= photos.length) activeIndex = 0;"
+                x-on:keydown.escape.window="if (lightboxOpen) closeLightbox()"
+                x-on:keydown.arrow-left.window="if (lightboxOpen) prev()"
+                x-on:keydown.arrow-right.window="if (lightboxOpen) next()"
+                class="mb-6 scroll-mt-24 rounded-[26px] border border-rally-border bg-rally-surface p-5 shadow-[var(--shadow-rally-card)] sm:p-6"
+            >
+                <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                    <div>
+                        <span class="font-mono text-[11px] font-bold tracking-[0.12em] text-rally-accent uppercase">
+                            Facility Showroom
+                        </span>
+                        <h2 class="font-display mt-1 text-xl font-bold tracking-tight text-rally-ink sm:text-2xl">
+                            Explore {{ $business->name }} Spaces &amp; Amenities
+                        </h2>
+                        <p class="mt-0.5 text-xs text-rally-muted">
+                            Inspect spaces before reserving — tap any photo to zoom or pre-select that space in the booking matrix.
+                        </p>
+                    </div>
+
+                    @if (count($showroomCategories) > 1)
+                        <div class="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5" role="tablist" aria-label="Filter showroom by space category">
+                            <button
+                                type="button"
+                                role="tab"
+                                wire:click="setShowroomCategory('all')"
+                                aria-selected="{{ $showroomCategoryFilter === 'all' ? 'true' : 'false' }}"
+                                class="min-h-10 shrink-0 cursor-pointer rounded-full px-3.5 text-xs font-bold transition duration-300 {{ $showroomCategoryFilter === 'all' ? 'bg-rally-accent text-white shadow-xs' : 'border border-rally-border bg-rally-subtle text-rally-charcoal hover:border-rally-accent' }}"
+                            >
+                                All Spaces ({{ $showroomTotalCount }})
+                            </button>
+                            @foreach ($showroomCategories as $sCat)
+                                <button
+                                    type="button"
+                                    role="tab"
+                                    wire:key="showroom-cat-{{ md5($sCat) }}"
+                                    wire:click="setShowroomCategory('{{ addslashes($sCat) }}')"
+                                    aria-selected="{{ $showroomCategoryFilter === $sCat ? 'true' : 'false' }}"
+                                    class="min-h-10 shrink-0 cursor-pointer rounded-full px-3.5 text-xs font-bold transition duration-300 {{ $showroomCategoryFilter === $sCat ? 'bg-rally-accent text-white shadow-xs' : 'border border-rally-border bg-rally-subtle text-rally-charcoal hover:border-rally-accent' }}"
+                                >
+                                    {{ $sCat }}
+                                </button>
+                            @endforeach
+                        </div>
+                    @endif
+                </div>
+
+                {{-- Spotlight Bento Card Grid --}}
+                <div class="mt-5 grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+                    @foreach ($showroomPhotos as $idx => $sPhoto)
+                        @php $isSpotlight = $idx === 0 && count($showroomPhotos) >= 3; @endphp
+                        <article
+                            wire:key="showroom-card-{{ $showroomCategoryFilter }}-{{ $sPhoto['id'] }}"
+                            style="--showroom-delay: {{ ($idx % 6) * 70 }}ms;"
+                            class="rally-showroom-card group relative flex flex-col justify-between overflow-hidden rounded-[22px] border border-rally-border bg-rally-subtle {{ $isSpotlight ? 'sm:col-span-2 lg:row-span-2' : '' }}"
+                        >
+                            <button
+                                type="button"
+                                x-on:click="openLightbox({{ $idx }})"
+                                class="relative block w-full flex-1 cursor-zoom-in overflow-hidden text-left {{ $isSpotlight ? 'min-h-[260px] lg:min-h-[380px]' : 'aspect-[4/3]' }}"
+                                aria-label="Zoom {{ $sPhoto['caption'] }}"
+                            >
+                                <img
+                                    src="{{ $sPhoto['url'] }}"
+                                    alt="{{ $sPhoto['caption'] }}"
+                                    loading="lazy"
+                                    class="h-full w-full object-cover transition duration-500 ease-[cubic-bezier(0.22,1.15,0.36,1)] group-hover:scale-[1.04]"
+                                >
+                                <div class="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/75 via-black/30 to-transparent"></div>
+                                <div class="absolute top-3 left-3 flex flex-wrap items-center gap-1.5">
+                                    <span class="rounded-full bg-rally-ink-deep/85 px-2.5 py-1 font-mono text-[10px] font-bold tracking-wide text-rally-accent-light backdrop-blur-xs">
+                                        {{ $sPhoto['category'] }}
+                                    </span>
+                                    @if ($sPhoto['unit_capacity'])
+                                        <span class="rounded-full bg-white/90 px-2.5 py-1 font-mono text-[10px] font-bold text-rally-ink-deep tabular-nums">
+                                            Up to {{ $sPhoto['unit_capacity'] }} guests
+                                        </span>
+                                    @endif
+                                </div>
+                                <span class="absolute top-3 right-3 inline-flex h-8 w-8 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-xs transition group-hover:bg-rally-accent" aria-hidden="true">
+                                    <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <circle cx="9" cy="9" r="5.5"/><path d="m16 16-3-3M9 6.5v5M6.5 9h5"/>
+                                    </svg>
+                                </span>
+                            </button>
+
+                            <div class="flex flex-wrap items-center justify-between gap-2 border-t border-rally-border bg-rally-surface px-4 py-3">
+                                <div class="min-w-0 flex-1">
+                                    <p class="truncate text-xs font-bold text-rally-ink">{{ $sPhoto['caption'] }}</p>
+                                    <div class="mt-0.5 flex flex-wrap items-center gap-2 font-mono text-[11px] text-rally-muted tabular-nums">
+                                        @if ($sPhoto['unit_name'])
+                                            <span class="font-semibold text-rally-charcoal">{{ $sPhoto['unit_name'] }}</span>
+                                        @endif
+                                        @if ($sPhoto['unit_rate_label'])
+                                            <span>· {{ $sPhoto['unit_rate_label'] }}</span>
+                                        @endif
+                                    </div>
+                                </div>
+                                <button
+                                    type="button"
+                                    wire:click="bookShowroomSpace({{ $sPhoto['bookable_unit_id'] ?? 'null' }})"
+                                    class="inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1 rounded-xl bg-rally-accent px-3 text-[11px] font-bold text-white transition duration-300 hover:bg-rally-accent-hover active:scale-[0.97]"
+                                >
+                                    <span>Book This Space</span>
+                                    <span aria-hidden="true">→</span>
+                                </button>
+                            </div>
+                        </article>
+                    @endforeach
+                </div>
+
+                {{-- Playful Spring Lightbox Zoom Modal --}}
+                <div
+                    x-show="lightboxOpen"
+                    x-cloak
+                    x-transition:enter="transition ease-out duration-450"
+                    x-transition:enter-start="opacity-0"
+                    x-transition:enter-end="opacity-100"
+                    x-transition:leave="transition ease-in duration-450"
+                    x-transition:leave-start="opacity-100"
+                    x-transition:leave-end="opacity-0"
+                    x-on:click.self="closeLightbox()"
+                    class="fixed inset-0 z-50 flex items-center justify-center bg-rally-ink-deep/85 p-3 backdrop-blur-sm sm:p-6"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label="Facility showroom photo lightbox"
+                >
+                    <div
+                        x-show="lightboxOpen"
+                        x-transition:enter="transition duration-500 ease-[cubic-bezier(0.22,1.15,0.36,1)]"
+                        x-transition:enter-start="opacity-0 translate-y-6 scale-95"
+                        x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+                        x-transition:leave="transition duration-450 ease-in"
+                        x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+                        x-transition:leave-end="opacity-0 translate-y-4 scale-95"
+                        class="relative w-full max-w-4xl overflow-hidden rounded-[28px] border border-rally-border bg-rally-surface shadow-[var(--shadow-rally-float)]"
+                    >
+                        <template x-if="current">
+                            <div>
+                                <div class="relative bg-rally-ink-deep">
+                                    <img
+                                        :src="current.url"
+                                        :alt="current.caption"
+                                        class="mx-auto max-h-[68dvh] w-full object-contain"
+                                    >
+                                    <button
+                                        type="button"
+                                        x-on:click="closeLightbox()"
+                                        aria-label="Close lightbox"
+                                        class="absolute top-3 right-3 inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl bg-black/55 text-white backdrop-blur-xs transition hover:bg-rally-accent"
+                                    >
+                                        <svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15"/></svg>
+                                    </button>
+                                    <template x-if="photos.length > 1">
+                                        <div>
+                                            <button type="button" x-on:click="prev()" aria-label="Previous photo" class="absolute top-1/2 left-3 inline-flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-xs transition hover:bg-rally-accent">‹</button>
+                                            <button type="button" x-on:click="next()" aria-label="Next photo" class="absolute top-1/2 right-3 inline-flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-xs transition hover:bg-rally-accent">›</button>
+                                        </div>
+                                    </template>
+                                </div>
+
+                                <div class="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+                                    <div class="min-w-0">
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <span class="rounded-full bg-rally-accent-soft px-2.5 py-0.5 font-mono text-[10px] font-bold text-rally-accent" x-text="current.category"></span>
+                                            <template x-if="current.unit_capacity">
+                                                <span class="font-mono text-[11px] font-semibold text-rally-muted tabular-nums" x-text="'Capacity: ' + current.unit_capacity"></span>
+                                            </template>
+                                            <template x-if="current.unit_rate_label">
+                                                <span class="font-mono text-[11px] font-bold text-rally-ink tabular-nums" x-text="current.unit_rate_label"></span>
+                                            </template>
+                                        </div>
+                                        <h3 class="font-display mt-1 text-base font-bold text-rally-ink" x-text="current.caption"></h3>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        x-on:click="closeLightbox(); $wire.bookShowroomSpace(current.bookable_unit_id)"
+                                        class="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl bg-rally-accent px-5 text-xs font-bold text-white transition hover:bg-rally-accent-hover"
+                                    >
+                                        <span>Book This Space</span>
+                                        <span aria-hidden="true">→</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+            </div>
+        @endif
+
         {{-- Date Stepper, Resource & Period Filters, and Legend --}}
-        <div class="rounded-2xl border border-rally-border bg-rally-surface p-4 shadow-[var(--shadow-rally-card)] sm:p-5">
+        <div id="booking-slot-matrix" class="scroll-mt-24 rounded-2xl border border-rally-border bg-rally-surface p-4 shadow-[var(--shadow-rally-card)] sm:p-5">
             <div class="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
                 <div class="flex min-w-0 items-center gap-1.5">
                     <button

@@ -546,6 +546,168 @@
             @endif
         </div>
 
+        {{-- Facility Showroom Media Manager (Owner CMS) --}}
+        <div id="showroom-manager" class="mt-8 scroll-mt-24 rounded-3xl border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-card)]">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h2 class="text-base font-bold text-rally-ink">Facility Showroom Media Manager</h2>
+                    <p class="mt-1 text-xs text-rally-muted">Upload, caption, categorize, tag by bookable {{ strtolower($business->unit_label) }}, reorder, and toggle photos shown in your public Facility Showroom.</p>
+                </div>
+                <span class="rounded-full bg-rally-accent-soft px-3 py-1 font-mono text-[11px] font-bold text-rally-accent tabular-nums">
+                    {{ count($showroomPhotos) }} / {{ \App\Services\ShowroomMediaService::MAX_PHOTOS_PER_BUSINESS }} photos
+                </span>
+            </div>
+
+            @if ($showroomError)
+                <div role="alert" class="mt-4 rounded-2xl border border-slot-danger-fg/30 bg-slot-danger-bg px-4 py-3 text-xs font-semibold text-slot-danger-fg">
+                    {{ $showroomError }}
+                </div>
+            @endif
+
+            <x-rally.section-divider class="my-5" />
+
+            <form wire:submit="addShowroomPhoto" class="space-y-3.5">
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-12">
+                    <div class="sm:col-span-5">
+                        <label for="showroom-upload" class="block text-xs font-semibold text-rally-charcoal">Facility Photo <span class="text-slot-danger-fg">*</span></label>
+                        <input
+                            id="showroom-upload"
+                            type="file"
+                            accept="image/*"
+                            wire:model="showroomPhotoUpload"
+                            class="mt-1 block w-full text-xs text-rally-muted file:mr-3 file:min-h-10 file:cursor-pointer file:rounded-xl file:border-0 file:bg-rally-accent file:px-3.5 file:text-xs file:font-bold file:text-white hover:file:bg-rally-accent-hover"
+                        >
+                        @error('showroomPhotoUpload') <p class="mt-1 text-xs font-semibold text-slot-danger-fg">{{ $message }}</p> @enderror
+                    </div>
+                    <div class="sm:col-span-4">
+                        <label for="showroom-caption" class="block text-xs font-semibold text-rally-charcoal">Caption <span class="text-slot-danger-fg">*</span></label>
+                        <input
+                            id="showroom-caption"
+                            type="text"
+                            wire:model="showroomCaption"
+                            required
+                            placeholder="e.g. Main Lounge · Natural daylight & seating"
+                            class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs text-rally-charcoal focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                        >
+                        @error('showroomCaption') <p class="mt-1 text-xs font-semibold text-slot-danger-fg">{{ $message }}</p> @enderror
+                    </div>
+                    <div class="sm:col-span-3">
+                        <label for="showroom-category" class="block text-xs font-semibold text-rally-charcoal">Space Category</label>
+                        <input
+                            id="showroom-category"
+                            type="text"
+                            list="showroom-category-presets"
+                            wire:model="showroomCategory"
+                            required
+                            class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs text-rally-charcoal focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                        >
+                        <datalist id="showroom-category-presets">
+                            @foreach ($showroomCategories as $catPreset)
+                                <option value="{{ $catPreset }}"></option>
+                            @endforeach
+                        </datalist>
+                        @error('showroomCategory') <p class="mt-1 text-xs font-semibold text-slot-danger-fg">{{ $message }}</p> @enderror
+                    </div>
+                </div>
+
+                <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                    <div class="flex flex-wrap items-center gap-4">
+                        <div>
+                            <label for="showroom-unit" class="block text-xs font-semibold text-rally-charcoal">Tag Bookable {{ $business->unit_label }} (Optional)</label>
+                            <select
+                                id="showroom-unit"
+                                wire:model="showroomUnitId"
+                                class="mt-1 min-h-11 rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs font-semibold text-rally-charcoal focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                            >
+                                <option value="">General Facility / Amenity</option>
+                                @foreach ($unitsById as $u)
+                                    <option value="{{ $u->id }}">{{ $u->name }} (Cap {{ $u->capacity }})</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <label class="inline-flex min-h-11 cursor-pointer items-center gap-2 pt-4 text-xs font-semibold text-rally-charcoal">
+                            <input type="checkbox" wire:model="showroomVisible" class="h-4 w-4 accent-rally-accent">
+                            <span>Visible in public showroom</span>
+                        </label>
+                    </div>
+
+                    <x-rally.button type="submit" variant="primary" :arrow="true" wire:loading.attr="disabled" wire:target="addShowroomPhoto,showroomPhotoUpload">
+                        <span wire:loading.remove wire:target="addShowroomPhoto,showroomPhotoUpload">Upload Showroom Photo</span>
+                        <span wire:loading wire:target="addShowroomPhoto,showroomPhotoUpload">Uploading…</span>
+                    </x-rally.button>
+                </div>
+
+                @if ($showroomPhotoUpload && method_exists($showroomPhotoUpload, 'temporaryUrl'))
+                    <div class="overflow-hidden rounded-2xl border border-rally-border bg-rally-subtle p-2">
+                        <img src="{{ $showroomPhotoUpload->temporaryUrl() }}" alt="Showroom upload preview" class="max-h-44 w-full rounded-xl object-contain">
+                    </div>
+                @endif
+            </form>
+
+            @if (count($showroomPhotos) > 0)
+                <x-rally.section-divider class="my-5" />
+                <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    @foreach ($showroomPhotos as $photo)
+                        @php $taggedUnit = $photo['bookable_unit_id'] ? ($unitsById[$photo['bookable_unit_id']] ?? null) : null; @endphp
+                        <div wire:key="cms-showroom-{{ $photo['id'] }}" class="flex flex-col justify-between gap-3 rounded-2xl border border-rally-border bg-rally-subtle/60 p-3.5">
+                            <div class="flex gap-3">
+                                <img
+                                    src="{{ route('businesses.showroom-photo', ['business' => $business->slug, 'photoId' => $photo['id']]) }}"
+                                    alt="{{ $photo['caption'] }}"
+                                    class="h-20 w-24 shrink-0 rounded-xl border border-rally-border object-cover {{ $photo['is_visible'] ? '' : 'opacity-50 grayscale' }}"
+                                >
+                                <div class="min-w-0 flex-1">
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <span class="rounded-full bg-rally-accent-soft px-2 py-0.5 font-mono text-[10px] font-bold text-rally-accent">{{ $photo['category'] }}</span>
+                                        <span class="rounded-full px-2 py-0.5 font-mono text-[10px] font-bold {{ $photo['is_visible'] ? 'bg-slot-available-bg text-slot-available-fg' : 'bg-slot-blocked-bg text-slot-blocked-fg' }}">
+                                            {{ $photo['is_visible'] ? 'Visible' : 'Hidden' }}
+                                        </span>
+                                    </div>
+                                    <p class="mt-1 line-clamp-2 text-xs font-bold text-rally-ink">{{ $photo['caption'] }}</p>
+                                    @if ($taggedUnit)
+                                        <p class="mt-0.5 font-mono text-[10px] text-rally-muted">Linked: {{ $taggedUnit->name }}</p>
+                                    @endif
+                                </div>
+                            </div>
+
+                            @if ($editingShowroomPhotoId === $photo['id'])
+                                <form wire:submit="saveShowroomPhoto" class="space-y-2 rounded-xl border border-rally-accent/35 bg-rally-surface p-3">
+                                    <input type="text" wire:model="editShowroomCaption" required placeholder="Caption" class="min-h-10 w-full rounded-lg border border-rally-border bg-rally-subtle px-2.5 text-xs">
+                                    <div class="grid grid-cols-2 gap-2">
+                                        <input type="text" list="showroom-category-presets" wire:model="editShowroomCategory" required placeholder="Category" class="min-h-10 w-full rounded-lg border border-rally-border bg-rally-subtle px-2.5 text-xs">
+                                        <select wire:model="editShowroomUnitId" class="min-h-10 w-full rounded-lg border border-rally-border bg-rally-subtle px-2 text-xs">
+                                            <option value="">General Facility</option>
+                                            @foreach ($unitsById as $u)
+                                                <option value="{{ $u->id }}">{{ $u->name }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                    <div class="flex justify-end gap-1.5">
+                                        <button type="button" wire:click="cancelEditShowroomPhoto" class="min-h-9 cursor-pointer rounded-lg border border-rally-border px-3 text-xs font-semibold text-rally-muted">Cancel</button>
+                                        <button type="submit" class="min-h-9 cursor-pointer rounded-lg bg-rally-accent px-3 text-xs font-bold text-white">Save</button>
+                                    </div>
+                                </form>
+                            @endif
+
+                            <div class="flex flex-wrap items-center justify-between gap-1.5 border-t border-rally-border pt-2.5">
+                                <div class="flex items-center gap-1">
+                                    <button type="button" wire:click="reorderShowroomPhoto('{{ $photo['id'] }}', 'up')" @disabled($loop->first) class="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-rally-border bg-rally-surface text-xs font-bold text-rally-charcoal hover:border-rally-accent disabled:opacity-35" title="Move up" aria-label="Move photo up">↑</button>
+                                    <button type="button" wire:click="reorderShowroomPhoto('{{ $photo['id'] }}', 'down')" @disabled($loop->last) class="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-rally-border bg-rally-surface text-xs font-bold text-rally-charcoal hover:border-rally-accent disabled:opacity-35" title="Move down" aria-label="Move photo down">↓</button>
+                                    <button type="button" wire:click="startEditShowroomPhoto('{{ $photo['id'] }}')" class="min-h-9 cursor-pointer rounded-lg border border-rally-border bg-rally-surface px-2.5 text-[11px] font-bold text-rally-charcoal hover:border-rally-accent">Edit</button>
+                                    <button type="button" wire:click="toggleShowroomPhotoVisibility('{{ $photo['id'] }}')" class="min-h-9 cursor-pointer rounded-lg border border-rally-border bg-rally-surface px-2.5 text-[11px] font-bold text-rally-charcoal hover:border-rally-accent">
+                                        {{ $photo['is_visible'] ? 'Hide' : 'Show' }}
+                                    </button>
+                                </div>
+                                <button type="button" wire:click="deleteShowroomPhoto('{{ $photo['id'] }}')" class="min-h-9 cursor-pointer rounded-lg px-2.5 text-[11px] font-bold text-slot-danger-fg hover:bg-slot-danger-bg">
+                                    Delete
+                                </button>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            @endif
+        </div>
+
         {{-- SaaS Subscription Billing & Renewal Proof Upload (REQ-03) --}}
         <div id="subscription-renewal" class="mt-8 scroll-mt-24 rounded-3xl border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-card)]">
             <div class="flex flex-wrap items-center justify-between gap-2 pb-4">

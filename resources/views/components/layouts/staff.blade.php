@@ -159,6 +159,16 @@
                                     </a>
                                 </li>
                                 <li>
+                                    <a href="{{ route('owner.showroom') }}" class="rally-sidebar-link relative flex min-h-11 items-center justify-between rounded-[12px] px-3 text-sm font-semibold {{ request()->routeIs('owner.showroom') ? 'bg-rally-ink text-white font-bold shadow-xs dark:bg-rally-accent' : 'text-rally-muted hover:bg-rally-subtle hover:text-rally-ink' }}">
+                                        <span class="inline-flex items-center gap-2.5">
+                                            <svg class="h-4 w-4 {{ request()->routeIs('owner.showroom') ? 'text-rally-accent-light dark:text-white' : 'text-rally-accent' }}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                <rect x="2.5" y="4" width="15" height="12" rx="2"/><circle cx="7.5" cy="8.5" r="1.2"/><path d="m17.5 13-4-4-6.5 7"/>
+                                            </svg>
+                                            <span>Showroom Pictures</span>
+                                        </span>
+                                    </a>
+                                </li>
+                                <li>
                                     <a href="{{ route('owner.settings') }}" class="rally-sidebar-link relative flex min-h-11 items-center justify-between rounded-[12px] px-3 text-sm font-semibold {{ request()->routeIs('owner.settings') ? 'bg-rally-ink text-white font-bold shadow-xs dark:bg-rally-accent' : 'text-rally-muted hover:bg-rally-subtle hover:text-rally-ink' }}">
                                         <span class="inline-flex items-center gap-2.5">
                                             <svg class="h-4 w-4 {{ request()->routeIs('owner.settings') ? 'text-rally-accent-light dark:text-white' : 'text-rally-accent' }}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -429,6 +439,9 @@
                                     </a>
                                     <a href="{{ route('owner.staff') }}" data-staff-nav-link class="flex min-h-12 items-center rounded-[12px] px-3.5 text-sm font-bold {{ request()->routeIs('owner.staff') ? 'bg-rally-accent text-white' : 'text-white hover:bg-white/10' }}">
                                         Staff &amp; Permissions
+                                    </a>
+                                    <a href="{{ route('owner.showroom') }}" data-staff-nav-link class="flex min-h-12 items-center rounded-[12px] px-3.5 text-sm font-bold {{ request()->routeIs('owner.showroom') ? 'bg-rally-accent text-white' : 'text-white hover:bg-white/10' }}">
+                                        Showroom Pictures
                                     </a>
                                     <a href="{{ route('owner.settings') }}" data-staff-nav-link class="flex min-h-12 items-center rounded-[12px] px-3.5 text-sm font-bold {{ request()->routeIs('owner.settings') ? 'bg-rally-accent text-white' : 'text-white hover:bg-white/10' }}">
                                         Settings &amp; Direct QR Payments

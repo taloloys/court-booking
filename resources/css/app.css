@@ -287,26 +287,33 @@ html[data-theme-preset='sapphire'] .rally-card-header-band { background: linear-
 html[data-theme-preset='sapphire'] .rally-scroll-progress { background: linear-gradient(90deg, #1D6FE2 0%, #3B96F7 55%, #6CE5D5 100%); }
 html.dark[data-theme-preset='sapphire'] .text-rally-accent { color: #6DB3FF; }
 
-/* Preset 5: Forest Emerald */
+/* Preset 5: Forest Emerald (Warm Linen/Ivory + Deep Emerald & Teal + Muted Gold + Terracotta Alerts) */
 html[data-theme-preset='emerald'] {
     --color-rally-ink: #112620;
     --color-rally-ink-deep: #0C1B16;
     --color-rally-dark-card: #152E26;
-    --color-rally-accent: #1F7A5C;
-    --color-rally-accent-vivid: #299672;
-    --color-rally-accent-hover: #175E47;
-    --color-rally-accent-soft: #E9F6F1;
-    --color-rally-accent-light: #8CE0C2;
-    --color-rally-cream: #EDF4F1;
-    --color-rally-canvas: #F5F9F7;
-    --color-rally-surface: #FCFFFE;
-    --color-rally-subtle: #F0F6F3;
-    --color-rally-border: #D5E4DD;
+    --color-rally-accent: #146B56;
+    --color-rally-accent-vivid: #0F766E;
+    --color-rally-accent-hover: #0F5444;
+    --color-rally-accent-soft: #E8F5F0;
+    --color-rally-accent-light: #DFC384;
+    --color-rally-cream: #F3EFE6;
+    --color-rally-canvas: #FAF8F4;
+    --color-rally-surface: #FFFDF9;
+    --color-rally-subtle: #F6F3EC;
+    --color-rally-border: #DDD7C9;
     --color-rally-charcoal: #223B33;
     --color-rally-muted: #537066;
-    --color-rally-on-dark: #F2FAF7;
-    --color-rally-on-dark-muted: #A9C7BC;
-    --shadow-rally-accent: 0 10px 26px -8px rgb(31 122 92 / 0.50);
+    --color-rally-on-dark: #F7F5EE;
+    --color-rally-on-dark-muted: #B6C9BF;
+    --color-slot-waitlist-bg: #FBF4E4;
+    --color-slot-waitlist-fg: #8A6518;
+    --color-slot-waitlist-border: #C59B43;
+    --color-slot-checked-bg: #E6F4F1;
+    --color-slot-checked-fg: #0F6A5F;
+    --color-slot-danger-bg: #FDF2EE;
+    --color-slot-danger-fg: #B8472A;
+    --shadow-rally-accent: 0 10px 26px -8px rgb(20 107 86 / 0.48);
 }
 html.dark[data-theme-preset='emerald'] {
     --color-rally-canvas: #0A1512;
@@ -314,21 +321,28 @@ html.dark[data-theme-preset='emerald'] {
     --color-rally-cream: #142822;
     --color-rally-subtle: #182F28;
     --color-rally-border: #24453B;
-    --color-rally-charcoal: #DFF0EA;
+    --color-rally-charcoal: #EAE7DD;
     --color-rally-muted: #9ABCB0;
     --color-rally-ink: #152D25;
     --color-rally-ink-deep: #07100D;
     --color-rally-dark-card: #132821;
-    --color-rally-accent: #27906D;
-    --color-rally-accent-vivid: #38AC86;
-    --color-rally-accent-hover: #1F7A5C;
-    --color-rally-accent-soft: rgb(56 172 134 / 0.18);
-    --color-rally-accent-light: #8CE0C2;
+    --color-rally-accent: #1D8A6E;
+    --color-rally-accent-vivid: #2AA79B;
+    --color-rally-accent-hover: #146B56;
+    --color-rally-accent-soft: rgb(29 138 110 / 0.20);
+    --color-rally-accent-light: #E2C685;
+    --color-slot-waitlist-bg: rgb(197 155 67 / 0.16);
+    --color-slot-waitlist-fg: #EBD296;
+    --color-slot-waitlist-border: #C59B43;
+    --color-slot-checked-bg: rgb(20 184 166 / 0.16);
+    --color-slot-checked-fg: #7DE3D4;
+    --color-slot-danger-bg: rgb(194 84 48 / 0.18);
+    --color-slot-danger-fg: #F29B7E;
 }
 html[data-theme-preset='emerald'] .rally-hero-band { background: linear-gradient(180deg, #0A1713 0%, #112620 55%, #17342B 100%); }
 html[data-theme-preset='emerald'] .rally-card-header-band { background: linear-gradient(135deg, #0C1B16 0%, #19382E 100%); }
-html[data-theme-preset='emerald'] .rally-scroll-progress { background: linear-gradient(90deg, #1F7A5C 0%, #38AC86 55%, #8CE0C2 100%); }
-html.dark[data-theme-preset='emerald'] .text-rally-accent { color: #8CE0C2; }
+html[data-theme-preset='emerald'] .rally-scroll-progress { background: linear-gradient(90deg, #146B56 0%, #0F766E 55%, #DFC384 100%); }
+html.dark[data-theme-preset='emerald'] .text-rally-accent { color: #7DE3D4; }
 
 /* Preset 6: Velvet Burgundy */
 html[data-theme-preset='burgundy'] {
@@ -1002,8 +1016,8 @@ html.dark .rally-theme-icon-moon {
 .hero-spotlight {
     background: radial-gradient(
         600px circle at var(--spot-x, 72%) var(--spot-y, 28%),
-        rgb(155 86 153 / 0.28),
-        rgb(226 187 230 / 0.11) 42%,
+        color-mix(in srgb, var(--color-rally-accent-vivid) 26%, transparent),
+        color-mix(in srgb, var(--color-rally-accent-light) 12%, transparent) 42%,
         transparent 72%
     );
     transition: opacity 420ms var(--ease-onda);
@@ -1111,15 +1125,15 @@ html.dark .rally-theme-icon-moon {
     left: 0;
     border-radius: 9999px;
     background-color: var(--color-rally-accent);
-    box-shadow: 0 3px 14px -4px rgb(126 63 125 / 0.58);
+    box-shadow: 0 3px 14px -4px color-mix(in srgb, var(--color-rally-accent) 55%, transparent);
     pointer-events: none;
     opacity: 0;
     transform: translate3d(var(--indicator-x, 0px), 0, 0);
     width: var(--indicator-w, 0px);
     transition:
-        transform 320ms var(--ease-onda),
-        width 320ms var(--ease-onda),
-        opacity 180ms ease-out;
+        transform 460ms cubic-bezier(0.22, 1.15, 0.36, 1),
+        width 460ms cubic-bezier(0.22, 1.15, 0.36, 1),
+        opacity 220ms ease-out;
 }
 
 .rally-nav-indicator[data-ready='true'] {
@@ -1143,11 +1157,11 @@ html.dark .rally-theme-icon-moon {
     border-radius: inherit;
     background: radial-gradient(
         380px circle at var(--mx, 50%) var(--my, 0%),
-        rgb(155 86 153 / 0.12),
+        color-mix(in srgb, var(--color-rally-accent) 14%, transparent),
         transparent 62%
     );
     opacity: 0;
-    transition: opacity 320ms var(--ease-onda);
+    transition: opacity 360ms var(--ease-onda);
     pointer-events: none;
     z-index: 2;
 }
@@ -1254,20 +1268,20 @@ html.dark .rally-theme-icon-moon {
 
 @keyframes rallyAnchorPulse {
     0% {
-        box-shadow: 0 0 0 0 rgb(155 86 153 / 0);
+        box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-rally-accent) 0%, transparent);
     }
     30% {
-        box-shadow: 0 0 0 3px rgb(155 86 153 / 0.30);
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-rally-accent) 32%, transparent);
     }
     100% {
-        box-shadow: 0 0 0 0 rgb(155 86 153 / 0);
+        box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-rally-accent) 0%, transparent);
     }
 }
 
-/* Smooth modals, sheets & drawers (entry + exit) */
+/* Smooth modals, sheets & drawers (playful, measured 450ms-560ms spring/overshoot entry + exit) */
 .rally-overlay {
     opacity: 0;
-    transition: opacity 220ms var(--ease-onda);
+    transition: opacity 420ms var(--ease-onda);
 }
 
 .rally-overlay[data-open='true'] {
@@ -1276,10 +1290,10 @@ html.dark .rally-theme-icon-moon {
 
 .rally-overlay-panel {
     opacity: 0;
-    transform: translate3d(0, 14px, 0) scale(0.985);
+    transform: translate3d(0, 18px, 0) scale(0.965);
     transition:
-        opacity 260ms var(--ease-onda),
-        transform 300ms var(--ease-onda);
+        opacity 450ms var(--ease-onda),
+        transform 520ms cubic-bezier(0.22, 1.15, 0.36, 1);
 }
 
 .rally-overlay[data-open='true'] .rally-overlay-panel {
@@ -1289,10 +1303,10 @@ html.dark .rally-theme-icon-moon {
 
 .rally-drawer-panel {
     opacity: 0;
-    transform: translate3d(-16px, 0, 0);
+    transform: translate3d(-22px, 0, 0);
     transition:
-        opacity 240ms var(--ease-onda),
-        transform 280ms var(--ease-onda);
+        opacity 450ms var(--ease-onda),
+        transform 500ms cubic-bezier(0.22, 1.15, 0.36, 1);
 }
 
 .rally-overlay[data-open='true'] .rally-drawer-panel {
@@ -1300,13 +1314,73 @@ html.dark .rally-theme-icon-moon {
     transform: translate3d(0, 0, 0);
 }
 
-/* Livewire inline panel & sheet enter */
+/* Livewire inline panel, sheet & showroom card enter (playful spring settle) */
 .rally-panel-enter {
-    animation: rallyReveal 260ms var(--ease-onda);
+    animation: rallyReveal 480ms cubic-bezier(0.22, 1.15, 0.36, 1) both;
 }
 
 .rally-sheet-enter {
-    animation: rallySheetUp 300ms var(--ease-onda);
+    animation: rallySheetUp 520ms cubic-bezier(0.22, 1.15, 0.36, 1) both;
+}
+
+.rally-showroom-card {
+    animation: rallyShowroomIn 560ms cubic-bezier(0.22, 1.15, 0.36, 1) both;
+    animation-delay: var(--showroom-delay, 0ms);
+    transition:
+        transform 460ms cubic-bezier(0.22, 1.15, 0.36, 1),
+        box-shadow 420ms var(--ease-onda),
+        border-color 260ms ease-out;
+}
+
+.rally-showroom-card:hover {
+    transform: translate3d(0, -6px, 0);
+    box-shadow: var(--shadow-rally-card-hover);
+}
+
+@keyframes rallyShowroomIn {
+    from {
+        opacity: 0;
+        transform: translate3d(0, 22px, 0) scale(0.96);
+    }
+    to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+    }
+}
+
+/* Cinematic Ken Burns Slow Pan & Zoom for Showroom Slideshows */
+@keyframes rallyKenBurns {
+    0% {
+        transform: scale(1.01) translate3d(0, 0, 0);
+    }
+    100% {
+        transform: scale(1.095) translate3d(-1.4%, -0.8%, 0);
+    }
+}
+
+.rally-ken-burns {
+    animation: rallyKenBurns 6.2s ease-out forwards;
+    will-change: transform;
+}
+
+.rally-slideshow-paused .rally-ken-burns,
+.rally-slideshow-paused .rally-story-fill {
+    animation-play-state: paused !important;
+}
+
+@keyframes rallyStoryFill {
+    from {
+        transform: scaleX(0);
+    }
+    to {
+        transform: scaleX(1);
+    }
+}
+
+.rally-story-fill {
+    transform-origin: left center;
+    animation: rallyStoryFill var(--slide-duration, 5200ms) linear forwards;
+    will-change: transform;
 }
 
 /* Page-visit ease-in entrance (plays once on arrival, never on Livewire updates) */
@@ -1552,7 +1626,7 @@ html.rally-entered .rally-hero-beat-3 {
 
 .rally-range::-webkit-slider-thumb:hover {
     transform: scale(1.08);
-    box-shadow: 0 0 0 5px rgb(126 63 125 / 0.18), 0 2px 8px rgb(35 20 40 / 0.22);
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--color-rally-accent) 20%, transparent), 0 2px 8px rgb(0 0 0 / 0.20);
 }
 
 .rally-range::-moz-range-thumb {
@@ -1561,13 +1635,13 @@ html.rally-entered .rally-hero-beat-3 {
     border-radius: 9999px;
     background-color: var(--color-rally-surface);
     border: 2.5px solid var(--color-rally-accent);
-    box-shadow: 0 2px 8px rgb(35 20 40 / 0.20);
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.20);
     cursor: pointer;
     transition: transform 150ms var(--ease-onda), box-shadow 150ms ease-out;
 }
 
 .rally-range:focus-visible::-webkit-slider-thumb {
-    box-shadow: 0 0 0 4px rgb(126 63 125 / 0.30);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-rally-accent) 32%, transparent);
 }
 
 /* Mobile Safe-Area, Touch & Narrow-Viewport Ergonomics */
@@ -1725,8 +1799,15 @@ html.rally-entered .rally-hero-beat-3 {
 
     .rally-panel-enter,
     .rally-sheet-enter,
+    .rally-showroom-card,
+    .rally-ken-burns,
+    .rally-story-fill,
     .rally-anchor-arrived {
         animation: none;
+    }
+
+    .rally-showroom-card:hover {
+        transform: none;
     }
 
     .rally-page-enter,

@@ -11,6 +11,7 @@ use App\Models\Business;
 use App\Models\BusinessPromo;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Services\ShowroomMediaService;
 use App\Support\PhoneNormalizer;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Storage;
@@ -96,6 +97,27 @@ class OwnerSettings extends Component
     public ?int $confirmingDeleteUnitId = null;
 
     public string $confirmingDeleteUnitName = '';
+
+    // Facility Showroom Media Manager
+    public mixed $showroomPhotoUpload = null;
+
+    public string $showroomCaption = '';
+
+    public string $showroomCategory = 'Main Lounge';
+
+    public ?int $showroomUnitId = null;
+
+    public bool $showroomVisible = true;
+
+    public ?string $editingShowroomPhotoId = null;
+
+    public string $editShowroomCaption = '';
+
+    public string $editShowroomCategory = 'Main Lounge';
+
+    public ?int $editShowroomUnitId = null;
+
+    public ?string $showroomError = null;
 
     public function mount(): void
     {
@@ -593,15 +615,145 @@ class OwnerSettings extends Component
         $this->dispatch('rally-toast', message: "Deleted promo: {$title}.");
     }
 
-    public function render(): View
+    public function addShowroomPhoto(ShowroomMediaService $showroomService): void
+    {
+        $actor = $this->authorizeOwnerAction();
+        $this->showroomError = null;
+
+        $this->validate([
+            'showroomPhotoUpload' => ['required', 'image', 'max:5120'],
+            'showroomCaption' => ['required', 'string', 'min:2', 'max:160'],
+            'showroomCategory' => ['required', 'string', 'min:2', 'max:60'],
+            'showroomUnitId' => ['nullable', 'integer'],
+        ], [
+            'showroomPhotoUpload.required' => 'Choose a facility photo to upload.',
+            'showroomPhotoUpload.image' => 'Showroom file must be a valid image (JPG, PNG, or WebP).',
+            'showroomPhotoUpload.max' => 'Showroom photo must be 5MB or smaller.',
+            'showroomCaption.required' => 'Enter a short caption describing this space.',
+        ]);
+
+        try {
+            $showroomService->addPhoto(
+                actor: $actor,
+                business: $this->business,
+                file: $this->showroomPhotoUpload,
+                caption: $this->showroomCaption,
+                category: $this->showroomCategory,
+                bookableUnitId: $this->showroomUnitId ?: null,
+                isVisible: $this->showroomVisible,
+            );
+
+            $this->business->refresh();
+            $this->showroomPhotoUpload = null;
+            $this->showroomCaption = '';
+            $this->showroomUnitId = null;
+            $this->showroomVisible = true;
+            $this->dispatch('rally-toast', message: 'Showroom photo uploaded.');
+        } catch (\Throwable $e) {
+            $this->showroomError = $e->getMessage();
+        }
+    }
+
+    public function startEditShowroomPhoto(string $photoId, ShowroomMediaService $showroomService): void
     {
         $this->authorizeOwnerAction();
+        $this->showroomError = null;
+
+        $photo = $showroomService->findPhoto($this->business->fresh(), $photoId);
+        if ($photo === null) {
+            return;
+        }
+
+        $this->editingShowroomPhotoId = $photo['id'];
+        $this->editShowroomCaption = $photo['caption'];
+        $this->editShowroomCategory = $photo['category'];
+        $this->editShowroomUnitId = $photo['bookable_unit_id'];
+    }
+
+    public function cancelEditShowroomPhoto(): void
+    {
+        $this->editingShowroomPhotoId = null;
+        $this->resetValidation(['editShowroomCaption', 'editShowroomCategory']);
+    }
+
+    public function saveShowroomPhoto(ShowroomMediaService $showroomService): void
+    {
+        $actor = $this->authorizeOwnerAction();
+        if ($this->editingShowroomPhotoId === null) {
+            return;
+        }
+
+        $this->validate([
+            'editShowroomCaption' => ['required', 'string', 'min:2', 'max:160'],
+            'editShowroomCategory' => ['required', 'string', 'min:2', 'max:60'],
+            'editShowroomUnitId' => ['nullable', 'integer'],
+        ]);
+
+        try {
+            $showroomService->updatePhoto(
+                actor: $actor,
+                business: $this->business,
+                photoId: $this->editingShowroomPhotoId,
+                caption: $this->editShowroomCaption,
+                category: $this->editShowroomCategory,
+                bookableUnitId: $this->editShowroomUnitId ?: null,
+            );
+
+            $this->business->refresh();
+            $this->editingShowroomPhotoId = null;
+            $this->dispatch('rally-toast', message: 'Showroom photo updated.');
+        } catch (\Throwable $e) {
+            $this->showroomError = $e->getMessage();
+        }
+    }
+
+    public function toggleShowroomPhotoVisibility(string $photoId, ShowroomMediaService $showroomService): void
+    {
+        $actor = $this->authorizeOwnerAction();
+
+        try {
+            $visible = $showroomService->toggleVisibility($actor, $this->business, $photoId);
+            $this->business->refresh();
+            $this->dispatch('rally-toast', message: $visible ? 'Photo is now visible on your public page.' : 'Photo hidden from public showroom.');
+        } catch (\Throwable $e) {
+            $this->showroomError = $e->getMessage();
+        }
+    }
+
+    public function reorderShowroomPhoto(string $photoId, string $direction, ShowroomMediaService $showroomService): void
+    {
+        $actor = $this->authorizeOwnerAction();
+        $showroomService->reorderPhoto($actor, $this->business, $photoId, $direction);
+        $this->business->refresh();
+    }
+
+    public function deleteShowroomPhoto(string $photoId, ShowroomMediaService $showroomService): void
+    {
+        $actor = $this->authorizeOwnerAction();
+        $showroomService->deletePhoto($actor, $this->business, $photoId);
+        $this->business->refresh();
+
+        if ($this->editingShowroomPhotoId === $photoId) {
+            $this->editingShowroomPhotoId = null;
+        }
+
+        $this->dispatch('rally-toast', message: 'Showroom photo deleted.');
+    }
+
+    public function render(ShowroomMediaService $showroomService): View
+    {
+        $this->authorizeOwnerAction();
+        $this->business->refresh();
+        $unitsById = $this->business->bookableUnits()->orderBy('name')->get()->keyBy('id');
 
         return view('livewire.owner.owner-settings', [
             'paymentMethods' => PaymentMethod::publicOnlineCases(),
             'pricingModels' => PricingModel::cases(),
             'themePresets' => ThemePreset::cases(),
             'promos' => $this->business->promos()->get(),
+            'showroomPhotos' => $showroomService->allPhotos($this->business),
+            'showroomCategories' => ShowroomMediaService::DEFAULT_CATEGORIES,
+            'unitsById' => $unitsById,
         ])->layoutData([
             'portal' => 'owner',
             'title' => "Settings & Payments — {$this->business->name} | myreservation.space",

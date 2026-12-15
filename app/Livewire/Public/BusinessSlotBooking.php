@@ -15,6 +15,7 @@ use App\Models\BookableUnit;
 use App\Models\BookingSlot;
 use App\Models\Business;
 use App\Services\NotificationService;
+use App\Services\ShowroomMediaService;
 use App\Services\SlotAvailabilityService;
 use App\Services\SlotBookingService;
 use App\Services\SlotPresenceService;
@@ -48,6 +49,8 @@ class BusinessSlotBooking extends Component
     public ?string $preselectedNotice = null;
 
     public string $unitFilter = 'all';
+
+    public string $showroomCategoryFilter = 'all';
 
     public string $periodFilter = 'all';
 
@@ -158,6 +161,27 @@ class BusinessSlotBooking extends Component
     public function setUnitFilter(string $filter): void
     {
         $this->unitFilter = $filter;
+    }
+
+    public function setShowroomCategory(string $category): void
+    {
+        $this->showroomCategoryFilter = trim($category) !== '' ? trim($category) : 'all';
+    }
+
+    public function bookShowroomSpace(?int $unitId = null): void
+    {
+        if ($unitId !== null && $unitId > 0) {
+            $unit = $this->business->activeUnits->firstWhere('id', $unitId);
+            if ($unit !== null) {
+                $this->unitFilter = (string) $unit->id;
+                $this->preselectedNotice = "Showing available time slots for {$unit->name}. Pick a slot below to reserve.";
+            }
+        } else {
+            $this->unitFilter = 'all';
+            $this->preselectedNotice = 'Pick an available time slot below to complete your reservation.';
+        }
+
+        $this->dispatch('scroll-to-booking-matrix');
     }
 
     public function setPeriodFilter(string $period): void
@@ -502,6 +526,7 @@ class BusinessSlotBooking extends Component
     public function render(
         SlotAvailabilityService $availabilityService,
         SlotPresenceService $presenceService,
+        ShowroomMediaService $showroomService,
     ): View {
         $this->date = $this->resolveValidDate($this->date);
         $token = $this->resolveViewerToken();
@@ -668,7 +693,42 @@ class BusinessSlotBooking extends Component
                 ->values()
             : collect();
 
+        $allShowroomPhotos = $showroomService->visiblePhotos($this->business);
+        $showroomCategories = array_values(array_unique(array_map(
+            static fn (array $p): string => $p['category'],
+            $allShowroomPhotos,
+        )));
+
+        if ($this->showroomCategoryFilter !== 'all' && ! in_array($this->showroomCategoryFilter, $showroomCategories, true)) {
+            $this->showroomCategoryFilter = 'all';
+        }
+
+        $unitsById = $this->business->activeUnits->keyBy('id');
+        $filteredShowroomPhotos = array_values(array_map(
+            function (array $photo) use ($unitsById): array {
+                $unit = $photo['bookable_unit_id'] ? $unitsById->get($photo['bookable_unit_id']) : null;
+
+                return [
+                    ...$photo,
+                    'url' => route('businesses.showroom-photo', [
+                        'business' => $this->business->slug,
+                        'photoId' => $photo['id'],
+                    ]),
+                    'unit_name' => $unit?->name,
+                    'unit_capacity' => $unit?->capacity,
+                    'unit_rate_label' => $unit?->formattedRate(),
+                ];
+            },
+            array_filter(
+                $allShowroomPhotos,
+                fn (array $p): bool => $this->showroomCategoryFilter === 'all' || $p['category'] === $this->showroomCategoryFilter,
+            ),
+        ));
+
         return view('livewire.public.business-slot-booking', [
+            'showroomPhotos' => $filteredShowroomPhotos,
+            'showroomTotalCount' => count($allShowroomPhotos),
+            'showroomCategories' => $showroomCategories,
             'matrix' => $matrix,
             'visibleUnits' => $visibleUnits,
             'visibleTimes' => $visibleTimes,

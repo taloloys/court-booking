@@ -7,6 +7,7 @@ use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Owner\BookingPaymentProofController;
 use App\Http\Controllers\Owner\SubscriptionPaymentProofController as OwnerSubscriptionPaymentProofController;
 use App\Http\Controllers\Public\PaymentQrController;
+use App\Http\Controllers\Public\ShowroomPhotoController;
 use App\Livewire\Account\UserProfile;
 use App\Livewire\Admin\AdminDashboard;
 use App\Livewire\Admin\AdminReports;
@@ -19,20 +20,25 @@ use App\Livewire\Owner\OwnerReports;
 use App\Livewire\Owner\OwnerSessionConsole;
 use App\Livewire\Owner\OwnerSessions;
 use App\Livewire\Owner\OwnerSettings;
+use App\Livewire\Owner\OwnerShowroom;
 use App\Livewire\Owner\OwnerStaff;
 use App\Livewire\Public\BusinessDirectory;
 use App\Livewire\Public\BusinessSlotBooking;
 use App\Livewire\Public\DigitalBookingPass;
+use App\Livewire\Public\FacilityShowroom;
 use App\Livewire\Public\GroupSessionBoard;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 // Portal 1 — Public Multi-Industry Discovery & Slot Booking
 Route::livewire('/', BusinessDirectory::class)->name('businesses.index');
+Route::livewire('/showroom', FacilityShowroom::class)->name('showroom.index');
 Route::redirect('/for-business', '/#for-business-owners', 301)->name('for-business');
 Route::livewire('/b/{business:slug}', BusinessSlotBooking::class)->name('businesses.show');
 Route::get('/b/{business:slug}/payment-qr/{method}', [PaymentQrController::class, 'show'])
     ->name('businesses.payment-qr');
+Route::get('/b/{business:slug}/showroom/{photoId}', [ShowroomPhotoController::class, 'show'])
+    ->name('businesses.showroom-photo');
 Route::get('/venues/{slug}', function (Request $request, string $slug) {
     $query = $request->getQueryString();
     $target = route('businesses.show', ['business' => $slug]);
@@ -115,6 +121,7 @@ Route::prefix('owner')
             Route::middleware(['role:business_owner,super_admin'])->group(function () {
                 Route::livewire('/payments', OwnerPayments::class)->name('payments');
                 Route::livewire('/reports', OwnerReports::class)->name('reports');
+                Route::livewire('/showroom', OwnerShowroom::class)->name('showroom');
                 Route::livewire('/settings', OwnerSettings::class)->name('settings');
                 Route::livewire('/staff', OwnerStaff::class)->name('staff');
             });
