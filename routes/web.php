@@ -3,13 +3,18 @@
 use App\Http\Controllers\Account\UserThemePreferenceController;
 use App\Http\Controllers\Admin\SubscriptionPaymentProofController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
+use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Owner\BookingPaymentProofController;
+use App\Http\Controllers\Owner\SubscriptionPaymentProofController as OwnerSubscriptionPaymentProofController;
+use App\Http\Controllers\Public\PaymentQrController;
 use App\Livewire\Account\UserProfile;
 use App\Livewire\Admin\AdminDashboard;
 use App\Livewire\Admin\AdminReports;
 use App\Livewire\Admin\BusinessManager;
+use App\Livewire\Admin\CategoryManager;
 use App\Livewire\Owner\OwnerAgenda;
 use App\Livewire\Owner\OwnerCheckIn;
+use App\Livewire\Owner\OwnerPayments;
 use App\Livewire\Owner\OwnerReports;
 use App\Livewire\Owner\OwnerSessionConsole;
 use App\Livewire\Owner\OwnerSessions;
@@ -26,6 +31,8 @@ use Illuminate\Support\Facades\Route;
 Route::livewire('/', BusinessDirectory::class)->name('businesses.index');
 Route::redirect('/for-business', '/#for-business-owners', 301)->name('for-business');
 Route::livewire('/b/{business:slug}', BusinessSlotBooking::class)->name('businesses.show');
+Route::get('/b/{business:slug}/payment-qr/{method}', [PaymentQrController::class, 'show'])
+    ->name('businesses.payment-qr');
 Route::get('/venues/{slug}', function (Request $request, string $slug) {
     $query = $request->getQueryString();
     $target = route('businesses.show', ['business' => $slug]);
@@ -48,6 +55,18 @@ Route::get('/login/captcha/challenge', [AuthenticatedSessionController::class, '
     ->middleware('throttle:40,1')
     ->name('login.captcha.challenge');
 Route::post('/login', [AuthenticatedSessionController::class, 'store'])->name('login.store');
+Route::get('/forgot-password', [PasswordResetController::class, 'createLink'])
+    ->middleware('guest')
+    ->name('password.request');
+Route::post('/forgot-password', [PasswordResetController::class, 'storeLink'])
+    ->middleware(['guest', 'throttle:5,1'])
+    ->name('password.email');
+Route::get('/reset-password/{token}', [PasswordResetController::class, 'createReset'])
+    ->middleware('guest')
+    ->name('password.reset');
+Route::post('/reset-password', [PasswordResetController::class, 'storeReset'])
+    ->middleware(['guest', 'throttle:5,1'])
+    ->name('password.update');
 Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])
     ->middleware('auth')
     ->name('logout');
@@ -55,6 +74,9 @@ Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])
 Route::post('/preferences/theme', [UserThemePreferenceController::class, 'update'])
     ->middleware(['auth', 'user.active', 'throttle:60,1'])
     ->name('preferences.theme.update');
+Route::post('/preferences/public-landing-theme', [UserThemePreferenceController::class, 'updatePublicLanding'])
+    ->middleware(['auth', 'user.active', 'role:super_admin', 'throttle:60,1'])
+    ->name('preferences.theme.public-landing');
 
 // Portal 2 — Business Owner & Staff Companion (Role + Business Isolation + SaaS Subscription Cutoff Gate)
 Route::prefix('owner')
@@ -62,6 +84,9 @@ Route::prefix('owner')
     ->middleware(['auth', 'user.active', 'role:business_owner,business_staff,super_admin', 'owner.business'])
     ->group(function () {
         Route::view('/billing-locked', 'owner.billing-locked')->name('billing-locked');
+        Route::get('/subscription-payments/{payment}/proof', [OwnerSubscriptionPaymentProofController::class, 'show'])
+            ->middleware('role:business_owner,super_admin')
+            ->name('subscription-payments.proof');
         Route::get('/manual', function () {
             $path = public_path('docs/business-owner-manual.pdf');
             abort_unless(is_file($path), 404);
@@ -88,6 +113,7 @@ Route::prefix('owner')
                 ->name('bookings.payment-proof');
 
             Route::middleware(['role:business_owner,super_admin'])->group(function () {
+                Route::livewire('/payments', OwnerPayments::class)->name('payments');
                 Route::livewire('/reports', OwnerReports::class)->name('reports');
                 Route::livewire('/settings', OwnerSettings::class)->name('settings');
                 Route::livewire('/staff', OwnerStaff::class)->name('staff');
@@ -102,6 +128,7 @@ Route::prefix('admin')
     ->group(function () {
         Route::livewire('/', AdminDashboard::class)->name('dashboard');
         Route::livewire('/businesses', BusinessManager::class)->name('businesses');
+        Route::livewire('/categories', CategoryManager::class)->name('categories');
         Route::livewire('/reports', AdminReports::class)->name('reports');
         Route::livewire('/profile', UserProfile::class)->name('profile');
         Route::get('/subscription-payments/{payment}/proof', [SubscriptionPaymentProofController::class, 'show'])

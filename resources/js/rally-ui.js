@@ -623,10 +623,16 @@ function initTopbarNavigation() {
 ===================================================================== */
 let revealObserver = null;
 const observedRevealNodes = new WeakSet();
+let livewireRevealHooksRegistered = false;
 
 function observeRevealElements(root = document) {
     // Auto-stagger children inside any [data-stagger] container
-    root.querySelectorAll('[data-stagger]').forEach((container) => {
+    const staggerContainers = Array.from(root.querySelectorAll('[data-stagger]'));
+    if (root instanceof Element && root.matches('[data-stagger]')) {
+        staggerContainers.unshift(root);
+    }
+
+    staggerContainers.forEach((container) => {
         const step = Number(container.dataset.stagger) || 70;
         const variant = container.dataset.staggerVariant || 'scale';
         Array.from(container.children).forEach((child, idx) => {
@@ -641,6 +647,9 @@ function observeRevealElements(root = document) {
     });
 
     const targets = Array.from(root.querySelectorAll('[data-reveal]'));
+    if (root instanceof Element && root.matches('[data-reveal]')) {
+        targets.unshift(root);
+    }
     if (targets.length === 0) return;
 
     if (prefersReducedMotion() || typeof IntersectionObserver === 'undefined') {
@@ -671,8 +680,8 @@ function observeRevealElements(root = document) {
     }
 
     targets.forEach((el) => {
-        if (observedRevealNodes.has(el)) return;
-        observedRevealNodes.add(el);
+        const alreadyObserved = observedRevealNodes.has(el);
+        if (alreadyObserved && el.dataset.reveal) return;
 
         const rect = el.getBoundingClientRect();
         if (rect.top < window.innerHeight * 0.96 && rect.bottom > 0) {
@@ -680,7 +689,41 @@ function observeRevealElements(root = document) {
         } else {
             el.dataset.reveal = rect.top < 0 ? 'out-up' : 'out-down';
         }
-        revealObserver.observe(el);
+
+        if (!alreadyObserved) {
+            observedRevealNodes.add(el);
+            revealObserver.observe(el);
+        }
+    });
+}
+
+function registerLivewireRevealHooks() {
+    if (livewireRevealHooksRegistered) return;
+    if (!window.Livewire || typeof window.Livewire.hook !== 'function') return;
+
+    livewireRevealHooksRegistered = true;
+
+    window.Livewire.hook('morph.updating', ({ el, toEl }) => {
+        if (!(el instanceof HTMLElement) || !(toEl instanceof HTMLElement)) return;
+
+        if (el.hasAttribute('data-reveal') && el.dataset.reveal) {
+            if (toEl.hasAttribute('data-reveal') && !toEl.dataset.reveal) {
+                toEl.dataset.reveal = el.dataset.reveal;
+            } else if (el.parentElement?.hasAttribute('data-stagger') && !toEl.hasAttribute('data-reveal')) {
+                toEl.dataset.reveal = el.dataset.reveal;
+                if (el.dataset.revealVariant && !toEl.hasAttribute('data-reveal-variant')) {
+                    toEl.dataset.revealVariant = el.dataset.revealVariant;
+                }
+                const delay = el.style.getPropertyValue('--reveal-delay');
+                if (delay && !toEl.style.getPropertyValue('--reveal-delay')) {
+                    toEl.style.setProperty('--reveal-delay', delay);
+                }
+            }
+        }
+    });
+
+    window.Livewire.hook('morphed', ({ el }) => {
+        observeRevealElements(el instanceof Element ? el : document);
     });
 }
 
@@ -695,15 +738,11 @@ function initScrollReveals() {
     window.addEventListener('orientationchange', () => {
         window.setTimeout(() => observeRevealElements(document), 150);
     }, { passive: true });
-    document.addEventListener('livewire:initialized', () => {
-        if (window.Livewire && typeof window.Livewire.hook === 'function') {
-            window.Livewire.hook('commit', ({ succeed }) => {
-                succeed(() => {
-                    requestAnimationFrame(() => observeRevealElements(document));
-                });
-            });
-        }
-    });
+
+    // Livewire's synchronous script typically finishes initializing before deferred Vite modules run
+    registerLivewireRevealHooks();
+    document.addEventListener('livewire:init', registerLivewireRevealHooks);
+    document.addEventListener('livewire:initialized', registerLivewireRevealHooks);
 }
 
 /* =====================================================================
@@ -865,15 +904,42 @@ function initRevenueCalculators() {
         const copyTrigger = e.target.closest('[data-copy-text]');
         if (copyTrigger) {
             const value = copyTrigger.dataset.copyText;
-            if (value && navigator.clipboard) {
-                navigator.clipboard.writeText(value).then(() => {
+            if (value) {
+                const onCopied = () => {
                     const original = copyTrigger.textContent;
                     copyTrigger.textContent = 'Copied!';
                     showToast(`Copied ${value} to clipboard.`);
                     setTimeout(() => {
                         copyTrigger.textContent = original;
                     }, 2200);
-                });
+                };
+
+                const fallbackCopy = () => {
+                    try {
+                        const ta = document.createElement('textarea');
+                        ta.value = value;
+                        ta.setAttribute('readonly', '');
+                        ta.style.position = 'fixed';
+                        ta.style.opacity = '0';
+                        document.body.appendChild(ta);
+                        ta.select();
+                        const ok = document.execCommand('copy');
+                        document.body.removeChild(ta);
+                        if (ok) {
+                            onCopied();
+                        } else {
+                            showToast({ type: 'error', title: 'Copy Failed', message: 'Press and hold to copy manually.' });
+                        }
+                    } catch {
+                        showToast({ type: 'error', title: 'Copy Failed', message: 'Press and hold to copy manually.' });
+                    }
+                };
+
+                if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                    navigator.clipboard.writeText(value).then(onCopied).catch(fallbackCopy);
+                } else {
+                    fallbackCopy();
+                }
             }
         }
     });
@@ -887,22 +953,28 @@ function closeThemeDrawer() {
     trigger?.setAttribute('aria-expanded', 'false');
 }
 
-function persistThemePreference(payload) {
+async function persistThemePreference(payload) {
     const drawer = document.getElementById('rally-theme-drawer');
-    if (!drawer || drawer.dataset.authenticated !== 'true') return;
+    if (!drawer || drawer.dataset.authenticated !== 'true') return false;
     const url = drawer.dataset.saveUrl;
     const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
-    if (!url || !csrf) return;
+    if (!url || !csrf) return false;
 
-    fetch(url, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            Accept: 'application/json',
-            'X-CSRF-TOKEN': csrf,
-        },
-        body: JSON.stringify(payload),
-    }).catch(() => {});
+    try {
+        const res = await fetch(url, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                'Content-Type': 'application/json',
+                Accept: 'application/json',
+                'X-CSRF-TOKEN': csrf,
+            },
+            body: JSON.stringify(payload),
+        });
+        return res.ok;
+    } catch {
+        return false;
+    }
 }
 
 function syncThemeCustomizerUi() {
@@ -931,30 +1003,117 @@ function syncThemeCustomizerUi() {
             check.classList.toggle('inline-flex', active);
         }
     });
+
+    const drawer = document.getElementById('rally-theme-drawer');
+    const applyPublicBtn = drawer?.querySelector('[data-apply-public-landing-theme]');
+    if (drawer && applyPublicBtn) {
+        const liveLandingPreset = drawer.dataset.publicLandingPreset || 'plum';
+        const alreadyLive = liveLandingPreset === currentPreset;
+        const syncBadge = drawer.querySelector('[data-public-landing-sync-badge]');
+        const btnText = drawer.querySelector('[data-apply-public-landing-text]');
+
+        applyPublicBtn.disabled = alreadyLive;
+        if (syncBadge) {
+            syncBadge.classList.toggle('hidden', !alreadyLive);
+        }
+        if (btnText) {
+            btnText.textContent = alreadyLive
+                ? 'Already Live on Public Landing Page (/)'
+                : 'Apply Selected Theme to Public Landing Page';
+        }
+    }
 }
 
-function applyThemePreset(preset, { persist = true, notify = false, label = null } = {}) {
+async function applyThemeToPublicLanding() {
+    const drawer = document.getElementById('rally-theme-drawer');
+    const url = drawer?.dataset.publicLandingUrl;
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+    const applyBtn = drawer?.querySelector('[data-apply-public-landing-theme]');
+    const currentPreset = document.documentElement.dataset.themePreset || 'plum';
+
+    if (!drawer || !url || !csrf || !applyBtn) return;
+
+    applyBtn.disabled = true;
+    const btnText = drawer.querySelector('[data-apply-public-landing-text]');
+    if (btnText) {
+        btnText.textContent = 'Applying to Public Landing Page…';
+    }
+
+    try {
+        const response = await fetch(url, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                'Content-Type': 'application/json',
+                Accept: 'application/json',
+                'X-CSRF-TOKEN': csrf,
+            },
+            body: JSON.stringify({ theme_preset: currentPreset }),
+        });
+
+        if (!response.ok) {
+            throw new Error('Failed to update public landing page theme.');
+        }
+
+        const data = await response.json();
+        const savedPreset = data.public_landing_theme_preset || currentPreset;
+        const savedLabel = data.label || savedPreset;
+
+        drawer.dataset.publicLandingPreset = savedPreset;
+
+        const labelEl = drawer.querySelector('[data-public-landing-label]');
+        if (labelEl) {
+            labelEl.textContent = savedLabel;
+        }
+
+        const swatchesEl = drawer.querySelector('[data-public-landing-swatches]');
+        if (swatchesEl && Array.isArray(data.swatches) && data.swatches.length === 3) {
+            const dots = swatchesEl.querySelectorAll('span');
+            data.swatches.forEach((hex, idx) => {
+                if (dots[idx]) {
+                    dots[idx].style.backgroundColor = hex;
+                }
+            });
+        }
+
+        syncThemeCustomizerUi();
+
+        showToast({
+            type: 'success',
+            title: 'Public Landing Page Updated',
+            message: `Visitors on / now see ${savedLabel}. Individual business storefronts are unchanged.`,
+        });
+    } catch {
+        syncThemeCustomizerUi();
+        showToast({
+            type: 'error',
+            title: 'Update Failed',
+            message: 'Could not update the public landing page theme. Please try again.',
+        });
+    }
+}
+
+async function applyThemePreset(preset, { persist = true, notify = false, label = null } = {}) {
     if (!preset) return;
     document.documentElement.dataset.themePreset = preset;
 
+    let savedToAccount = false;
     if (persist) {
         try {
             localStorage.setItem('rally-theme-preset', preset);
         } catch {
             // Ignore restricted storage
         }
-        persistThemePreference({ theme_preset: preset });
+        savedToAccount = await persistThemePreference({ theme_preset: preset });
     }
 
     syncThemeCustomizerUi();
 
     if (notify) {
-        const drawer = document.getElementById('rally-theme-drawer');
-        const synced = drawer?.dataset.authenticated === 'true';
         showToast({
             type: 'info',
             title: 'Theme Updated',
-            message: synced
+            message: savedToAccount
                 ? `Switched to ${label || preset} and saved to your account.`
                 : `Switched to ${label || preset} on this browser.`,
         });
@@ -971,28 +1130,27 @@ function syncThemeToggleButtons() {
     syncThemeCustomizerUi();
 }
 
-function applyTheme(theme, { persist = true, notify = false } = {}) {
+async function applyTheme(theme, { persist = true, notify = false } = {}) {
     const isDark = theme === 'dark';
     document.documentElement.classList.toggle('dark', isDark);
 
+    let savedToAccount = false;
     if (persist) {
         try {
             localStorage.setItem('rally-theme', isDark ? 'dark' : 'light');
         } catch {
             // Ignore storage errors in restricted browsing modes
         }
-        persistThemePreference({ theme_mode: isDark ? 'dark' : 'light' });
+        savedToAccount = await persistThemePreference({ theme_mode: isDark ? 'dark' : 'light' });
     }
 
     syncThemeToggleButtons();
 
     if (notify) {
-        const drawer = document.getElementById('rally-theme-drawer');
-        const synced = drawer?.dataset.authenticated === 'true';
         showToast({
             type: 'info',
             title: isDark ? 'Dark Mode Enabled' : 'Light Mode Enabled',
-            message: synced
+            message: savedToAccount
                 ? 'Display mode saved to your account.'
                 : 'Display mode updated on this browser.',
         });
@@ -1042,6 +1200,11 @@ function initThemeToggle() {
                 notify: true,
                 label: presetBtn.dataset.presetLabel,
             });
+            return;
+        }
+
+        if (e.target.closest('[data-apply-public-landing-theme]')) {
+            applyThemeToPublicLanding();
         }
     });
 
@@ -1099,6 +1262,45 @@ function initHeroSpotlight() {
         },
         { passive: true },
     );
+}
+
+function initDigitsOnlyInputs() {
+    const allowedKeys = new Set([
+        'Backspace',
+        'Delete',
+        'Tab',
+        'Escape',
+        'Enter',
+        'ArrowLeft',
+        'ArrowRight',
+        'ArrowUp',
+        'ArrowDown',
+        'Home',
+        'End',
+    ]);
+
+    document.addEventListener('keydown', (e) => {
+        const input = e.target;
+        if (!(input instanceof HTMLInputElement) || !input.hasAttribute('data-digits-only')) return;
+        if (e.ctrlKey || e.metaKey || e.altKey || allowedKeys.has(e.key)) return;
+        if (e.key.length === 1 && !/^\d$/.test(e.key)) {
+            e.preventDefault();
+        }
+    });
+
+    document.addEventListener('input', (e) => {
+        const input = e.target;
+        if (!(input instanceof HTMLInputElement) || !input.hasAttribute('data-digits-only')) return;
+        const maxLen = Number(input.getAttribute('maxlength')) || 0;
+        let cleaned = input.value.replace(/\D/g, '');
+        if (maxLen > 0) {
+            cleaned = cleaned.slice(0, maxLen);
+        }
+        if (cleaned !== input.value) {
+            input.value = cleaned;
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+    });
 }
 
 function initScrollProgress() {
@@ -1244,6 +1446,9 @@ function initPageExitTransition() {
         window.setTimeout(() => {
             window.location.href = url.href;
         }, 165);
+        window.setTimeout(() => {
+            document.documentElement.classList.remove('rally-page-leaving');
+        }, 1600);
     });
 }
 
@@ -1267,4 +1472,5 @@ export function initRallyUi() {
     initCardTiltSheen();
     initHeroSpotlight();
     initRevenueCalculators();
+    initDigitsOnlyInputs();
 }

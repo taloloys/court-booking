@@ -19,6 +19,7 @@ use App\Models\Business;
 use App\Models\GroupSession;
 use App\Models\GroupSessionRegistration;
 use App\Models\User;
+use App\Models\UserNotification;
 use App\Support\PhoneNormalizer;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
@@ -30,6 +31,7 @@ class GroupSessionService
 {
     public function __construct(
         private readonly AuditLogger $auditLogger,
+        private readonly NotificationService $notificationService,
     ) {}
 
     /**
@@ -114,9 +116,12 @@ class GroupSessionService
                     throw new InvalidSlotRequestException('Cannot create a session on an inactive unit.');
                 }
 
-                $lockKeys = array_column($intervals, 'lock_key');
                 $conflictingSlot = BookingSlot::query()
-                    ->whereIn('active_lock_key', $lockKeys)
+                    ->where('bookable_unit_id', $lockedUnit->id)
+                    ->whereDate('date', $normalizedDate)
+                    ->whereNotNull('active_lock_key')
+                    ->where('start_time', '<', $normalizedEnd)
+                    ->where('end_time', '>', $normalizedStart)
                     ->first();
 
                 if ($conflictingSlot !== null) {
@@ -312,6 +317,19 @@ class GroupSessionService
                 ],
             );
 
+            if ($actor === null) {
+                $sessionLabel = $lockedSession->business?->session_label ?: 'Open Play';
+                $this->notificationService->notifyBusinessTeam(
+                    business: $lockedSession->business_id,
+                    type: $hasSpot ? 'group_session.registered' : 'group_session.waitlisted',
+                    title: $hasSpot ? "New {$sessionLabel} Signup" : "New {$sessionLabel} Waitlist",
+                    body: "{$registration->participant_name} joined {$lockedSession->title} as #{$registration->queue_number}.",
+                    actionUrl: "/owner/sessions/{$lockedSession->id}",
+                    severity: $hasSpot ? UserNotification::SEVERITY_INFO : UserNotification::SEVERITY_WARNING,
+                    requiredStaffPermission: StaffPermission::HostOpenPlay,
+                );
+            }
+
             return $registration->fresh(['session']);
         });
     }
@@ -488,6 +506,19 @@ class GroupSessionService
                 oldValues: ['status' => $oldStatus],
                 newValues: ['status' => RegistrationStatus::Cancelled->value, 'reason' => $reason],
             );
+
+            if ($actor === null) {
+                $sessionLabel = $lockedSession->business?->session_label ?: 'Open Play';
+                $this->notificationService->notifyBusinessTeam(
+                    business: $lockedSession->business_id,
+                    type: 'group_session.registration_cancelled',
+                    title: "{$sessionLabel} Spot Released",
+                    body: "{$lockedReg->participant_name} (#{$lockedReg->queue_number}) left {$lockedSession->title}.",
+                    actionUrl: "/owner/sessions/{$lockedSession->id}",
+                    severity: UserNotification::SEVERITY_WARNING,
+                    requiredStaffPermission: StaffPermission::HostOpenPlay,
+                );
+            }
 
             return $lockedReg->fresh();
         });

@@ -9,7 +9,7 @@ class CheckSubscriptionExpirations extends Command
 {
     protected $signature = 'subscriptions:check-expirations';
 
-    protected $description = 'Automatically suspend businesses whose 30-day trial or monthly subscription has expired.';
+    protected $description = 'Transition overdue trials/subscriptions to the 5-day Past Due grace period, suspend accounts unpaid past grace, and dispatch renewal warnings.';
 
     public function handle(SubscriptionService $subscriptionService): int
     {

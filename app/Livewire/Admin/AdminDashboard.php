@@ -3,13 +3,13 @@
 namespace App\Livewire\Admin;
 
 use App\Enums\BookingStatus;
-use App\Enums\BusinessCategory;
 use App\Enums\SubscriptionStatus;
 use App\Models\AuditLog;
 use App\Models\BookableUnit;
 use App\Models\Booking;
 use App\Models\Business;
 use App\Models\PartnerApplication;
+use App\Services\BusinessCategoryService;
 use App\Services\SubscriptionService;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
@@ -96,11 +96,11 @@ class AdminDashboard extends Component
         $this->dispatch('rally-toast', message: $message);
     }
 
-    public function render(): View
+    public function render(BusinessCategoryService $categoryService): View
     {
         abort_unless(auth()->user()?->isSuperAdmin(), 403);
 
-        $businesses = Business::query()->withCount('activeUnits')->orderBy('name')->get();
+        $businesses = Business::query()->with('businessCategory')->withCount('activeUnits')->orderBy('name')->get();
 
         $bookingsQuery = Booking::query()
             ->with(['business', 'slots.bookableUnit'])
@@ -113,7 +113,6 @@ class AdminDashboard extends Component
                 $q->whereRaw('LOWER(booking_code) LIKE ?', [$like])
                     ->orWhereRaw('LOWER(customer_name) LIKE ?', [$like])
                     ->orWhereRaw('LOWER(phone) LIKE ?', [$like])
-                    ->orWhereRaw('LOWER(COALESCE(payment_reference_number, \'\')) LIKE ?', [$like])
                     ->orWhereHas('business', fn ($bq) => $bq->whereRaw('LOWER(name) LIKE ?', [$like]));
             });
         }
@@ -123,7 +122,10 @@ class AdminDashboard extends Component
         }
 
         if ($this->categoryFilter !== 'all') {
-            $bookingsQuery->whereHas('business', fn ($q) => $q->where('category', $this->categoryFilter));
+            $selectedCat = $categoryService->findBySlug($this->categoryFilter);
+            if ($selectedCat !== null) {
+                $bookingsQuery->whereHas('business', fn ($q) => $q->where('business_category_id', $selectedCat->id));
+            }
         }
 
         if ($this->statusFilter !== 'all') {
@@ -154,11 +156,13 @@ class AdminDashboard extends Component
         $totalBusinesses = $businesses->count();
         $totalUnits = BookableUnit::query()->where('is_active', true)->count();
         $paidCount = $businesses->filter(
-            fn (Business $b) => ! $b->isSubscriptionSuspended() && $b->subscription_status === SubscriptionStatus::Active
+            fn (Business $b) => ! $b->isSubscriptionSuspended() && ! $b->isInGracePeriod() && $b->subscription_status === SubscriptionStatus::Active
         )->count();
         $trialCount = $businesses->filter(
-            fn (Business $b) => ! $b->isSubscriptionSuspended() && $b->subscription_status === SubscriptionStatus::Trial
+            fn (Business $b) => ! $b->isSubscriptionSuspended() && ! $b->isInGracePeriod() && $b->subscription_status === SubscriptionStatus::Trial
         )->count();
+        $pastDueBusinesses = $businesses->filter(fn (Business $b) => $b->isInGracePeriod())->values();
+        $pastDueCount = $pastDueBusinesses->count();
         $suspendedCount = $businesses->filter(fn (Business $b) => $b->isSubscriptionSuspended())->count();
         $expiringSoonBusinesses = $businesses->filter(fn (Business $b) => $b->isExpiringSoon(7))->values();
         $estimatedMrr = $paidCount * 700;
@@ -180,13 +184,15 @@ class AdminDashboard extends Component
 
         return view('livewire.admin.admin-dashboard', [
             'businesses' => $businesses,
-            'categories' => BusinessCategory::cases(),
+            'categories' => $categoryService->all(),
             'bookings' => $bookings,
             'auditLogs' => $auditLogs,
             'totalBusinesses' => $totalBusinesses,
             'totalUnits' => $totalUnits,
             'paidCount' => $paidCount,
             'trialCount' => $trialCount,
+            'pastDueCount' => $pastDueCount,
+            'pastDueBusinesses' => $pastDueBusinesses,
             'suspendedCount' => $suspendedCount,
             'estimatedMrr' => $estimatedMrr,
             'expiringSoonBusinesses' => $expiringSoonBusinesses,

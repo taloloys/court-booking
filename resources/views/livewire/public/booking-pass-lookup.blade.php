@@ -17,7 +17,7 @@
                     Find My Booking Pass
                 </h2>
                 <p class="mt-1 text-sm leading-relaxed text-rally-muted">
-                    Already reserved a slot? Open your scannable QR pass, upload GCash/Maya payment proof, reschedule, or cancel.
+                    Already reserved a slot? Open your scannable QR pass, upload your payment receipt, reschedule, or cancel.
                 </p>
             </div>
         </div>
@@ -34,7 +34,7 @@
                     required
                     autocomplete="off"
                     placeholder="e.g. RL-20261203-X8F2K9"
-                    class="mt-1.5 min-h-12 w-full rounded-[12px] border border-rally-border bg-rally-subtle px-4 font-mono text-sm font-semibold text-rally-ink uppercase placeholder:text-rally-muted transition-[border-color] duration-200 focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                    class="mt-1.5 min-h-12 w-full rounded-[12px] border border-rally-border bg-rally-subtle px-4 font-mono text-sm font-semibold text-rally-ink uppercase placeholder:font-normal placeholder:text-rally-muted/45 transition-[border-color] duration-200 focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
                 >
             </div>
 
@@ -52,16 +52,26 @@
         </form>
     </div>
 
-    @if ($recentBooking)
-        <div class="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-rally-accent/25 bg-rally-accent-soft/75 px-4 py-3.5">
-            <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
-                <span class="font-bold text-rally-accent">Recent on this device:</span>
-                <span class="font-mono font-bold text-rally-ink">{{ $recentBooking->booking_code }}</span>
-                <span class="text-rally-muted">{{ $recentBooking->business?->name }} · {{ $recentBooking->status->label() }}</span>
+    @if (isset($recentBookings) && $recentBookings->isNotEmpty())
+        <div class="mt-5 rounded-[16px] border border-rally-accent/25 bg-rally-accent-soft/75 p-4">
+            <div class="flex items-center justify-between gap-2 text-xs">
+                <span class="font-bold text-rally-accent">
+                    Recent {{ $recentBookings->count() === 1 ? 'pass' : 'passes ('.$recentBookings->count().')' }} on this device:
+                </span>
             </div>
-            <x-rally.button :href="route('bookings.pass', ['booking' => $recentBooking->booking_code])" variant="primary" :arrow="true">
-                Open Pass
-            </x-rally.button>
+            <div class="mt-2.5 flex flex-col gap-2">
+                @foreach ($recentBookings as $item)
+                    <div wire:key="recent-pass-{{ $item->id }}" class="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-rally-accent/15 bg-rally-surface/85 px-3.5 py-2.5">
+                        <div class="min-w-0 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
+                            <span class="font-mono font-bold text-rally-ink">{{ $item->booking_code }}</span>
+                            <span class="text-rally-muted">{{ $item->business?->name }} · {{ $item->status->label() }}</span>
+                        </div>
+                        <x-rally.button :href="route('bookings.pass', ['booking' => $item->booking_code])" variant="primary" :arrow="true">
+                            Open Pass
+                        </x-rally.button>
+                    </div>
+                @endforeach
+            </div>
         </div>
     @endif
 

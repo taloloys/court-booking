@@ -3,8 +3,6 @@
 namespace Tests\Feature;
 
 use App\Enums\BookingStatus;
-use App\Enums\BusinessCategory;
-use App\Enums\PaymentMethod;
 use App\Enums\UserRole;
 use App\Models\BookableUnit;
 use App\Models\Booking;
@@ -14,6 +12,7 @@ use App\Models\User;
 use Database\Seeders\PilotSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Schema;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -72,29 +71,11 @@ class SchemaAndSeederTest extends TestCase
         ]);
     }
 
-    public function test_payment_reference_number_is_unique_per_business(): void
+    public function test_payment_reference_columns_are_dropped_from_bookings_and_subscription_payments(): void
     {
-        $bizA = Business::factory()->create();
-        $bizB = Business::factory()->create();
-
-        Booking::factory()->for($bizA)->create([
-            'payment_method' => PaymentMethod::GCash,
-            'payment_reference_number' => 'GCASH-998877',
-        ]);
-
-        // Same reference at a different business is allowed
-        Booking::factory()->for($bizB)->create([
-            'payment_method' => PaymentMethod::GCash,
-            'payment_reference_number' => 'GCASH-998877',
-        ]);
-
-        $this->expectException(QueryException::class);
-
-        // Duplicate reference within the same business is rejected at DB level
-        Booking::factory()->for($bizA)->create([
-            'payment_method' => PaymentMethod::GCash,
-            'payment_reference_number' => 'GCASH-998877',
-        ]);
+        $this->assertFalse(Schema::hasColumn('bookings', 'payment_reference_number'));
+        $this->assertFalse(Schema::hasColumn('bookings', 'is_duplicate_reference_flagged'));
+        $this->assertFalse(Schema::hasColumn('subscription_payments', 'reference_number'));
     }
 
     public function test_pilot_seeder_creates_multi_industry_businesses_units_and_role_accounts_idempotently(): void
@@ -110,15 +91,15 @@ class SchemaAndSeederTest extends TestCase
         $this->assertDatabaseCount('users', 5);
         $this->assertDatabaseCount('group_sessions', 1);
 
-        $sports = Business::query()->where('slug', 'ormoc-pickleball-hub')->firstOrFail();
-        $salon = Business::query()->where('slug', 'atelier-glow-salon-spa')->firstOrFail();
-        $clinic = Business::query()->where('slug', 'clearview-dental-wellness')->firstOrFail();
-        $studio = Business::query()->where('slug', 'pulse-sound-photo-studio')->firstOrFail();
+        $sports = Business::query()->with('businessCategory')->where('slug', 'ormoc-pickleball-hub')->firstOrFail();
+        $salon = Business::query()->with('businessCategory')->where('slug', 'atelier-glow-salon-spa')->firstOrFail();
+        $clinic = Business::query()->with('businessCategory')->where('slug', 'clearview-dental-wellness')->firstOrFail();
+        $studio = Business::query()->with('businessCategory')->where('slug', 'pulse-sound-photo-studio')->firstOrFail();
 
-        $this->assertSame(BusinessCategory::SportsCourt, $sports->category);
-        $this->assertSame(BusinessCategory::SalonSpa, $salon->category);
-        $this->assertSame(BusinessCategory::Clinic, $clinic->category);
-        $this->assertSame(BusinessCategory::Studio, $studio->category);
+        $this->assertSame('sports_court', $sports->categorySlug());
+        $this->assertSame('salon_spa', $salon->categorySlug());
+        $this->assertSame('clinic', $clinic->categorySlug());
+        $this->assertSame('studio', $studio->categorySlug());
 
         $admin = User::query()->where('role', UserRole::SuperAdmin->value)->firstOrFail();
         $this->assertNull($admin->business_id);

@@ -168,6 +168,8 @@ class UserProfile extends Component
             if (request()->hasSession()) {
                 request()->session()->put([
                     'password_hash_web' => $updated->getAuthPassword(),
+                    'auth.user_id' => $updated->id,
+                    'auth.password_hash' => $updated->getAuthPassword(),
                 ]);
                 request()->session()->regenerate();
             }
@@ -193,7 +195,7 @@ class UserProfile extends Component
     public function render(): View
     {
         $actor = $this->authorizeSelfAction();
-        $business = $actor->business;
+        $business = $actor->business?->loadMissing('businessCategory');
         $isOwnerOrAdmin = $actor->isBusinessOwner() || $actor->isSuperAdmin();
         $emailChanged = mb_strtolower(trim($this->email)) !== mb_strtolower($actor->email);
 

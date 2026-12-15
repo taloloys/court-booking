@@ -7,7 +7,6 @@ use App\Enums\BookingType;
 use App\Enums\PaymentMethod;
 use App\Exceptions\AlreadyWaitlistedException;
 use App\Exceptions\DailyBookingLimitExceededException;
-use App\Exceptions\DuplicatePaymentReferenceException;
 use App\Exceptions\EmptyWaitlistException;
 use App\Exceptions\SlotAlreadyTakenException;
 use App\Exceptions\SlotNotBookedException;
@@ -17,10 +16,12 @@ use App\Models\Business;
 use App\Models\User;
 use App\Services\SlotBookingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\CreatesConfirmedBookings;
 use Tests\TestCase;
 
 class SlotBookingServiceTest extends TestCase
 {
+    use CreatesConfirmedBookings;
     use RefreshDatabase;
 
     private SlotBookingService $service;
@@ -37,10 +38,15 @@ class SlotBookingServiceTest extends TestCase
         $unit = BookableUnit::factory()->for($business)->create(['name' => 'Court 1', 'rate' => 300.00]);
         $date = now()->addDay()->toDateString();
 
-        $booking = $this->service->bookAvailableSlots($business, 'Camille Mendoza', '+63 917 555 0194', [
+        $hold = $this->service->bookAvailableSlots($business, 'Camille Mendoza', '+63 917 555 0194', [
             ['bookable_unit_id' => $unit->id, 'date' => $date, 'start_time' => '17:00:00'],
             ['bookable_unit_id' => $unit->id, 'date' => $date, 'start_time' => '18:00:00'],
         ]);
+
+        $this->assertSame(BookingStatus::PendingVerification, $hold->status);
+        $this->assertNotNull($hold->hold_expires_at);
+
+        $booking = $this->service->submitPaymentProof($hold, 'payment-proofs/instant.jpg');
 
         $this->assertSame(BookingStatus::Confirmed, $booking->status);
         $this->assertSame(BookingType::Standard, $booking->booking_type);
@@ -53,12 +59,12 @@ class SlotBookingServiceTest extends TestCase
 
         $this->assertDatabaseHas('audit_logs', [
             'business_id' => $business->id,
-            'action' => 'booking.confirmed',
+            'action' => 'payment.auto_confirmed',
             'subject' => "Booking {$booking->booking_code}",
         ]);
     }
 
-    public function test_manual_qr_approval_mode_creates_hold_blocks_duplicate_reference_and_allows_owner_approval(): void
+    public function test_manual_qr_approval_mode_creates_hold_accepts_receipt_screenshot_and_allows_owner_decision(): void
     {
         $business = Business::factory()->salonSpa()->manualPaymentApproval(15)->create();
         $chair = BookableUnit::factory()->for($business)->create(['name' => 'Chair 1', 'rate' => 450.00]);
@@ -77,11 +83,10 @@ class SlotBookingServiceTest extends TestCase
         $this->assertNotNull($hold1->hold_expires_at);
         $this->assertNotNull($hold1->slots->first()->active_lock_key);
 
-        $submitted = $this->service->submitPaymentProof($hold1, 'gcash-ref-1001', 'payment-proofs/receipt.jpg');
-        $this->assertSame('GCASH-REF-1001', $submitted->payment_reference_number);
+        $submitted = $this->service->submitPaymentProof($hold1, 'payment-proofs/receipt.jpg');
+        $this->assertSame('payment-proofs/receipt.jpg', $submitted->payment_proof_path);
         $this->assertNotNull($submitted->payment_submitted_at);
 
-        // Second customer cannot reuse the same GCash reference number at the same business
         $hold2 = $this->service->bookAvailableSlots(
             $business,
             'Mark Santos',
@@ -89,20 +94,9 @@ class SlotBookingServiceTest extends TestCase
             [['bookable_unit_id' => $chair->id, 'date' => $date, 'start_time' => '11:00:00']],
             PaymentMethod::GCash,
         );
+        $hold2 = $this->service->submitPaymentProof($hold2, 'payment-proofs/blurry.jpg');
 
-        try {
-            $this->service->submitPaymentProof($hold2, 'GCASH-REF-1001');
-            $this->fail('Expected DuplicatePaymentReferenceException.');
-        } catch (DuplicatePaymentReferenceException) {
-            $this->addToAssertionCount(1);
-        }
-
-        $this->assertDatabaseHas('audit_logs', [
-            'business_id' => $business->id,
-            'action' => 'payment.duplicate_reference_blocked',
-        ]);
-
-        // Owner approves hold1 -> Confirmed; rejects hold2 -> Cancelled and slot lock released
+        // Owner approves hold1 -> Confirmed; rejects hold2 with reason -> Cancelled and slot lock released
         $approved = $this->service->approvePendingBooking($owner, $hold1);
         $this->assertSame(BookingStatus::Confirmed, $approved->status);
         $this->assertNotNull($approved->payment_verified_at);
@@ -210,7 +204,8 @@ class SlotBookingServiceTest extends TestCase
         $promoted = $this->service->promoteNextInQueue($owner, $unit, $date, '17:00:00');
 
         $this->assertSame($wl1->id, $promoted->id);
-        $this->assertSame(BookingStatus::Confirmed, $promoted->status);
+        $this->assertSame(BookingStatus::PendingVerification, $promoted->status);
+        $this->assertNotNull($promoted->hold_expires_at);
         $this->assertNull($promoted->queue_position);
         $this->assertSame(
             BookingSlot::makeActiveLockKey($unit->id, $date, '17:00:00'),
@@ -262,7 +257,7 @@ class SlotBookingServiceTest extends TestCase
         $owner = User::factory()->businessOwner($business)->create();
         $date = now()->addDay()->toDateString();
 
-        $booking = $this->service->bookAvailableSlots($business, 'Diego Navarro', '09179998888', [
+        $booking = $this->createConfirmedBooking($business, 'Diego Navarro', '09179998888', [
             ['bookable_unit_id' => $unit->id, 'date' => $date, 'start_time' => '19:00:00'],
         ]);
 

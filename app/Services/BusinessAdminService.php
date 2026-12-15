@@ -2,14 +2,16 @@
 
 namespace App\Services;
 
-use App\Enums\BusinessCategory;
 use App\Enums\BusinessStatus;
 use App\Enums\PaymentMethod;
+use App\Enums\PricingModel;
 use App\Enums\SubscriptionStatus;
 use App\Enums\UserRole;
 use App\Models\BookableUnit;
 use App\Models\Business;
 use App\Models\User;
+use App\Models\UserNotification;
+use DomainException;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -19,7 +21,32 @@ class BusinessAdminService
     public function __construct(
         private readonly AuditLogger $auditLogger,
         private readonly BusinessUserService $businessUserService,
+        private readonly NotificationService $notificationService,
+        private readonly BusinessCategoryService $categoryService,
     ) {}
+
+    public static function cleanBusinessName(string $name): string
+    {
+        return trim((string) (preg_replace('/\s+/', ' ', trim($name)) ?? trim($name)));
+    }
+
+    public static function normalizeBusinessName(string $name): string
+    {
+        return mb_strtolower(self::cleanBusinessName($name));
+    }
+
+    public static function businessNameExists(string $name, ?int $ignoreBusinessId = null): bool
+    {
+        $normalized = self::normalizeBusinessName($name);
+        if ($normalized === '') {
+            return false;
+        }
+
+        return Business::query()
+            ->when($ignoreBusinessId !== null, fn ($q) => $q->whereKeyNot($ignoreBusinessId))
+            ->get(['id', 'name'])
+            ->contains(fn (Business $b): bool => self::normalizeBusinessName($b->name) === $normalized);
+    }
 
     /**
      * Onboard a new partner business with its first bookable unit and optional owner account.
@@ -30,24 +57,26 @@ class BusinessAdminService
     {
         $this->assertSuperAdmin($actor, 'Only Super Admins can onboard partner businesses.');
 
-        $category = BusinessCategory::tryFrom((string) ($payload['category'] ?? '')) ?? BusinessCategory::Other;
-        $name = trim((string) ($payload['name'] ?? ''));
+        $category = $this->categoryService->resolveOrFallback($payload['category'] ?? null, activeOnly: false);
+        $name = self::cleanBusinessName((string) ($payload['name'] ?? ''));
         $unitLabel = trim((string) ($payload['unit_label'] ?? '')) ?: $category->defaultUnitLabel();
         $sessionLabel = trim((string) ($payload['session_label'] ?? '')) ?: $category->defaultSessionLabel();
 
-        $baseSlug = Str::slug($name) ?: 'business';
-        $slug = $baseSlug;
-        $suffix = 1;
-        while (Business::query()->where('slug', $slug)->exists()) {
-            $slug = "{$baseSlug}-{$suffix}";
-            $suffix++;
-        }
+        return DB::transaction(function () use ($actor, $payload, $category, $name, $unitLabel, $sessionLabel): Business {
+            $this->assertUniqueBusinessName($name);
 
-        return DB::transaction(function () use ($actor, $payload, $category, $name, $unitLabel, $sessionLabel, $slug): Business {
+            $baseSlug = Str::slug($name) ?: 'business';
+            $slug = $baseSlug;
+            $suffix = 1;
+            while (Business::query()->where('slug', $slug)->exists()) {
+                $slug = "{$baseSlug}-{$suffix}";
+                $suffix++;
+            }
+
             $business = Business::query()->create([
                 'name' => $name,
                 'slug' => $slug,
-                'category' => $category,
+                'business_category_id' => $category->id,
                 'unit_label' => $unitLabel,
                 'session_label' => $sessionLabel,
                 'group_sessions_enabled' => (bool) ($payload['group_sessions_enabled'] ?? false),
@@ -60,24 +89,29 @@ class BusinessAdminService
                 'subscription_status' => SubscriptionStatus::Trial,
                 'trial_ends_at' => now()->addDays(30),
                 'is_manually_suspended' => false,
-                'accepted_payment_methods' => [PaymentMethod::GCash->value, PaymentMethod::OnSite->value],
+                'accepted_payment_methods' => [PaymentMethod::GCash->value, PaymentMethod::Maya->value],
                 'auto_confirm_bookings' => true,
                 'payment_hold_minutes' => 15,
             ]);
+
+            $defaultUnitPricing = PricingModel::tryFrom((string) ($payload['unit_pricing_model'] ?? ''))
+                ?? $business->defaultPricingModel();
 
             BookableUnit::query()->create([
                 'business_id' => $business->id,
                 'name' => trim((string) ($payload['unit_name'] ?? "{$unitLabel} 1")),
                 'rate' => (float) ($payload['unit_rate'] ?? 0),
+                'pricing_model' => $defaultUnitPricing,
                 'slot_duration_minutes' => max(15, (int) ($payload['slot_duration_minutes'] ?? 60)),
                 'capacity' => max(1, (int) ($payload['unit_capacity'] ?? 1)),
                 'is_active' => true,
             ]);
 
-            $ownerEmail = trim((string) ($payload['owner_email'] ?? ''));
+            $newOwner = null;
+            $ownerEmail = mb_strtolower(trim((string) ($payload['owner_email'] ?? '')));
             if ($ownerEmail !== '') {
                 $ownerName = trim((string) ($payload['owner_name'] ?? ''));
-                User::query()->create([
+                $newOwner = User::query()->create([
                     'name' => $ownerName !== '' ? $ownerName : "{$business->name} Owner",
                     'email' => $ownerEmail,
                     'password' => (string) ($payload['owner_password'] ?? ''),
@@ -93,13 +127,35 @@ class BusinessAdminService
                 action: 'business.onboarded',
                 subject: $business->name,
                 newValues: [
-                    'category' => $category->value,
+                    'category' => $category->slug,
                     'subscription_status' => SubscriptionStatus::Trial->value,
                     'group_sessions_enabled' => $business->group_sessions_enabled,
                 ],
             );
 
-            return $business->fresh(['bookableUnits', 'owners']);
+            if ($newOwner !== null && empty($payload['skip_welcome_notification'])) {
+                $this->notificationService->notifyUser(
+                    user: $newOwner,
+                    type: 'business.welcome',
+                    title: "Welcome to {$business->name}",
+                    body: 'Your partner business portal is live with a 30-day free trial. Configure your payment accounts and operating hours in Settings.',
+                    actionUrl: '/owner/settings',
+                    severity: UserNotification::SEVERITY_SUCCESS,
+                    business: $business,
+                );
+            }
+
+            $this->notificationService->notifySuperAdmins(
+                type: 'business.onboarded',
+                title: 'New Partner Business Onboarded',
+                body: "{$actor->name} onboarded {$business->name} ({$category->label()}).",
+                actionUrl: '/admin/businesses',
+                severity: UserNotification::SEVERITY_INFO,
+                business: $business,
+                excludeUserId: $actor->id,
+            );
+
+            return $business->fresh(['businessCategory', 'bookableUnits', 'owners']);
         });
     }
 
@@ -113,11 +169,11 @@ class BusinessAdminService
         $this->assertSuperAdmin($actor, 'Only Super Admins can edit partner business profiles.');
 
         return DB::transaction(function () use ($actor, $business, $payload): Business {
-            $locked = Business::query()->whereKey($business->id)->lockForUpdate()->firstOrFail();
+            $locked = Business::query()->with('businessCategory')->whereKey($business->id)->lockForUpdate()->firstOrFail();
 
             $oldValues = [
                 'name' => $locked->name,
-                'category' => $locked->category->value,
+                'category' => $locked->categorySlug(),
                 'status' => $locked->status->value,
                 'unit_label' => $locked->unit_label,
                 'session_label' => $locked->session_label,
@@ -127,12 +183,18 @@ class BusinessAdminService
                 'max_daily_hours_per_customer' => $locked->max_daily_hours_per_customer,
             ];
 
-            $category = BusinessCategory::tryFrom((string) ($payload['category'] ?? '')) ?? $locked->category;
+            $requestedCategory = $payload['category'] ?? null;
+            $category = ($requestedCategory !== null && $requestedCategory !== '')
+                ? ($this->categoryService->findBySlug((string) $requestedCategory) ?? $locked->businessCategory ?? $this->categoryService->fallbackCategory())
+                : ($locked->businessCategory ?? $this->categoryService->fallbackCategory());
             $status = BusinessStatus::tryFrom((string) ($payload['status'] ?? '')) ?? $locked->status;
+            $nextName = self::cleanBusinessName((string) ($payload['name'] ?? $locked->name));
+
+            $this->assertUniqueBusinessName($nextName, $locked->id);
 
             $locked->update([
-                'name' => trim((string) ($payload['name'] ?? $locked->name)),
-                'category' => $category,
+                'name' => $nextName,
+                'business_category_id' => $category->id,
                 'status' => $status,
                 'unit_label' => trim((string) ($payload['unit_label'] ?? $locked->unit_label)),
                 'session_label' => trim((string) ($payload['session_label'] ?? $locked->session_label)) ?: $category->defaultSessionLabel(),
@@ -152,7 +214,7 @@ class BusinessAdminService
                 oldValues: $oldValues,
                 newValues: [
                     'name' => $locked->name,
-                    'category' => $locked->category->value,
+                    'category' => $category->slug,
                     'status' => $locked->status->value,
                     'unit_label' => $locked->unit_label,
                     'session_label' => $locked->session_label,
@@ -163,7 +225,7 @@ class BusinessAdminService
                 ],
             );
 
-            return $locked->fresh(['bookableUnits', 'owners']);
+            return $locked->fresh(['businessCategory', 'bookableUnits', 'owners']);
         });
     }
 
@@ -177,11 +239,16 @@ class BusinessAdminService
         $this->assertSuperAdmin($actor, 'Only Super Admins can add bookable units from the admin console.');
 
         return DB::transaction(function () use ($actor, $business, $payload): BookableUnit {
+            $pricingModel = PricingModel::tryFrom((string) ($payload['pricing_model'] ?? ''))
+                ?? $business->defaultPricingModel();
+
             $unit = BookableUnit::query()->create([
                 'business_id' => $business->id,
                 'name' => trim((string) ($payload['name'] ?? '')),
                 'description' => trim((string) ($payload['description'] ?? '')) ?: null,
                 'rate' => (float) ($payload['rate'] ?? 0),
+                'pricing_model' => $pricingModel,
+                'allow_half_hour' => $pricingModel->isConsumable() ? false : (bool) ($payload['allow_half_hour'] ?? false),
                 'slot_duration_minutes' => max(15, (int) ($payload['slot_duration_minutes'] ?? 60)),
                 'capacity' => max(1, (int) ($payload['capacity'] ?? 1)),
                 'is_active' => (bool) ($payload['is_active'] ?? true),
@@ -195,6 +262,7 @@ class BusinessAdminService
                 newValues: [
                     'unit_id' => $unit->id,
                     'rate' => $unit->rate,
+                    'pricing_model' => $unit->pricing_model->value,
                     'slot_duration_minutes' => $unit->slot_duration_minutes,
                     'capacity' => $unit->capacity,
                     'is_active' => $unit->is_active,
@@ -220,10 +288,14 @@ class BusinessAdminService
             $oldValues = [
                 'name' => $locked->name,
                 'rate' => $locked->rate,
+                'pricing_model' => ($locked->pricing_model ?? PricingModel::PerHour)->value,
                 'slot_duration_minutes' => $locked->slot_duration_minutes,
                 'capacity' => $locked->capacity,
                 'is_active' => $locked->is_active,
             ];
+
+            $nextPricing = PricingModel::tryFrom((string) ($payload['pricing_model'] ?? ''))
+                ?? ($locked->pricing_model ?? PricingModel::PerHour);
 
             $locked->update([
                 'name' => trim((string) ($payload['name'] ?? $locked->name)),
@@ -231,6 +303,8 @@ class BusinessAdminService
                     ? (trim((string) $payload['description']) ?: null)
                     : $locked->description,
                 'rate' => (float) ($payload['rate'] ?? $locked->rate),
+                'pricing_model' => $nextPricing,
+                'allow_half_hour' => $nextPricing->isConsumable() ? false : $locked->allow_half_hour,
                 'slot_duration_minutes' => max(15, (int) ($payload['slot_duration_minutes'] ?? $locked->slot_duration_minutes)),
                 'capacity' => max(1, (int) ($payload['capacity'] ?? $locked->capacity)),
                 'is_active' => (bool) ($payload['is_active'] ?? $locked->is_active),
@@ -245,6 +319,7 @@ class BusinessAdminService
                 newValues: [
                     'name' => $locked->name,
                     'rate' => $locked->rate,
+                    'pricing_model' => $locked->pricing_model->value,
                     'slot_duration_minutes' => $locked->slot_duration_minutes,
                     'capacity' => $locked->capacity,
                     'is_active' => $locked->is_active,
@@ -315,6 +390,13 @@ class BusinessAdminService
             target: $owner,
             newPassword: $newPassword,
         );
+    }
+
+    private function assertUniqueBusinessName(string $name, ?int $ignoreBusinessId = null): void
+    {
+        if (self::businessNameExists($name, $ignoreBusinessId)) {
+            throw new DomainException("A business named \"{$name}\" is already listed on the platform.");
+        }
     }
 
     private function assertSuperAdmin(User $actor, string $message): void

@@ -91,10 +91,9 @@ class LoginRequest extends FormRequest
         if (! $authenticated instanceof User || ! $authenticated->isActive()) {
             Auth::guard('web')->logout();
             RateLimiter::hit($this->throttleKey(), 60);
-            RateLimiter::hit($this->ipThrottleKey(), 300);
 
             throw ValidationException::withMessages([
-                'email' => __('auth.failed'),
+                'email' => 'Your account has been deactivated. Contact your Business Owner or Super Admin.',
             ]);
         }
 

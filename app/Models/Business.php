@@ -2,10 +2,11 @@
 
 namespace App\Models;
 
-use App\Enums\BusinessCategory;
 use App\Enums\BusinessStatus;
 use App\Enums\PaymentMethod;
+use App\Enums\PricingModel;
 use App\Enums\SubscriptionStatus;
+use App\Enums\ThemePreset;
 use App\Enums\UserRole;
 use Carbon\CarbonImmutable;
 use Database\Factories\BusinessFactory;
@@ -13,6 +14,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
@@ -20,7 +22,7 @@ use Illuminate\Support\Str;
 #[Fillable([
     'name',
     'slug',
-    'category',
+    'business_category_id',
     'unit_label',
     'session_label',
     'group_sessions_enabled',
@@ -30,6 +32,7 @@ use Illuminate\Support\Str;
     'contact_phone',
     'description',
     'rules',
+    'theme_preset',
     'cover_photo_path',
     'gallery_photos',
     'operating_open_time',
@@ -45,7 +48,7 @@ use Illuminate\Support\Str;
     'maya_qr_path',
     'gcash_account_name',
     'gcash_account_number',
-    'payment_instructions',
+    'payment_accounts',
     'accepted_payment_methods',
     'auto_confirm_bookings',
     'payment_hold_minutes',
@@ -55,10 +58,14 @@ class Business extends Model
     /** @use HasFactory<BusinessFactory> */
     use HasFactory;
 
+    public const SUBSCRIPTION_GRACE_DAYS = 5;
+
+    public const SUBSCRIPTION_WARNING_DAYS = 5;
+
     protected function casts(): array
     {
         return [
-            'category' => BusinessCategory::class,
+            'business_category_id' => 'integer',
             'group_sessions_enabled' => 'boolean',
             'lat' => 'float',
             'lng' => 'float',
@@ -69,6 +76,7 @@ class Business extends Model
             'trial_ends_at' => 'datetime',
             'subscription_ends_at' => 'datetime',
             'is_manually_suspended' => 'boolean',
+            'payment_accounts' => 'array',
             'accepted_payment_methods' => 'array',
             'auto_confirm_bookings' => 'boolean',
             'payment_hold_minutes' => 'integer',
@@ -82,45 +90,104 @@ class Business extends Model
 
     public function scopeCategory(Builder $query, BusinessCategory|string $category): Builder
     {
-        $value = $category instanceof BusinessCategory ? $category->value : $category;
+        if ($category instanceof BusinessCategory) {
+            return $query->where('business_category_id', $category->id);
+        }
 
-        return $query->where('category', $value);
+        return $query->whereHas('businessCategory', fn (Builder $q) => $q->where('slug', $category));
     }
 
     public function scopeAcceptingBookings(Builder $query): Builder
     {
-        $now = now();
+        $graceCutoff = now()->subDays(self::SUBSCRIPTION_GRACE_DAYS);
 
         return $query->active()
             ->where('is_manually_suspended', false)
             ->where('subscription_status', '!=', SubscriptionStatus::Suspended->value)
-            ->where(function (Builder $sub) use ($now): void {
-                $sub->where(function (Builder $trial) use ($now): void {
+            ->where(function (Builder $sub) use ($graceCutoff): void {
+                $sub->where(function (Builder $trial) use ($graceCutoff): void {
                     $trial->where('subscription_status', SubscriptionStatus::Trial->value)
-                        ->where(fn (Builder $t) => $t->whereNull('trial_ends_at')->orWhere('trial_ends_at', '>', $now));
-                })->orWhere(function (Builder $active) use ($now): void {
+                        ->where(fn (Builder $t) => $t->whereNull('trial_ends_at')->orWhere('trial_ends_at', '>', $graceCutoff));
+                })->orWhere(function (Builder $active) use ($graceCutoff): void {
                     $active->where('subscription_status', SubscriptionStatus::Active->value)
-                        ->where(fn (Builder $a) => $a->whereNull('subscription_ends_at')->orWhere('subscription_ends_at', '>', $now));
-                })->orWhere('subscription_status', SubscriptionStatus::PastDue->value);
+                        ->where(fn (Builder $a) => $a->whereNull('subscription_ends_at')->orWhere('subscription_ends_at', '>', $graceCutoff));
+                })->orWhere(function (Builder $pastDue) use ($graceCutoff): void {
+                    $pastDue->where('subscription_status', SubscriptionStatus::PastDue->value)
+                        ->where(function (Builder $p) use ($graceCutoff): void {
+                            $p->where(fn (Builder $s) => $s->whereNotNull('subscription_ends_at')->where('subscription_ends_at', '>', $graceCutoff))
+                                ->orWhere(fn (Builder $t) => $t->whereNull('subscription_ends_at')->whereNotNull('trial_ends_at')->where('trial_ends_at', '>', $graceCutoff))
+                                ->orWhere(fn (Builder $n) => $n->whereNull('subscription_ends_at')->whereNull('trial_ends_at'));
+                        });
+                });
+            });
+    }
+
+    public function scopeSubscriptionPastDue(Builder $query): Builder
+    {
+        $now = now();
+        $graceCutoff = $now->copy()->subDays(self::SUBSCRIPTION_GRACE_DAYS);
+
+        return $query->where('is_manually_suspended', false)
+            ->where('subscription_status', '!=', SubscriptionStatus::Suspended->value)
+            ->where(function (Builder $q) use ($now, $graceCutoff): void {
+                $q->where(function (Builder $trial) use ($now, $graceCutoff): void {
+                    $trial->where('subscription_status', SubscriptionStatus::Trial->value)
+                        ->whereNotNull('trial_ends_at')
+                        ->where('trial_ends_at', '<=', $now)
+                        ->where('trial_ends_at', '>', $graceCutoff);
+                })->orWhere(function (Builder $active) use ($now, $graceCutoff): void {
+                    $active->where('subscription_status', SubscriptionStatus::Active->value)
+                        ->whereNotNull('subscription_ends_at')
+                        ->where('subscription_ends_at', '<=', $now)
+                        ->where('subscription_ends_at', '>', $graceCutoff);
+                })->orWhere(function (Builder $pastDue) use ($now, $graceCutoff): void {
+                    $pastDue->where('subscription_status', SubscriptionStatus::PastDue->value)
+                        ->where(function (Builder $p) use ($now, $graceCutoff): void {
+                            $p->where(fn (Builder $s) => $s->whereNotNull('subscription_ends_at')->where('subscription_ends_at', '<=', $now)->where('subscription_ends_at', '>', $graceCutoff))
+                                ->orWhere(fn (Builder $t) => $t->whereNull('subscription_ends_at')->whereNotNull('trial_ends_at')->where('trial_ends_at', '<=', $now)->where('trial_ends_at', '>', $graceCutoff));
+                        });
+                });
             });
     }
 
     public function scopeSubscriptionExpired(Builder $query): Builder
     {
-        $now = now();
+        $graceCutoff = now()->subDays(self::SUBSCRIPTION_GRACE_DAYS);
 
         return $query->where('is_manually_suspended', false)
-            ->where(function (Builder $q) use ($now): void {
-                $q->where(function (Builder $trial) use ($now): void {
+            ->where('subscription_status', '!=', SubscriptionStatus::Suspended->value)
+            ->where(function (Builder $q) use ($graceCutoff): void {
+                $q->where(function (Builder $trial) use ($graceCutoff): void {
                     $trial->where('subscription_status', SubscriptionStatus::Trial->value)
                         ->whereNotNull('trial_ends_at')
-                        ->where('trial_ends_at', '<=', $now);
-                })->orWhere(function (Builder $active) use ($now): void {
+                        ->where('trial_ends_at', '<=', $graceCutoff);
+                })->orWhere(function (Builder $active) use ($graceCutoff): void {
                     $active->where('subscription_status', SubscriptionStatus::Active->value)
                         ->whereNotNull('subscription_ends_at')
-                        ->where('subscription_ends_at', '<=', $now);
+                        ->where('subscription_ends_at', '<=', $graceCutoff);
+                })->orWhere(function (Builder $pastDue) use ($graceCutoff): void {
+                    $pastDue->where('subscription_status', SubscriptionStatus::PastDue->value)
+                        ->where(function (Builder $p) use ($graceCutoff): void {
+                            $p->where(fn (Builder $s) => $s->whereNotNull('subscription_ends_at')->where('subscription_ends_at', '<=', $graceCutoff))
+                                ->orWhere(fn (Builder $t) => $t->whereNull('subscription_ends_at')->whereNotNull('trial_ends_at')->where('trial_ends_at', '<=', $graceCutoff));
+                        });
                 });
             });
+    }
+
+    public function businessCategory(): BelongsTo
+    {
+        return $this->belongsTo(BusinessCategory::class, 'business_category_id');
+    }
+
+    public function categoryLabel(): string
+    {
+        return $this->businessCategory?->name ?? 'Other Services';
+    }
+
+    public function categorySlug(): string
+    {
+        return $this->businessCategory?->slug ?? 'other';
     }
 
     public function bookableUnits(): HasMany
@@ -203,21 +270,64 @@ class Business extends Model
             return true;
         }
 
-        $now = now();
+        $expiry = $this->renewalExpiryDate();
+        if ($expiry === null) {
+            return false;
+        }
 
-        if ($this->subscription_status === SubscriptionStatus::Trial
-            && $this->trial_ends_at !== null
-            && $this->trial_ends_at->lessThanOrEqualTo($now)) {
+        return $expiry->lessThanOrEqualTo(now()->subDays(self::SUBSCRIPTION_GRACE_DAYS));
+    }
+
+    public function isInGracePeriod(): bool
+    {
+        if ($this->isSubscriptionSuspended()) {
+            return false;
+        }
+
+        $expiry = $this->renewalExpiryDate();
+        if ($expiry !== null && $expiry->lessThanOrEqualTo(now())) {
             return true;
         }
 
-        if ($this->subscription_status === SubscriptionStatus::Active
-            && $this->subscription_ends_at !== null
-            && $this->subscription_ends_at->lessThanOrEqualTo($now)) {
-            return true;
+        return $this->subscription_status === SubscriptionStatus::PastDue;
+    }
+
+    public function gracePeriodEndsAt(): ?Carbon
+    {
+        $expiry = $this->renewalExpiryDate();
+
+        return $expiry?->copy()->addDays(self::SUBSCRIPTION_GRACE_DAYS);
+    }
+
+    public function graceDaysRemaining(): ?int
+    {
+        if (! $this->isInGracePeriod()) {
+            return null;
         }
 
-        return false;
+        $graceEnd = $this->gracePeriodEndsAt();
+        if ($graceEnd === null) {
+            return self::SUBSCRIPTION_GRACE_DAYS;
+        }
+
+        $remainingSeconds = now()->diffInSeconds($graceEnd, false);
+
+        return max(1, min(self::SUBSCRIPTION_GRACE_DAYS, (int) ceil($remainingSeconds / 86400)));
+    }
+
+    public function daysOverdue(): int
+    {
+        $expiry = $this->renewalExpiryDate();
+        if ($expiry === null || $expiry->isFuture()) {
+            return 0;
+        }
+
+        return max(1, (int) ceil($expiry->diffInSeconds(now(), false) / 86400));
+    }
+
+    public function needsRenewalPopup(): bool
+    {
+        return $this->isInGracePeriod() || $this->isExpiringSoon(self::SUBSCRIPTION_WARNING_DAYS);
     }
 
     public function isExpiringSoon(int $withinDays = 7): bool
@@ -268,6 +378,15 @@ class Business extends Model
         return Str::plural($this->unit_label ?: 'Unit');
     }
 
+    public function resolvedThemePreset(): string
+    {
+        $preset = is_string($this->theme_preset) ? $this->theme_preset : '';
+
+        return in_array($preset, ThemePreset::values(), true)
+            ? $preset
+            : ThemePreset::Plum->value;
+    }
+
     /**
      * @return array<int, PaymentMethod>
      */
@@ -276,23 +395,180 @@ class Business extends Model
         $raw = $this->accepted_payment_methods;
 
         if (! is_array($raw) || $raw === []) {
-            return [PaymentMethod::OnSite];
+            return [PaymentMethod::GCash];
         }
 
         $methods = [];
         foreach ($raw as $value) {
             $parsed = PaymentMethod::tryFrom((string) $value);
-            if ($parsed !== null) {
+            if ($parsed !== null && ! in_array($parsed, $methods, true)) {
                 $methods[] = $parsed;
             }
         }
 
-        return $methods !== [] ? $methods : [PaymentMethod::OnSite];
+        return $methods !== [] ? $methods : [PaymentMethod::GCash];
+    }
+
+    /**
+     * Online e-wallet payment methods accepted for public bookings (GCash / Maya only).
+     *
+     * @return array<int, PaymentMethod>
+     */
+    public function publicPaymentMethods(): array
+    {
+        $raw = $this->accepted_payment_methods;
+        if (! is_array($raw) || $raw === []) {
+            return [];
+        }
+
+        $methods = [];
+        foreach ($raw as $value) {
+            $parsed = PaymentMethod::tryFrom((string) $value);
+            if ($parsed !== null && $parsed->requiresQrProof() && ! in_array($parsed, $methods, true)) {
+                $methods[] = $parsed;
+            }
+        }
+
+        return $methods;
     }
 
     public function acceptsPaymentMethod(PaymentMethod $method): bool
     {
         return in_array($method, $this->acceptedPaymentMethods(), true);
+    }
+
+    public function acceptsPublicPaymentMethod(PaymentMethod $method): bool
+    {
+        return $method->requiresQrProof() && in_array($method, $this->publicPaymentMethods(), true);
+    }
+
+    /**
+     * Resolve recipient account details for a specific online payment method,
+     * falling back to the business's shared default account when no per-method override is configured.
+     *
+     * @return array{channel_label: string, bank_name: ?string, account_name: ?string, account_number: ?string, qr_path: ?string}
+     */
+    public function paymentAccountFor(PaymentMethod $method): array
+    {
+        $accounts = is_array($this->payment_accounts) ? $this->payment_accounts : [];
+        $override = is_array($accounts[$method->value] ?? null) ? $accounts[$method->value] : [];
+
+        $bankName = trim((string) ($override['bank_name'] ?? ''));
+        $accountName = trim((string) ($override['account_name'] ?? ''));
+        $accountNumber = trim((string) ($override['account_number'] ?? ''));
+        $qrPath = $this->paymentQrPathFor($method);
+
+        $resolvedName = $accountName !== ''
+            ? $accountName
+            : (trim((string) ($this->gcash_account_name ?? '')) ?: null);
+        $resolvedNumber = $accountNumber !== ''
+            ? $accountNumber
+            : ($method === PaymentMethod::BankTransfer ? null : (trim((string) ($this->gcash_account_number ?? '')) ?: null));
+
+        $channelLabel = $method === PaymentMethod::BankTransfer && $bankName !== ''
+            ? "Bank Transfer ({$bankName})"
+            : $method->shortLabel();
+
+        return [
+            'channel_label' => $channelLabel,
+            'bank_name' => $bankName !== '' ? $bankName : null,
+            'account_name' => $resolvedName,
+            'account_number' => $resolvedNumber,
+            'qr_path' => $qrPath,
+        ];
+    }
+
+    public function paymentQrPathFor(PaymentMethod $method): ?string
+    {
+        $accounts = is_array($this->payment_accounts) ? $this->payment_accounts : [];
+        $override = is_array($accounts[$method->value] ?? null) ? $accounts[$method->value] : [];
+        $overrideQr = trim((string) ($override['qr_path'] ?? ''));
+
+        if ($overrideQr !== '') {
+            return $overrideQr;
+        }
+
+        if ($method === PaymentMethod::GCash) {
+            $path = trim((string) ($this->gcash_qr_path ?? ''));
+
+            return $path !== '' ? $path : null;
+        }
+
+        if ($method === PaymentMethod::Maya) {
+            $path = trim((string) ($this->maya_qr_path ?? ''));
+
+            return $path !== '' ? $path : null;
+        }
+
+        return null;
+    }
+
+    public function paymentQrUrlFor(PaymentMethod $method): ?string
+    {
+        if ($this->paymentQrPathFor($method) === null) {
+            return null;
+        }
+
+        return route('businesses.payment-qr', [
+            'business' => $this->slug,
+            'method' => $method->value,
+        ]);
+    }
+
+    public function isPaymentMethodConfigured(PaymentMethod $method): bool
+    {
+        if (! $method->requiresQrProof()) {
+            return false;
+        }
+
+        if ($this->paymentQrPathFor($method) !== null) {
+            return true;
+        }
+
+        $account = $this->paymentAccountFor($method);
+        if ($method === PaymentMethod::BankTransfer) {
+            return $account['account_number'] !== null && $account['bank_name'] !== null;
+        }
+
+        return $account['account_number'] !== null;
+    }
+
+    /**
+     * Public online payment methods that are BOTH enabled AND have valid account details or QR configured.
+     *
+     * @return array<int, PaymentMethod>
+     */
+    public function configuredPublicPaymentMethods(): array
+    {
+        return array_values(array_filter(
+            $this->publicPaymentMethods(),
+            fn (PaymentMethod $method): bool => $this->isPaymentMethodConfigured($method),
+        ));
+    }
+
+    public function hasCustomPaymentAccounts(): bool
+    {
+        $accounts = is_array($this->payment_accounts) ? $this->payment_accounts : [];
+
+        foreach ($accounts as $entry) {
+            if (! is_array($entry)) {
+                continue;
+            }
+            if (
+                trim((string) ($entry['account_name'] ?? '')) !== ''
+                || trim((string) ($entry['account_number'] ?? '')) !== ''
+                || trim((string) ($entry['bank_name'] ?? '')) !== ''
+            ) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public function hasOnlinePaymentConfigured(): bool
+    {
+        return $this->configuredPublicPaymentMethods() !== [];
     }
 
     public function formattedOperatingHours(): string
@@ -314,10 +590,37 @@ class Business extends Model
         return (float) $units->min('rate');
     }
 
+    public function hasConsumableUnits(): bool
+    {
+        $units = $this->relationLoaded('activeUnits') ? $this->activeUnits : $this->activeUnits()->get();
+
+        return $units->contains(static fn (BookableUnit $unit): bool => $unit->isConsumable());
+    }
+
+    public function allActiveUnitsConsumable(): bool
+    {
+        $units = $this->relationLoaded('activeUnits') ? $this->activeUnits : $this->activeUnits()->get();
+
+        return $units->isNotEmpty() && $units->every(static fn (BookableUnit $unit): bool => $unit->isConsumable());
+    }
+
+    public function defaultPricingModel(): PricingModel
+    {
+        return in_array($this->categorySlug(), ['study_hub', 'coffee_shop'], true)
+            ? PricingModel::PerTableConsumable
+            : PricingModel::PerHour;
+    }
+
     public function subscriptionBadgeText(): string
     {
         if ($this->is_manually_suspended || $this->subscription_status === SubscriptionStatus::Suspended) {
             return 'Suspended';
+        }
+
+        if ($this->isInGracePeriod()) {
+            $graceLeft = $this->graceDaysRemaining() ?? 1;
+
+            return "Past Due · {$graceLeft}d grace left";
         }
 
         if ($this->subscription_status === SubscriptionStatus::Trial && $this->trial_ends_at !== null) {

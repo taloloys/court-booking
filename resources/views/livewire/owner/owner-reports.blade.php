@@ -9,6 +9,13 @@
                 </p>
             </div>
             <div class="no-print flex flex-wrap items-center gap-2">
+                <a
+                    href="{{ route('owner.payments') }}"
+                    class="inline-flex min-h-11 items-center gap-2 rounded-xl border border-rally-accent/40 bg-rally-accent-soft px-3.5 text-xs font-bold text-rally-accent transition duration-200 hover:bg-rally-accent hover:text-white"
+                >
+                    <span>Payment History &amp; Receipts</span>
+                    <span aria-hidden="true">→</span>
+                </a>
                 <button
                     type="button"
                     wire:click="exportUnitSummaryCsv"
@@ -336,7 +343,7 @@
             <div class="flex flex-col gap-3 border-b border-rally-border px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
                 <div>
                     <h2 class="text-base font-bold text-rally-ink">Reservation &amp; Refund Ledger</h2>
-                    <p class="mt-0.5 text-xs text-rally-muted">Search and reconcile every booking, payment reference, screenshot proof, reschedule, and refund.</p>
+                    <p class="mt-0.5 text-xs text-rally-muted">Search and reconcile every booking, payment screenshot, reschedule, and refund.</p>
                 </div>
 
                 <div class="no-print flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
@@ -347,9 +354,9 @@
                         <input
                             type="search"
                             wire:model.live.debounce.250ms="ledgerSearch"
-                            placeholder="Search code, customer, phone, ref #…"
+                            placeholder="Search code, customer, or phone…"
                             aria-label="Search reservation ledger"
-                            class="min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle pl-8.5 pr-3 text-xs text-rally-charcoal placeholder:text-rally-muted focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                            class="min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle pl-8.5 pr-3 text-xs text-rally-charcoal placeholder:font-normal placeholder:text-rally-muted/45 focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
                         >
                     </div>
 
@@ -413,7 +420,7 @@
                             <th class="px-4 py-3">Customer</th>
                             <th class="px-4 py-3">Slot(s)</th>
                             <th class="px-4 py-3">Status &amp; Flags</th>
-                            <th class="px-4 py-3">Payment &amp; Ref #</th>
+                            <th class="px-4 py-3">Payment &amp; Proof</th>
                             <th class="px-5 py-3 text-right">Amount</th>
                         </tr>
                     </thead>
@@ -459,9 +466,6 @@
                                 </td>
                                 <td class="px-4 py-3.5 align-top font-mono text-[11px]">
                                     <div class="font-semibold text-rally-charcoal">{{ $booking->payment_method->shortLabel() }}</div>
-                                    @if ($booking->payment_reference_number)
-                                        <div class="text-rally-muted">{{ $booking->payment_reference_number }}</div>
-                                    @endif
                                     @if ($booking->payment_proof_path)
                                         <a
                                             href="{{ route('owner.bookings.payment-proof', ['booking' => $booking->id]) }}"

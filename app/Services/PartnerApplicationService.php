@@ -2,11 +2,11 @@
 
 namespace App\Services;
 
-use App\Enums\BusinessCategory;
 use App\Enums\PartnerApplicationStatus;
 use App\Models\Business;
 use App\Models\PartnerApplication;
 use App\Models\User;
+use App\Models\UserNotification;
 use DomainException;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
@@ -17,7 +17,23 @@ class PartnerApplicationService
     public function __construct(
         private readonly BusinessAdminService $businessAdminService,
         private readonly AuditLogger $auditLogger,
+        private readonly NotificationService $notificationService,
+        private readonly BusinessCategoryService $categoryService,
     ) {}
+
+    public static function pendingApplicationNameExists(string $name, ?int $ignoreApplicationId = null): bool
+    {
+        $normalized = BusinessAdminService::normalizeBusinessName($name);
+        if ($normalized === '') {
+            return false;
+        }
+
+        return PartnerApplication::query()
+            ->pending()
+            ->when($ignoreApplicationId !== null, fn ($q) => $q->whereKeyNot($ignoreApplicationId))
+            ->get(['id', 'business_name'])
+            ->contains(fn (PartnerApplication $app): bool => BusinessAdminService::normalizeBusinessName($app->business_name) === $normalized);
+    }
 
     /**
      * Record a public business onboarding application for Super Admin review.
@@ -26,16 +42,25 @@ class PartnerApplicationService
      */
     public function submitApplication(array $payload): PartnerApplication
     {
-        $category = BusinessCategory::tryFrom((string) ($payload['category'] ?? '')) ?? BusinessCategory::Other;
+        $category = $this->categoryService->resolveOrFallback($payload['category'] ?? null, activeOnly: true);
+        $businessName = BusinessAdminService::cleanBusinessName((string) ($payload['business_name'] ?? ''));
         $unitLabel = trim((string) ($payload['unit_label'] ?? '')) ?: $category->defaultUnitLabel();
         $unitsCount = max(1, min(50, (int) ($payload['units_count'] ?? 1)));
         $startingRate = max(0.0, (float) ($payload['starting_rate'] ?? 0));
 
-        return DB::transaction(function () use ($payload, $category, $unitLabel, $unitsCount, $startingRate): PartnerApplication {
+        return DB::transaction(function () use ($payload, $category, $businessName, $unitLabel, $unitsCount, $startingRate): PartnerApplication {
+            if (BusinessAdminService::businessNameExists($businessName)) {
+                throw new DomainException("A business named \"{$businessName}\" is already listed. Please use a distinct business or branch name.");
+            }
+
+            if (self::pendingApplicationNameExists($businessName)) {
+                throw new DomainException("An application for \"{$businessName}\" is already pending review.");
+            }
+
             $application = PartnerApplication::query()->create([
                 'reference_code' => $this->generateReferenceCode(),
-                'business_name' => trim((string) ($payload['business_name'] ?? '')),
-                'category' => $category,
+                'business_name' => $businessName,
+                'business_category_id' => $category->id,
                 'unit_label' => $unitLabel,
                 'units_count' => $unitsCount,
                 'starting_rate' => $startingRate,
@@ -54,11 +79,19 @@ class PartnerApplicationService
                 subject: "{$application->business_name} ({$application->reference_code})",
                 newValues: [
                     'application_id' => $application->id,
-                    'category' => $category->value,
+                    'category' => $category->slug,
                     'units_count' => $unitsCount,
                     'contact_phone' => $application->contact_phone,
                     'contact_email' => $application->contact_email,
                 ],
+            );
+
+            $this->notificationService->notifySuperAdmins(
+                type: 'partner_application.submitted',
+                title: 'New Partner Application',
+                body: "{$application->business_name} ({$category->label()}) applied for a 30-day free trial — Ref {$application->reference_code}.",
+                actionUrl: '/admin/businesses#pending-applications',
+                severity: UserNotification::SEVERITY_INFO,
             );
 
             return $application;
@@ -78,35 +111,43 @@ class PartnerApplicationService
         $this->assertSuperAdmin($actor, 'Only Super Admins can approve partner applications.');
 
         return DB::transaction(function () use ($actor, $application, $ownerPassword, $reviewNotes): Business {
-            $locked = PartnerApplication::query()->whereKey($application->id)->lockForUpdate()->firstOrFail();
+            $locked = PartnerApplication::query()->with('businessCategory')->whereKey($application->id)->lockForUpdate()->firstOrFail();
 
             if (! $locked->isPending()) {
                 throw new DomainException('This partner application has already been reviewed.');
             }
 
-            $trimmedPassword = trim((string) $ownerPassword);
-            $createOwnerEmail = '';
-            if ($trimmedPassword !== '' && $locked->contact_email !== '' && ! User::query()->where('email', $locked->contact_email)->exists()) {
-                $createOwnerEmail = $locked->contact_email;
+            if (BusinessAdminService::businessNameExists($locked->business_name)) {
+                throw new DomainException("Cannot approve: a business named \"{$locked->business_name}\" is already listed. Decline this duplicate application instead.");
             }
+
+            $trimmedPassword = trim((string) $ownerPassword);
+            $normalizedEmail = mb_strtolower(trim((string) $locked->contact_email));
+            $createOwnerEmail = '';
+            if ($trimmedPassword !== '' && $normalizedEmail !== '' && ! User::query()->whereRaw('LOWER(email) = ?', [$normalizedEmail])->exists()) {
+                $createOwnerEmail = $normalizedEmail;
+            }
+
+            $category = $locked->businessCategory ?? $this->categoryService->fallbackCategory();
 
             $business = $this->businessAdminService->onboardBusiness($actor, [
                 'name' => $locked->business_name,
-                'category' => $locked->category->value,
+                'category' => $category->slug,
                 'unit_label' => $locked->unit_label,
                 'address' => $locked->address,
                 'contact_phone' => $locked->contact_phone,
-                'group_sessions_enabled' => $locked->category === BusinessCategory::SportsCourt,
+                'group_sessions_enabled' => $category->default_group_sessions_enabled,
                 'unit_name' => "{$locked->unit_label} 1",
                 'unit_rate' => $locked->starting_rate,
                 'slot_duration_minutes' => 60,
                 'owner_name' => $locked->contact_name,
                 'owner_email' => $createOwnerEmail,
                 'owner_password' => $createOwnerEmail !== '' ? $trimmedPassword : '',
+                'skip_welcome_notification' => true,
             ]);
 
-            // Auto-provision additional initial units (capped safely at 20 during approval)
-            $extraUnits = min(20, max(1, $locked->units_count));
+            // Auto-provision additional initial units (up to form max of 50)
+            $extraUnits = min(50, max(1, $locked->units_count));
             for ($i = 2; $i <= $extraUnits; $i++) {
                 $this->businessAdminService->addUnit($actor, $business, [
                     'name' => "{$locked->unit_label} {$i}",
@@ -139,7 +180,30 @@ class PartnerApplicationService
                 ],
             );
 
-            return $business->fresh(['bookableUnits', 'owners']);
+            $freshBusiness = $business->fresh(['bookableUnits', 'owners']);
+
+            if ($createOwnerEmail !== '') {
+                $this->notificationService->notifyBusinessOwners(
+                    business: $freshBusiness,
+                    type: 'partner_application.welcome',
+                    title: "Welcome to {$freshBusiness->name}!",
+                    body: "Your 30-day free trial is live with {$extraUnits} configured ".($extraUnits === 1 ? strtolower($locked->unit_label) : strtolower(Str::plural($locked->unit_label))).'. Configure your payment QR and hours in Settings.',
+                    actionUrl: '/owner/settings',
+                    severity: UserNotification::SEVERITY_SUCCESS,
+                );
+            }
+
+            $this->notificationService->notifySuperAdmins(
+                type: 'partner_application.approved',
+                title: 'Partner Application Approved',
+                body: "{$actor->name} approved {$locked->business_name} ({$locked->reference_code}) on a 30-day free trial.",
+                actionUrl: '/admin/businesses',
+                severity: UserNotification::SEVERITY_SUCCESS,
+                business: $freshBusiness,
+                excludeUserId: $actor->id,
+            );
+
+            return $freshBusiness;
         });
     }
 

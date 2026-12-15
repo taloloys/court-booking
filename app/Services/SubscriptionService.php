@@ -8,6 +8,7 @@ use App\Http\Middleware\EnsureOwnerHasBusinessAccess;
 use App\Models\Business;
 use App\Models\SubscriptionPayment;
 use App\Models\User;
+use App\Models\UserNotification;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -16,6 +17,7 @@ class SubscriptionService
 {
     public function __construct(
         private readonly AuditLogger $auditLogger,
+        private readonly NotificationService $notificationService,
     ) {}
 
     /**
@@ -25,17 +27,15 @@ class SubscriptionService
         User $actor,
         Business $business,
         int $days = 30,
-        ?string $paymentReference = null,
         ?string $paymentChannel = null,
     ): Business {
         if (! $actor->isSuperAdmin()) {
             throw new AuthorizationException('Only Super Admins can record SaaS subscription payments.');
         }
 
-        $cleanReference = $paymentReference !== null && trim($paymentReference) !== '' ? trim($paymentReference) : null;
         $cleanChannel = $paymentChannel !== null && trim($paymentChannel) !== '' ? trim($paymentChannel) : null;
 
-        return DB::transaction(function () use ($actor, $business, $days, $cleanReference, $cleanChannel): Business {
+        return DB::transaction(function () use ($actor, $business, $days, $cleanChannel): Business {
             $locked = Business::query()->whereKey($business->id)->lockForUpdate()->firstOrFail();
 
             $oldValues = [
@@ -46,7 +46,9 @@ class SubscriptionService
 
             $baseDate = ($locked->subscription_ends_at !== null && $locked->subscription_ends_at->isFuture())
                 ? $locked->subscription_ends_at
-                : now();
+                : (($locked->subscription_status === SubscriptionStatus::Trial && $locked->trial_ends_at !== null && $locked->trial_ends_at->isFuture())
+                    ? $locked->trial_ends_at
+                    : now());
 
             $newEnd = $baseDate->copy()->addDays($days);
 
@@ -57,7 +59,9 @@ class SubscriptionService
                 'suspension_reason' => null,
             ]);
 
-            $computedAmount = round(($days / 30) * 700, 2);
+            $computedAmount = in_array($days, [360, 365], true)
+                ? 8400.0
+                : round(($days / 30) * 700, 2);
             SubscriptionPayment::query()->create([
                 'business_id' => $locked->id,
                 'submitted_by_user_id' => $actor->id,
@@ -65,7 +69,6 @@ class SubscriptionService
                 'amount' => $computedAmount,
                 'days_extended' => $days,
                 'payment_channel' => $cleanChannel ?? 'GCash',
-                'reference_number' => $cleanReference,
                 'status' => SubscriptionPaymentStatus::Approved,
                 'notes' => 'Recorded directly by Super Admin',
                 'paid_at' => now(),
@@ -75,7 +78,6 @@ class SubscriptionService
             $subjectSuffix = array_filter([
                 "+{$days} days",
                 $cleanChannel,
-                $cleanReference ? "Ref {$cleanReference}" : null,
             ]);
 
             $this->auditLogger->log(
@@ -91,8 +93,16 @@ class SubscriptionService
                     'amount' => $computedAmount,
                     'days_added' => $days,
                     'payment_channel' => $cleanChannel,
-                    'payment_reference' => $cleanReference,
                 ], static fn ($value): bool => $value !== null),
+            );
+
+            $this->notificationService->notifyBusinessOwners(
+                business: $locked,
+                type: 'subscription.payment_recorded',
+                title: "Subscription Renewed (+{$days} Days)",
+                body: '₱'.number_format($computedAmount, 0)." SaaS renewal recorded for {$locked->name}. Access active until ".$newEnd->timezone('Asia/Manila')->format('M j, Y').'.',
+                actionUrl: '/owner/settings',
+                severity: UserNotification::SEVERITY_SUCCESS,
             );
 
             return $locked->fresh();
@@ -100,13 +110,12 @@ class SubscriptionService
     }
 
     /**
-     * Business Owner submits a SaaS subscription payment proof (GCash/GoTyme/MariBank) into the Super Admin approval queue.
+     * Business Owner submits a SaaS subscription payment screenshot (GCash/GoTyme/MariBank) into the Super Admin approval queue.
      */
     public function submitOwnerPaymentProof(
         User $actor,
         Business $business,
         string $paymentChannel,
-        string $referenceNumber,
         int $months = 1,
         ?string $proofPath = null,
         ?string $notes = null,
@@ -118,9 +127,9 @@ class SubscriptionService
             ? trim($paymentChannel)
             : 'GCash';
 
-        $cleanReference = strtoupper(trim($referenceNumber));
-        if ($cleanReference === '') {
-            throw new InvalidArgumentException('Enter your transfer reference number.');
+        $cleanProofPath = is_string($proofPath) ? trim($proofPath) : '';
+        if ($cleanProofPath === '') {
+            throw new InvalidArgumentException('Attach a screenshot of your GCash, GoTyme, or MariBank transfer.');
         }
 
         $safeMonths = max(1, min(12, $months));
@@ -132,26 +141,12 @@ class SubscriptionService
             $actor,
             $business,
             $cleanChannel,
-            $cleanReference,
             $daysExtended,
             $amount,
-            $proofPath,
+            $cleanProofPath,
             $cleanNotes,
         ): SubscriptionPayment {
             $lockedBusiness = Business::query()->whereKey($business->id)->lockForUpdate()->firstOrFail();
-
-            $duplicateExists = SubscriptionPayment::query()
-                ->where('business_id', $lockedBusiness->id)
-                ->where('reference_number', $cleanReference)
-                ->whereIn('status', [
-                    SubscriptionPaymentStatus::Pending->value,
-                    SubscriptionPaymentStatus::Approved->value,
-                ])
-                ->exists();
-
-            if ($duplicateExists) {
-                throw new InvalidArgumentException("Reference number {$cleanReference} has already been submitted for {$lockedBusiness->name}.");
-            }
 
             $payment = SubscriptionPayment::query()->create([
                 'business_id' => $lockedBusiness->id,
@@ -160,8 +155,7 @@ class SubscriptionService
                 'amount' => $amount,
                 'days_extended' => $daysExtended,
                 'payment_channel' => $cleanChannel,
-                'reference_number' => $cleanReference,
-                'proof_path' => $proofPath,
+                'proof_path' => $cleanProofPath,
                 'status' => SubscriptionPaymentStatus::Pending,
                 'notes' => $cleanNotes ?? "Owner renewal proof ({$daysExtended} days)",
                 'paid_at' => now(),
@@ -178,9 +172,17 @@ class SubscriptionService
                     'amount' => $amount,
                     'days_extended' => $daysExtended,
                     'payment_channel' => $cleanChannel,
-                    'reference_number' => $cleanReference,
-                    'has_proof_image' => $proofPath !== null,
+                    'has_proof_image' => true,
                 ],
+            );
+
+            $this->notificationService->notifySuperAdmins(
+                type: 'subscription.proof_submitted',
+                title: 'SaaS Renewal Proof Submitted',
+                body: "{$lockedBusiness->name} submitted a {$cleanChannel} receipt screenshot for {$payment->formattedAmount()} (+{$daysExtended} days).",
+                actionUrl: '/admin/reports',
+                severity: UserNotification::SEVERITY_WARNING,
+                business: $lockedBusiness,
             );
 
             return $payment->fresh(['business', 'submittedBy']);
@@ -214,7 +216,9 @@ class SubscriptionService
 
             $baseDate = ($lockedBusiness->subscription_ends_at !== null && $lockedBusiness->subscription_ends_at->isFuture())
                 ? $lockedBusiness->subscription_ends_at
-                : now();
+                : (($lockedBusiness->subscription_status === SubscriptionStatus::Trial && $lockedBusiness->trial_ends_at !== null && $lockedBusiness->trial_ends_at->isFuture())
+                    ? $lockedBusiness->trial_ends_at
+                    : now());
 
             $newEnd = $baseDate->copy()->addDays($lockedPayment->days_extended);
 
@@ -244,9 +248,17 @@ class SubscriptionService
                     'payment_status' => SubscriptionPaymentStatus::Approved->value,
                     'amount' => $lockedPayment->amount,
                     'days_extended' => $lockedPayment->days_extended,
-                    'reference_number' => $lockedPayment->reference_number,
                     'subscription_ends_at' => $newEnd->toIso8601String(),
                 ],
+            );
+
+            $this->notificationService->notifyBusinessOwners(
+                business: $lockedBusiness,
+                type: 'subscription.payment_approved',
+                title: 'Renewal Payment Approved',
+                body: "{$lockedPayment->formattedAmount()} ({$lockedPayment->payment_channel}) was verified. {$lockedBusiness->name} is active until ".$newEnd->timezone('Asia/Manila')->format('M j, Y').'.',
+                actionUrl: '/owner/settings',
+                severity: UserNotification::SEVERITY_SUCCESS,
             );
 
             return $lockedPayment->fresh(['business', 'reviewedBy']);
@@ -262,7 +274,7 @@ class SubscriptionService
             throw new AuthorizationException('Only Super Admins can reject SaaS subscription payments.');
         }
 
-        $cleanReason = trim($reason) !== '' ? trim($reason) : 'Payment reference could not be verified.';
+        $cleanReason = trim($reason) !== '' ? trim($reason) : 'Payment screenshot could not be verified.';
 
         return DB::transaction(function () use ($actor, $payment, $cleanReason): SubscriptionPayment {
             $lockedPayment = SubscriptionPayment::query()
@@ -294,6 +306,21 @@ class SubscriptionService
                     'rejection_reason' => $cleanReason,
                 ],
             );
+
+            if ($lockedPayment->business !== null) {
+                $targetUrl = $lockedPayment->business->isSubscriptionSuspended()
+                    ? '/owner/billing-locked'
+                    : '/owner/settings#subscription-renewal';
+
+                $this->notificationService->notifyBusinessOwners(
+                    business: $lockedPayment->business,
+                    type: 'subscription.payment_rejected',
+                    title: 'Renewal Proof Declined',
+                    body: "Your {$lockedPayment->formattedAmount()} ({$lockedPayment->payment_channel}) renewal proof was declined: {$cleanReason}",
+                    actionUrl: $targetUrl,
+                    severity: UserNotification::SEVERITY_DANGER,
+                );
+            }
 
             return $lockedPayment->fresh(['business', 'reviewedBy']);
         });
@@ -343,6 +370,15 @@ class SubscriptionService
                 ],
             );
 
+            $this->notificationService->notifyBusinessOwners(
+                business: $locked,
+                type: 'subscription.trial_extended',
+                title: "Free Trial Extended (+{$days} Days)",
+                body: "{$locked->name}'s free trial has been extended until ".$newTrialEnd->timezone('Asia/Manila')->format('M j, Y').'.',
+                actionUrl: '/owner/settings',
+                severity: UserNotification::SEVERITY_SUCCESS,
+            );
+
             return $locked->fresh();
         });
     }
@@ -384,6 +420,15 @@ class SubscriptionService
                     'is_manually_suspended' => true,
                     'suspension_reason' => $cleanReason,
                 ],
+            );
+
+            $this->notificationService->notifyBusinessOwners(
+                business: $locked,
+                type: 'subscription.manually_suspended',
+                title: 'Workspace Subscription Paused',
+                body: "{$locked->name} was paused: {$cleanReason}",
+                actionUrl: '/owner/billing-locked',
+                severity: UserNotification::SEVERITY_DANGER,
             );
 
             return $locked->fresh();
@@ -437,15 +482,64 @@ class SubscriptionService
                 ],
             );
 
+            $this->notificationService->notifyBusinessOwners(
+                business: $locked,
+                type: 'subscription.reactivated',
+                title: 'Workspace Access Reactivated',
+                body: "{$locked->name} is active again and accepting online reservations.",
+                actionUrl: '/owner',
+                severity: UserNotification::SEVERITY_SUCCESS,
+            );
+
             return $locked->fresh();
         });
     }
 
     /**
-     * Automatically suspend businesses whose trial or paid subscription window has expired.
+     * Transition newly overdue businesses into the 5-day Past Due grace period,
+     * auto-suspend businesses that remain unpaid past the 5-day grace cutoff,
+     * and dispatch daily renewal/overdue bell notifications.
      */
     public function expireOverdueSubscriptions(): int
     {
+        $pastDueBusinesses = Business::query()->subscriptionPastDue()->get();
+
+        foreach ($pastDueBusinesses as $business) {
+            if ($business->subscription_status === SubscriptionStatus::PastDue) {
+                continue;
+            }
+
+            DB::transaction(function () use ($business): void {
+                $locked = Business::query()->whereKey($business->id)->lockForUpdate()->first();
+                if (
+                    $locked === null
+                    || $locked->is_manually_suspended
+                    || $locked->subscription_status === SubscriptionStatus::PastDue
+                    || ! $locked->isInGracePeriod()
+                ) {
+                    return;
+                }
+
+                $previousStatus = $locked->subscription_status;
+
+                $locked->update([
+                    'subscription_status' => SubscriptionStatus::PastDue,
+                ]);
+
+                $this->auditLogger->log(
+                    user: null,
+                    business: $locked,
+                    action: 'subscription.past_due',
+                    subject: $locked->name,
+                    oldValues: ['subscription_status' => $previousStatus->value],
+                    newValues: [
+                        'subscription_status' => SubscriptionStatus::PastDue->value,
+                        'grace_ends_at' => $locked->gracePeriodEndsAt()?->toIso8601String(),
+                    ],
+                );
+            });
+        }
+
         $expiredBusinesses = Business::query()->subscriptionExpired()->get();
         $suspendedCount = 0;
 
@@ -457,9 +551,11 @@ class SubscriptionService
                 }
 
                 $previousStatus = $locked->subscription_status;
-                $reason = $previousStatus === SubscriptionStatus::Trial
-                    ? '30-day free trial expired. Renew ₱700/mo to restore owner portal access.'
-                    : 'Monthly SaaS subscription expired. Renew ₱700/mo to restore owner portal access.';
+                $wasTrial = $previousStatus === SubscriptionStatus::Trial
+                    || ($previousStatus === SubscriptionStatus::PastDue && $locked->subscription_ends_at === null);
+                $reason = $wasTrial
+                    ? '30-day free trial and 5-day grace period expired. Renew ₱700/mo to restore owner portal access.'
+                    : 'Monthly SaaS subscription and 5-day grace period expired. Renew ₱700/mo to restore owner portal access.';
 
                 $locked->update([
                     'subscription_status' => SubscriptionStatus::Suspended,
@@ -478,9 +574,30 @@ class SubscriptionService
                     ],
                 );
 
+                $this->notificationService->notifyBusinessOwners(
+                    business: $locked,
+                    type: 'subscription.auto_suspended',
+                    title: 'Subscription Expired — Access Paused',
+                    body: $reason,
+                    actionUrl: '/owner/billing-locked',
+                    severity: UserNotification::SEVERITY_DANGER,
+                );
+
+                $this->notificationService->notifySuperAdmins(
+                    type: 'subscription.auto_suspended',
+                    title: 'Business Auto-Suspended',
+                    body: "{$locked->name}'s ".($wasTrial ? 'free trial' : 'subscription').' remained unpaid past the 5-day grace period and workspace access was paused.',
+                    actionUrl: '/admin/businesses?subscriptionFilter=suspended',
+                    severity: UserNotification::SEVERITY_WARNING,
+                    business: $locked,
+                );
+
                 $suspendedCount++;
             });
         }
+
+        $this->notificationService->notifyPastDueSubscriptions();
+        $this->notificationService->notifyExpiringSubscriptionsSoon(Business::SUBSCRIPTION_WARNING_DAYS);
 
         return $suspendedCount;
     }

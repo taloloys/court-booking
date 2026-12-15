@@ -66,7 +66,7 @@ class WalkInBlockerServiceTest extends TestCase
         $publicBooking = $bookingService->bookAvailableSlots($business, 'Guest', '09171234567', [
             ['bookable_unit_id' => $unit->id, 'date' => $date, 'start_time' => '17:00:00'],
         ]);
-        $this->assertSame(BookingStatus::Confirmed, $publicBooking->status);
+        $this->assertSame(BookingStatus::PendingVerification, $publicBooking->status);
 
         $this->assertDatabaseHas('audit_logs', ['action' => 'walk_in.blocked', 'user_id' => $owner->id]);
         $this->assertDatabaseHas('audit_logs', ['action' => 'walk_in.unblocked', 'user_id' => $owner->id]);

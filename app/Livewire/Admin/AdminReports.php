@@ -99,12 +99,16 @@ class AdminReports extends Component
         abort_unless($actor?->isSuperAdmin(), 403);
 
         $payment = SubscriptionPayment::query()->with('business')->findOrFail($paymentId);
-        $approved = $subscriptionService->approveSubscriptionPayment($actor, $payment);
 
-        $this->dispatch(
-            'rally-toast',
-            message: "Approved {$approved->formattedAmount()} from {$approved->business?->name} (+{$approved->days_extended} days).",
-        );
+        try {
+            $approved = $subscriptionService->approveSubscriptionPayment($actor, $payment);
+            $this->dispatch(
+                'rally-toast',
+                message: "Approved {$approved->formattedAmount()} from {$approved->business?->name} (+{$approved->days_extended} days).",
+            );
+        } catch (\InvalidArgumentException $e) {
+            $this->dispatch('rally-toast', message: $e->getMessage());
+        }
     }
 
     public function openRejectModal(int $paymentId): void
@@ -114,7 +118,7 @@ class AdminReports extends Component
         $payment = SubscriptionPayment::query()->with('business')->findOrFail($paymentId);
         $this->rejectPaymentId = $payment->id;
         $this->rejectPaymentLabel = "{$payment->business?->name} ({$payment->formattedAmount()} · {$payment->payment_channel})";
-        $this->rejectionReason = 'Reference number does not match received digital bank transfer.';
+        $this->rejectionReason = 'Uploaded screenshot does not match received digital bank transfer.';
         $this->showRejectModal = true;
     }
 
@@ -141,10 +145,15 @@ class AdminReports extends Component
         ]);
 
         $payment = SubscriptionPayment::query()->findOrFail($this->rejectPaymentId);
-        $rejected = $subscriptionService->rejectSubscriptionPayment($actor, $payment, $this->rejectionReason);
 
-        $this->closeRejectModal();
-        $this->dispatch('rally-toast', message: "Rejected subscription payment for {$rejected->business?->name}.");
+        try {
+            $rejected = $subscriptionService->rejectSubscriptionPayment($actor, $payment, $this->rejectionReason);
+            $this->closeRejectModal();
+            $this->dispatch('rally-toast', message: "Rejected subscription payment for {$rejected->business?->name}.");
+        } catch (\InvalidArgumentException $e) {
+            $this->closeRejectModal();
+            $this->dispatch('rally-toast', message: $e->getMessage());
+        }
     }
 
     public function exportCsv(AdminReportService $reportService): StreamedResponse
@@ -255,8 +264,7 @@ class AdminReports extends Component
         if ($trimmedSearch !== '') {
             $like = '%'.mb_strtolower($trimmedSearch).'%';
             $query->where(function (Builder $q) use ($like): void {
-                $q->whereRaw("LOWER(COALESCE(reference_number, '')) LIKE ?", [$like])
-                    ->orWhereRaw('LOWER(payment_channel) LIKE ?', [$like])
+                $q->whereRaw('LOWER(payment_channel) LIKE ?', [$like])
                     ->orWhereRaw("LOWER(COALESCE(notes, '')) LIKE ?", [$like])
                     ->orWhereHas('business', fn (Builder $bq) => $bq->whereRaw('LOWER(name) LIKE ?', [$like]));
             });

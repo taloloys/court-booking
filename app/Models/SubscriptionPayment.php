@@ -16,7 +16,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'amount',
     'days_extended',
     'payment_channel',
-    'reference_number',
     'proof_path',
     'status',
     'notes',

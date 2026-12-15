@@ -4,7 +4,6 @@ namespace Database\Seeders;
 
 use App\Enums\BookingStatus;
 use App\Enums\BookingType;
-use App\Enums\BusinessCategory;
 use App\Enums\BusinessStatus;
 use App\Enums\GroupSessionStatus;
 use App\Enums\PaymentMethod;
@@ -16,6 +15,7 @@ use App\Models\BookableUnit;
 use App\Models\Booking;
 use App\Models\BookingSlot;
 use App\Models\Business;
+use App\Models\BusinessCategory;
 use App\Models\BusinessPromo;
 use App\Models\GroupSession;
 use App\Models\GroupSessionRegistration;
@@ -39,12 +39,15 @@ class PilotSeeder extends Seeder
             throw new RuntimeException('PILOT_OWNER_INITIAL_PASSWORD must be configured before running PilotSeeder.');
         }
 
+        BusinessCategorySeeder::seedBaselineRows();
+        $categoryIds = BusinessCategory::query()->pluck('id', 'slug')->all();
+
         // 1. Sports Court Pilot
         $pickleHub = Business::query()->updateOrCreate(
             ['slug' => 'ormoc-pickleball-hub'],
             [
                 'name' => 'Ormoc Pickleball Hub',
-                'category' => BusinessCategory::SportsCourt,
+                'business_category_id' => $categoryIds['sports_court'],
                 'unit_label' => 'Court',
                 'session_label' => 'Open Play',
                 'group_sessions_enabled' => true,
@@ -63,8 +66,8 @@ class PilotSeeder extends Seeder
                 'subscription_ends_at' => now()->addDays(25),
                 'is_manually_suspended' => false,
                 'gcash_account_name' => 'Ormoc Pickleball Hub',
-                'gcash_account_number' => '0917 800 1122',
-                'accepted_payment_methods' => [PaymentMethod::GCash->value, PaymentMethod::OnSite->value],
+                'gcash_account_number' => '09178001122',
+                'accepted_payment_methods' => [PaymentMethod::GCash->value, PaymentMethod::Maya->value],
                 'auto_confirm_bookings' => true,
                 'payment_hold_minutes' => 15,
             ],
@@ -175,7 +178,7 @@ class PilotSeeder extends Seeder
             ['slug' => 'atelier-glow-salon-spa'],
             [
                 'name' => 'Atelier Glow Salon & Spa',
-                'category' => BusinessCategory::SalonSpa,
+                'business_category_id' => $categoryIds['salon_spa'],
                 'unit_label' => 'Chair',
                 'session_label' => 'Walk-In Queue',
                 'group_sessions_enabled' => false,
@@ -184,7 +187,7 @@ class PilotSeeder extends Seeder
                 'lng' => 124.6061000,
                 'contact_phone' => '09178005566',
                 'description' => 'Boutique hair styling, scalp spa, and nail studio with direct GCash/Maya QR slot holds and zero-waiting chair scheduling.',
-                'rules' => "Pay booking deposit via GCash or Maya QR within 15 minutes to lock your chair.\nEnter your exact reference number on your booking pass.\nPlease arrive 10 minutes before your appointment.",
+                'rules' => "Pay booking deposit via GCash or Maya QR within 15 minutes to lock your chair.\nUpload your receipt screenshot on your booking pass.\nPlease arrive 10 minutes before your appointment.",
                 'operating_open_time' => '09:00:00',
                 'operating_close_time' => '20:00:00',
                 'max_daily_hours_per_customer' => 2,
@@ -194,7 +197,7 @@ class PilotSeeder extends Seeder
                 'subscription_ends_at' => null,
                 'is_manually_suspended' => false,
                 'gcash_account_name' => 'Atelier Glow Studio OPC',
-                'gcash_account_number' => '0917 800 5566',
+                'gcash_account_number' => '09178005566',
                 'accepted_payment_methods' => [PaymentMethod::GCash->value, PaymentMethod::Maya->value],
                 'auto_confirm_bookings' => false,
                 'payment_hold_minutes' => 15,
@@ -224,7 +227,7 @@ class PilotSeeder extends Seeder
             ['slug' => 'clearview-dental-wellness'],
             [
                 'name' => 'ClearView Dental & Wellness',
-                'category' => BusinessCategory::Clinic,
+                'business_category_id' => $categoryIds['clinic'],
                 'unit_label' => 'Room',
                 'session_label' => 'Patient Queue',
                 'group_sessions_enabled' => false,
@@ -243,8 +246,8 @@ class PilotSeeder extends Seeder
                 'subscription_ends_at' => now()->addDays(18),
                 'is_manually_suspended' => false,
                 'gcash_account_name' => 'ClearView Clinic',
-                'gcash_account_number' => '0918 900 7788',
-                'accepted_payment_methods' => [PaymentMethod::OnSite->value, PaymentMethod::GCash->value],
+                'gcash_account_number' => '09189007788',
+                'accepted_payment_methods' => [PaymentMethod::GCash->value, PaymentMethod::Maya->value],
                 'auto_confirm_bookings' => true,
                 'payment_hold_minutes' => 15,
             ],
@@ -272,7 +275,7 @@ class PilotSeeder extends Seeder
             ['slug' => 'pulse-sound-photo-studio'],
             [
                 'name' => 'Pulse Sound & Photo Studio',
-                'category' => BusinessCategory::Studio,
+                'business_category_id' => $categoryIds['studio'],
                 'unit_label' => 'Studio',
                 'session_label' => 'Group Session',
                 'group_sessions_enabled' => true,
@@ -281,7 +284,7 @@ class PilotSeeder extends Seeder
                 'lng' => 124.6130000,
                 'contact_phone' => '09178009900',
                 'description' => 'Acoustically treated podcast booth and cyclorama photography studio with direct GCash/Maya booking holds and batch workshop queues.',
-                'rules' => "Upload GCash or Maya screenshot + reference number within 20 minutes to confirm your studio hold.\nRespect studio turnaround buffers between sessions.",
+                'rules' => "Upload GCash or Maya receipt screenshot within 20 minutes to confirm your studio hold.\nRespect studio turnaround buffers between sessions.",
                 'operating_open_time' => '08:00:00',
                 'operating_close_time' => '22:00:00',
                 'max_daily_hours_per_customer' => 3,
@@ -291,8 +294,8 @@ class PilotSeeder extends Seeder
                 'subscription_ends_at' => null,
                 'is_manually_suspended' => false,
                 'gcash_account_name' => 'Pulse Creative Space',
-                'gcash_account_number' => '0917 800 9900',
-                'accepted_payment_methods' => [PaymentMethod::GCash->value, PaymentMethod::Maya->value, PaymentMethod::OnSite->value],
+                'gcash_account_number' => '09178009900',
+                'accepted_payment_methods' => [PaymentMethod::GCash->value, PaymentMethod::Maya->value],
                 'auto_confirm_bookings' => false,
                 'payment_hold_minutes' => 20,
             ],
@@ -345,50 +348,53 @@ class PilotSeeder extends Seeder
             );
         }
 
-        // Sample SaaS Subscription Payment Ledger (Idempotent by reference_number)
+        // Sample SaaS Subscription Payment Ledger (Idempotent by business + channel + notes)
         SubscriptionPayment::query()->updateOrCreate(
-            ['reference_number' => 'GCASH-PILOT-OPH01'],
             [
                 'business_id' => $pickleHub->id,
+                'payment_channel' => 'GCash',
+                'notes' => 'Monthly ₱700 SaaS renewal',
+            ],
+            [
                 'submitted_by_user_id' => $superAdmin->id,
                 'reviewed_by_user_id' => $superAdmin->id,
                 'amount' => 700.00,
                 'days_extended' => 30,
-                'payment_channel' => 'GCash',
                 'status' => SubscriptionPaymentStatus::Approved,
-                'notes' => 'Monthly ₱700 SaaS renewal',
                 'paid_at' => now()->subDays(5),
                 'reviewed_at' => now()->subDays(5),
             ],
         );
 
         SubscriptionPayment::query()->updateOrCreate(
-            ['reference_number' => 'GOTYME-PILOT-CVD01'],
             [
                 'business_id' => $clearViewClinic->id,
+                'payment_channel' => 'GoTyme',
+                'notes' => 'Monthly ₱700 SaaS renewal',
+            ],
+            [
                 'submitted_by_user_id' => $superAdmin->id,
                 'reviewed_by_user_id' => $superAdmin->id,
                 'amount' => 700.00,
                 'days_extended' => 30,
-                'payment_channel' => 'GoTyme',
                 'status' => SubscriptionPaymentStatus::Approved,
-                'notes' => 'Monthly ₱700 SaaS renewal',
                 'paid_at' => now()->subDays(2),
                 'reviewed_at' => now()->subDays(2),
             ],
         );
 
         SubscriptionPayment::query()->updateOrCreate(
-            ['reference_number' => 'MARIBANK-PILOT-PLS01'],
             [
                 'business_id' => $pulseStudio->id,
+                'payment_channel' => 'MariBank',
+                'notes' => 'Early conversion from 30-day trial',
+            ],
+            [
                 'submitted_by_user_id' => null,
                 'reviewed_by_user_id' => null,
                 'amount' => 700.00,
                 'days_extended' => 30,
-                'payment_channel' => 'MariBank',
                 'status' => SubscriptionPaymentStatus::Pending,
-                'notes' => 'Early conversion from 30-day trial',
                 'paid_at' => now()->subHours(3),
                 'reviewed_at' => null,
             ],

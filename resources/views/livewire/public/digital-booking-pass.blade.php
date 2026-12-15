@@ -2,16 +2,23 @@
     use App\Enums\BookingStatus;
 
     $statusBanner = match ($booking->status) {
-        BookingStatus::PendingVerification => [
-            'class' => 'bg-slot-waitlist-bg text-slot-waitlist-fg border-b border-slot-waitlist-border/40',
-            'title' => 'Reservation Submitted — Payment Subject to Verification',
-            'subtitle' => $booking->payment_proof_path
-                ? 'Your payment screenshot has been received and is awaiting verification by the establishment. Your reservation is NOT confirmed yet until approved.'
-                : ($booking->hold_expires_at
-                    ? 'Hold expires at '.$booking->hold_expires_at->timezone('Asia/Manila')->format('h:i A').'. Upload your payment screenshot below so the establishment can verify and confirm your reservation.'
-                    : 'Upload your payment screenshot below so the establishment can verify and confirm your reservation.'),
-            'pill' => 'Pending Verification',
-        ],
+        BookingStatus::PendingVerification => $booking->payment_submitted_at !== null
+            ? [
+                'class' => 'bg-slot-waitlist-bg text-slot-waitlist-fg border-b border-slot-waitlist-border/40',
+                'title' => 'Proof Submitted — Awaiting Owner Approval',
+                'subtitle' => 'Your payment receipt screenshot is under review by staff/owner. Your Check-In QR will unlock automatically once approved.',
+                'pill' => 'Awaiting Approval',
+            ]
+            : [
+                'class' => 'bg-slot-waitlist-bg text-slot-waitlist-fg border-b border-slot-waitlist-border/40',
+                'title' => 'Slot Held — Submit Payment Proof to Unlock QR',
+                'subtitle' => ($booking->hold_expires_at
+                    ? 'Hold expires at '.$booking->hold_expires_at->timezone('Asia/Manila')->format('h:i A').'. '
+                    : '').($booking->business?->auto_confirm_bookings
+                    ? 'Upload your payment receipt screenshot below to immediately unlock your Check-In QR (verified on-site).'
+                    : 'Upload your payment receipt screenshot below for owner/staff verification.'),
+                'pill' => 'Payment Required',
+            ],
         BookingStatus::Waitlisted => [
             'class' => 'bg-slot-waitlist-bg text-slot-waitlist-fg border-b border-slot-waitlist-border/40',
             'title' => 'Waitlisted — Position #'.($booking->queue_position ?? 1).' in Queue',
@@ -33,29 +40,40 @@
         BookingStatus::Expired => [
             'class' => 'bg-slot-danger-bg text-slot-danger-fg border-b border-slot-danger-fg/20',
             'title' => 'Hold Expired — Slot Released',
-            'subtitle' => 'The payment hold window elapsed before verification and the slot returned to availability.',
+            'subtitle' => 'The payment hold window elapsed before proof submission and the slot returned to availability.',
             'pill' => 'Expired',
         ],
-        BookingStatus::Cancelled => [
-            'class' => 'bg-slot-blocked-bg text-slot-blocked-fg border-b border-rally-border',
-            'title' => 'Cancelled — Slot Released',
-            'subtitle' => $booking->cancelled_reason
-                ? 'Reason: '.$booking->cancelled_reason
-                : 'This booking is no longer active and the slot has been released.',
-            'pill' => 'Inactive',
-        ],
+        BookingStatus::Cancelled => $booking->isPaymentDenied()
+            ? [
+                'class' => 'bg-slot-danger-bg text-slot-danger-fg border-b border-slot-danger-fg/20',
+                'title' => 'Payment Denied — Slot Released',
+                'subtitle' => $booking->cancelled_reason ?: 'Your payment could not be verified and the slot was returned to availability.',
+                'pill' => 'Payment Denied',
+            ]
+            : [
+                'class' => 'bg-slot-blocked-bg text-slot-blocked-fg border-b border-rally-border',
+                'title' => 'Cancelled — Slot Released',
+                'subtitle' => $booking->cancelled_reason ?: 'This booking is no longer active and the slot has been released.',
+                'pill' => 'Inactive',
+            ],
         default => [
             'class' => 'rally-card-header-band text-white',
             'title' => 'Confirmed — Ready for Your Slot',
-            'subtitle' => 'Present this QR code at the reception desk when checking in.',
+            'subtitle' => $booking->isAutoConfirmedPayment()
+                ? 'Auto-accepted upon receipt upload. Present this QR code at the reception desk for on-site verification.'
+                : 'Present this QR code at the reception desk when checking in.',
             'pill' => 'Live Pass',
         ],
     };
 
     $isInactive = in_array($booking->status, [BookingStatus::Cancelled, BookingStatus::NoShow, BookingStatus::Expired], true);
+    $isTerminal = $isInactive || $booking->status === BookingStatus::CheckedIn;
+    $isHoldExpiredNow = $booking->status === BookingStatus::PendingVerification && $booking->isHoldExpired();
+    $shouldPoll = ! $isTerminal && ! $showReschedulePanel && ! $showRefundPanel;
+    $passUrl = route('bookings.pass', ['booking' => $booking->booking_code]);
 @endphp
 
-<div wire:poll.10s="refreshPass">
+<div @if ($shouldPoll) wire:poll.10s="refreshPass" @endif>
     <section class="mx-auto max-w-2xl px-4 py-8 sm:px-6 lg:px-8">
         <div class="no-print mb-5 flex flex-wrap items-center justify-between gap-2">
             <a href="{{ $booking->business ? route('businesses.show', ['business' => $booking->business->slug]) : route('businesses.index') }}" class="inline-flex min-h-11 items-center gap-1.5 text-xs font-semibold text-rally-ink hover:text-rally-accent">
@@ -66,118 +84,221 @@
             </a>
 
             <span class="inline-flex items-center gap-1.5 rounded-full border border-rally-border bg-rally-surface px-3 py-1 font-mono text-[11px] font-semibold text-rally-muted">
-                <span class="h-1.5 w-1.5 rounded-full {{ $isInactive ? 'bg-rally-muted' : 'animate-pulse bg-slot-available-border' }}"></span>
-                Auto-refresh 10s
+                <span class="h-1.5 w-1.5 rounded-full {{ $isTerminal ? 'bg-rally-muted' : 'animate-pulse bg-slot-available-border' }}"></span>
+                {{ $isTerminal ? 'Final Status' : 'Auto-refresh 10s' }}
             </span>
         </div>
 
         <article id="digital-pass-card" class="overflow-hidden rounded-[28px] border border-rally-border bg-rally-surface shadow-[var(--shadow-rally-float)]">
-            <div class="relative overflow-hidden px-6 py-7 {{ $statusBanner['class'] }}">
+            <div class="relative overflow-hidden px-6 py-7 {{ $isHoldExpiredNow ? 'bg-slot-danger-bg text-slot-danger-fg' : $statusBanner['class'] }}">
                 @if ($booking->status === BookingStatus::Confirmed)
                     <x-rally.court-backdrop variant="dark" class="absolute inset-0 h-full w-full opacity-60" />
                 @endif
                 <div class="relative">
-                    <div class="flex items-center justify-between gap-3">
-                        <span class="font-mono text-xs font-bold tracking-[0.12em] uppercase">{{ $booking->booking_code }}</span>
+                    <div class="flex flex-wrap items-center justify-between gap-2.5">
+                        <div class="inline-flex items-center gap-2">
+                            <span class="font-mono text-xs font-bold tracking-[0.12em] uppercase">{{ $booking->booking_code }}</span>
+                            <button
+                                type="button"
+                                data-copy-text="{{ $booking->booking_code }}"
+                                data-copy-message="Booking code copied!"
+                                class="no-print inline-flex min-h-8 cursor-pointer items-center rounded-lg bg-black/20 px-2.5 text-[11px] font-bold transition hover:bg-black/35"
+                            >
+                                Copy Code
+                            </button>
+                            <button
+                                type="button"
+                                data-copy-text="{{ $passUrl }}"
+                                data-copy-message="Pass link copied! Save it to reopen anytime."
+                                class="no-print inline-flex min-h-8 cursor-pointer items-center rounded-lg bg-black/20 px-2.5 text-[11px] font-bold transition hover:bg-black/35"
+                            >
+                                Copy Link
+                            </button>
+                        </div>
                         <span class="inline-flex items-center gap-1.5 rounded-full bg-black/25 px-3 py-1 font-mono text-[11px] font-semibold">
                             <span class="h-1.5 w-1.5 rounded-full {{ $booking->status === BookingStatus::Confirmed ? 'bg-rally-accent-light' : 'bg-current' }}"></span>
-                            {{ $statusBanner['pill'] }}
+                            {{ $isHoldExpiredNow ? 'Hold Expired' : $statusBanner['pill'] }}
                         </span>
                     </div>
-                    <h1 class="font-display mt-3 text-2xl font-bold tracking-[-0.02em] sm:text-3xl">{{ $statusBanner['title'] }}</h1>
-                    <p class="mt-1.5 text-xs opacity-90 sm:text-sm">{{ $statusBanner['subtitle'] }}</p>
+                    <h1 class="font-display mt-3 text-2xl font-bold tracking-[-0.02em] sm:text-3xl">{{ $isHoldExpiredNow ? 'Payment Hold Expired' : $statusBanner['title'] }}</h1>
+                    <p class="mt-1.5 text-xs opacity-90 sm:text-sm">{{ $isHoldExpiredNow ? 'The hold timer elapsed before payment proof was submitted. Do not send payment — book a fresh open slot instead.' : $statusBanner['subtitle'] }}</p>
                 </div>
             </div>
 
             <div class="p-6 sm:p-8">
-                @if ($booking->status === BookingStatus::PendingVerification)
-                    <div class="mb-6 rounded-2xl border border-slot-waitlist-border/60 bg-slot-waitlist-bg/65 p-5">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <span class="text-xs font-bold text-slot-waitlist-fg uppercase">Direct Payment to {{ $booking->business?->name }}</span>
-                            <span class="font-mono text-sm font-bold text-rally-ink tabular-nums">{{ $booking->formattedTotalAmount() }}</span>
-                        </div>
+                @if ($actionError)
+                    <div role="alert" class="mb-5 rounded-2xl border border-slot-danger-fg/30 bg-slot-danger-bg px-4 py-3 text-xs font-semibold text-slot-danger-fg">
+                        {{ $actionError }}
+                    </div>
+                @endif
 
-                        <div class="mt-3 rounded-xl border border-rally-border bg-rally-surface p-3.5 text-xs">
-                            <div class="font-semibold text-rally-charcoal">
-                                Method: <strong class="text-rally-ink">{{ $booking->payment_method->label() }}</strong>
+                @if ($actionSuccess)
+                    <div role="status" class="mb-5 rounded-2xl border border-slot-available-border bg-slot-available-bg px-4 py-3 text-xs font-bold text-slot-available-fg">
+                        {{ $actionSuccess }}
+                    </div>
+                @endif
+
+                @if ($booking->status === BookingStatus::PendingVerification && ! $isHoldExpiredNow)
+                    <div class="mb-6 rounded-2xl border border-slot-waitlist-border/60 bg-slot-waitlist-bg/65 p-5 sm:p-6">
+                        <div class="flex flex-wrap items-center justify-between gap-2.5">
+                            <span class="text-xs font-bold tracking-wide text-slot-waitlist-fg uppercase sm:text-sm">
+                                {{ $booking->hasConsumableCredit() ? 'Consumable Deposit to ' : 'Direct Payment to ' }}{{ $booking->business?->name }}
+                            </span>
+                            <span class="font-mono text-lg font-bold text-rally-ink tabular-nums sm:text-xl">
+                                {{ $booking->formattedTotalAmount() }}@if ($booking->hasConsumableCredit()) <span class="ml-1.5 rounded-full bg-slot-available-bg px-2.5 py-0.5 font-sans text-[11px] font-bold text-slot-available-fg">100% Consumable</span>@endif
+                            </span>
+                        </div>
+                        @if ($booking->hasConsumableCredit())
+                            <p class="mt-2.5 rounded-xl border border-slot-available-border/40 bg-slot-available-bg/70 px-3.5 py-2.5 text-xs font-medium leading-relaxed text-slot-available-fg">
+                                Your <strong>₱{{ number_format($booking->consumable_credit, 0) }}</strong> reservation payment is <strong>100% consumable</strong> for coffee, snacks, and on-site orders — any bill above ₱{{ number_format($booking->consumable_credit, 0) }} only pays the remaining difference.
+                            </p>
+                        @endif
+
+                        <div class="mt-3.5 rounded-xl border border-rally-border bg-rally-surface p-4 sm:p-5">
+                            <div class="text-sm font-semibold text-rally-charcoal">
+                                Method: <strong class="text-rally-ink">{{ $activePaymentMethod->label() }}</strong>
+                                @if (! empty($activePaymentAccount['bank_name']))
+                                    <span class="ml-1 rounded-full bg-rally-accent-soft px-2 py-0.5 text-xs font-bold text-rally-accent">{{ $activePaymentAccount['bank_name'] }}</span>
+                                @endif
                             </div>
-                            @if ($booking->business?->gcash_account_number)
-                                <div class="mt-1 font-mono text-rally-ink">
-                                    {{ $booking->business->gcash_account_name }} · <strong>{{ $booking->business->gcash_account_number }}</strong>
+                            @if ($activePaymentAccount && ($activePaymentAccount['account_name'] || $activePaymentAccount['account_number']))
+                                <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
+                                    <div class="font-mono text-base font-semibold tracking-wide text-rally-ink sm:text-lg">
+                                        {{ $activePaymentAccount['account_name'] }}@if ($activePaymentAccount['account_name'] && $activePaymentAccount['account_number']) · @endif<strong class="font-bold">{{ $activePaymentAccount['account_number'] }}</strong>
+                                    </div>
+                                    @if (! empty($activePaymentAccount['account_number']))
+                                        <button
+                                            type="button"
+                                            data-copy-text="{{ $activePaymentAccount['account_number'] }}"
+                                            data-copy-message="Account number copied!"
+                                            class="no-print inline-flex min-h-9 shrink-0 cursor-pointer items-center rounded-lg border border-rally-border bg-rally-subtle px-3 text-xs font-bold text-rally-ink transition hover:border-rally-accent hover:text-rally-accent"
+                                        >
+                                            Copy Number
+                                        </button>
+                                    @endif
                                 </div>
                             @endif
-                            @if ($booking->payment_proof_path || $booking->payment_submitted_at)
-                                <div class="mt-2 inline-flex flex-wrap items-center gap-1.5 rounded-full bg-slot-available-bg px-2.5 py-0.5 text-[11px] font-bold text-slot-available-fg">
-                                    @if ($booking->payment_proof_path)
-                                        <span>Payment screenshot uploaded</span>
-                                    @endif
-                                    @if ($booking->payment_reference_number)
-                                        <span>· Submitted Ref: {{ $booking->payment_reference_number }}</span>
-                                    @endif
-                                    <span>· Awaiting owner verification</span>
+                            @if (! empty($activePaymentQrUrl))
+                                <div class="mt-3.5 flex flex-col items-center rounded-xl border border-rally-border bg-rally-subtle p-3">
+                                    <img
+                                        src="{{ $activePaymentQrUrl }}"
+                                        alt="{{ $activePaymentMethod->shortLabel() }} payment QR for {{ $booking->business?->name }}"
+                                        class="max-h-56 w-auto rounded-lg object-contain"
+                                        loading="lazy"
+                                    >
+                                    <span class="mt-1.5 text-[11px] font-medium text-rally-muted">Scan this {{ $activePaymentMethod->shortLabel() }} QR directly in your app</span>
+                                </div>
+                            @endif
+                            @if ($booking->payment_submitted_at)
+                                <div class="mt-2.5 inline-flex flex-wrap items-center gap-1.5 rounded-full bg-slot-available-bg px-3 py-1 text-xs font-bold text-slot-available-fg">
+                                    <span>Receipt Uploaded · Awaiting Owner Approval</span>
                                 </div>
                             @endif
                         </div>
 
                         @if ($paymentSuccess)
-                            <div role="status" class="mt-3 rounded-xl border border-slot-available-border bg-slot-available-bg px-3.5 py-2.5 text-xs font-semibold text-slot-available-fg">
+                            <div role="status" class="mt-3.5 rounded-xl border border-slot-available-border bg-slot-available-bg px-4 py-3 text-xs font-semibold text-slot-available-fg sm:text-sm">
                                 {{ $paymentSuccess }}
                             </div>
                         @endif
 
-                        <form wire:submit="submitPaymentProof" class="mt-4 space-y-3">
+                        <form wire:submit="submitPaymentProof" class="mt-5 space-y-4">
+                            @if ($needsMethodPicker || count($publicPaymentMethods) > 1)
+                                <div>
+                                    <span class="block text-sm font-semibold text-rally-charcoal">Select Payment Method Used</span>
+                                    <div class="mt-2 grid grid-cols-2 gap-2.5">
+                                        @foreach ($publicPaymentMethods as $pMethod)
+                                            <label class="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3.5 text-sm font-semibold {{ $selectedPaymentMethod === $pMethod->value ? 'border-rally-accent bg-rally-accent-soft text-rally-accent font-bold' : 'border-rally-border bg-rally-surface text-rally-charcoal' }}">
+                                                <input type="radio" name="pass_payment_method" wire:model.live="selectedPaymentMethod" value="{{ $pMethod->value }}" class="accent-rally-accent">
+                                                <span>{{ $pMethod->shortLabel() }}</span>
+                                            </label>
+                                        @endforeach
+                                    </div>
+                                    @error('selectedPaymentMethod')
+                                        <p class="mt-1.5 text-xs font-semibold text-slot-danger-fg">{{ $message }}</p>
+                                    @enderror
+                                </div>
+                            @endif
+
                             <div>
-                                <label for="pass-ref-number" class="block text-xs font-semibold text-rally-charcoal">GCash / Maya Reference Number</label>
-                                <input
-                                    id="pass-ref-number"
-                                    type="text"
-                                    wire:model="paymentReferenceNumber"
-                                    required
-                                    placeholder="e.g. 901248812345"
-                                    class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-surface px-3.5 font-mono text-sm uppercase text-rally-charcoal focus:border-rally-accent focus:outline-none"
-                                >
-                                @error('paymentReferenceNumber')
-                                    <p class="mt-1 text-xs font-semibold text-slot-danger-fg">{{ $message }}</p>
-                                @enderror
-                            </div>
-                            <div>
-                                <label for="pass-proof-file" class="block text-xs font-semibold text-rally-charcoal">Receipt Screenshot (Optional)</label>
-                                <input
-                                    id="pass-proof-file"
-                                    type="file"
-                                    accept="image/*"
-                                    wire:model="paymentProof"
-                                    class="mt-1 block w-full text-xs text-rally-muted file:mr-3 file:min-h-10 file:rounded-xl file:border-0 file:bg-rally-ink file:px-3.5 file:text-xs file:font-bold file:text-white"
-                                >
+                                <label for="pass-proof-file" class="block text-sm font-semibold text-rally-charcoal">Payment Receipt Screenshot <span class="text-slot-danger-fg">*</span></label>
+                                <div class="mt-2 rounded-xl border border-dashed border-rally-border bg-rally-surface p-3">
+                                    <input
+                                        id="pass-proof-file"
+                                        type="file"
+                                        accept="image/jpeg,image/png,image/webp"
+                                        wire:model="paymentProof"
+                                        required
+                                        class="block w-full text-sm text-rally-muted file:mr-3.5 file:min-h-11 file:cursor-pointer file:rounded-xl file:border-0 file:bg-rally-ink file:px-4 file:text-xs file:font-bold file:text-white hover:file:opacity-90 sm:file:text-sm"
+                                    >
+                                </div>
+                                <p class="mt-1.5 text-xs leading-relaxed text-rally-muted">JPG, PNG, or WebP (max 5 MB). Make sure the transfer amount and receipt details are clearly visible.</p>
                                 @error('paymentProof')
-                                    <p class="mt-1 text-xs font-semibold text-slot-danger-fg">{{ $message }}</p>
+                                    <p class="mt-1.5 text-xs font-semibold text-slot-danger-fg">{{ $message }}</p>
                                 @enderror
                             </div>
-                            <x-rally.button type="submit" variant="primary" :arrow="true" class="w-full justify-between" wire:loading.attr="disabled" wire:target="submitPaymentProof">
-                                <span wire:loading.remove wire:target="submitPaymentProof">Submit Payment Proof</span>
-                                <span wire:loading wire:target="submitPaymentProof">Submitting...</span>
+                            <x-rally.button type="submit" variant="primary" :arrow="true" class="w-full justify-between" wire:loading.attr="disabled" wire:target="submitPaymentProof,paymentProof">
+                                <span wire:loading.remove wire:target="submitPaymentProof,paymentProof">
+                                    {{ $booking->business?->auto_confirm_bookings ? 'Upload Receipt & Unlock Check-In QR' : ($booking->payment_submitted_at ? 'Replace Receipt Screenshot' : 'Upload Receipt for Approval') }}
+                                </span>
+                                <span wire:loading wire:target="paymentProof">Preparing photo...</span>
+                                <span wire:loading wire:target="submitPaymentProof">Uploading receipt...</span>
                             </x-rally.button>
                         </form>
                     </div>
+                @elseif ($isHoldExpiredNow || $booking->status === BookingStatus::Expired)
+                    <div role="alert" class="mb-6 rounded-2xl border border-slot-danger-fg/35 bg-slot-danger-bg p-5 text-slot-danger-fg">
+                        <div class="text-sm font-bold">Hold Expired — Do Not Send Payment</div>
+                        <p class="mt-1 text-xs leading-relaxed">
+                            This reservation hold expired before payment proof was submitted and the time slot has been released back to open availability.
+                        </p>
+                        @if ($booking->business)
+                            <div class="mt-3.5">
+                                <x-rally.button :href="route('businesses.show', ['business' => $booking->business->slug])" variant="primary" :arrow="true">
+                                    Book a New Slot
+                                </x-rally.button>
+                            </div>
+                        @endif
+                    </div>
                 @endif
 
-                @if ($booking->status !== BookingStatus::PendingVerification)
-                    <div class="flex flex-col items-center rounded-[22px] border border-rally-border bg-rally-cream p-5 text-center transition sm:p-6 {{ $isInactive ? 'opacity-45 grayscale' : '' }}">
+                @if ($canRevealCheckInQr && $qrSvg)
+                    <div class="flex flex-col items-center rounded-[22px] border border-rally-border bg-rally-cream p-5 text-center transition sm:p-6">
                         <div class="max-w-full rounded-[18px] bg-white p-3.5 shadow-xs ring-1 ring-rally-border [&>svg]:h-auto [&>svg]:max-w-full" role="img" aria-label="Scannable QR code for booking {{ $booking->booking_code }}">
                             {!! $qrSvg !!}
                         </div>
                         <p class="mt-3.5 font-mono text-base font-bold tracking-wider text-rally-ink">{{ $booking->booking_code }}</p>
                         <p class="mt-0.5 text-xs text-rally-muted">
-                            {{ $isInactive ? 'Pass voided — slot returned to availability' : 'Screenshot or print this pass for check-in' }}
+                            Screenshot or print this pass for check-in
                         </p>
                     </div>
                 @else
-                    <div class="rounded-[22px] border border-slot-waitlist-border/50 bg-rally-cream p-5 text-center">
-                        <div class="font-mono text-xs font-bold tracking-wider text-slot-waitlist-fg uppercase">Verification Pending</div>
-                        <p class="mt-1.5 font-mono text-lg font-bold tracking-wider text-rally-ink">{{ $booking->booking_code }}</p>
-                        <p class="mt-1 text-xs leading-relaxed text-rally-muted">
-                            Keep this page open or save your booking code. Your confirmed pass will appear automatically once {{ $booking->business?->name }} approves your payment screenshot.
+                    <div class="flex flex-col items-center rounded-[22px] border border-dashed border-rally-border bg-rally-subtle p-6 text-center">
+                        <div class="flex h-14 w-14 items-center justify-center rounded-2xl border border-rally-border bg-rally-surface text-rally-muted">
+                            <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <rect x="4" y="11" width="16" height="10" rx="2" />
+                                <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                            </svg>
+                        </div>
+                        <p class="mt-3 font-mono text-base font-bold tracking-wider text-rally-ink">{{ $booking->booking_code }}</p>
+                        <p class="mt-1 max-w-sm text-xs leading-relaxed text-rally-muted">
+                            @if ($booking->status === BookingStatus::PendingVerification && ! $isHoldExpiredNow && $booking->payment_submitted_at !== null)
+                                <strong class="font-semibold text-slot-waitlist-fg">Check-In QR Locked · Proof Submitted · Awaiting Owner Approval.</strong> Your QR pass will appear automatically as soon as staff or the owner reviews and approves your uploaded receipt.
+                            @elseif ($booking->status === BookingStatus::PendingVerification && ! $isHoldExpiredNow)
+                                <strong class="font-semibold text-rally-ink">Check-In QR Locked.</strong> Upload your online payment receipt screenshot above to unlock your check-in QR.
+                            @elseif ($booking->status === BookingStatus::Waitlisted)
+                                <strong class="font-semibold text-rally-ink">Check-In QR Locked.</strong> You are currently #{{ $booking->queue_position ?? 1 }} on the waitlist.
+                            @else
+                                Pass voided — slot returned to availability.
+                            @endif
                         </p>
+                    </div>
+                @endif
+
+                @if ($booking->isPaymentDenied() && $booking->cancelled_reason)
+                    <div role="alert" class="mt-5 rounded-2xl border border-slot-danger-fg/30 bg-slot-danger-bg px-4 py-3 text-xs text-slot-danger-fg">
+                        <div class="font-bold">Reason from {{ $booking->business?->name ?? 'Business Owner' }}</div>
+                        <p class="mt-1">{{ $booking->cancelled_reason }}</p>
                     </div>
                 @endif
 
@@ -189,9 +310,25 @@
                                 #{{ $booking->queue_position ?? 1 }} IN LINE
                             </span>
                         </div>
-                        <ul class="mt-2 space-y-1 text-xs leading-relaxed text-rally-charcoal">
-                            <li><strong>• Payment:</strong> No payment is required while waitlisted. Pay only after the establishment confirms your slot is open.</li>
-                            <li><strong>• Notification:</strong> If the original customer cancels, reschedules, or requests a refund, the establishment will contact you via your mobile number and promote your pass (this page refreshes every 10s).</li>
+                        <p class="mt-1.5 text-xs leading-relaxed text-rally-muted">
+                            You will be promoted manually by the Business Owner if the current slot holder cancels or is marked No-Show. Keep this pass link saved to see your live status.
+                        </p>
+                    </div>
+                @endif
+
+                @if (! empty($guestUpdates) && $guestUpdates->isNotEmpty())
+                    <div class="no-print mt-5 rounded-2xl border border-rally-border bg-rally-subtle p-4">
+                        <div class="font-mono text-[11px] font-bold tracking-wider text-rally-muted uppercase">Latest Pass Updates</div>
+                        <ul class="mt-2 space-y-2 text-xs">
+                            @foreach ($guestUpdates as $update)
+                                <li wire:key="guest-update-{{ $update->id }}" class="rounded-xl border border-rally-border bg-rally-surface px-3 py-2">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="font-bold text-rally-ink">{{ $update->title }}</span>
+                                        <span class="font-mono text-[10px] text-rally-muted">{{ $update->created_at?->timezone('Asia/Manila')->format('M j, g:i A') }}</span>
+                                    </div>
+                                    <p class="mt-0.5 text-rally-charcoal">{{ $update->body }}</p>
+                                </li>
+                            @endforeach
                         </ul>
                     </div>
                 @endif
@@ -205,18 +342,6 @@
                         <x-rally.button :href="$booking->external_bridge_url" target="_blank" rel="noopener noreferrer" variant="secondary" :arrow="true">
                             Open Live Link
                         </x-rally.button>
-                    </div>
-                @endif
-
-                @if ($actionSuccess)
-                    <div role="status" class="mt-5 rounded-2xl border border-slot-available-border bg-slot-available-bg px-4 py-3 text-xs font-bold text-slot-available-fg">
-                        {{ $actionSuccess }}
-                    </div>
-                @endif
-
-                @if ($actionError)
-                    <div role="alert" class="mt-5 rounded-2xl border border-slot-danger-fg/30 bg-slot-danger-bg px-4 py-3 text-xs font-semibold text-slot-danger-fg">
-                        {{ $actionError }}
                     </div>
                 @endif
 
@@ -250,6 +375,55 @@
                     </div>
                 @endif
 
+                @if ($booking->hasConsumableCredit())
+                    <div class="mt-5 rounded-2xl border border-slot-available-border/50 bg-slot-available-bg/65 p-4 text-xs">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="font-bold text-slot-available-fg uppercase tracking-wide">Consumable Credit &amp; On-Site Bill</span>
+                            @if ($booking->isConsumableSettled())
+                                <x-rally.status-pill variant="confirmed">Settled ✓</x-rally.status-pill>
+                            @elseif ($booking->actual_spend_amount !== null && $booking->consumable_balance_due > 0)
+                                <x-rally.status-pill variant="pending_verification">Balance Due: ₱{{ number_format($booking->consumable_balance_due, 0) }}</x-rally.status-pill>
+                            @else
+                                <span class="rounded-full bg-slot-available-fg/12 px-2.5 py-0.5 font-mono text-[11px] font-bold text-slot-available-fg">100% Consumable</span>
+                            @endif
+                        </div>
+
+                        <div class="mt-3 space-y-1.5 rounded-xl border border-rally-border bg-rally-surface p-3">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-rally-muted">Reservation Payment (Consumable Credit)</span>
+                                <span class="font-mono font-bold text-slot-available-fg tabular-nums">₱{{ number_format($booking->consumable_credit, 0) }}</span>
+                            </div>
+
+                            @if ($booking->actual_spend_amount !== null)
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-rally-muted">Total On-Site Orders (Coffee, Snacks, etc.)</span>
+                                    <span class="font-mono font-bold text-rally-ink tabular-nums">₱{{ number_format($booking->actual_spend_amount, 0) }}</span>
+                                </div>
+                                <div class="flex items-center justify-between gap-2 border-t border-rally-border pt-2">
+                                    <span class="font-bold text-rally-ink">
+                                        {{ $booking->isConsumableSettled() ? 'Balance Settled On-Site' : 'Remaining Balance to Pay' }}
+                                    </span>
+                                    <span class="font-mono text-sm font-bold tabular-nums {{ $booking->consumable_balance_due > 0 && ! $booking->isConsumableSettled() ? 'text-slot-waitlist-fg' : 'text-slot-available-fg' }}">
+                                        ₱{{ number_format($booking->consumable_balance_due, 0) }}
+                                    </span>
+                                </div>
+                                @if ($booking->remainingConsumableCredit() > 0)
+                                    <p class="pt-1 text-[11px] font-medium text-slot-available-fg">
+                                        You still have <strong>₱{{ number_format($booking->remainingConsumableCredit(), 0) }}</strong> unused consumable credit remaining.
+                                    </p>
+                                @endif
+                                @if ($booking->consumable_notes)
+                                    <p class="pt-1 text-[11px] text-rally-muted"><strong>Orders:</strong> {{ $booking->consumable_notes }}</p>
+                                @endif
+                            @else
+                                <p class="pt-1 text-[11px] leading-relaxed text-rally-muted">
+                                    Valid for coffee, snacks, and on-site orders. Your <strong>₱{{ number_format($booking->consumable_credit, 0) }}</strong> reservation payment will automatically be deducted from your total bill.
+                                </p>
+                            @endif
+                        </div>
+                    </div>
+                @endif
+
                 <dl class="mt-6 divide-y divide-rally-border text-sm">
                     <div class="flex items-center justify-between gap-4 py-3.5">
                         <dt class="shrink-0 text-xs font-medium text-rally-muted">Business</dt>
@@ -266,7 +440,16 @@
                                 <div wire:key="pass-slot-{{ $bookedSlot->id }}" class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rally-border bg-rally-subtle px-3.5 py-2.5 text-xs">
                                     <div class="min-w-0">
                                         <span class="font-bold text-rally-ink">{{ $bookedSlot->bookableUnit?->name ?? 'Unit' }}</span>
-                                        <span class="ml-1.5 font-mono text-[11px] text-rally-muted">₱{{ number_format($bookedSlot->unit_rate, 0) }}</span>
+                                        <span class="ml-1.5 font-mono text-[11px] text-rally-muted">
+                                            @php $slotUnitConsumable = $bookedSlot->bookableUnit?->isConsumable() ?? false; @endphp
+                                            @if ($slotUnitConsumable && $bookedSlot->unit_rate <= 0)
+                                                Included
+                                            @elseif ($slotUnitConsumable)
+                                                ₱{{ number_format($bookedSlot->unit_rate, 0) }} consumable
+                                            @else
+                                                ₱{{ number_format($bookedSlot->unit_rate, 0) }}
+                                            @endif
+                                        </span>
                                     </div>
                                     <span class="shrink-0 font-mono font-semibold text-rally-charcoal tabular-nums">{{ $bookedSlot->formattedTimeRange() }}</span>
                                 </div>
@@ -274,7 +457,7 @@
                         </dd>
                     </div>
                     <div class="flex items-center justify-between gap-4 py-3.5">
-                        <dt class="shrink-0 text-xs font-medium text-rally-muted">Payment &amp; Total</dt>
+                        <dt class="shrink-0 text-xs font-medium text-rally-muted">{{ $booking->hasConsumableCredit() ? 'Payment & Consumable Deposit' : 'Payment & Total' }}</dt>
                         <dd class="text-right font-mono text-xs font-bold text-rally-ink tabular-nums">
                             {{ $booking->payment_method->shortLabel() }} · {{ $booking->formattedTotalAmount() }}
                         </dd>
@@ -438,9 +621,13 @@
                             {{ $booking->status === BookingStatus::Waitlisted ? 'Leave this waitlist queue?' : 'Release this reserved slot?' }}
                         </p>
                         <p class="mt-1 text-xs text-slot-danger-fg/90">
-                            {{ $booking->status === BookingStatus::Waitlisted
-                                ? 'You will lose your current position in the waitlist queue for this slot.'
-                                : 'Cancelling releases your reservation lock immediately.' }}
+                            @if ($booking->status === BookingStatus::Waitlisted)
+                                You will lose your current position in the waitlist queue for this slot.
+                            @elseif ($booking->status === BookingStatus::PendingVerification && $booking->payment_submitted_at !== null)
+                                Cancelling releases your reservation lock immediately. Since you already uploaded payment proof, you will be able to submit a Refund Request on this pass right after cancelling.
+                            @else
+                                Cancelling releases your reservation lock immediately.
+                            @endif
                         </p>
                         <div class="mt-3 flex gap-2.5">
                             <button type="button" wire:click="abortCancel" class="min-h-11 flex-1 cursor-pointer rounded-xl border border-rally-border bg-rally-surface px-3 text-xs font-semibold text-rally-charcoal">

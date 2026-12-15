@@ -23,7 +23,6 @@ class SubscriptionPaymentFactory extends Factory
             'amount' => 700.00,
             'days_extended' => 30,
             'payment_channel' => $this->faker->randomElement(['GCash', 'GoTyme', 'MariBank']),
-            'reference_number' => 'REF-'.strtoupper($this->faker->bothify('####??##')),
             'proof_path' => null,
             'status' => SubscriptionPaymentStatus::Approved,
             'notes' => null,

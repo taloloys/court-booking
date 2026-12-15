@@ -70,10 +70,15 @@ class OwnerReportService
 
         $bookingsQuery = Booking::query()
             ->with(['slots.bookableUnit'])
-            ->where('business_id', $business->id);
+            ->where('business_id', $business->id)
+            ->where('booking_type', '!=', BookingType::GroupSession->value);
 
         if ($range['start'] !== null && $range['end'] !== null) {
-            $bookingsQuery->whereBetween('created_at', [$range['start']->utc(), $range['end']->utc()]);
+            $appTimezone = config('app.timezone', 'Asia/Manila');
+            $bookingsQuery->whereBetween('created_at', [
+                $range['start']->timezone($appTimezone),
+                $range['end']->timezone($appTimezone),
+            ]);
         }
 
         /** @var Collection<int, Booking> $bookings */
@@ -82,6 +87,7 @@ class OwnerReportService
         // Lifetime verified net income strictly scoped to this business
         $lifetimeNetIncome = (float) Booking::query()
             ->where('business_id', $business->id)
+            ->where('booking_type', '!=', BookingType::GroupSession->value)
             ->whereIn('status', [BookingStatus::Confirmed->value, BookingStatus::CheckedIn->value])
             ->where(function ($q): void {
                 $q->whereNull('refund_status')
@@ -103,7 +109,7 @@ class OwnerReportService
 
         $netIncome = (float) $successfulBookings->sum('total_amount');
         $walkInIncome = (float) $successfulBookings->where('booking_type', BookingType::WalkIn)->sum('total_amount');
-        $onlineIncome = $netIncome - $walkInIncome;
+        $onlineIncome = (float) $successfulBookings->filter(fn (Booking $b): bool => $b->payment_method->requiresQrProof())->sum('total_amount');
         $pendingVerificationAmount = (float) $pendingVerificationBookings->sum('total_amount');
         $refundedAmount = (float) $refundedBookings->sum('total_amount');
         $pendingRefundAmount = (float) $pendingRefundBookings->sum('total_amount');
@@ -120,7 +126,7 @@ class OwnerReportService
         $noShowCount = $bookings->where('status', BookingStatus::NoShow)->count();
         $expiredCount = $bookings->where('status', BookingStatus::Expired)->count();
         $waitlistedCount = $bookings->where('status', BookingStatus::Waitlisted)->count();
-        $walkInCount = $bookings->where('booking_type', BookingType::WalkIn)->count();
+        $walkInCount = $successfulBookings->where('booking_type', BookingType::WalkIn)->count();
         $pendingVerificationCount = $pendingVerificationBookings->count();
 
         // Payment Method Breakdown (verified net income + pending QR hold amounts per method)
@@ -176,10 +182,10 @@ class OwnerReportService
                 'is_active' => $unit->is_active,
                 'rate' => (float) $unit->rate,
                 'successful' => $unitSuccessful->count(),
-                'walk_in' => $unitBookings->where('booking_type', BookingType::WalkIn)->count(),
+                'walk_in' => $unitSuccessful->where('booking_type', BookingType::WalkIn)->count(),
                 'moved' => $unitBookings->filter(fn (Booking $b): bool => (int) ($b->reschedule_count ?? 0) > 0)->count(),
                 'cancelled_or_refunded' => $unitBookings->filter(
-                    fn (Booking $b): bool => in_array($b->status, [BookingStatus::Cancelled, BookingStatus::NoShow], true)
+                    fn (Booking $b): bool => in_array($b->status, [BookingStatus::Cancelled, BookingStatus::NoShow, BookingStatus::Expired], true)
                         || $b->refund_status === RefundStatus::Approved
                 )->count(),
                 'refunded_amount' => $unitRefundedAmount,
@@ -189,10 +195,13 @@ class OwnerReportService
         }
 
         $unitTotals = [
-            'successful' => array_sum(array_column($unitRows, 'successful')),
-            'walk_in' => array_sum(array_column($unitRows, 'walk_in')),
-            'moved' => array_sum(array_column($unitRows, 'moved')),
-            'cancelled_or_refunded' => array_sum(array_column($unitRows, 'cancelled_or_refunded')),
+            'successful' => $successfulBookings->count(),
+            'walk_in' => $walkInCount,
+            'moved' => $movedCount,
+            'cancelled_or_refunded' => $bookings->filter(
+                fn (Booking $b): bool => in_array($b->status, [BookingStatus::Cancelled, BookingStatus::NoShow, BookingStatus::Expired], true)
+                    || $b->refund_status === RefundStatus::Approved
+            )->count(),
             'refunded_amount' => array_sum(array_column($unitRows, 'refunded_amount')),
             'pending_amount' => array_sum(array_column($unitRows, 'pending_amount')),
             'net_income' => array_sum(array_column($unitRows, 'net_income')),
@@ -252,7 +261,6 @@ class OwnerReportService
             'Refund Status',
             'Refund Reason',
             'Payment Method',
-            'Reference #',
             'Amount (PHP)',
         ]];
 
@@ -275,7 +283,6 @@ class OwnerReportService
                     $booking->refund_status?->label() ?? 'None',
                     (string) ($booking->refund_reason ?? ''),
                     $booking->payment_method->shortLabel(),
-                    (string) ($booking->payment_reference_number ?? ''),
                     number_format((float) $booking->total_amount, 2, '.', ''),
                 ],
             );
@@ -365,7 +372,8 @@ class OwnerReportService
 
         $grouped = Booking::query()
             ->where('business_id', $businessId)
-            ->where('created_at', '>=', $start->utc())
+            ->where('booking_type', '!=', BookingType::GroupSession->value)
+            ->where('created_at', '>=', $start->timezone(config('app.timezone', 'Asia/Manila')))
             ->get(['id', 'status', 'refund_status', 'total_amount', 'created_at'])
             ->groupBy(fn (Booking $b) => $b->created_at->timezone('Asia/Manila')->toDateString());
 

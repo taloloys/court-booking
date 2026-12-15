@@ -5,8 +5,8 @@
     "start_url": "/",
     "display": "standalone",
     "orientation": "any",
-    "background_color": "#0F1A2E",
-    "theme_color": "#0F1A2E",
+    "background_color": "#170C1B",
+    "theme_color": "#170C1B",
     "icons": [
         {
             "src": "/favicon-192x192.png",

@@ -2,6 +2,13 @@
     $authUser = auth()->user();
     $presets = \App\Enums\ThemePreset::cases();
     $isAuthenticated = $authUser !== null;
+    $isSuperAdmin = $authUser?->isSuperAdmin() ?? false;
+    $publicLandingPresetValue = $isSuperAdmin
+        ? app(\App\Services\PlatformThemeService::class)->currentLandingPreset()
+        : null;
+    $publicLandingPreset = $publicLandingPresetValue
+        ? (\App\Enums\ThemePreset::tryFrom($publicLandingPresetValue) ?? \App\Enums\ThemePreset::Plum)
+        : null;
 @endphp
 
 {{-- Floating Right-Edge Personalize Theme Trigger --}}
@@ -12,7 +19,7 @@
     aria-controls="rally-theme-drawer"
     aria-expanded="false"
     title="Personalize Theme"
-    class="no-print group fixed top-1/2 right-0 z-40 inline-flex h-12 -translate-y-1/2 cursor-pointer items-center gap-2 rounded-l-2xl border border-r-0 border-rally-border bg-rally-surface/95 pr-2.5 pl-3 text-xs font-bold text-rally-ink shadow-[var(--shadow-rally-float)] backdrop-blur-md transition duration-200 hover:pr-3.5 hover:border-rally-accent hover:text-rally-accent"
+    class="no-print group fixed right-3 bottom-20 z-30 inline-flex h-11 cursor-pointer items-center gap-2 rounded-2xl border border-rally-border bg-rally-surface/95 px-3 text-xs font-bold text-rally-ink shadow-[var(--shadow-rally-float)] backdrop-blur-md transition duration-200 hover:border-rally-accent hover:text-rally-accent sm:top-1/2 sm:right-0 sm:bottom-auto sm:z-40 sm:h-12 sm:-translate-y-1/2 sm:rounded-r-none sm:rounded-l-2xl sm:border-r-0 sm:pr-2.5 sm:pl-3 sm:hover:pr-3.5"
 >
     <svg class="h-4 w-4 text-rally-accent transition-transform duration-300 group-hover:rotate-45" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/>
@@ -30,6 +37,10 @@
     data-theme-drawer-backdrop
     data-authenticated="{{ $isAuthenticated ? 'true' : 'false' }}"
     data-save-url="{{ route('preferences.theme.update') }}"
+    @if ($isSuperAdmin && $publicLandingPreset)
+        data-public-landing-url="{{ route('preferences.theme.public-landing') }}"
+        data-public-landing-preset="{{ $publicLandingPreset->value }}"
+    @endif
     class="no-print rally-overlay fixed inset-0 z-50 hidden justify-end bg-rally-ink-deep/60 backdrop-blur-[2px]"
     role="dialog"
     aria-modal="true"
@@ -118,10 +129,55 @@
                     @endforeach
                 </div>
             </div>
+
+            @if ($isSuperAdmin && $publicLandingPreset)
+                @php $landingSwatches = $publicLandingPreset->swatches(); @endphp
+                {{-- Explicit Super Admin Public Landing Page (/) Theme Control --}}
+                <div class="rounded-2xl border border-rally-border bg-rally-subtle/80 p-4">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="font-mono text-[10px] font-bold tracking-[0.12em] text-rally-accent uppercase">
+                            Public Landing Page (/)
+                        </div>
+                        <span
+                            data-public-landing-sync-badge
+                            class="hidden rounded-full bg-slot-available-bg px-2 py-0.5 font-mono text-[10px] font-bold text-slot-available-fg"
+                        >
+                            Live on /
+                        </span>
+                    </div>
+                    <p class="mt-1 text-[11px] leading-relaxed text-rally-muted">
+                        Preview themes safely in your Admin Console above, then apply your chosen palette to the main public landing page (<span class="font-mono">/</span>). Individual businesses keep their own storefront themes.
+                    </p>
+                    <div class="mt-3 flex items-center justify-between gap-2 rounded-xl border border-rally-border bg-rally-surface px-3 py-2">
+                        <div class="flex min-w-0 items-center gap-2.5">
+                            <span data-public-landing-swatches class="flex shrink-0 -space-x-1" aria-hidden="true">
+                                <span class="h-4 w-4 rounded-full ring-1 ring-rally-surface" style="background-color: {{ $landingSwatches[0] }}"></span>
+                                <span class="h-4 w-4 rounded-full ring-1 ring-rally-surface" style="background-color: {{ $landingSwatches[1] }}"></span>
+                                <span class="h-4 w-4 rounded-full ring-1 ring-rally-surface" style="background-color: {{ $landingSwatches[2] }}"></span>
+                            </span>
+                            <div class="min-w-0">
+                                <div class="text-[10px] font-semibold text-rally-muted">Currently live on /</div>
+                                <div data-public-landing-label class="font-display truncate text-xs font-bold text-rally-ink">
+                                    {{ $publicLandingPreset->label() }}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <button
+                        type="button"
+                        data-apply-public-landing-theme
+                        class="mt-3 inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-rally-accent px-3.5 text-xs font-bold text-white shadow-[var(--shadow-rally-accent)] transition hover:bg-rally-accent-hover disabled:cursor-default disabled:opacity-60"
+                    >
+                        <span data-apply-public-landing-text>Apply Selected Theme to Public Landing Page</span>
+                    </button>
+                </div>
+            @endif
         </div>
 
         <div class="border-t border-rally-border bg-rally-cream/70 px-5 py-3.5 text-[11px] leading-relaxed text-rally-muted">
-            @if ($isAuthenticated)
+            @if ($isAuthenticated && $authUser->isBusinessOwner() && $authUser->business)
+                <strong class="font-bold text-rally-ink">Synced to {{ $authUser->business->name }}</strong> — your color palette applies to both your portal and your public booking page for all customers.
+            @elseif ($isAuthenticated)
                 <strong class="font-bold text-rally-ink">Synced to {{ $authUser->email }}</strong> — your color palette and Light/Dark preference follow your account automatically whenever you log in.
             @else
                 Saved on this browser. <a href="{{ route('login') }}" class="font-bold text-rally-accent hover:underline">Sign in</a> to save your preferred color palette to your account across devices.

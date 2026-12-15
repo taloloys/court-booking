@@ -77,7 +77,10 @@ class AdminReportService
         $range = $this->resolveDateRange($preset, $customFrom, $customTo);
 
         $businessesQuery = Business::query()
-            ->with(['owners' => fn ($q) => $q->orderBy('name')])
+            ->with([
+                'businessCategory',
+                'owners' => fn ($q) => $q->orderBy('name'),
+            ])
             ->withCount(['activeUnits', 'bookableUnits'])
             ->orderBy('name');
 
@@ -93,11 +96,12 @@ class AdminReportService
             $paymentsQuery->where('business_id', $businessId);
         }
         if ($range['start'] !== null && $range['end'] !== null) {
-            $startUtc = $range['start']->utc();
-            $endUtc = $range['end']->utc();
-            $paymentsQuery->where(function ($q) use ($startUtc, $endUtc): void {
-                $q->whereBetween('paid_at', [$startUtc, $endUtc])
-                    ->orWhere(fn ($sub) => $sub->whereNull('paid_at')->whereBetween('created_at', [$startUtc, $endUtc]));
+            $appTimezone = config('app.timezone', 'Asia/Manila');
+            $startLocal = $range['start']->timezone($appTimezone);
+            $endLocal = $range['end']->timezone($appTimezone);
+            $paymentsQuery->where(function ($q) use ($startLocal, $endLocal): void {
+                $q->whereBetween('paid_at', [$startLocal, $endLocal])
+                    ->orWhere(fn ($sub) => $sub->whereNull('paid_at')->whereBetween('created_at', [$startLocal, $endLocal]));
             });
         }
         $periodPayments = $paymentsQuery->get();
@@ -137,24 +141,27 @@ class AdminReportService
 
         // SaaS Subscription Cohort & Receivable Financials
         $paidBusinesses = $businesses->filter(
-            fn (Business $b) => ! $b->isSubscriptionSuspended() && $b->subscription_status === SubscriptionStatus::Active
+            fn (Business $b) => ! $b->isSubscriptionSuspended() && ! $b->isInGracePeriod() && $b->subscription_status === SubscriptionStatus::Active
         );
         $trialBusinesses = $businesses->filter(
-            fn (Business $b) => ! $b->isSubscriptionSuspended() && $b->subscription_status === SubscriptionStatus::Trial
+            fn (Business $b) => ! $b->isSubscriptionSuspended() && ! $b->isInGracePeriod() && $b->subscription_status === SubscriptionStatus::Trial
         );
+        $pastDueBusinesses = $businesses->filter(fn (Business $b) => $b->isInGracePeriod());
         $suspendedBusinesses = $businesses->filter(fn (Business $b) => $b->isSubscriptionSuspended());
         $expiringSoonBusinesses = $businesses->filter(fn (Business $b) => $b->isExpiringSoon(7));
 
         $paidCount = $paidBusinesses->count();
         $trialCount = $trialBusinesses->count();
+        $pastDueCount = $pastDueBusinesses->count();
         $suspendedCount = $suspendedBusinesses->count();
         $expiringSoonCount = $expiringSoonBusinesses->count();
 
         $activeMrr = $paidCount * self::MONTHLY_PLAN_RATE;
         $projectedArr = $activeMrr * 12;
         $trialPipelineMrr = $trialCount * self::MONTHLY_PLAN_RATE;
-        $upcomingRenewalAmount = $expiringSoonCount * self::MONTHLY_PLAN_RATE;
-        $atRiskMrr = $suspendedCount * self::MONTHLY_PLAN_RATE;
+        $pastDueMrr = $pastDueCount * self::MONTHLY_PLAN_RATE;
+        $upcomingRenewalAmount = ($expiringSoonCount + $pastDueCount) * self::MONTHLY_PLAN_RATE;
+        $atRiskMrr = ($suspendedCount + $pastDueCount) * self::MONTHLY_PLAN_RATE;
 
         // Channel breakdown (GCash, GoTyme, MariBank, Cash) — approved + pending awaiting reconciliation
         $channels = ['GCash', 'GoTyme', 'MariBank', 'Cash'];
@@ -183,7 +190,11 @@ class AdminReportService
             $bookingsQuery->where('business_id', $businessId);
         }
         if ($range['start'] !== null && $range['end'] !== null) {
-            $bookingsQuery->whereBetween('created_at', [$range['start']->utc(), $range['end']->utc()]);
+            $appTimezone = config('app.timezone', 'Asia/Manila');
+            $bookingsQuery->whereBetween('created_at', [
+                $range['start']->timezone($appTimezone),
+                $range['end']->timezone($appTimezone),
+            ]);
         }
         /** @var Collection<int, Booking> $periodBookings */
         $periodBookings = $bookingsQuery->get();
@@ -265,7 +276,7 @@ class AdminReportService
                 'id' => $biz->id,
                 'name' => $biz->name,
                 'slug' => $biz->slug,
-                'category' => $biz->category->label(),
+                'category' => $biz->categoryLabel(),
                 'address' => $biz->address,
                 'contact_phone' => $biz->contact_phone,
                 'owner_name' => $primaryOwner?->name ?? 'Unassigned',
@@ -298,6 +309,7 @@ class AdminReportService
             'total_bookings' => array_sum(array_column($businessRows, 'total_bookings')),
             'successful_bookings' => array_sum(array_column($businessRows, 'successful_bookings')),
             'walk_in_bookings' => array_sum(array_column($businessRows, 'walk_in_bookings')),
+            'moved_bookings' => array_sum(array_column($businessRows, 'moved_bookings')),
             'cancelled_or_lost' => array_sum(array_column($businessRows, 'cancelled_or_lost')),
             'refunded_amount' => array_sum(array_column($businessRows, 'refunded_amount')),
             'pending_qr_volume' => array_sum(array_column($businessRows, 'pending_qr_volume')),
@@ -321,6 +333,8 @@ class AdminReportService
                 'paid_businesses_count' => $paidCount,
                 'trial_businesses_count' => $trialCount,
                 'trial_pipeline_mrr' => $trialPipelineMrr,
+                'past_due_businesses_count' => $pastDueCount,
+                'past_due_mrr' => $pastDueMrr,
                 'expiring_soon_count' => $expiringSoonCount,
                 'upcoming_renewal_amount' => $upcomingRenewalAmount,
                 'suspended_businesses_count' => $suspendedCount,
@@ -430,7 +444,7 @@ class AdminReportService
                 (int) ($totals['total_bookings'] ?? 0),
                 (int) ($totals['successful_bookings'] ?? 0),
                 (int) ($totals['walk_in_bookings'] ?? 0),
-                '',
+                (int) ($totals['moved_bookings'] ?? 0),
                 (int) ($totals['cancelled_or_lost'] ?? 0),
                 number_format((float) ($totals['refunded_amount'] ?? 0), 2, '.', ''),
                 number_format((float) ($totals['pending_qr_volume'] ?? 0), 2, '.', ''),
@@ -453,7 +467,6 @@ class AdminReportService
             'Date (Asia/Manila)',
             'Partner Business',
             'Channel',
-            'Reference Number',
             'Status',
             'Amount (PHP)',
             'Days Extended',
@@ -468,7 +481,6 @@ class AdminReportService
                     ($payment->paid_at ?? $payment->created_at)?->timezone('Asia/Manila')->format('Y-m-d H:i') ?? '—',
                     $payment->business?->name ?? 'Unknown',
                     $payment->payment_channel,
-                    $payment->reference_number ?? '',
                     $payment->status->label(),
                     number_format((float) $payment->amount, 2, '.', ''),
                     $payment->days_extended,
@@ -505,7 +517,7 @@ class AdminReportService
         $today = CarbonImmutable::now('Asia/Manila')->startOfDay();
         $start = $today->subDays(6);
 
-        $query = Booking::query()->where('created_at', '>=', $start->utc());
+        $query = Booking::query()->where('created_at', '>=', $start->timezone(config('app.timezone', 'Asia/Manila')));
         if ($businessId !== null) {
             $query->where('business_id', $businessId);
         }

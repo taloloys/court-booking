@@ -1,7 +1,7 @@
 import jsQR from 'jsqr';
 
 const MAX_PAYLOAD_LENGTH = 256;
-const SAME_CODE_COOLDOWN_MS = 2500;
+const SAME_CODE_COOLDOWN_MS = 5000;
 const POST_SCAN_PAUSE_MS = 1200;
 const SCAN_INTERVAL_MS = 180;
 const MAX_DECODE_DIMENSION = 1200;
@@ -93,14 +93,14 @@ function bindScanner(root) {
         return window.Livewire.find(lwEl.getAttribute('wire:id'));
     };
 
-    const deliverPayload = async (rawValue) => {
+    const deliverPayload = async (rawValue, { force = false } = {}) => {
         const clean = String(rawValue || '').trim().slice(0, MAX_PAYLOAD_LENGTH);
         if (!clean) {
             return;
         }
 
         const now = Date.now();
-        if (clean === lastDecodedValue && now - lastDecodedAt < SAME_CODE_COOLDOWN_MS) {
+        if (!force && clean === lastDecodedValue && now - lastDecodedAt < SAME_CODE_COOLDOWN_MS) {
             return;
         }
 
@@ -122,9 +122,7 @@ function bindScanner(root) {
                     manualInput.dispatchEvent(new Event('input', { bubbles: true }));
                 }
             }
-            if (isRunning) {
-                setStatus('Ready to scan next QR pass…');
-            }
+            setStatus(isRunning ? 'Ready to scan next QR pass…' : 'QR code read — review booking details.');
         } catch {
             setError('Could not submit scanned QR code. Please try again or enter the code manually.');
         } finally {
@@ -340,7 +338,7 @@ function bindScanner(root) {
                 return;
             }
 
-            await deliverPayload(result.data);
+            await deliverPayload(result.data, { force: true });
         } catch {
             setError('Could not read that image file. Try a clearer screenshot or type the booking code.');
             setStatus(isRunning ? 'Point camera at the customer’s QR pass…' : 'Ready to scan.');

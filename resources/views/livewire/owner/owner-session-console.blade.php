@@ -2,7 +2,7 @@
     use App\Enums\GroupSessionStatus;
 @endphp
 
-<div wire:poll.8s>
+<div wire:poll.8s.visible>
     <section class="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
         {{-- Top Bar --}}
         <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -283,23 +283,35 @@
                         <p class="mt-1 text-xs text-rally-muted">Register an on-site player directly into the session (or waitlist if full).</p>
 
                         <form wire:submit="addWalkInPlayer" class="mt-4 flex flex-col gap-3">
-                            <input
-                                type="text"
-                                wire:model="walkInName"
-                                required
-                                placeholder="Player name"
-                                aria-label="Walk-in player name"
-                                class="min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 text-sm focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
-                            >
-                            <div class="grid grid-cols-2 gap-2.5">
+                            <div>
                                 <input
-                                    type="tel"
-                                    wire:model="walkInPhone"
+                                    type="text"
+                                    wire:model="walkInName"
                                     required
-                                    placeholder="0917..."
-                                    aria-label="Walk-in player phone"
-                                    class="min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-xs focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                                    placeholder="Participant name"
+                                    aria-label="Walk-in participant name"
+                                    class="min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 text-sm focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
                                 >
+                                @error('walkInName') <p class="mt-1 text-[11px] text-slot-danger-fg">{{ $message }}</p> @enderror
+                            </div>
+                            <div class="grid grid-cols-2 gap-2.5">
+                                <div>
+                                    <input
+                                        type="tel"
+                                        inputmode="numeric"
+                                        pattern="[0-9]{10,13}"
+                                        maxlength="24"
+                                        data-digits-only
+                                        wire:model="walkInPhone"
+                                        required
+                                        title="Enter 10 to 13 digits only (e.g. 09175559001)"
+                                        placeholder="09175559001"
+                                        oninput="this.value = this.value.replace(/\D/g, '').slice(0, 13);"
+                                        aria-label="Walk-in participant phone"
+                                        class="min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-xs placeholder:font-normal placeholder:text-rally-muted/45 focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                                    >
+                                    @error('walkInPhone') <p class="mt-1 text-[11px] text-slot-danger-fg">{{ $message }}</p> @enderror
+                                </div>
                                 <select
                                     wire:model="walkInSkill"
                                     aria-label="Walk-in player skill level"
@@ -312,10 +324,10 @@
                             </div>
                             <label class="inline-flex min-h-11 cursor-pointer items-center gap-2 text-xs font-medium text-rally-charcoal">
                                 <input type="checkbox" wire:model="walkInAutoCheckIn" class="h-4 w-4 rounded accent-rally-accent">
-                                <span>Check in immediately &amp; add to live paddle queue</span>
+                                <span>Check in immediately &amp; add to live queue</span>
                             </label>
-                            <x-rally.button type="submit" variant="secondary" class="w-full">
-                                Add Player
+                            <x-rally.button type="submit" variant="secondary" wire:loading.attr="disabled" wire:target="addWalkInPlayer" class="w-full">
+                                Add Participant
                             </x-rally.button>
                         </form>
                     </div>

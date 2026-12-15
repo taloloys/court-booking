@@ -4,6 +4,7 @@ namespace App\Livewire\Public;
 
 use App\Enums\BookingType;
 use App\Models\Booking;
+use App\Services\NotificationService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Attributes\Layout;
@@ -50,22 +51,41 @@ class BookingPassLookup extends Component
             return null;
         }
 
+        NotificationService::trackGuestBookingCode($booking->booking_code);
+
         return $this->redirectRoute('bookings.pass', ['booking' => $booking->booking_code]);
     }
 
     public function render(): View
     {
-        $recentCode = session('rally.last_booking_code');
-        $recentBooking = is_string($recentCode) && $recentCode !== ''
+        $trackedCodes = session(NotificationService::SESSION_RECENT_CODES_KEY, []);
+        if (! is_array($trackedCodes)) {
+            $trackedCodes = [];
+        }
+
+        $lastCode = session('rally.last_booking_code');
+        if (is_string($lastCode) && trim($lastCode) !== '') {
+            array_unshift($trackedCodes, strtoupper(trim($lastCode)));
+        }
+
+        $orderedCodes = array_values(array_unique(array_filter(array_map(
+            static fn (mixed $code): string => is_string($code) ? strtoupper(trim($code)) : '',
+            $trackedCodes
+        ))));
+
+        $recentBookings = $orderedCodes !== []
             ? Booking::query()
                 ->with(['business', 'slots.bookableUnit'])
-                ->where('booking_code', $recentCode)
+                ->whereIn('booking_code', array_slice($orderedCodes, 0, 10))
                 ->where('booking_type', BookingType::Standard->value)
-                ->first()
-            : null;
+                ->get()
+                ->sortBy(static fn (Booking $booking): int => (int) array_search($booking->booking_code, $orderedCodes, true))
+                ->values()
+            : collect();
 
         return view('livewire.public.booking-pass-lookup', [
-            'recentBooking' => $recentBooking,
+            'recentBooking' => $recentBookings->first(),
+            'recentBookings' => $recentBookings,
         ]);
     }
 }

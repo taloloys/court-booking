@@ -2,8 +2,10 @@
 
 namespace App\Livewire\Public;
 
-use App\Enums\BusinessCategory;
+use App\Services\BusinessAdminService;
+use App\Services\BusinessCategoryService;
 use App\Services\PartnerApplicationService;
+use DomainException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\Rule;
@@ -40,9 +42,20 @@ class PartnerApplicationForm extends Component
 
     public ?string $rateLimitError = null;
 
-    public function updatedCategory(string $value): void
+    public function mount(BusinessCategoryService $categoryService): void
     {
-        $parsed = BusinessCategory::tryFrom($value);
+        $defaultCategory = $categoryService->findActiveBySlug($this->category)
+            ?? $categoryService->active()->first();
+
+        if ($defaultCategory !== null) {
+            $this->category = $defaultCategory->slug;
+            $this->unitLabel = $defaultCategory->defaultUnitLabel();
+        }
+    }
+
+    public function updatedCategory(string $value, BusinessCategoryService $categoryService): void
+    {
+        $parsed = $categoryService->findActiveBySlug($value);
         if ($parsed !== null) {
             $this->unitLabel = $parsed->defaultUnitLabel();
         }
@@ -63,17 +76,29 @@ class PartnerApplicationForm extends Component
         $rateKey = 'partner-application:'.(request()->ip() ?? 'unknown');
         if (RateLimiter::tooManyAttempts($rateKey, 5)) {
             $seconds = RateLimiter::availableIn($rateKey);
-            $this->rateLimitError = "Too many applications submitted recently. Please try again in {$seconds} seconds or text 09224689057.";
+            $billingPhone = (string) config('billing.account_number', '09224689057');
+            $this->rateLimitError = "Too many applications submitted recently. Please try again in {$seconds} seconds or text {$billingPhone}.";
 
             return;
         }
 
-        $validCategories = array_map(static fn (BusinessCategory $cat) => $cat->value, BusinessCategory::cases());
-
         $this->validate(
             [
-                'businessName' => ['required', 'string', 'min:2', 'max:120'],
-                'category' => ['required', 'string', Rule::in($validCategories)],
+                'businessName' => [
+                    'required',
+                    'string',
+                    'min:2',
+                    'max:120',
+                    function (string $attribute, mixed $value, \Closure $fail): void {
+                        $clean = BusinessAdminService::cleanBusinessName((string) $value);
+                        if (BusinessAdminService::businessNameExists($clean)) {
+                            $fail("A business named \"{$clean}\" is already listed. Please use a distinct business or branch name.");
+                        } elseif (PartnerApplicationService::pendingApplicationNameExists($clean)) {
+                            $fail("An application for \"{$clean}\" is already pending review.");
+                        }
+                    },
+                ],
+                'category' => ['required', 'string', Rule::exists('business_categories', 'slug')->where('is_active', true)],
                 'unitLabel' => ['required', 'string', 'min:2', 'max:40'],
                 'unitsCount' => ['required', 'regex:/^\d+$/', 'integer', 'min:1', 'max:50'],
                 'startingRate' => ['required', 'regex:/^\d+$/', 'integer', 'min:0', 'max:100000'],
@@ -102,18 +127,24 @@ class PartnerApplicationForm extends Component
 
         RateLimiter::hit($rateKey, 600);
 
-        $application = $applicationService->submitApplication([
-            'business_name' => $this->businessName,
-            'category' => $this->category,
-            'unit_label' => $this->unitLabel,
-            'units_count' => (int) $this->unitsCount,
-            'starting_rate' => (float) $this->startingRate,
-            'address' => $this->address,
-            'contact_name' => $this->contactName,
-            'contact_phone' => $this->contactPhone,
-            'contact_email' => $this->contactEmail,
-            'notes' => $this->notes,
-        ]);
+        try {
+            $application = $applicationService->submitApplication([
+                'business_name' => $this->businessName,
+                'category' => $this->category,
+                'unit_label' => $this->unitLabel,
+                'units_count' => (int) $this->unitsCount,
+                'starting_rate' => (float) $this->startingRate,
+                'address' => $this->address,
+                'contact_name' => $this->contactName,
+                'contact_phone' => $this->contactPhone,
+                'contact_email' => $this->contactEmail,
+                'notes' => $this->notes,
+            ]);
+        } catch (DomainException $e) {
+            $this->addError('businessName', $e->getMessage());
+
+            return;
+        }
 
         $this->submittedReferenceCode = $application->reference_code;
         $this->submittedBusinessName = $application->business_name;
@@ -140,10 +171,10 @@ class PartnerApplicationForm extends Component
         $this->resetValidation();
     }
 
-    public function render(): View
+    public function render(BusinessCategoryService $categoryService): View
     {
         return view('livewire.public.partner-application-form', [
-            'categories' => BusinessCategory::cases(),
+            'categories' => $categoryService->active(),
         ]);
     }
 }

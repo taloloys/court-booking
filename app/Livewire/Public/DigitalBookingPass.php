@@ -4,13 +4,15 @@ namespace App\Livewire\Public;
 
 use App\Enums\BookingStatus;
 use App\Enums\BookingType;
+use App\Enums\PaymentMethod;
 use App\Exceptions\DailyBookingLimitExceededException;
-use App\Exceptions\DuplicatePaymentReferenceException;
 use App\Exceptions\InvalidBookingStateException;
 use App\Exceptions\InvalidSlotRequestException;
 use App\Exceptions\SlotAlreadyTakenException;
 use App\Models\BookableUnit;
 use App\Models\Booking;
+use App\Models\UserNotification;
+use App\Services\NotificationService;
 use App\Services\QrCodeGenerator;
 use App\Services\SlotAvailabilityService;
 use App\Services\SlotBookingService;
@@ -19,6 +21,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 use Livewire\WithFileUploads;
@@ -36,7 +39,7 @@ class DigitalBookingPass extends Component
 
     public ?string $actionSuccess = null;
 
-    public string $paymentReferenceNumber = '';
+    public string $selectedPaymentMethod = 'gcash';
 
     public mixed $paymentProof = null;
 
@@ -59,23 +62,35 @@ class DigitalBookingPass extends Component
 
     public string $refundReason = '';
 
-    public function mount(Booking $booking): void
+    public function mount(Booking $booking, SlotBookingService $bookingService): void
     {
         if ($booking->booking_type !== BookingType::Standard) {
             abort(404);
         }
 
+        if ($booking->status === BookingStatus::PendingVerification) {
+            $bookingService->releaseExpiredHolds($booking->business_id);
+            $booking->refresh();
+        }
+
         $this->booking = $booking->load(['business.activeUnits', 'slots.bookableUnit']);
-        $this->paymentReferenceNumber = (string) ($this->booking->payment_reference_number ?? '');
+        $publicMethods = $this->booking->business?->publicPaymentMethods() ?? PaymentMethod::publicOnlineCases();
+        $this->selectedPaymentMethod = $this->booking->payment_method->requiresQrProof()
+            ? $this->booking->payment_method->value
+            : ($publicMethods[0]->value ?? PaymentMethod::GCash->value);
         $firstSlot = $this->booking->slots->first();
         $this->rescheduleDate = $firstSlot?->date?->toDateString() ?? CarbonImmutable::now('Asia/Manila')->toDateString();
         $this->rescheduleUnitId = $firstSlot?->bookable_unit_id ?? $this->booking->business?->activeUnits->first()?->id;
 
-        session()->put('rally.last_booking_code', $this->booking->booking_code);
+        NotificationService::trackGuestBookingCode($this->booking->booking_code);
     }
 
-    public function refreshPass(): void
+    public function refreshPass(SlotBookingService $bookingService): void
     {
+        if ($this->booking->status === BookingStatus::PendingVerification) {
+            $bookingService->releaseExpiredHolds($this->booking->business_id);
+        }
+
         $this->booking->refresh()->load(['business.activeUnits', 'slots.bookableUnit']);
     }
 
@@ -95,46 +110,65 @@ class DigitalBookingPass extends Component
         RateLimiter::hit($throttleKey, 60);
 
         $this->validate([
-            'paymentReferenceNumber' => ['required', 'string', 'min:4', 'max:80'],
-            'paymentProof' => ['nullable', 'image', 'max:4096'],
+            'selectedPaymentMethod' => ['required', 'string', Rule::in(PaymentMethod::publicOnlineValues())],
+            'paymentProof' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ], [
-            'paymentReferenceNumber.required' => 'Enter the GCash or Maya transaction reference number.',
-            'paymentReferenceNumber.min' => 'Reference number looks too short.',
+            'selectedPaymentMethod.required' => 'Select a payment method to submit your payment proof.',
+            'paymentProof.required' => 'Upload a screenshot of your payment receipt.',
+            'paymentProof.image' => 'Receipt proof must be a valid image file (JPG, PNG, or WebP).',
+            'paymentProof.mimes' => 'Receipt proof must be JPG, PNG, or WebP.',
+            'paymentProof.max' => 'Receipt screenshot must be 5 MB or smaller.',
         ]);
 
+        $bookingService->releaseExpiredHolds($this->booking->business_id);
         $this->booking->refresh();
+
         if ($this->booking->status !== BookingStatus::PendingVerification || $this->booking->isHoldExpired()) {
             $this->paymentProof = null;
-            $this->actionError = 'Payment proof can only be submitted while your verification hold is active.';
+            $this->actionError = ($this->booking->status === BookingStatus::Expired || $this->booking->isHoldExpired())
+                ? 'Payment proof can only be submitted while your verification hold is active — your hold has expired and the slot has been released. Do not send payment.'
+                : 'Payment proof can only be submitted while your verification hold is active.';
 
             return;
         }
 
+        $chosenMethod = PaymentMethod::from($this->selectedPaymentMethod);
         $previousProofPath = $this->booking->payment_proof_path;
-        $storedPath = null;
-        if ($this->paymentProof !== null) {
-            $storedPath = $this->paymentProof->store('payment-proofs');
+        $storedPath = $this->paymentProof->store('payment-proofs');
+
+        if (! is_string($storedPath) || $storedPath === '') {
+            $this->paymentProof = null;
+            $this->actionError = 'Unable to save your receipt image right now. Please try uploading again.';
+
+            return;
         }
 
         try {
             $this->booking = $bookingService->submitPaymentProof(
                 booking: $this->booking,
-                referenceNumber: $this->paymentReferenceNumber,
                 proofPath: $storedPath,
+                paymentMethod: $chosenMethod,
             );
 
-            if ($storedPath !== null && $previousProofPath !== null && $previousProofPath !== $storedPath) {
+            if ($previousProofPath !== null && $previousProofPath !== $storedPath) {
                 Storage::disk()->delete($previousProofPath);
             }
 
             $this->paymentProof = null;
-            $this->paymentSuccess = 'Payment proof submitted! The business owner will verify and confirm your booking shortly.';
-            $this->dispatch('rally-toast', message: 'Payment proof submitted for verification.');
-        } catch (DuplicatePaymentReferenceException|InvalidBookingStateException $e) {
-            if ($storedPath !== null) {
-                Storage::disk()->delete($storedPath);
+            if ($this->booking->status === BookingStatus::Confirmed) {
+                $this->paymentSuccess = 'Receipt uploaded! Your reservation is auto-accepted and your Check-In QR is now unlocked (verified on-site).';
+                $this->dispatch('rally-toast', message: 'Booking confirmed! Check-In QR unlocked.');
+            } else {
+                $this->paymentSuccess = 'Payment proof submitted! Staff or the owner will review your uploaded receipt to approve your pass.';
+                $this->dispatch('rally-toast', message: 'Payment receipt submitted for review.');
             }
+        } catch (InvalidBookingStateException $e) {
+            Storage::disk()->delete($storedPath);
             $this->actionError = $e->getMessage();
+        } catch (\Throwable $e) {
+            Storage::disk()->delete($storedPath);
+            report($e);
+            $this->actionError = 'Something went wrong while saving your receipt. Please try again.';
         }
     }
 
@@ -171,6 +205,10 @@ class DigitalBookingPass extends Component
 
     public function toggleRescheduleTime(string $startTime): void
     {
+        if (! preg_match('/^\d{2}:\d{2}(:\d{2})?$/', $startTime)) {
+            return;
+        }
+
         $requiredCount = max(1, $this->booking->slots->count());
 
         if (in_array($startTime, $this->rescheduleStartTimes, true)) {
@@ -328,9 +366,13 @@ class DigitalBookingPass extends Component
         $this->booking->loadMissing(['business.activeUnits', 'slots.bookableUnit']);
 
         $passUrl = route('bookings.pass', ['booking' => $this->booking->booking_code]);
-        $qrSvg = $qrCodeGenerator->svg($passUrl, 184);
+        $canRevealCheckInQr = $this->booking->canRevealCheckInQr();
+        $qrSvg = $canRevealCheckInQr ? $qrCodeGenerator->svg($passUrl, 184) : null;
 
-        $firstSlotDate = $this->booking->slots->first()?->date;
+        $firstSlot = $this->booking->slots->first();
+        $firstSlotDate = $firstSlot?->date;
+        $isHalfHourBooking = $firstSlot !== null
+            && (int) CarbonImmutable::parse((string) $firstSlot->start_time)->diffInMinutes(CarbonImmutable::parse((string) $firstSlot->end_time)) === 30;
         $business = $this->booking->business;
 
         $availableRescheduleSlots = [];
@@ -349,7 +391,11 @@ class DigitalBookingPass extends Component
             $targetUnitMatrix = collect($matrix['units'])->firstWhere('id', (int) $this->rescheduleUnitId);
 
             if (is_array($targetUnitMatrix)) {
-                foreach ($targetUnitMatrix['slots'] as $slot) {
+                $candidateSlots = $isHalfHourBooking
+                    ? ($targetUnitMatrix['half_hour_slots'] ?? [])
+                    : ($targetUnitMatrix['slots'] ?? []);
+
+                foreach ($candidateSlots as $slot) {
                     $isOwnedByThisBooking = ($slot['active_booking']['id'] ?? null) === $this->booking->id;
                     if (! $slot['is_past'] && ($slot['status'] === 'available' || $isOwnedByThisBooking)) {
                         $availableRescheduleSlots[] = [
@@ -371,17 +417,54 @@ class DigitalBookingPass extends Component
         $hasOnlinePayment = $this->booking->payment_method->requiresQrProof();
         $currentUnitIds = $this->booking->slots->pluck('bookable_unit_id')->all();
         $rescheduleUnits = ($business?->activeUnits ?? collect())->filter(
-            function (BookableUnit $unit) use ($hasOnlinePayment, $requiredSlotCount, $currentUnitIds): bool {
+            function (BookableUnit $unit) use ($hasOnlinePayment, $requiredSlotCount, $currentUnitIds, $isHalfHourBooking): bool {
+                if ($isHalfHourBooking && ! $unit->supportsHalfHour()) {
+                    return false;
+                }
+
                 if (! $hasOnlinePayment || in_array($unit->id, $currentUnitIds, true)) {
                     return true;
                 }
 
-                return ((float) $unit->rate * $requiredSlotCount) <= (float) $this->booking->total_amount;
+                $projectedCost = $unit->isConsumable()
+                    ? (float) $unit->rate
+                    : (($isHalfHourBooking ? $unit->effectiveHalfHourRate() : (float) $unit->rate) * $requiredSlotCount);
+
+                return $projectedCost <= (float) $this->booking->total_amount;
             },
         )->values();
 
+        $publicMethods = $business?->publicPaymentMethods() ?: PaymentMethod::publicOnlineCases();
+        $selectedMethodEnum = PaymentMethod::tryFrom($this->selectedPaymentMethod);
+        if ($selectedMethodEnum === null || ! in_array($selectedMethodEnum, $publicMethods, true)) {
+            $selectedMethodEnum = in_array($this->booking->payment_method, $publicMethods, true)
+                ? $this->booking->payment_method
+                : ($publicMethods[0] ?? PaymentMethod::GCash);
+            $this->selectedPaymentMethod = $selectedMethodEnum->value;
+        }
+
+        $activePaymentMethod = $selectedMethodEnum;
+        $activePaymentAccount = $business?->paymentAccountFor($activePaymentMethod);
+        $activePaymentQrUrl = ($business !== null && method_exists($business, 'paymentQrUrlFor'))
+            ? $business->paymentQrUrlFor($activePaymentMethod)
+            : null;
+
+        $guestUpdates = UserNotification::query()
+            ->whereNull('user_id')
+            ->where('booking_code', $this->booking->booking_code)
+            ->latest('id')
+            ->limit(3)
+            ->get();
+
         return view('livewire.public.digital-booking-pass', [
+            'canRevealCheckInQr' => $canRevealCheckInQr,
             'qrSvg' => $qrSvg,
+            'publicPaymentMethods' => $publicMethods,
+            'activePaymentMethod' => $activePaymentMethod,
+            'activePaymentAccount' => $activePaymentAccount,
+            'activePaymentQrUrl' => $activePaymentQrUrl,
+            'guestUpdates' => $guestUpdates,
+            'needsMethodPicker' => ! $this->booking->payment_method->requiresQrProof(),
             'formattedPhone' => PhoneNormalizer::format($this->booking->phone),
             'displayDate' => $firstSlotDate ? $firstSlotDate->format('D, M j, Y') : $this->booking->created_at?->format('D, M j, Y'),
             'canSelfCancel' => $this->booking->booking_type === BookingType::Standard
@@ -397,6 +480,8 @@ class DigitalBookingPass extends Component
             'rescheduleDateOptions' => $rescheduleDateOptions,
             'availableRescheduleSlots' => $availableRescheduleSlots,
             'requiredSlotCount' => $requiredSlotCount,
+        ])->layoutData([
+            'themePreset' => $this->booking->business?->resolvedThemePreset(),
         ])->title("Booking Pass {$this->booking->booking_code} | myreservation.space");
     }
 

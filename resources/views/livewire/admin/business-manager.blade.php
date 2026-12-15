@@ -37,13 +37,22 @@
 
                 <div class="divide-y divide-rally-border">
                     @foreach ($pendingApplications as $app)
-                        <div wire:key="partner-app-{{ $app->id }}" class="flex flex-col gap-4 p-5 lg:flex-row lg:items-center lg:justify-between">
+                        @php $isDuplicateListedName = isset($duplicateApplicationIds[$app->id]); @endphp
+                        <div wire:key="partner-app-{{ $app->id }}" class="flex flex-col gap-4 p-5 lg:flex-row lg:items-center lg:justify-between {{ $isDuplicateListedName ? 'bg-slot-danger-bg/35' : '' }}">
                             <div class="min-w-0">
                                 <div class="flex flex-wrap items-center gap-2">
                                     <span class="text-base font-bold text-rally-ink">{{ $app->business_name }}</span>
-                                    <x-rally.status-pill variant="waitlisted">{{ $app->category->label() }}</x-rally.status-pill>
+                                    <x-rally.status-pill variant="waitlisted">{{ $app->categoryLabel() }}</x-rally.status-pill>
+                                    @if ($isDuplicateListedName)
+                                        <x-rally.status-pill variant="suspended">Duplicate Name — Already Listed</x-rally.status-pill>
+                                    @endif
                                     <span class="font-mono text-xs text-rally-muted tabular-nums">{{ $app->reference_code }}</span>
                                 </div>
+                                @if ($isDuplicateListedName)
+                                    <p class="mt-1.5 text-xs font-semibold text-slot-danger-fg">
+                                        A listed venue already uses this exact business name. Decline this duplicate application instead of approving it.
+                                    </p>
+                                @endif
                                 <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-rally-muted">
                                     <span>{{ $app->address }}</span>
                                     <span>·</span>
@@ -66,7 +75,9 @@
                                 <button
                                     type="button"
                                     wire:click="openApproveApplicationModal({{ $app->id }})"
-                                    class="min-h-11 cursor-pointer rounded-xl bg-rally-accent px-4 text-xs font-bold text-white transition duration-200 hover:bg-rally-accent-hover"
+                                    @disabled($isDuplicateListedName)
+                                    class="min-h-11 rounded-xl px-4 text-xs font-bold transition duration-200 {{ $isDuplicateListedName ? 'cursor-not-allowed border border-rally-border bg-rally-subtle text-rally-muted opacity-60' : 'cursor-pointer bg-rally-accent text-white hover:bg-rally-accent-hover' }}"
+                                    title="{{ $isDuplicateListedName ? 'Cannot approve because a venue with this business name is already listed.' : 'Approve and activate business' }}"
                                 >
                                     Approve &amp; Activate
                                 </button>
@@ -95,7 +106,7 @@
                     wire:model.live.debounce.250ms="search"
                     placeholder="Search venue name, address, phone, or owner email…"
                     aria-label="Search partner businesses"
-                    class="min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle pl-9 pr-3 text-xs text-rally-charcoal placeholder:text-rally-muted focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                    class="min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle pl-9 pr-3 text-xs text-rally-charcoal placeholder:font-normal placeholder:text-rally-muted/45 focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
                 >
             </div>
 
@@ -103,7 +114,7 @@
                 <select wire:model.live="categoryFilter" aria-label="Filter by category" class="min-h-11 w-full min-w-0 rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs font-semibold text-rally-charcoal focus:border-rally-accent focus:outline-none sm:w-auto">
                     <option value="all">All Categories</option>
                     @foreach ($categories as $cat)
-                        <option value="{{ $cat->value }}">{{ $cat->label() }}</option>
+                        <option value="{{ $cat->slug }}">{{ $cat->name }}{{ ! $cat->is_active ? ' (Archived)' : '' }}</option>
                     @endforeach
                 </select>
 
@@ -112,6 +123,7 @@
                     <option value="active">Active (₱700/mo)</option>
                     <option value="trial">30-Day Trial</option>
                     <option value="expiring">Expiring Within 7 Days</option>
+                    <option value="past_due">Past Due (5-Day Grace)</option>
                     <option value="suspended">Suspended / Expired</option>
                 </select>
 
@@ -138,6 +150,7 @@
                     @foreach ($businesses as $business)
                         @php
                             $isSuspended = $business->isSubscriptionSuspended();
+                            $isPastDue = $business->isInGracePeriod();
                             $isExpiring = $business->isExpiringSoon(7);
                             $ownerCount = $business->owners->count();
                             $staffCount = $business->staff->count();
@@ -145,7 +158,7 @@
                         @endphp
                         <article
                             wire:key="admin-biz-{{ $business->id }}"
-                            class="flex flex-col justify-between rounded-3xl border {{ $isExpiring ? 'border-slot-waitlist-border/60' : 'border-rally-border' }} bg-rally-surface p-6 shadow-[var(--shadow-rally-card)]"
+                            class="flex flex-col justify-between rounded-3xl border {{ $isPastDue ? 'border-slot-danger-fg/50' : ($isExpiring ? 'border-slot-waitlist-border/60' : 'border-rally-border') }} bg-rally-surface p-6 shadow-[var(--shadow-rally-card)]"
                         >
                             <div>
                                 {{-- Header Row --}}
@@ -153,7 +166,7 @@
                                     <div class="min-w-0">
                                         <div class="flex flex-wrap items-center gap-2">
                                             <h2 class="text-xl font-bold tracking-tight text-rally-ink">{{ $business->name }}</h2>
-                                            <x-rally.status-pill :variant="$isSuspended ? 'suspended' : $business->subscription_status->badgeVariant()">
+                                            <x-rally.status-pill :variant="$isSuspended ? 'suspended' : ($isPastDue ? 'waitlisted' : $business->subscription_status->badgeVariant())">
                                                 {{ $business->subscriptionBadgeText() }}
                                             </x-rally.status-pill>
                                             @if ($business->status->value === 'inactive')
@@ -161,7 +174,7 @@
                                             @endif
                                         </div>
                                         <p class="mt-1 text-xs text-rally-muted">
-                                            {{ $business->category->label() }} · {{ $business->address }} · <span class="font-mono tabular-nums">{{ $business->contact_phone }}</span>
+                                            {{ $business->categoryLabel() }} · {{ $business->address }} · <span class="font-mono tabular-nums">{{ $business->contact_phone }}</span>
                                         </p>
                                         <p class="mt-0.5 text-[11px] text-rally-muted">
                                             Day 1: <span class="font-mono font-semibold text-rally-charcoal tabular-nums">{{ $business->created_at?->timezone('Asia/Manila')->format('M j, Y') }}</span>
@@ -289,7 +302,10 @@
                                 <button
                                     type="button"
                                     wire:click="recordPayment({{ $business->id }})"
-                                    class="min-h-11 flex-1 cursor-pointer rounded-xl bg-rally-accent px-3.5 text-xs font-bold text-white transition duration-200 hover:bg-rally-accent-hover"
+                                    wire:confirm="Record a ₱700 (+30 days) subscription payment for {{ addslashes($business->name) }}?"
+                                    wire:loading.attr="disabled"
+                                    wire:target="recordPayment({{ $business->id }})"
+                                    class="min-h-11 flex-1 cursor-pointer rounded-xl bg-rally-accent px-3.5 text-xs font-bold text-white transition duration-200 hover:bg-rally-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
                                 >
                                     Record ₱700 (+30 Days)
                                 </button>
@@ -365,8 +381,8 @@
                             <div>
                                 <label for="new-biz-cat" class="block text-xs font-semibold text-rally-charcoal">Industry Category</label>
                                 <select id="new-biz-cat" wire:model.live="newCategory" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 text-sm">
-                                    @foreach ($categories as $cat)
-                                        <option value="{{ $cat->value }}">{{ $cat->label() }}</option>
+                                    @foreach ($activeCategories as $cat)
+                                        <option value="{{ $cat->slug }}">{{ $cat->name }}</option>
                                     @endforeach
                                 </select>
                             </div>
@@ -380,7 +396,20 @@
                             </div>
                             <div>
                                 <label for="new-biz-phone" class="block text-xs font-semibold text-rally-charcoal">Contact Phone</label>
-                                <input id="new-biz-phone" type="text" wire:model="newContactPhone" required placeholder="0917 800 1234" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 font-mono text-sm">
+                                <input
+                                    id="new-biz-phone"
+                                    type="tel"
+                                    inputmode="numeric"
+                                    pattern="[0-9]{10,13}"
+                                    maxlength="13"
+                                    data-digits-only
+                                    wire:model="newContactPhone"
+                                    required
+                                    title="Enter 10 to 13 digits only (e.g. 09178001234)"
+                                    placeholder="09178001234"
+                                    oninput="this.value = this.value.replace(/\D/g, '').slice(0, 13);"
+                                    class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 font-mono text-sm placeholder:font-normal placeholder:text-rally-muted/45"
+                                >
                                 @error('newContactPhone') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                             </div>
                         </div>
@@ -401,18 +430,32 @@
                             </div>
                         </div>
 
-                        <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                        <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                             <div>
                                 <label for="new-unit-label" class="block text-xs font-semibold text-rally-charcoal">Unit Label</label>
                                 <input id="new-unit-label" type="text" wire:model="newUnitLabel" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-sm">
+                                @error('newUnitLabel') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                             </div>
                             <div>
                                 <label for="new-unit-name" class="block text-xs font-semibold text-rally-charcoal">First Unit</label>
                                 <input id="new-unit-name" type="text" wire:model="newUnitName" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-sm">
+                                @error('newUnitName') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                            <div class="col-span-2 sm:col-span-1">
+                                <label for="new-unit-pricing" class="block text-xs font-semibold text-rally-charcoal">Billing Mode</label>
+                                <select id="new-unit-pricing" wire:model.live="newUnitPricingModel" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-2.5 text-xs font-semibold text-rally-ink">
+                                    <option value="per_hour">Per Hour / Slot</option>
+                                    <option value="per_table_consumable">Per Table · Consumable</option>
+                                </select>
+                                @error('newUnitPricingModel') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                             </div>
                             <div>
-                                <label for="new-unit-rate" class="block text-xs font-semibold text-rally-charcoal">Rate (₱)</label>
-                                <input id="new-unit-rate" type="number" min="0" wire:model="newUnitRate" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-sm">
+                                <label for="new-unit-rate" class="block text-xs font-semibold text-rally-charcoal">{{ $newUnitPricingModel === 'per_table_consumable' ? 'Consumable (₱)' : 'Rate (₱)' }}</label>
+                                <input id="new-unit-rate" type="number" min="0" step="1" wire:model="newUnitRate" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-sm">
+                                @error('newUnitRate') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                             </div>
                             <div>
                                 <label for="new-slot-duration" class="block text-xs font-semibold text-rally-charcoal">Duration</label>
@@ -423,6 +466,7 @@
                                     <option value="90">90m</option>
                                     <option value="120">120m</option>
                                 </select>
+                                @error('newSlotDuration') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                             </div>
                         </div>
 
@@ -486,8 +530,8 @@
                             <div>
                                 <label for="edit-biz-cat" class="block text-xs font-semibold text-rally-charcoal">Industry Category</label>
                                 <select id="edit-biz-cat" wire:model="editCategory" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 text-sm">
-                                    @foreach ($categories as $cat)
-                                        <option value="{{ $cat->value }}">{{ $cat->label() }}</option>
+                                    @foreach ($editCategories as $cat)
+                                        <option value="{{ $cat->slug }}">{{ $cat->name }}{{ ! $cat->is_active ? ' (Archived)' : '' }}</option>
                                     @endforeach
                                 </select>
                             </div>
@@ -500,7 +544,21 @@
                             </div>
                             <div>
                                 <label for="edit-biz-phone" class="block text-xs font-semibold text-rally-charcoal">Contact Phone</label>
-                                <input id="edit-biz-phone" type="text" wire:model="editContactPhone" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 font-mono text-sm">
+                                <input
+                                    id="edit-biz-phone"
+                                    type="tel"
+                                    inputmode="numeric"
+                                    pattern="[0-9]{10,13}"
+                                    maxlength="13"
+                                    data-digits-only
+                                    wire:model="editContactPhone"
+                                    required
+                                    title="Enter 10 to 13 digits only (e.g. 09178001234)"
+                                    placeholder="09178001234"
+                                    oninput="this.value = this.value.replace(/\D/g, '').slice(0, 13);"
+                                    class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 font-mono text-sm placeholder:font-normal placeholder:text-rally-muted/45"
+                                >
+                                @error('editContactPhone') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                             </div>
                         </div>
 
@@ -583,10 +641,22 @@
                             <input id="unit-desc-input" type="text" wire:model="unitDescription" placeholder="e.g. Covered tournament court with LED lighting" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 text-sm">
                         </div>
 
+                        <div>
+                            <label for="unit-pricing-input" class="block text-xs font-semibold text-rally-charcoal">Billing Mode</label>
+                            <select id="unit-pricing-input" wire:model.live="unitPricingModel" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-sm font-semibold text-rally-ink">
+                                <option value="per_hour">Per Hour / Slot (e.g. Court, Room, Chair)</option>
+                                <option value="per_table_consumable">Per Table · Consumable (e.g. Study Hub / Cafe)</option>
+                            </select>
+                            @if ($unitPricingModel === 'per_table_consumable')
+                                <p class="mt-1 text-[11px] text-rally-muted">Guest pays this flat consumable deposit per table — 100% credited to coffee, snacks &amp; orders on-site.</p>
+                            @endif
+                        </div>
+
                         <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
                             <div>
-                                <label for="unit-rate-input" class="block text-xs font-semibold text-rally-charcoal">Rate (₱)</label>
-                                <input id="unit-rate-input" type="number" min="0" step="10" wire:model="unitRate" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-sm">
+                                <label for="unit-rate-input" class="block text-xs font-semibold text-rally-charcoal">{{ $unitPricingModel === 'per_table_consumable' ? 'Consumable (₱)' : 'Rate (₱)' }}</label>
+                                <input id="unit-rate-input" type="number" min="0" step="1" wire:model="unitRate" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-sm">
+                                @error('unitRate') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                             </div>
                             <div>
                                 <label for="unit-duration-input" class="block text-xs font-semibold text-rally-charcoal">Duration</label>
@@ -597,10 +667,12 @@
                                     <option value="90">90 min</option>
                                     <option value="120">120 min</option>
                                 </select>
+                                @error('unitSlotDuration') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                             </div>
                             <div class="col-span-2 sm:col-span-1">
                                 <label for="unit-cap-input" class="block text-xs font-semibold text-rally-charcoal">Capacity</label>
                                 <input id="unit-cap-input" type="number" min="1" max="100" wire:model="unitCapacity" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-sm">
+                                @error('unitCapacity') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                             </div>
                         </div>
 
@@ -812,7 +884,7 @@
         @endif
 
         {{-- =================================================================
-             MODAL 5: BILLING & RENEWAL OPTIONS (CHANNEL, REF # & TRIAL EXTEND)
+             MODAL 5: BILLING & RENEWAL OPTIONS (CHANNEL & TRIAL EXTEND)
         ================================================================== --}}
         @if ($showBillingModal)
             <div class="fixed inset-0 z-50 flex items-end justify-center bg-rally-ink-deep/75 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" wire:click.self="closeBillingModal">
@@ -850,31 +922,28 @@
                             </div>
                         </div>
 
-                        <div>
-                            <label for="billing-ref" class="block text-xs font-semibold text-rally-charcoal">Payment Reference # (Optional)</label>
-                            <input id="billing-ref" type="text" wire:model="billingReference" placeholder="e.g. GCASH-90812412" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 font-mono text-xs uppercase">
-                        </div>
-
                         <x-rally.button type="submit" variant="primary" :arrow="true" class="w-full justify-between">
                             Record Paid Renewal
                         </x-rally.button>
                     </form>
 
-                    <x-rally.section-divider class="my-5" />
+                    @if (! $billingBusinessIsActivePaid)
+                        <x-rally.section-divider class="my-5" />
 
-                    <form wire:submit="extendBusinessTrial" class="flex items-end gap-2.5">
-                        <div class="flex-1">
-                            <label for="trial-extend-days" class="block text-xs font-semibold text-rally-charcoal">Or Extend Free Trial</label>
-                            <select id="trial-extend-days" wire:model="trialExtendDays" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs font-semibold">
-                                <option value="7">+7 Days Trial</option>
-                                <option value="14">+14 Days Trial</option>
-                                <option value="30">+30 Days Trial</option>
-                            </select>
-                        </div>
-                        <x-rally.button type="submit" variant="outline" class="shrink-0">
-                            Extend Trial
-                        </x-rally.button>
-                    </form>
+                        <form wire:submit="extendBusinessTrial" class="flex items-end gap-2.5">
+                            <div class="flex-1">
+                                <label for="trial-extend-days" class="block text-xs font-semibold text-rally-charcoal">Or Extend Free Trial</label>
+                                <select id="trial-extend-days" wire:model="trialExtendDays" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs font-semibold">
+                                    <option value="7">+7 Days Trial</option>
+                                    <option value="14">+14 Days Trial</option>
+                                    <option value="30">+30 Days Trial</option>
+                                </select>
+                            </div>
+                            <x-rally.button type="submit" variant="outline" class="shrink-0">
+                                Extend Trial
+                            </x-rally.button>
+                        </form>
+                    @endif
                 </div>
             </div>
         @endif
@@ -892,6 +961,7 @@
                         <div>
                             <label for="suspend-reason" class="block text-xs font-semibold text-rally-charcoal">Suspension Reason</label>
                             <input id="suspend-reason" type="text" wire:model="suspensionReason" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 text-sm">
+                            @error('suspensionReason') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                         </div>
                         <div class="flex gap-3">
                             <x-rally.button type="button" variant="ghost" wire:click="closeSuspendModal" class="flex-1">Cancel</x-rally.button>
@@ -913,6 +983,12 @@
                         Creates the live storefront and requested units with a <strong>30-day free trial</strong>. Optionally set a temporary password to create the owner login for <span class="font-mono text-rally-charcoal">{{ $reviewingAppEmail }}</span> right now.
                     </p>
 
+                    @if ($approveAppError)
+                        <div role="alert" class="mt-3 rounded-xl border border-slot-danger-fg/30 bg-slot-danger-bg px-3.5 py-2.5 text-xs font-semibold text-slot-danger-fg">
+                            {{ $approveAppError }}
+                        </div>
+                    @endif
+
                     <form wire:submit="confirmApproveApplication" class="mt-4 space-y-3.5">
                         <div>
                             <label for="approve-owner-pass" class="block text-xs font-semibold text-rally-charcoal">Initial Owner Password (Optional)</label>
@@ -927,7 +1003,7 @@
                         </div>
                         <div class="flex gap-3">
                             <x-rally.button type="button" variant="ghost" wire:click="closeApproveApplicationModal" class="flex-1">Cancel</x-rally.button>
-                            <x-rally.button type="submit" variant="primary" :arrow="true" class="flex-1">Approve &amp; Go Live</x-rally.button>
+                            <x-rally.button type="submit" variant="primary" :arrow="true" :disabled="$reviewingAppHasDuplicateName" class="flex-1">Approve &amp; Go Live</x-rally.button>
                         </div>
                     </form>
                 </div>

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\PricingModel;
 use Database\Factories\BookableUnitFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -15,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'name',
     'description',
     'rate',
+    'pricing_model',
     'allow_half_hour',
     'half_hour_rate',
     'slot_duration_minutes',
@@ -31,6 +33,7 @@ class BookableUnit extends Model
     {
         return [
             'rate' => 'float',
+            'pricing_model' => PricingModel::class,
             'allow_half_hour' => 'boolean',
             'half_hour_rate' => 'float',
             'slot_duration_minutes' => 'integer',
@@ -60,6 +63,16 @@ class BookableUnit extends Model
         return $this->hasMany(GroupSession::class);
     }
 
+    public function isConsumable(): bool
+    {
+        return $this->pricing_model === PricingModel::PerTableConsumable;
+    }
+
+    public function pricingModelLabel(): string
+    {
+        return ($this->pricing_model ?? PricingModel::PerHour)->label();
+    }
+
     public function formattedRate(): string
     {
         if ($this->rate <= 0) {
@@ -69,6 +82,21 @@ class BookableUnit extends Model
         return '₱'.number_format($this->rate, 0);
     }
 
+    public function formattedRateWithBasis(?string $unitLabel = null): string
+    {
+        if ($this->rate <= 0) {
+            return 'Free';
+        }
+
+        if ($this->isConsumable()) {
+            $label = strtolower(trim((string) ($unitLabel ?: $this->business?->unit_label ?: 'table')));
+
+            return $this->formattedRate()."/{$label} · Consumable";
+        }
+
+        return $this->formattedRate().'/hr';
+    }
+
     public function durationLabel(): string
     {
         return "{$this->slot_duration_minutes} min";
@@ -76,6 +104,10 @@ class BookableUnit extends Model
 
     public function supportsHalfHour(): bool
     {
+        if ($this->isConsumable()) {
+            return false;
+        }
+
         return (bool) $this->allow_half_hour && $this->slot_duration_minutes === 60;
     }
 

@@ -2,11 +2,12 @@
 
 namespace Database\Factories;
 
-use App\Enums\BusinessCategory;
 use App\Enums\BusinessStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\SubscriptionStatus;
 use App\Models\Business;
+use App\Models\BusinessCategory;
+use Database\Seeders\BusinessCategorySeeder;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
 
@@ -22,7 +23,7 @@ class BusinessFactory extends Factory
         return [
             'name' => $name,
             'slug' => Str::slug($name).'-'.Str::lower(Str::random(4)),
-            'category' => BusinessCategory::SportsCourt,
+            'business_category_id' => fn () => $this->resolveCategory('sports_court')->id,
             'unit_label' => 'Court',
             'session_label' => 'Open Play',
             'group_sessions_enabled' => false,
@@ -47,7 +48,7 @@ class BusinessFactory extends Factory
             'maya_qr_path' => null,
             'gcash_account_name' => 'RALLY Partner Desk',
             'gcash_account_number' => '09178001122',
-            'accepted_payment_methods' => [PaymentMethod::GCash->value, PaymentMethod::OnSite->value],
+            'accepted_payment_methods' => [PaymentMethod::GCash->value, PaymentMethod::Maya->value],
             'auto_confirm_bookings' => true,
             'payment_hold_minutes' => 15,
         ];
@@ -58,33 +59,52 @@ class BusinessFactory extends Factory
         return $this->state(fn () => ['status' => BusinessStatus::Inactive]);
     }
 
-    public function category(BusinessCategory $category): static
+    public function category(BusinessCategory|string $category): static
     {
-        return $this->state(fn () => [
-            'category' => $category,
-            'unit_label' => $category->defaultUnitLabel(),
-            'session_label' => $category->defaultSessionLabel(),
-        ]);
+        return $this->state(function () use ($category): array {
+            $model = $category instanceof BusinessCategory
+                ? $category
+                : $this->resolveCategory($category);
+
+            return [
+                'business_category_id' => $model->id,
+                'unit_label' => $model->defaultUnitLabel(),
+                'session_label' => $model->defaultSessionLabel(),
+            ];
+        });
     }
 
     public function sportsCourt(): static
     {
-        return $this->category(BusinessCategory::SportsCourt);
+        return $this->category('sports_court');
     }
 
     public function salonSpa(): static
     {
-        return $this->category(BusinessCategory::SalonSpa);
+        return $this->category('salon_spa');
     }
 
     public function clinic(): static
     {
-        return $this->category(BusinessCategory::Clinic);
+        return $this->category('clinic');
     }
 
     public function studio(): static
     {
-        return $this->category(BusinessCategory::Studio);
+        return $this->category('studio');
+    }
+
+    private function resolveCategory(string $slug): BusinessCategory
+    {
+        $category = BusinessCategory::query()->where('slug', $slug)->first();
+        if ($category !== null) {
+            return $category;
+        }
+
+        BusinessCategorySeeder::seedBaselineRows();
+
+        return BusinessCategory::query()->where('slug', $slug)->first()
+            ?? BusinessCategory::query()->firstOrFail();
     }
 
     public function trial(int $daysLeft = 30): static
@@ -108,11 +128,21 @@ class BusinessFactory extends Factory
         ]);
     }
 
+    public function pastDue(int $daysOverdue = 2): static
+    {
+        return $this->state(fn () => [
+            'subscription_status' => SubscriptionStatus::PastDue,
+            'subscription_ends_at' => now()->subDays($daysOverdue),
+            'is_manually_suspended' => false,
+            'suspension_reason' => null,
+        ]);
+    }
+
     public function expiredTrial(): static
     {
         return $this->state(fn () => [
             'subscription_status' => SubscriptionStatus::Trial,
-            'trial_ends_at' => now()->subDay(),
+            'trial_ends_at' => now()->subDays(Business::SUBSCRIPTION_GRACE_DAYS + 1),
             'is_manually_suspended' => false,
         ]);
     }
@@ -121,7 +151,7 @@ class BusinessFactory extends Factory
     {
         return $this->state(fn () => [
             'subscription_status' => SubscriptionStatus::Active,
-            'subscription_ends_at' => now()->subDay(),
+            'subscription_ends_at' => now()->subDays(Business::SUBSCRIPTION_GRACE_DAYS + 1),
             'is_manually_suspended' => false,
         ]);
     }

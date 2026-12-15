@@ -4,12 +4,12 @@ namespace App\Services;
 
 use App\Enums\BookingStatus;
 use App\Enums\BookingType;
+use App\Enums\PaymentDenialReason;
 use App\Enums\PaymentMethod;
 use App\Enums\RefundStatus;
 use App\Enums\StaffPermission;
 use App\Exceptions\AlreadyWaitlistedException;
 use App\Exceptions\DailyBookingLimitExceededException;
-use App\Exceptions\DuplicatePaymentReferenceException;
 use App\Exceptions\EmptyWaitlistException;
 use App\Exceptions\InvalidBookingStateException;
 use App\Exceptions\InvalidSlotRequestException;
@@ -21,6 +21,7 @@ use App\Models\Booking;
 use App\Models\BookingSlot;
 use App\Models\Business;
 use App\Models\User;
+use App\Models\UserNotification;
 use App\Support\PhoneNormalizer;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
@@ -31,6 +32,7 @@ class SlotBookingService
 {
     public function __construct(
         private readonly AuditLogger $auditLogger,
+        private readonly NotificationService $notificationService,
     ) {}
 
     /**
@@ -50,6 +52,10 @@ class SlotBookingService
             DB::transaction(function () use ($expired, &$released): void {
                 $locked = Booking::query()->whereKey($expired->id)->lockForUpdate()->first();
                 if ($locked === null || $locked->status !== BookingStatus::PendingVerification) {
+                    return;
+                }
+
+                if ($locked->payment_submitted_at !== null) {
                     return;
                 }
 
@@ -75,6 +81,26 @@ class SlotBookingService
                     newValues: ['status' => BookingStatus::Expired->value],
                 );
 
+                $this->notificationService->notifyBusinessTeam(
+                    business: $locked->business_id,
+                    type: 'booking.hold_expired',
+                    title: 'QR Payment Hold Expired',
+                    body: "Hold for {$locked->customer_name} ({$locked->booking_code}) expired and the slot returned to availability.",
+                    actionUrl: '/owner',
+                    severity: UserNotification::SEVERITY_WARNING,
+                    requiredStaffPermission: StaffPermission::VerifyQrPayments,
+                    bookingCode: $locked->booking_code,
+                );
+
+                $this->notificationService->notifyGuestBooking(
+                    bookingCode: $locked->booking_code,
+                    business: $locked->business_id,
+                    type: 'booking.hold_expired',
+                    title: 'Payment Hold Expired',
+                    body: "Your QR hold for {$locked->booking_code} expired before verification and the slot was released.",
+                    severity: UserNotification::SEVERITY_DANGER,
+                );
+
                 $released++;
             });
         }
@@ -83,28 +109,21 @@ class SlotBookingService
     }
 
     /**
-     * Atomically reserve one or more available slots.
-     * Auto-confirms if auto_confirm_bookings is enabled or on-site payment is chosen;
-     * otherwise locks the slot(s) under a temporary pending_verification hold.
+     * Atomically reserve one or more available slots under a payment-first temporary hold.
+     * Public online bookings require direct e-wallet payment (GCash or Maya); slot locks remain
+     * pending_verification until a payment receipt screenshot is uploaded.
      *
-     * @param  array<int, array{bookable_unit_id: int, date: string, start_time: string}>  $requestedSlots
+     * @param  array<int, array{bookable_unit_id: int, date: string, start_time: string, duration_minutes?: int}>  $requestedSlots
      */
     public function bookAvailableSlots(
         Business $business,
         string $customerName,
         string $phone,
         array $requestedSlots,
-        PaymentMethod $paymentMethod = PaymentMethod::OnSite,
-        ?string $paymentReferenceNumber = null,
-        ?string $paymentProofPath = null,
-        bool $requireVerification = false,
+        PaymentMethod $paymentMethod = PaymentMethod::GCash,
     ): Booking {
         if (! $business->isAcceptingPublicBookings()) {
             throw new InvalidSlotRequestException('This business is currently not accepting online reservations.');
-        }
-
-        if (! $business->acceptsPaymentMethod($paymentMethod)) {
-            throw new InvalidSlotRequestException("{$paymentMethod->label()} is not accepted by {$business->name}.");
         }
 
         $cleanName = trim($customerName);
@@ -122,11 +141,6 @@ class SlotBookingService
             throw new InvalidSlotRequestException('Select at least one available time slot.');
         }
 
-        $cleanRef = $paymentReferenceNumber !== null ? strtoupper(trim($paymentReferenceNumber)) : null;
-        if ($cleanRef === '') {
-            $cleanRef = null;
-        }
-
         try {
             return DB::transaction(function () use (
                 $business,
@@ -134,9 +148,6 @@ class SlotBookingService
                 $normalizedPhone,
                 $requestedSlots,
                 $paymentMethod,
-                $cleanRef,
-                $paymentProofPath,
-                $requireVerification,
             ): Booking {
                 $this->releaseExpiredHolds($business->id);
 
@@ -206,48 +217,67 @@ class SlotBookingService
                     unitsMap: $lockedUnits,
                 );
 
-                if ($cleanRef !== null) {
-                    $duplicateExists = Booking::query()
-                        ->where('business_id', $business->id)
-                        ->where('payment_reference_number', $cleanRef)
-                        ->exists();
+                $normalizedRequests = $this->applyConsumableTablePricing(
+                    normalizedRequests: $normalizedRequests,
+                    unitsMap: $lockedUnits,
+                );
 
-                    if ($duplicateExists) {
-                        throw new DuplicatePaymentReferenceException(
-                            message: "Payment reference {$cleanRef} has already been used at {$business->name}.",
-                            referenceNumber: $cleanRef,
-                        );
+                $holdMinutes = max(5, (int) $business->payment_hold_minutes);
+                $holdExpiresAt = now()->addMinutes($holdMinutes);
+
+                $totalAmount = round(array_reduce(
+                    $normalizedRequests,
+                    static fn (float $sum, array $req): float => $sum + $req['unit_rate'],
+                    0.0,
+                ), 2);
+
+                $isFreeReservation = $totalAmount <= 0.0;
+
+                if (! $isFreeReservation) {
+                    if (! $business->hasOnlinePaymentConfigured()) {
+                        throw new InvalidSlotRequestException("{$business->name} has not finished setting up online payment details yet.");
+                    }
+
+                    if (! $paymentMethod->requiresQrProof()) {
+                        throw new InvalidSlotRequestException('Online reservations require direct online payment (GCash, Maya, GoTyme, MariBank, or Bank Transfer).');
+                    }
+
+                    if (! $business->acceptsPublicPaymentMethod($paymentMethod)) {
+                        throw new InvalidSlotRequestException("{$paymentMethod->label()} is not accepted by {$business->name}.");
                     }
                 }
 
-                $isInstantConfirm = ! $requireVerification
-                    && $paymentProofPath === null
-                    && ($business->auto_confirm_bookings || $paymentMethod === PaymentMethod::OnSite);
-                $status = $isInstantConfirm ? BookingStatus::Confirmed : BookingStatus::PendingVerification;
-                $holdExpiresAt = $isInstantConfirm ? null : now()->addMinutes(max(5, $business->payment_hold_minutes));
-
-                $totalAmount = array_reduce(
+                $consumableCredit = array_reduce(
                     $normalizedRequests,
-                    static fn (float $sum, array $req): float => $sum + $req['unit_rate'],
+                    static function (float $sum, array $req) use ($lockedUnits): float {
+                        /** @var BookableUnit|null $unit */
+                        $unit = $lockedUnits->get($req['bookable_unit_id']);
+
+                        return ($unit && $unit->isConsumable()) ? ($sum + $req['unit_rate']) : $sum;
+                    },
                     0.0,
                 );
 
                 $firstDate = $normalizedRequests[0]['date'];
+                $resolvedPaymentMethod = $isFreeReservation ? PaymentMethod::OnSite : $paymentMethod;
                 $booking = Booking::query()->create([
                     'booking_code' => $this->generateUniqueBookingCode('RL', $firstDate),
                     'business_id' => $business->id,
                     'customer_name' => $cleanName,
                     'phone' => $normalizedPhone,
                     'booking_type' => BookingType::Standard,
-                    'status' => $status,
+                    'status' => $isFreeReservation ? BookingStatus::Confirmed : BookingStatus::PendingVerification,
                     'queue_position' => null,
-                    'payment_method' => $paymentMethod,
+                    'payment_method' => $resolvedPaymentMethod,
                     'total_amount' => $totalAmount,
-                    'payment_reference_number' => $cleanRef,
-                    'payment_proof_path' => $paymentProofPath,
-                    'payment_submitted_at' => ($cleanRef !== null || $paymentProofPath !== null) ? now() : null,
-                    'payment_verified_at' => $isInstantConfirm ? now() : null,
-                    'hold_expires_at' => $holdExpiresAt,
+                    'is_consumable' => $consumableCredit > 0,
+                    'consumable_credit' => round($consumableCredit, 2),
+                    'consumable_balance_due' => 0.0,
+                    'payment_proof_path' => null,
+                    'payment_submitted_at' => null,
+                    'payment_verified_at' => $isFreeReservation ? now() : null,
+                    'payment_verified_by_user_id' => null,
+                    'hold_expires_at' => $isFreeReservation ? null : $holdExpiresAt,
                 ]);
 
                 foreach ($normalizedRequests as $req) {
@@ -268,30 +298,74 @@ class SlotBookingService
                 $this->auditLogger->log(
                     user: null,
                     business: $business,
-                    action: $isInstantConfirm ? 'booking.confirmed' : 'booking.hold_created',
+                    action: $isFreeReservation ? 'booking.confirmed' : 'booking.hold_created',
                     subject: "Booking {$booking->booking_code}",
                     newValues: [
                         'booking_id' => $booking->id,
                         'booking_code' => $booking->booking_code,
                         'customer_name' => $cleanName,
-                        'payment_method' => $paymentMethod->value,
+                        'payment_method' => $resolvedPaymentMethod->value,
                         'total_amount' => $totalAmount,
                         'slots_count' => count($normalizedRequests),
+                        'auto_confirm_mode' => (bool) $business->auto_confirm_bookings,
+                        'free_reservation' => $isFreeReservation,
                     ],
                 );
 
-                return $booking->load(['business', 'slots.bookableUnit']);
-            });
-        } catch (DuplicatePaymentReferenceException $e) {
-            $this->auditLogger->log(
-                user: null,
-                business: $business,
-                action: 'payment.duplicate_reference_blocked',
-                subject: 'Ref '.($e->referenceNumber ?? 'UNKNOWN'),
-                newValues: ['phone' => $normalizedPhone, 'reference_number' => $e->referenceNumber],
-            );
+                $loadedBooking = $booking->load(['business', 'slots.bookableUnit']);
+                $firstUnitName = $loadedBooking->slots->first()?->bookableUnit?->name ?? $business->unit_label;
+                $firstTimeLabel = CarbonImmutable::parse($normalizedRequests[0]['start_time'])->format('g:i A');
+                $slotCountLabel = count($normalizedRequests) > 1 ? ' (+'.(count($normalizedRequests) - 1).' more)' : '';
+                $amountLabel = $totalAmount > 0 ? ' · ₱'.number_format($totalAmount, 0) : ' · Free';
 
-            throw $e;
+                if ($isFreeReservation) {
+                    $this->notificationService->notifyBusinessTeam(
+                        business: $business,
+                        type: 'booking.confirmed',
+                        title: 'New Free Reservation Confirmed',
+                        body: "{$cleanName} reserved {$firstUnitName} ({$firstDate} {$firstTimeLabel}{$slotCountLabel}{$amountLabel}).",
+                        actionUrl: "/owner?date={$firstDate}",
+                        severity: UserNotification::SEVERITY_SUCCESS,
+                        requiredStaffPermission: StaffPermission::CheckIn,
+                        bookingCode: $booking->booking_code,
+                    );
+
+                    $this->notificationService->notifyGuestBooking(
+                        bookingCode: $booking->booking_code,
+                        business: $business,
+                        type: 'booking.confirmed',
+                        title: "Reservation Confirmed ({$business->name})",
+                        body: "{$firstUnitName} ({$firstTimeLabel}) is confirmed (Free reservation). Your Check-In QR is ready.",
+                        severity: UserNotification::SEVERITY_SUCCESS,
+                    );
+                } else {
+                    $this->notificationService->notifyBusinessTeam(
+                        business: $business,
+                        type: 'booking.hold_created',
+                        title: 'New Payment Hold',
+                        body: "{$cleanName} placed a {$holdMinutes}m payment hold on {$firstUnitName} ({$firstDate} {$firstTimeLabel}{$slotCountLabel}{$amountLabel}).",
+                        actionUrl: "/owner?date={$firstDate}",
+                        severity: UserNotification::SEVERITY_WARNING,
+                        requiredStaffPermission: StaffPermission::VerifyQrPayments,
+                        bookingCode: $booking->booking_code,
+                    );
+
+                    $guestNextStep = $business->auto_confirm_bookings
+                        ? "Upload your {$paymentMethod->shortLabel()} receipt screenshot within {$holdMinutes} minutes to instantly unlock your Check-In QR (verified on-site)."
+                        : "Upload your {$paymentMethod->shortLabel()} receipt screenshot within {$holdMinutes} minutes for owner/staff verification.";
+
+                    $this->notificationService->notifyGuestBooking(
+                        bookingCode: $booking->booking_code,
+                        business: $business,
+                        type: 'booking.hold_created',
+                        title: "Slot Held — Submit Payment Proof ({$business->name})",
+                        body: "{$firstUnitName} ({$firstTimeLabel}) is temporarily held. {$guestNextStep}",
+                        severity: UserNotification::SEVERITY_WARNING,
+                    );
+                }
+
+                return $loadedBooking;
+            });
         } catch (QueryException $e) {
             if ($this->isUniqueConstraintViolation($e)) {
                 throw new SlotAlreadyTakenException(
@@ -304,84 +378,152 @@ class SlotBookingService
     }
 
     /**
-     * Submit direct-to-owner GCash/Maya payment reference and optional proof screenshot.
+     * Submit direct-to-owner GCash/Maya receipt screenshot for owner/staff verification.
+     * In Auto-Accept mode, uploading a valid receipt immediately confirms the booking and unlocks Check-In QR for on-site verification.
+     * In Manual Verification mode, stops the expiry timer and queues the booking for owner/staff approval or denial with reason.
      */
     public function submitPaymentProof(
         Booking $booking,
-        string $referenceNumber,
-        ?string $proofPath = null,
+        string $proofPath,
+        ?PaymentMethod $paymentMethod = null,
     ): Booking {
-        $cleanRef = strtoupper(trim($referenceNumber));
-        if ($cleanRef === '') {
-            throw new InvalidBookingStateException('Enter your GCash or Maya payment reference number.');
+        $cleanProofPath = trim($proofPath);
+        if ($cleanProofPath === '') {
+            throw new InvalidBookingStateException('Please upload a screenshot of your online payment receipt.');
         }
 
-        try {
-            return DB::transaction(function () use ($booking, $cleanRef, $proofPath): Booking {
-                $locked = Booking::query()->whereKey($booking->id)->lockForUpdate()->firstOrFail();
+        return DB::transaction(function () use ($booking, $cleanProofPath, $paymentMethod): Booking {
+            $locked = Booking::query()->whereKey($booking->id)->lockForUpdate()->firstOrFail();
 
-                if ($locked->status !== BookingStatus::PendingVerification) {
-                    throw new InvalidBookingStateException('Payment proof can only be submitted for pending verification holds.');
-                }
+            if ($locked->status !== BookingStatus::PendingVerification) {
+                throw new InvalidBookingStateException('Payment proof can only be submitted for pending verification holds.');
+            }
 
-                if ($locked->isHoldExpired()) {
-                    $locked->update([
-                        'status' => BookingStatus::Expired,
-                        'cancelled_reason' => 'Payment hold expired before proof submission',
-                    ]);
-                    BookingSlot::query()->where('booking_id', $locked->id)->update(['active_lock_key' => null]);
-
-                    throw new InvalidBookingStateException('Your payment hold has expired and the slot has been released.');
-                }
-
-                $duplicateExists = Booking::query()
-                    ->where('business_id', $locked->business_id)
-                    ->where('payment_reference_number', $cleanRef)
-                    ->where('id', '!=', $locked->id)
-                    ->exists();
-
-                if ($duplicateExists) {
-                    throw new DuplicatePaymentReferenceException(
-                        message: "Reference number {$cleanRef} has already been submitted for another reservation at this business.",
-                        referenceNumber: $cleanRef,
-                    );
-                }
-
+            if ($locked->isHoldExpired()) {
                 $locked->update([
-                    'payment_reference_number' => $cleanRef,
-                    'payment_proof_path' => $proofPath ?? $locked->payment_proof_path,
+                    'status' => BookingStatus::Expired,
+                    'cancelled_reason' => 'Payment hold expired before proof submission',
+                ]);
+                BookingSlot::query()->where('booking_id', $locked->id)->update(['active_lock_key' => null]);
+
+                throw new InvalidBookingStateException('Your payment hold has expired and the slot has been released.');
+            }
+
+            $business = Business::query()->findOrFail($locked->business_id);
+
+            $resolvedMethod = $paymentMethod ?? $locked->payment_method;
+            if (! $resolvedMethod->requiresQrProof()) {
+                throw new InvalidBookingStateException('Select an accepted online payment method before submitting payment proof.');
+            }
+
+            if ($paymentMethod !== null && ! $business->acceptsPublicPaymentMethod($paymentMethod)) {
+                throw new InvalidBookingStateException("{$paymentMethod->label()} is not accepted by {$business->name}.");
+            }
+
+            $isAutoConfirm = (bool) $business->auto_confirm_bookings;
+
+            if ($isAutoConfirm) {
+                $locked->update([
+                    'payment_method' => $resolvedMethod,
+                    'payment_proof_path' => $cleanProofPath,
                     'payment_submitted_at' => now(),
-                    'is_duplicate_reference_flagged' => false,
+                    'payment_verified_at' => now(),
+                    'payment_verified_by_user_id' => null,
+                    'status' => BookingStatus::Confirmed,
+                    'hold_expires_at' => null,
                 ]);
 
                 $this->auditLogger->log(
                     user: null,
                     business: $locked->business_id,
-                    action: 'payment.proof_submitted',
+                    action: 'payment.auto_confirmed',
                     subject: "Booking {$locked->booking_code}",
+                    oldValues: ['status' => BookingStatus::PendingVerification->value],
                     newValues: [
-                        'payment_reference_number' => $cleanRef,
-                        'has_proof_image' => $locked->payment_proof_path !== null,
+                        'status' => BookingStatus::Confirmed->value,
+                        'payment_method' => $resolvedMethod->value,
+                        'has_proof_image' => true,
                     ],
                 );
 
-                return $locked->fresh(['business', 'slots.bookableUnit']);
-            });
-        } catch (DuplicatePaymentReferenceException $e) {
+                $freshBooking = $locked->fresh(['business', 'slots.bookableUnit']);
+                $firstSlot = $freshBooking->slots->first();
+                $slotDate = $firstSlot?->date?->toDateString();
+                $firstUnitName = $firstSlot?->bookableUnit?->name ?? $business->unit_label;
+                $firstTimeLabel = $firstSlot?->start_time
+                    ? CarbonImmutable::parse($firstSlot->start_time)->format('g:i A')
+                    : '';
+
+                $this->notificationService->notifyBusinessTeam(
+                    business: $business,
+                    type: 'booking.confirmed',
+                    title: 'New Auto-Accepted Reservation',
+                    body: "{$locked->customer_name} uploaded a {$resolvedMethod->shortLabel()} receipt for {$firstUnitName} ({$slotDate} {$firstTimeLabel} · {$freshBooking->formattedTotalAmount()}). Ready for on-site verification.",
+                    actionUrl: $slotDate ? "/owner?date={$slotDate}" : '/owner',
+                    severity: UserNotification::SEVERITY_SUCCESS,
+                    bookingCode: $locked->booking_code,
+                );
+
+                $this->notificationService->notifyGuestBooking(
+                    bookingCode: $locked->booking_code,
+                    business: $business,
+                    type: 'booking.confirmed',
+                    title: "Reservation Confirmed — {$business->name}",
+                    body: "Payment receipt received. Your Digital Check-In QR Pass for {$locked->booking_code} is now unlocked and will be verified on-site.",
+                    severity: UserNotification::SEVERITY_SUCCESS,
+                );
+
+                return $freshBooking;
+            }
+
+            $locked->update([
+                'payment_method' => $resolvedMethod,
+                'payment_proof_path' => $cleanProofPath,
+                'payment_submitted_at' => now(),
+                'hold_expires_at' => null,
+            ]);
+
             $this->auditLogger->log(
                 user: null,
-                business: $booking->business_id,
-                action: 'payment.duplicate_reference_blocked',
-                subject: "Booking {$booking->booking_code}",
-                newValues: ['reference_number' => $cleanRef],
+                business: $locked->business_id,
+                action: 'payment.proof_submitted',
+                subject: "Booking {$locked->booking_code}",
+                newValues: [
+                    'payment_method' => $resolvedMethod->value,
+                    'has_proof_image' => true,
+                ],
             );
 
-            throw $e;
-        }
+            $freshBooking = $locked->fresh(['business', 'slots.bookableUnit']);
+            $slotDate = $freshBooking->slots->first()?->date?->toDateString();
+
+            $this->notificationService->notifyBusinessTeam(
+                business: $locked->business_id,
+                type: 'payment.proof_submitted',
+                title: 'Payment Receipt Ready for Review',
+                body: "{$locked->customer_name} uploaded a {$resolvedMethod->shortLabel()} receipt for {$locked->booking_code} ({$freshBooking->formattedTotalAmount()}).",
+                actionUrl: $slotDate ? "/owner?date={$slotDate}" : '/owner',
+                severity: UserNotification::SEVERITY_WARNING,
+                requiredStaffPermission: StaffPermission::VerifyQrPayments,
+                bookingCode: $locked->booking_code,
+            );
+
+            $this->notificationService->notifyGuestBooking(
+                bookingCode: $locked->booking_code,
+                business: $business,
+                type: 'payment.proof_submitted',
+                title: 'Payment Receipt Submitted — Awaiting Approval',
+                body: "Receipt screenshot received for {$locked->booking_code}. Your Check-In QR will unlock once {$business->name} reviews and approves your payment.",
+                severity: UserNotification::SEVERITY_INFO,
+            );
+
+            return $freshBooking;
+        });
     }
 
     /**
-     * Business Owner approves a pending QR payment hold, confirming the booking.
+     * Business Owner (or authorized staff) approves a pending QR payment hold, confirming the booking.
+     * Supports direct approval without uploaded proof when settled on-site (logged in audit trail).
      */
     public function approvePendingBooking(User $actor, Booking $booking): Booking
     {
@@ -398,10 +540,13 @@ class SlotBookingService
                 throw new InvalidBookingStateException('Only pending verification bookings can be approved.');
             }
 
+            $approvedWithoutProof = $locked->payment_submitted_at === null && $locked->payment_proof_path === null;
+
             $locked->update([
                 'status' => BookingStatus::Confirmed,
                 'hold_expires_at' => null,
                 'payment_verified_at' => now(),
+                'payment_verified_by_user_id' => $actor->id,
             ]);
 
             $this->auditLogger->log(
@@ -412,36 +557,65 @@ class SlotBookingService
                 oldValues: ['status' => BookingStatus::PendingVerification->value],
                 newValues: [
                     'status' => BookingStatus::Confirmed->value,
-                    'payment_reference_number' => $locked->payment_reference_number,
+                    'approved_without_proof' => $approvedWithoutProof,
                 ],
             );
 
-            return $locked->fresh(['business', 'slots.bookableUnit']);
+            $fresh = $locked->fresh(['business', 'slots.bookableUnit']);
+            $slotDate = $fresh->slots->first()?->date?->toDateString();
+
+            $this->notificationService->notifyGuestBooking(
+                bookingCode: $fresh->booking_code,
+                business: $fresh->business_id,
+                type: 'payment.approved',
+                title: 'Payment Verified & Booking Confirmed!',
+                body: "Your reservation {$fresh->booking_code} at ".($fresh->business?->name ?? 'the venue').' is confirmed. Your Check-In QR Pass is now unlocked!',
+                severity: UserNotification::SEVERITY_SUCCESS,
+            );
+
+            if ($actor->isBusinessStaff()) {
+                $this->notificationService->notifyBusinessOwners(
+                    business: $fresh->business_id,
+                    type: 'payment.approved',
+                    title: 'QR Payment Approved by Staff',
+                    body: "{$actor->name} approved QR payment for {$fresh->customer_name} ({$fresh->booking_code}).",
+                    actionUrl: $slotDate ? "/owner?date={$slotDate}" : '/owner',
+                    severity: UserNotification::SEVERITY_SUCCESS,
+                    excludeUserId: $actor->id,
+                    bookingCode: $fresh->booking_code,
+                );
+            }
+
+            return $fresh;
         });
     }
 
     /**
-     * Business Owner rejects a pending QR payment hold and immediately releases the slot lock.
+     * Business Owner (or authorized staff) rejects a pending QR payment hold and immediately releases the slot lock.
      */
-    public function rejectPendingBooking(User $actor, Booking $booking, ?string $reason = null): Booking
-    {
+    public function rejectPendingBooking(
+        User $actor,
+        Booking $booking,
+        PaymentDenialReason|string|null $reason = null,
+        ?string $customNote = null,
+    ): Booking {
         EnsureOwnerHasBusinessAccess::assertCanPerformAction($actor, $booking->business_id, StaffPermission::VerifyQrPayments);
 
-        return DB::transaction(function () use ($actor, $booking, $reason): Booking {
+        [$reasonCode, $cleanReason] = $this->resolveDenialReason($reason, $customNote, PaymentDenialReason::PaymentNotReceived);
+
+        return DB::transaction(function () use ($actor, $booking, $reasonCode, $cleanReason): Booking {
             $locked = Booking::query()->whereKey($booking->id)->lockForUpdate()->firstOrFail();
 
             if ($locked->status !== BookingStatus::PendingVerification) {
                 throw new InvalidBookingStateException('Only pending verification bookings can be rejected.');
             }
 
-            $cleanReason = $reason !== null && trim($reason) !== ''
-                ? trim($reason)
-                : 'Payment verification rejected by business owner';
-
             $locked->update([
                 'status' => BookingStatus::Cancelled,
                 'hold_expires_at' => null,
                 'cancelled_reason' => $cleanReason,
+                'payment_denied_at' => now(),
+                'payment_denied_by_user_id' => $actor->id,
             ]);
 
             BookingSlot::query()
@@ -456,11 +630,37 @@ class SlotBookingService
                 oldValues: ['status' => BookingStatus::PendingVerification->value],
                 newValues: [
                     'status' => BookingStatus::Cancelled->value,
+                    'reason_code' => $reasonCode,
                     'reason' => $cleanReason,
                 ],
             );
 
-            return $locked->fresh(['business', 'slots.bookableUnit']);
+            $fresh = $locked->fresh(['business', 'slots.bookableUnit']);
+            $slotDate = $fresh->slots->first()?->date?->toDateString();
+
+            $this->notificationService->notifyGuestBooking(
+                bookingCode: $fresh->booking_code,
+                business: $fresh->business_id,
+                type: 'payment.rejected',
+                title: 'Payment Verification Rejected',
+                body: "Reservation {$fresh->booking_code} was released: {$cleanReason}.",
+                severity: UserNotification::SEVERITY_DANGER,
+            );
+
+            if ($actor->isBusinessStaff()) {
+                $this->notificationService->notifyBusinessOwners(
+                    business: $fresh->business_id,
+                    type: 'payment.rejected',
+                    title: 'QR Payment Rejected by Staff',
+                    body: "{$actor->name} rejected QR payment for {$fresh->customer_name} ({$fresh->booking_code}). Reason: {$cleanReason}.",
+                    actionUrl: $slotDate ? "/owner?date={$slotDate}" : '/owner',
+                    severity: UserNotification::SEVERITY_WARNING,
+                    excludeUserId: $actor->id,
+                    bookingCode: $fresh->booking_code,
+                );
+            }
+
+            return $fresh;
         });
     }
 
@@ -503,32 +703,49 @@ class SlotBookingService
             }
 
             $unitsMap = collect([$lockedUnit->id => $lockedUnit]);
-            $normalizedSlot = $this->normalizeAndValidateRequestedSlots($business, [[
+            $requestedEntry = [
                 'bookable_unit_id' => $lockedUnit->id,
                 'date' => $date,
                 'start_time' => $startTime,
-            ]], $unitsMap)[0];
+            ];
 
-            $lockKey = BookingSlot::makeActiveLockKey(
-                $lockedUnit->id,
-                $normalizedSlot['date'],
-                $normalizedSlot['start_time'],
-            );
+            if ($lockedUnit->allow_half_hour) {
+                try {
+                    $parsedOpen = CarbonImmutable::parse($business->operating_open_time);
+                    $parsedStart = CarbonImmutable::parse($startTime);
+                    $openMins = ($parsedOpen->hour * 60) + $parsedOpen->minute;
+                    $startMins = ($parsedStart->hour * 60) + $parsedStart->minute;
+                    $unitDuration = max(15, (int) $lockedUnit->slot_duration_minutes);
 
-            $activeSlot = BookingSlot::query()
+                    if (($startMins - $openMins) % $unitDuration !== 0 && ($startMins - $openMins) % 30 === 0) {
+                        $requestedEntry['duration_minutes'] = 30;
+                    }
+                } catch (\Throwable) {
+                    // Let normalizeAndValidateRequestedSlots raise the standard format error
+                }
+            }
+
+            $normalizedSlot = $this->normalizeAndValidateRequestedSlots($business, [$requestedEntry], $unitsMap)[0];
+
+            $overlappingSlots = BookingSlot::query()
                 ->with('booking')
-                ->where('active_lock_key', $lockKey)
-                ->first();
+                ->where('bookable_unit_id', $lockedUnit->id)
+                ->whereDate('date', $normalizedSlot['date'])
+                ->whereNotNull('active_lock_key')
+                ->where('start_time', '<', $normalizedSlot['end_time'])
+                ->where('end_time', '>', $normalizedSlot['start_time'])
+                ->get()
+                ->filter(static fn (BookingSlot $slot): bool => $slot->booking !== null);
 
-            if ($activeSlot === null || $activeSlot->booking === null) {
+            if ($overlappingSlots->isEmpty()) {
                 throw new SlotNotBookedException('This slot is currently available — you can book it directly without joining the waitlist.');
             }
 
-            if ($activeSlot->booking->booking_type === BookingType::WalkIn) {
+            if ($overlappingSlots->every(static fn (BookingSlot $slot): bool => $slot->booking->booking_type === BookingType::WalkIn)) {
                 throw new SlotNotBookedException('Walk-in blocked slots are managed on-site and do not accept waitlist requests.');
             }
 
-            if ($activeSlot->booking->phone === $normalizedPhone) {
+            if ($overlappingSlots->contains(static fn (BookingSlot $slot): bool => $slot->booking->phone === $normalizedPhone)) {
                 throw new AlreadyWaitlistedException('You already hold the active reservation for this time slot.');
             }
 
@@ -562,6 +779,8 @@ class SlotBookingService
                 ->max('queue_position');
 
             $nextPosition = ((int) $maxQueuePosition) + 1;
+            $unitRate = round((float) $normalizedSlot['unit_rate'], 2);
+            $isConsumableUnit = $lockedUnit->isConsumable() && $unitRate > 0.0;
 
             $booking = Booking::query()->create([
                 'booking_code' => $this->generateUniqueBookingCode('RL', $normalizedSlot['date']),
@@ -572,7 +791,10 @@ class SlotBookingService
                 'status' => BookingStatus::Waitlisted,
                 'queue_position' => $nextPosition,
                 'payment_method' => PaymentMethod::OnSite,
-                'total_amount' => $normalizedSlot['unit_rate'],
+                'total_amount' => $unitRate,
+                'is_consumable' => $isConsumableUnit,
+                'consumable_credit' => $isConsumableUnit ? $unitRate : 0.0,
+                'consumable_balance_due' => 0.0,
             ]);
 
             $booking->slots()->create([
@@ -596,6 +818,27 @@ class SlotBookingService
                     'start_time' => $normalizedSlot['start_time'],
                     'queue_position' => $nextPosition,
                 ],
+            );
+
+            $waitlistTimeLabel = CarbonImmutable::parse($normalizedSlot['start_time'])->format('g:i A');
+            $this->notificationService->notifyBusinessTeam(
+                business: $business,
+                type: 'booking.waitlisted',
+                title: "New Waitlist Entry (#{$nextPosition})",
+                body: "{$cleanName} joined the waitlist for {$lockedUnit->name} on {$normalizedSlot['date']} at {$waitlistTimeLabel}.",
+                actionUrl: "/owner?date={$normalizedSlot['date']}",
+                severity: UserNotification::SEVERITY_INFO,
+                requiredStaffPermission: StaffPermission::ManageWaitlists,
+                bookingCode: $booking->booking_code,
+            );
+
+            $this->notificationService->notifyGuestBooking(
+                bookingCode: $booking->booking_code,
+                business: $business,
+                type: 'booking.waitlisted',
+                title: "Waitlisted (#{$nextPosition} in Queue) — {$business->name}",
+                body: "You're #{$nextPosition} in line for {$lockedUnit->name} on {$normalizedSlot['date']} at {$waitlistTimeLabel}. You'll be notified here if promoted.",
+                severity: UserNotification::SEVERITY_INFO,
             );
 
             return $booking->load(['business', 'slots.bookableUnit']);
@@ -692,7 +935,48 @@ class SlotBookingService
                 ],
             );
 
-            return $lockedBooking->fresh(['business', 'slots.bookableUnit']);
+            $fresh = $lockedBooking->fresh(['business', 'slots.bookableUnit']);
+            $slotDate = $fresh->slots->first()?->date?->toDateString();
+
+            if ($actor === null) {
+                $this->notificationService->notifyBusinessTeam(
+                    business: $fresh->business_id,
+                    type: 'booking.cancelled',
+                    title: 'Customer Cancelled Booking',
+                    body: "{$fresh->customer_name} cancelled {$fresh->booking_code}. The slot is now open.",
+                    actionUrl: $slotDate ? "/owner?date={$slotDate}" : '/owner',
+                    severity: UserNotification::SEVERITY_WARNING,
+                    requiredStaffPermission: StaffPermission::ManageWaitlists,
+                    bookingCode: $fresh->booking_code,
+                );
+            } else {
+                $isNoShow = $newStatus === BookingStatus::NoShow;
+                $this->notificationService->notifyGuestBooking(
+                    bookingCode: $fresh->booking_code,
+                    business: $fresh->business_id,
+                    type: $isNoShow ? 'booking.no_show' : 'booking.cancelled',
+                    title: $isNoShow ? 'Booking Marked as No-Show' : 'Reservation Cancelled by Venue',
+                    body: $isNoShow
+                        ? "Booking {$fresh->booking_code} was marked No-Show and its slot was released."
+                        : "Booking {$fresh->booking_code} was cancelled".($fresh->cancelled_reason ? ": {$fresh->cancelled_reason}." : '.'),
+                    severity: UserNotification::SEVERITY_DANGER,
+                );
+
+                if ($actor->isBusinessStaff()) {
+                    $this->notificationService->notifyBusinessOwners(
+                        business: $fresh->business_id,
+                        type: $isNoShow ? 'booking.no_show' : 'booking.cancelled',
+                        title: $isNoShow ? 'Booking Marked No-Show by Staff' : 'Booking Cancelled by Staff',
+                        body: "{$actor->name} marked {$fresh->customer_name} ({$fresh->booking_code}) as {$newStatus->label()}.",
+                        actionUrl: $slotDate ? "/owner?date={$slotDate}" : '/owner',
+                        severity: UserNotification::SEVERITY_WARNING,
+                        excludeUserId: $actor->id,
+                        bookingCode: $fresh->booking_code,
+                    );
+                }
+            }
+
+            return $fresh;
         });
     }
 
@@ -714,11 +998,18 @@ class SlotBookingService
 
         try {
             return DB::transaction(function () use ($actor, $unit, $normalizedDate, $normalizedStart, $lockKey, $specificWaitlistBooking): Booking {
-                BookableUnit::query()->whereKey($unit->id)->lockForUpdate()->firstOrFail();
+                $lockedUnit = BookableUnit::query()->whereKey($unit->id)->lockForUpdate()->firstOrFail();
                 $this->releaseExpiredHolds($unit->business_id);
 
+                $slotDuration = max(15, (int) $lockedUnit->slot_duration_minutes);
+                $normalizedEnd = CarbonImmutable::parse($normalizedStart)->addMinutes($slotDuration)->format('H:i:s');
+
                 $hasActiveBooking = BookingSlot::query()
-                    ->where('active_lock_key', $lockKey)
+                    ->where('bookable_unit_id', $lockedUnit->id)
+                    ->whereDate('date', $normalizedDate)
+                    ->whereNotNull('active_lock_key')
+                    ->where('start_time', '<', $normalizedEnd)
+                    ->where('end_time', '>', $normalizedStart)
                     ->exists();
 
                 if ($hasActiveBooking) {
@@ -753,10 +1044,21 @@ class SlotBookingService
                 }
 
                 $previousPosition = $promotedBooking->queue_position;
+                $business = Business::query()->findOrFail($unit->business_id);
+                $holdMinutes = max(5, (int) $business->payment_hold_minutes);
+                $holdExpiresAt = now()->addMinutes($holdMinutes);
+                $isFree = round((float) $promotedBooking->total_amount, 2) <= 0.0;
+                $isConsumableUnit = $lockedUnit->isConsumable() && ! $isFree;
 
                 $promotedBooking->update([
-                    'status' => BookingStatus::Confirmed,
+                    'status' => $isFree ? BookingStatus::Confirmed : BookingStatus::PendingVerification,
                     'queue_position' => null,
+                    'hold_expires_at' => $isFree ? null : $holdExpiresAt,
+                    'payment_verified_at' => $isFree ? now() : null,
+                    'is_consumable' => $promotedBooking->is_consumable || $isConsumableUnit,
+                    'consumable_credit' => ($promotedBooking->is_consumable && (float) $promotedBooking->consumable_credit > 0)
+                        ? (float) $promotedBooking->consumable_credit
+                        : ($isConsumableUnit ? round((float) $promotedBooking->total_amount, 2) : 0.0),
                 ]);
 
                 BookingSlot::query()
@@ -778,14 +1080,42 @@ class SlotBookingService
                         'queue_position' => $previousPosition,
                     ],
                     newValues: [
-                        'status' => BookingStatus::Confirmed->value,
+                        'status' => ($isFree ? BookingStatus::Confirmed : BookingStatus::PendingVerification)->value,
                         'bookable_unit_id' => $unit->id,
                         'date' => $normalizedDate,
                         'start_time' => $normalizedStart,
+                        'hold_expires_at' => $isFree ? null : $holdExpiresAt->toIso8601String(),
                     ],
                 );
 
-                return $promotedBooking->fresh(['business', 'slots.bookableUnit']);
+                $freshPromoted = $promotedBooking->fresh(['business', 'slots.bookableUnit']);
+                $promotedTimeLabel = CarbonImmutable::parse($normalizedStart)->format('g:i A');
+
+                $this->notificationService->notifyGuestBooking(
+                    bookingCode: $freshPromoted->booking_code,
+                    business: $unit->business_id,
+                    type: 'waitlist.promoted',
+                    title: 'You Were Promoted from the Waitlist!',
+                    body: $isFree
+                        ? "Your spot for {$unit->name} on {$normalizedDate} at {$promotedTimeLabel} is now confirmed (Free reservation). Your Check-In QR is ready."
+                        : "Your spot for {$unit->name} on {$normalizedDate} at {$promotedTimeLabel} is now held for {$holdMinutes} minutes. Upload your online payment receipt screenshot on your pass to unlock your Check-In QR.",
+                    severity: UserNotification::SEVERITY_SUCCESS,
+                );
+
+                if ($actor->isBusinessStaff()) {
+                    $this->notificationService->notifyBusinessOwners(
+                        business: $unit->business_id,
+                        type: 'waitlist.promoted',
+                        title: 'Waitlist Promoted by Staff',
+                        body: "{$actor->name} promoted {$freshPromoted->customer_name} ({$freshPromoted->booking_code}) into {$unit->name} ({$promotedTimeLabel}).",
+                        actionUrl: "/owner?date={$normalizedDate}",
+                        severity: UserNotification::SEVERITY_INFO,
+                        excludeUserId: $actor->id,
+                        bookingCode: $freshPromoted->booking_code,
+                    );
+                }
+
+                return $freshPromoted;
             });
         } catch (QueryException $e) {
             if ($this->isUniqueConstraintViolation($e)) {
@@ -833,7 +1163,32 @@ class SlotBookingService
                 newValues: ['status' => BookingStatus::CheckedIn->value],
             );
 
-            return $locked->fresh(['business', 'slots.bookableUnit']);
+            $fresh = $locked->fresh(['business', 'slots.bookableUnit']);
+            $slotDate = $fresh->slots->first()?->date?->toDateString();
+
+            $this->notificationService->notifyGuestBooking(
+                bookingCode: $fresh->booking_code,
+                business: $fresh->business_id,
+                type: 'booking.checked_in',
+                title: 'Checked In — You\'re All Set!',
+                body: "Your Digital QR Pass {$fresh->booking_code} was verified at reception.",
+                severity: UserNotification::SEVERITY_SUCCESS,
+            );
+
+            if ($actor->isBusinessStaff()) {
+                $this->notificationService->notifyBusinessOwners(
+                    business: $fresh->business_id,
+                    type: 'booking.checked_in',
+                    title: 'Customer Checked In by Staff',
+                    body: "{$actor->name} checked in {$fresh->customer_name} ({$fresh->booking_code}).",
+                    actionUrl: $slotDate ? "/owner?date={$slotDate}" : '/owner',
+                    severity: UserNotification::SEVERITY_INFO,
+                    excludeUserId: $actor->id,
+                    bookingCode: $fresh->booking_code,
+                );
+            }
+
+            return $fresh;
         });
     }
 
@@ -928,16 +1283,23 @@ class SlotBookingService
                     throw new InvalidSlotRequestException('The selected target resource is currently inactive.');
                 }
 
+                $firstOriginalSlot = $originalSlots->first();
+                $originalSlotDuration = $firstOriginalSlot !== null
+                    ? max(15, (int) CarbonImmutable::parse((string) $firstOriginalSlot->start_time)->diffInMinutes(CarbonImmutable::parse((string) $firstOriginalSlot->end_time)))
+                    : max(15, (int) $lockedTargetUnit->slot_duration_minutes);
+
                 $requestedSlots = array_map(
                     static fn (string $start): array => [
                         'bookable_unit_id' => $lockedTargetUnit->id,
                         'date' => $targetDate,
                         'start_time' => $start,
+                        'duration_minutes' => $originalSlotDuration,
                     ],
                     $targetStartTimes,
                 );
 
                 $normalizedRequests = $this->normalizeAndValidateRequestedSlots($business, $requestedSlots, $lockedUnits);
+                $normalizedRequests = $this->applyConsumableTablePricing($normalizedRequests, $lockedUnits);
 
                 $oldCoords = $originalSlots
                     ->map(fn (BookingSlot $s): string => $s->bookable_unit_id.'|'.$s->date->toDateString().'|'.BookingSlot::normalizeTime((string) $s->start_time))
@@ -957,7 +1319,7 @@ class SlotBookingService
 
                 if ($actor === null) {
                     $targetNormalizedDate = $normalizedRequests[0]['date'];
-                    $existingOtherHours = BookingSlot::query()
+                    $existingOtherMinutes = BookingSlot::query()
                         ->whereDate('date', $targetNormalizedDate)
                         ->where('booking_id', '!=', $lockedBooking->id)
                         ->whereHas('booking', fn ($q) => $q
@@ -969,21 +1331,31 @@ class SlotBookingService
                                 BookingStatus::CheckedIn->value,
                                 BookingStatus::Waitlisted->value,
                             ]))
-                        ->count();
+                        ->get(['start_time', 'end_time'])
+                        ->sum(static fn (BookingSlot $s): int => max(15, (int) CarbonImmutable::parse((string) $s->start_time)->diffInMinutes(CarbonImmutable::parse((string) $s->end_time))));
 
-                    if ($existingOtherHours + count($normalizedRequests) > $business->max_daily_hours_per_customer) {
+                    $requestedMinutes = array_reduce(
+                        $normalizedRequests,
+                        static fn (int $carry, array $req): int => $carry + (int) $req['duration_minutes'],
+                        0,
+                    );
+
+                    if ($existingOtherMinutes + $requestedMinutes > ($business->max_daily_hours_per_customer * 60)) {
                         throw new DailyBookingLimitExceededException(
                             limit: $business->max_daily_hours_per_customer,
-                            currentCount: $existingOtherHours,
+                            currentCount: (int) ceil($existingOtherMinutes / 60),
                         );
                     }
                 }
 
                 foreach ($normalizedRequests as $req) {
-                    $lockKey = BookingSlot::makeActiveLockKey($req['bookable_unit_id'], $req['date'], $req['start_time']);
                     $takenByOther = BookingSlot::query()
-                        ->where('active_lock_key', $lockKey)
+                        ->where('bookable_unit_id', $req['bookable_unit_id'])
+                        ->whereDate('date', $req['date'])
+                        ->whereNotNull('active_lock_key')
                         ->where('booking_id', '!=', $lockedBooking->id)
+                        ->where('start_time', '<', $req['end_time'])
+                        ->where('end_time', '>', $req['start_time'])
                         ->exists();
 
                     if ($takenByOther) {
@@ -996,11 +1368,17 @@ class SlotBookingService
                     }
                 }
 
-                $newTotalAmount = array_reduce(
+                $newTotalAmount = round(array_reduce(
                     $normalizedRequests,
                     static fn (float $carry, array $req): float => $carry + (float) $req['unit_rate'],
                     0.0,
-                );
+                ), 2);
+
+                $newConsumableCredit = round(array_reduce(
+                    $normalizedRequests,
+                    static fn (float $carry, array $req): float => $lockedTargetUnit->isConsumable() ? ($carry + (float) $req['unit_rate']) : $carry,
+                    0.0,
+                ), 2);
 
                 $hasOnlinePayment = $lockedBooking->payment_method->requiresQrProof();
 
@@ -1033,12 +1411,31 @@ class SlotBookingService
                     ]);
                 }
 
-                $lockedBooking->update([
-                    'total_amount' => $newTotalAmount,
+                $preservePaidAmount = $actor === null
+                    && $hasOnlinePayment
+                    && in_array($lockedBooking->status, [BookingStatus::Confirmed, BookingStatus::CheckedIn], true);
+                $persistedTotalAmount = $preservePaidAmount
+                    ? max($newTotalAmount, round((float) $lockedBooking->total_amount, 2))
+                    : $newTotalAmount;
+
+                $updatePayload = [
+                    'total_amount' => $persistedTotalAmount,
                     'rescheduled_at' => now(),
                     'reschedule_count' => $lockedBooking->reschedule_count + 1,
                     'reschedule_reason' => $cleanReason,
-                ]);
+                ];
+
+                if ($lockedTargetUnit->isConsumable() && $newConsumableCredit > 0) {
+                    $updatePayload['is_consumable'] = true;
+                    $updatePayload['consumable_credit'] = $preservePaidAmount
+                        ? max($newConsumableCredit, round((float) $lockedBooking->consumable_credit, 2))
+                        : $newConsumableCredit;
+                } elseif (! $preservePaidAmount) {
+                    $updatePayload['is_consumable'] = false;
+                    $updatePayload['consumable_credit'] = 0.0;
+                }
+
+                $lockedBooking->update($updatePayload);
 
                 $this->auditLogger->log(
                     user: $actor,
@@ -1052,6 +1449,45 @@ class SlotBookingService
                         'reschedule_count' => $lockedBooking->reschedule_count,
                     ],
                 );
+
+                $newDate = $normalizedRequests[0]['date'] ?? now('Asia/Manila')->toDateString();
+                $newStartDisplay = CarbonImmutable::parse($normalizedRequests[0]['start_time'] ?? '00:00:00')->format('g:i A');
+                $reasonSuffix = $cleanReason !== null ? " Note: {$cleanReason}" : '';
+
+                if ($actor === null) {
+                    $this->notificationService->notifyBusinessTeam(
+                        business: $business,
+                        type: 'booking.rescheduled',
+                        title: 'Booking Rescheduled by Customer',
+                        body: "{$lockedBooking->customer_name} moved {$lockedBooking->booking_code} to {$lockedTargetUnit->name} ({$newDate} · {$newStartDisplay}).{$reasonSuffix}",
+                        actionUrl: "/owner?date={$newDate}",
+                        severity: UserNotification::SEVERITY_INFO,
+                        requiredStaffPermission: StaffPermission::RescheduleBookings,
+                        bookingCode: $lockedBooking->booking_code,
+                    );
+                } else {
+                    $this->notificationService->notifyGuestBooking(
+                        bookingCode: $lockedBooking->booking_code,
+                        business: $business,
+                        type: 'booking.owner_rescheduled',
+                        title: 'Reservation Rescheduled',
+                        body: "{$business->name} moved your booking ({$lockedBooking->booking_code}) to {$lockedTargetUnit->name} on {$newDate} at {$newStartDisplay}.{$reasonSuffix}",
+                        severity: UserNotification::SEVERITY_INFO,
+                    );
+
+                    if ($actor->isBusinessStaff()) {
+                        $this->notificationService->notifyBusinessOwners(
+                            business: $business,
+                            type: 'booking.owner_rescheduled',
+                            title: 'Booking Rescheduled by Staff',
+                            body: "{$actor->name} moved {$lockedBooking->customer_name}'s booking ({$lockedBooking->booking_code}) to {$lockedTargetUnit->name} ({$newDate} · {$newStartDisplay}).",
+                            actionUrl: "/owner?date={$newDate}",
+                            severity: UserNotification::SEVERITY_INFO,
+                            excludeUserId: $actor->id,
+                            bookingCode: $lockedBooking->booking_code,
+                        );
+                    }
+                }
 
                 return $lockedBooking->fresh(['business', 'slots.bookableUnit']);
             });
@@ -1077,7 +1513,7 @@ class SlotBookingService
         }
 
         return DB::transaction(function () use ($booking, $cleanReason): Booking {
-            $locked = Booking::query()->with('business')->whereKey($booking->id)->lockForUpdate()->firstOrFail();
+            $locked = Booking::query()->with(['business', 'slots'])->whereKey($booking->id)->lockForUpdate()->firstOrFail();
 
             if (! $locked->canRequestRefund()) {
                 throw new InvalidBookingStateException('This reservation is not eligible for a refund request.');
@@ -1104,6 +1540,19 @@ class SlotBookingService
                 ],
             );
 
+            $slotDate = $locked->slots->first()?->date?->toDateString() ?? now('Asia/Manila')->toDateString();
+            $amountLabel = '₱'.number_format((float) $locked->total_amount, 2);
+
+            $this->notificationService->notifyBusinessOwners(
+                business: $locked->business_id,
+                type: 'booking.refund_requested',
+                title: 'Refund Request Received',
+                body: "{$locked->customer_name} requested a refund for {$locked->booking_code} ({$amountLabel}). Reason: {$cleanReason}",
+                actionUrl: "/owner?date={$slotDate}",
+                severity: UserNotification::SEVERITY_DANGER,
+                bookingCode: $locked->booking_code,
+            );
+
             return $locked->fresh(['business', 'slots.bookableUnit']);
         });
     }
@@ -1127,7 +1576,7 @@ class SlotBookingService
 
         return DB::transaction(function () use ($actor, $booking, $decision, $cleanNotes): Booking {
             $locked = Booking::query()
-                ->with('slots')
+                ->with(['business', 'slots'])
                 ->whereKey($booking->id)
                 ->lockForUpdate()
                 ->firstOrFail();
@@ -1174,6 +1623,29 @@ class SlotBookingService
                 ],
             );
 
+            $businessName = $locked->business?->name ?? 'the business';
+            $notesSuffix = $cleanNotes !== null ? " Note: {$cleanNotes}" : '';
+
+            if ($decision === RefundStatus::Approved) {
+                $this->notificationService->notifyGuestBooking(
+                    bookingCode: $locked->booking_code,
+                    business: $locked->business_id,
+                    type: 'booking.refund_approved',
+                    title: 'Refund Request Approved',
+                    body: "{$businessName} approved your refund request for {$locked->booking_code}.{$notesSuffix}",
+                    severity: UserNotification::SEVERITY_SUCCESS,
+                );
+            } else {
+                $this->notificationService->notifyGuestBooking(
+                    bookingCode: $locked->booking_code,
+                    business: $locked->business_id,
+                    type: 'booking.refund_rejected',
+                    title: 'Refund Request Declined',
+                    body: "{$businessName} declined your refund request for {$locked->booking_code}.{$notesSuffix}",
+                    severity: UserNotification::SEVERITY_WARNING,
+                );
+            }
+
             return $locked->fresh(['business', 'slots.bookableUnit']);
         });
     }
@@ -1181,17 +1653,19 @@ class SlotBookingService
     /**
      * Business Owner disapproves/cancels a confirmed (including auto-approved) booking anytime, releasing its slot locks.
      */
-    public function disapproveConfirmedBooking(User $actor, Booking $booking, string $reason): Booking
-    {
+    public function disapproveConfirmedBooking(
+        User $actor,
+        Booking $booking,
+        PaymentDenialReason|string $reason,
+        ?string $customNote = null,
+    ): Booking {
         EnsureOwnerHasBusinessAccess::assertCanManageBusiness($actor, $booking->business_id);
 
-        $cleanReason = trim($reason) !== ''
-            ? trim($reason)
-            : 'Disapproved / cancelled by business owner upon review';
+        [$reasonCode, $cleanReason] = $this->resolveDenialReason($reason, $customNote, PaymentDenialReason::InvalidReceipt);
 
-        return DB::transaction(function () use ($actor, $booking, $cleanReason): Booking {
+        return DB::transaction(function () use ($actor, $booking, $reasonCode, $cleanReason): Booking {
             $locked = Booking::query()
-                ->with('slots')
+                ->with(['business', 'slots'])
                 ->whereKey($booking->id)
                 ->lockForUpdate()
                 ->firstOrFail();
@@ -1206,6 +1680,8 @@ class SlotBookingService
                 'status' => BookingStatus::Cancelled,
                 'hold_expires_at' => null,
                 'cancelled_reason' => $cleanReason,
+                'payment_denied_at' => now(),
+                'payment_denied_by_user_id' => $actor->id,
             ]);
 
             BookingSlot::query()
@@ -1220,12 +1696,47 @@ class SlotBookingService
                 oldValues: ['status' => $oldStatus->value],
                 newValues: [
                     'status' => BookingStatus::Cancelled->value,
+                    'reason_code' => $reasonCode,
                     'cancelled_reason' => $cleanReason,
                 ],
             );
 
+            $businessName = $locked->business?->name ?? 'the business';
+            $this->notificationService->notifyGuestBooking(
+                bookingCode: $locked->booking_code,
+                business: $locked->business_id,
+                type: 'booking.owner_disapproved',
+                title: 'Booking Cancelled by Business',
+                body: "{$businessName} cancelled your reservation ({$locked->booking_code}). Reason: {$cleanReason}",
+                severity: UserNotification::SEVERITY_DANGER,
+            );
+
             return $locked->fresh(['business', 'slots.bookableUnit']);
         });
+    }
+
+    /**
+     * @return array{0: string, 1: string}
+     */
+    private function resolveDenialReason(
+        PaymentDenialReason|string|null $reason,
+        ?string $customNote,
+        PaymentDenialReason $default,
+    ): array {
+        if ($reason instanceof PaymentDenialReason) {
+            if ($reason === PaymentDenialReason::Other && trim((string) $customNote) === '') {
+                throw new InvalidBookingStateException('Please enter a custom reason when selecting Other.');
+            }
+
+            return [$reason->value, PaymentDenialReason::compose($reason, $customNote)];
+        }
+
+        $clean = is_string($reason) ? trim($reason) : '';
+        if ($clean === '') {
+            return [$default->value, $default->label()];
+        }
+
+        return [PaymentDenialReason::Other->value, $clean];
     }
 
     /**
@@ -1274,6 +1785,8 @@ class SlotBookingService
     {
         $open = CarbonImmutable::parse($business->operating_open_time);
         $close = CarbonImmutable::parse($business->operating_close_time);
+        $openMinutes = ($open->hour * 60) + $open->minute;
+        $closeMinutes = ($close->hour * 60) + $close->minute;
         $nowManila = CarbonImmutable::now('Asia/Manila');
         $maxBookableDate = $nowManila->startOfDay()->addDays(14);
 
@@ -1315,25 +1828,27 @@ class SlotBookingService
 
             $date = $parsedDate->toDateString();
             $end = $start->addMinutes($duration);
+            $startMinutes = ($start->hour * 60) + $start->minute;
+            $endMinutes = $startMinutes + $duration;
 
             if ($start->second !== 0) {
                 throw new InvalidSlotRequestException('Slots must align to valid schedule boundaries.');
             }
 
-            if ($duration === 60 && $start->minute !== 0) {
-                throw new InvalidSlotRequestException('Slots must align to valid schedule boundaries.');
+            if ($startMinutes < $openMinutes || $endMinutes > $closeMinutes) {
+                throw new InvalidSlotRequestException('Selected time slot is outside business operating hours.');
             }
 
-            if ($duration === 30 && ! in_array($start->minute, [0, 30], true)) {
-                throw new InvalidSlotRequestException('Half-hour slots must start on :00 or :30.');
+            if (($startMinutes - $openMinutes) % $duration !== 0) {
+                throw new InvalidSlotRequestException(
+                    $duration === 30
+                        ? 'Half-hour slots must align to 30-minute schedule boundaries.'
+                        : 'Slots must align to valid schedule boundaries.'
+                );
             }
 
             $startTime = $start->format('H:i:s');
             $endTime = $end->format('H:i:s');
-
-            if ($startTime < $open->format('H:i:s') || $endTime > $close->format('H:i:s')) {
-                throw new InvalidSlotRequestException('Selected time slot is outside business operating hours.');
-            }
 
             if ($parsedDate->greaterThan($maxBookableDate)) {
                 throw new InvalidSlotRequestException('Reservations can only be made up to 14 days in advance.');
@@ -1377,6 +1892,130 @@ class SlotBookingService
         }
 
         return $normalized;
+    }
+
+    /**
+     * Record a customer's on-site orders/spend (coffee, snacks, food, etc.) against a consumable
+     * reservation deposit and automatically compute remaining balance due:
+     *   balance_due = max(0, actual_spend - consumable_credit)
+     * Example: ₱300 reservation consumable + ₱450 total orders => ₱150 remaining balance to pay.
+     */
+    public function recordConsumableSpend(
+        User $actor,
+        Booking $booking,
+        float $actualSpend,
+        ?string $notes = null,
+        bool $markSettled = false,
+    ): Booking {
+        EnsureOwnerHasBusinessAccess::assertCanPerformAction($actor, $booking->business_id, StaffPermission::CheckIn);
+
+        if ($actualSpend < 0 || $actualSpend > 1000000) {
+            throw new InvalidSlotRequestException('Total on-site spend must be between ₱0 and ₱1,000,000.');
+        }
+
+        return DB::transaction(function () use ($actor, $booking, $actualSpend, $notes, $markSettled): Booking {
+            $locked = Booking::query()->whereKey($booking->id)->lockForUpdate()->firstOrFail();
+
+            if (! $locked->hasConsumableCredit()) {
+                throw new InvalidBookingStateException('This reservation does not have a consumable deposit attached.');
+            }
+
+            if (! in_array($locked->status, [BookingStatus::Confirmed, BookingStatus::CheckedIn], true)) {
+                throw new InvalidBookingStateException('On-site consumable spend can only be recorded after payment is confirmed or checked in.');
+            }
+
+            $oldValues = [
+                'actual_spend_amount' => $locked->actual_spend_amount,
+                'consumable_balance_due' => $locked->consumable_balance_due,
+                'consumable_settled_at' => $locked->consumable_settled_at?->toIso8601String(),
+            ];
+
+            $credit = round((float) $locked->consumable_credit, 2);
+            $spend = round($actualSpend, 2);
+            $balanceDue = max(0.0, round($spend - $credit, 2));
+            $cleanNotes = trim((string) ($notes ?? ''));
+
+            $settledAt = $markSettled ? now() : null;
+            $settledById = $markSettled ? $actor->id : null;
+
+            $locked->update([
+                'actual_spend_amount' => $spend,
+                'consumable_balance_due' => $balanceDue,
+                'consumable_notes' => $cleanNotes !== '' ? mb_substr($cleanNotes, 0, 255) : null,
+                'consumable_settled_at' => $settledAt,
+                'consumable_settled_by_user_id' => $settledById,
+            ]);
+
+            $action = $markSettled ? 'booking.consumable_settled' : 'booking.consumable_spend_recorded';
+            $this->auditLogger->log(
+                user: $actor,
+                business: $locked->business_id,
+                action: $action,
+                subject: "Booking {$locked->booking_code}",
+                oldValues: $oldValues,
+                newValues: [
+                    'consumable_credit' => $credit,
+                    'actual_spend_amount' => $spend,
+                    'consumable_balance_due' => $balanceDue,
+                    'consumable_notes' => $locked->consumable_notes,
+                    'settled' => $markSettled,
+                ],
+            );
+
+            $spendFmt = '₱'.number_format($spend, 0);
+            $creditFmt = '₱'.number_format($credit, 0);
+            $balanceFmt = '₱'.number_format($balanceDue, 0);
+
+            $guestBody = $markSettled
+                ? "Your consumable bill ({$spendFmt} orders − {$creditFmt} reservation credit = {$balanceFmt} balance) has been marked settled."
+                : ($balanceDue > 0
+                    ? "Total orders: {$spendFmt} − {$creditFmt} reservation consumable = {$balanceFmt} remaining balance to pay on-site."
+                    : "Total orders: {$spendFmt} fully covered by your {$creditFmt} reservation consumable credit (₱0 balance).");
+
+            $this->notificationService->notifyGuestBooking(
+                bookingCode: $locked->booking_code,
+                business: $locked->business_id,
+                type: $action,
+                title: $markSettled ? 'Consumable Bill Settled' : 'Consumable Bill Updated',
+                body: $guestBody,
+                severity: $markSettled ? UserNotification::SEVERITY_SUCCESS : UserNotification::SEVERITY_INFO,
+            );
+
+            return $locked->fresh(['business', 'slots.bookableUnit', 'consumableSettledBy']);
+        });
+    }
+
+    /**
+     * For per-table consumable units (e.g. Study Hub / Coffee Shop tables), charge the unit's flat
+     * consumable deposit once per distinct (bookable_unit_id, date) instead of multiplying per hour.
+     * Additional reserved hours on the same table are included at ₱0 so the guest's uploaded
+     * payment matches the table's consumable credit set by the owner.
+     *
+     * @param  array<int, array{bookable_unit_id: int, date: string, start_time: string, end_time: string, duration_minutes: int, unit_rate: float}>  $normalizedRequests
+     * @param  Collection<int, BookableUnit>  $unitsMap
+     * @return array<int, array{bookable_unit_id: int, date: string, start_time: string, end_time: string, duration_minutes: int, unit_rate: float}>
+     */
+    private function applyConsumableTablePricing(array $normalizedRequests, Collection $unitsMap): array
+    {
+        $billedTableDates = [];
+
+        foreach ($normalizedRequests as $idx => $req) {
+            /** @var BookableUnit|null $unit */
+            $unit = $unitsMap->get($req['bookable_unit_id']);
+            if ($unit === null || ! $unit->isConsumable()) {
+                continue;
+            }
+
+            $tableDateKey = "{$req['bookable_unit_id']}|{$req['date']}";
+            if (isset($billedTableDates[$tableDateKey])) {
+                $normalizedRequests[$idx]['unit_rate'] = 0.0;
+            } else {
+                $normalizedRequests[$idx]['unit_rate'] = round((float) $unit->rate, 2);
+                $billedTableDates[$tableDateKey] = true;
+            }
+        }
+
+        return $normalizedRequests;
     }
 
     /**

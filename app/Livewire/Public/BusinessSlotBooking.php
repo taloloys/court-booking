@@ -8,13 +8,13 @@ use App\Enums\PaymentMethod;
 use App\Enums\RegistrationStatus;
 use App\Exceptions\AlreadyWaitlistedException;
 use App\Exceptions\DailyBookingLimitExceededException;
-use App\Exceptions\DuplicatePaymentReferenceException;
 use App\Exceptions\InvalidSlotRequestException;
 use App\Exceptions\SlotAlreadyTakenException;
 use App\Exceptions\SlotNotBookedException;
 use App\Models\BookableUnit;
 use App\Models\BookingSlot;
 use App\Models\Business;
+use App\Services\NotificationService;
 use App\Services\SlotAvailabilityService;
 use App\Services\SlotBookingService;
 use App\Services\SlotPresenceService;
@@ -22,23 +22,30 @@ use App\Support\PhoneNormalizer;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use Livewire\Component;
-use Livewire\WithFileUploads;
 
 #[Layout('components.layouts.app')]
 class BusinessSlotBooking extends Component
 {
-    use WithFileUploads;
-
     public Business $business;
 
     #[Url(except: '')]
     public string $date = '';
+
+    #[Url(as: 'time', except: '')]
+    public string $requestedTime = '';
+
+    #[Url(as: 'end', except: '')]
+    public string $requestedEnd = '';
+
+    #[Url(as: 'hours', except: 0)]
+    public int $requestedHours = 0;
+
+    public ?string $preselectedNotice = null;
 
     public string $unitFilter = 'all';
 
@@ -54,11 +61,7 @@ class BusinessSlotBooking extends Component
 
     public string $customerPhone = '';
 
-    public string $paymentMethod = 'on_site';
-
-    public mixed $paymentProof = null;
-
-    public string $paymentReferenceNumber = '';
+    public string $paymentMethod = 'gcash';
 
     public bool $showMobileBookingSheet = false;
 
@@ -91,20 +94,25 @@ class BusinessSlotBooking extends Component
     #[Locked]
     public string $viewerToken = '';
 
-    public function mount(Business $business): void
+    public function mount(Business $business, SlotAvailabilityService $availabilityService): void
     {
         if ($business->status !== BusinessStatus::Active) {
             abort(404);
         }
 
-        $this->business = $business->load(['activeUnits', 'activePromos']);
+        $this->business = $business->load(['businessCategory', 'activeUnits', 'activePromos']);
         $this->date = $this->resolveValidDate($this->date);
         $this->viewerToken = $this->resolveViewerToken();
 
-        $accepted = $this->business->acceptedPaymentMethods();
-        $this->paymentMethod = ($this->business->auto_confirm_bookings && in_array(PaymentMethod::OnSite, $accepted, true))
-            ? PaymentMethod::OnSite->value
-            : $accepted[0]->value;
+        $accepted = $this->business->publicPaymentMethods();
+        $this->paymentMethod = $accepted !== [] ? $accepted[0]->value : '';
+
+        $this->applyRequestedSchedule($availabilityService);
+    }
+
+    public function dismissPreselectedNotice(): void
+    {
+        $this->preselectedNotice = null;
     }
 
     public function selectDate(string $date, SlotPresenceService $presenceService): void
@@ -115,6 +123,10 @@ class BusinessSlotBooking extends Component
                 $presenceService->clearViewer($this->business->id, $this->date, $this->resolveViewerToken());
             }
             $this->date = $resolved;
+            $this->requestedTime = '';
+            $this->requestedEnd = '';
+            $this->requestedHours = 0;
+            $this->preselectedNotice = null;
             $this->selectedSlots = [];
             $this->bookingError = null;
             $this->collisionSlot = null;
@@ -160,6 +172,7 @@ class BusinessSlotBooking extends Component
         if (in_array($minutes, [30, 60], true) && $this->durationMode !== $minutes) {
             $this->durationMode = $minutes;
             $this->selectedSlots = [];
+            $this->preselectedNotice = null;
             $this->bookingError = null;
         }
     }
@@ -171,6 +184,18 @@ class BusinessSlotBooking extends Component
 
         if (! $this->business->isAcceptingPublicBookings()) {
             $this->bookingError = 'Online reservations are temporarily paused for this business.';
+
+            return;
+        }
+
+        $unitRateCheck = BookableUnit::query()
+            ->where('business_id', $this->business->id)
+            ->whereKey($unitId)
+            ->value('rate');
+        $isUnitFree = $unitRateCheck !== null && (float) $unitRateCheck <= 0.0;
+
+        if (! $isUnitFree && ! $this->business->hasOnlinePaymentConfigured()) {
+            $this->bookingError = 'Online booking is temporarily unavailable until this business finishes online payment setup.';
 
             return;
         }
@@ -187,13 +212,14 @@ class BusinessSlotBooking extends Component
             return;
         }
 
-        $matrix = $availabilityService->getDailyMatrix($this->business, $this->date, includeCustomerDetails: false);
+        $matrix = $availabilityService->getDailyMatrix($this->business, $this->date);
         $slotData = $isHalfHour
             ? $this->findHalfHourSlotInMatrix($matrix, $unitId, $normalizedStart)
             : $this->findSlotInMatrix($matrix, $unitId, $normalizedStart);
 
         if ($slotData === null || $slotData['is_past'] || $slotData['status'] !== 'available') {
             $this->bookingError = 'That slot is no longer available for booking.';
+            $this->dispatch('rally-toast', message: $this->bookingError);
 
             return;
         }
@@ -206,8 +232,8 @@ class BusinessSlotBooking extends Component
         $nextMinutes = $selectedMinutes + ($isHalfHour ? 30 : 60);
 
         if ($nextMinutes > $this->business->max_daily_hours_per_customer * 60) {
-            $this->bookingError = "Daily limit reached: you can select up to {$this->business->max_daily_hours_per_customer} slots per day at {$this->business->name}.";
-            $this->dispatch('rally-toast', message: "Max {$this->business->max_daily_hours_per_customer} slots/day at this business.");
+            $this->bookingError = "Daily limit reached: you can select up to {$this->business->max_daily_hours_per_customer} hrs per day at {$this->business->name}.";
+            $this->dispatch('rally-toast', message: "Max {$this->business->max_daily_hours_per_customer} hrs/day at this business.");
 
             return;
         }
@@ -260,32 +286,17 @@ class BusinessSlotBooking extends Component
             return null;
         }
 
-        $method = PaymentMethod::tryFrom($this->paymentMethod) ?? PaymentMethod::OnSite;
-        $requiresOnlineScreenshot = $method->requiresQrProof();
-
-        $rules = [
+        $this->validate([
             'customerName' => ['required', 'string', 'min:2', 'max:100'],
             'customerPhone' => ['required', 'string', 'max:32', function (string $attribute, mixed $value, \Closure $fail): void {
                 if (! PhoneNormalizer::isValid((string) $value)) {
-                    $fail('Enter a valid mobile number (e.g. 0917 555 0194).');
+                    $fail('Mobile number must contain digits only (10–13 digits, e.g. 09175550194).');
                 }
             }],
-            'paymentMethod' => ['required', 'string'],
-            'paymentReferenceNumber' => ['nullable', 'string', 'min:4', 'max:80'],
-        ];
-
-        if ($requiresOnlineScreenshot) {
-            $rules['paymentProof'] = ['required', 'image', 'max:5120'];
-        } else {
-            $rules['paymentProof'] = ['nullable', 'image', 'max:5120'];
-        }
-
-        $this->validate($rules, [
+            'paymentMethod' => ['nullable', 'string'],
+        ], [
             'customerName.required' => 'Enter your name to continue.',
-            'customerPhone.required' => 'Enter your cellphone number so the establishment can contact you.',
-            'paymentProof.required' => 'Please upload a screenshot of your payment (GCash, Maya, or online banking) before submitting.',
-            'paymentProof.image' => 'The uploaded payment proof must be a valid image file (JPG, PNG, or WebP).',
-            'paymentProof.max' => 'Payment screenshot must be 5MB or smaller.',
+            'customerPhone.required' => 'Enter your mobile number so the business can verify your pass.',
         ]);
 
         $requestedSlots = [];
@@ -316,9 +327,15 @@ class BusinessSlotBooking extends Component
             return null;
         }
 
-        $storedProofPath = null;
-        if ($this->paymentProof !== null) {
-            $storedProofPath = $this->paymentProof->store('payment-proofs');
+        $configuredMethods = $this->business->configuredPublicPaymentMethods();
+        $method = PaymentMethod::tryFrom($this->paymentMethod);
+        if ($method === PaymentMethod::OnSite || ($this->paymentMethod !== '' && $method === null)) {
+            $this->bookingError = 'Online reservations require an accepted online payment method.';
+
+            return null;
+        }
+        if ($method === null) {
+            $method = $configuredMethods[0] ?? PaymentMethod::GCash;
         }
 
         try {
@@ -328,41 +345,39 @@ class BusinessSlotBooking extends Component
                 phone: $this->customerPhone,
                 requestedSlots: $requestedSlots,
                 paymentMethod: $method,
-                paymentReferenceNumber: trim($this->paymentReferenceNumber) !== '' ? trim($this->paymentReferenceNumber) : null,
-                paymentProofPath: $storedProofPath,
-                requireVerification: $requiresOnlineScreenshot,
             );
 
-            $this->paymentProof = null;
             $presenceService->clearViewer($this->business->id, $this->date, $this->resolveViewerToken());
-            session()->put('rally.last_booking_code', $booking->booking_code);
+            NotificationService::trackGuestBookingCode($booking->booking_code);
 
             return $this->redirectRoute('bookings.pass', ['booking' => $booking->booking_code]);
-        } catch (DailyBookingLimitExceededException|InvalidSlotRequestException|DuplicatePaymentReferenceException $e) {
-            if ($storedProofPath !== null) {
-                Storage::disk()->delete($storedProofPath);
-            }
+        } catch (DailyBookingLimitExceededException|InvalidSlotRequestException $e) {
             $this->bookingError = $e->getMessage();
         } catch (SlotAlreadyTakenException $e) {
-            if ($storedProofPath !== null) {
-                Storage::disk()->delete($storedProofPath);
-            }
             $this->bookingError = $e->getMessage();
 
-            $matrix = $availabilityService->getDailyMatrix($this->business, $this->date, includeCustomerDetails: false);
+            $matrix = $availabilityService->getDailyMatrix($this->business, $this->date);
             $this->selectedSlots = array_values(array_filter(
                 $this->selectedSlots,
                 function (string $key) use ($matrix): bool {
-                    [$uId, , $sTime] = explode('|', $key);
-                    $slot = $this->findSlotInMatrix($matrix, (int) $uId, $sTime);
+                    $parts = explode('|', $key);
+                    if (count($parts) < 3) {
+                        return false;
+                    }
+                    [$uId, , $sTime] = $parts;
+                    $isHalf = count($parts) === 4 && (int) $parts[3] === 30;
+                    $slot = $isHalf
+                        ? $this->findHalfHourSlotInMatrix($matrix, (int) $uId, $sTime)
+                        : $this->findSlotInMatrix($matrix, (int) $uId, $sTime);
 
                     return $slot !== null && $slot['status'] === 'available' && ! $slot['is_past'];
                 },
             ));
 
             if ($e->bookableUnitId !== null && $e->startTime !== null) {
-                $slot = $this->findSlotInMatrix($matrix, $e->bookableUnitId, $e->startTime);
-                if ($slot !== null && $slot['status'] === 'booked') {
+                $slot = $this->findSlotInMatrix($matrix, $e->bookableUnitId, $e->startTime)
+                    ?? $this->findHalfHourSlotInMatrix($matrix, $e->bookableUnitId, $e->startTime);
+                if ($slot !== null && in_array($slot['status'], ['booked', 'pending_verification'], true)) {
                     $this->collisionSlot = [
                         'bookable_unit_id' => $slot['bookable_unit_id'],
                         'unit_name' => $slot['unit_name'],
@@ -400,10 +415,10 @@ class BusinessSlotBooking extends Component
         }
 
         $normalizedStart = BookingSlot::normalizeTime($startTime);
-        $matrix = $availabilityService->getDailyMatrix($this->business, $this->date, includeCustomerDetails: false);
+        $matrix = $availabilityService->getDailyMatrix($this->business, $this->date);
         $slot = $this->findSlotInMatrix($matrix, $unitId, $normalizedStart);
 
-        if ($slot === null || $slot['is_past'] || $slot['status'] !== 'booked') {
+        if ($slot === null || $slot['is_past'] || ! in_array($slot['status'], ['booked', 'pending_verification'], true)) {
             $this->dispatch('rally-toast', message: 'This slot is no longer accepting waitlist entries.');
 
             return;
@@ -452,7 +467,7 @@ class BusinessSlotBooking extends Component
             'waitlistName' => ['required', 'string', 'min:2', 'max:100'],
             'waitlistPhone' => ['required', 'string', 'max:32', function (string $attribute, mixed $value, \Closure $fail): void {
                 if (! PhoneNormalizer::isValid((string) $value)) {
-                    $fail('Enter a valid mobile number (e.g. 0918 230 4411).');
+                    $fail('Mobile number must contain digits only (10–13 digits, e.g. 09182304411).');
                 }
             }],
         ], [
@@ -474,7 +489,7 @@ class BusinessSlotBooking extends Component
             );
 
             $presenceService->clearViewer($this->business->id, $this->date, $this->resolveViewerToken());
-            session()->put('rally.last_booking_code', $booking->booking_code);
+            NotificationService::trackGuestBookingCode($booking->booking_code);
 
             return $this->redirectRoute('bookings.pass', ['booking' => $booking->booking_code]);
         } catch (DailyBookingLimitExceededException|AlreadyWaitlistedException|SlotNotBookedException|InvalidSlotRequestException $e) {
@@ -490,7 +505,7 @@ class BusinessSlotBooking extends Component
     ): View {
         $this->date = $this->resolveValidDate($this->date);
         $token = $this->resolveViewerToken();
-        $matrix = $availabilityService->getDailyMatrix($this->business, $this->date, includeCustomerDetails: false);
+        $matrix = $availabilityService->getDailyMatrix($this->business, $this->date);
 
         $this->selectedSlots = array_values(array_filter(
             $this->selectedSlots,
@@ -528,8 +543,10 @@ class BusinessSlotBooking extends Component
         $selectedDetails = [];
         $groupedSummary = [];
         $selectedTotalAmount = 0.0;
+        $selectedConsumableCredit = 0.0;
 
         $pairedHalfHours = [];
+        $billedConsumableUnits = [];
         foreach ($this->selectedSlots as $key) {
             $parts = explode('|', $key);
             [$uId, , $sTime] = $parts;
@@ -539,8 +556,19 @@ class BusinessSlotBooking extends Component
                 : $this->findSlotInMatrix($matrix, (int) $uId, $sTime);
 
             if ($slot !== null) {
+                $isConsumableSlot = (bool) ($slot['is_consumable'] ?? false);
                 $effectiveRate = (float) $slot['unit_rate'];
-                if ($isHalf) {
+                $includedInTable = false;
+
+                if ($isConsumableSlot) {
+                    if (isset($billedConsumableUnits[$uId])) {
+                        $effectiveRate = 0.0;
+                        $includedInTable = true;
+                    } else {
+                        $billedConsumableUnits[$uId] = true;
+                        $selectedConsumableCredit += $effectiveRate;
+                    }
+                } elseif ($isHalf) {
                     $hourKey = $uId.'|'.substr($sTime, 0, 2);
                     $unitInfo = collect($matrix['units'])->firstWhere('id', (int) $uId);
                     if (isset($pairedHalfHours[$hourKey]) && $unitInfo !== null) {
@@ -550,13 +578,21 @@ class BusinessSlotBooking extends Component
                     }
                 }
 
+                $formattedRate = $includedInTable
+                    ? 'Included'
+                    : ($effectiveRate > 0
+                        ? '₱'.number_format($effectiveRate, 0).($isConsumableSlot ? ' consumable' : '')
+                        : 'Free');
+
                 $selectedDetails[] = [
                     'key' => $key,
                     'unit_name' => $slot['unit_name'],
                     'time_range' => "{$slot['start_label']} – {$slot['end_label']}",
                     'start_label' => $slot['start_label'],
-                    'formatted_rate' => $effectiveRate > 0 ? '₱'.number_format($effectiveRate, 0) : 'Free',
+                    'formatted_rate' => $formattedRate,
                     'unit_rate' => $effectiveRate,
+                    'is_consumable' => $isConsumableSlot,
+                    'included_in_table' => $includedInTable,
                 ];
                 $groupedSummary[$slot['unit_name']][] = $slot['start_label'];
                 $selectedTotalAmount += $effectiveRate;
@@ -584,9 +620,29 @@ class BusinessSlotBooking extends Component
             array_map('trim', preg_split('/\r\n|\r|\n/', (string) $this->business->rules) ?: []),
         ));
 
-        $selectedMethod = PaymentMethod::tryFrom($this->paymentMethod) ?? PaymentMethod::OnSite;
-        $requiresQrHold = $selectedMethod->requiresQrProof();
+        $publicMethods = $this->business->configuredPublicPaymentMethods();
+        $onlinePaymentReady = $publicMethods !== [];
+        $hasFreeUnit = collect($matrix['units'])->contains(static fn (array $u): bool => (float) ($u['rate'] ?? 0) <= 0.0);
+        $isFreeSelection = count($selectedDetails) > 0 && round($selectedTotalAmount, 2) <= 0.0;
+        $requiresQrHold = ! $isFreeSelection;
+        $activeMethodEnum = PaymentMethod::tryFrom($this->paymentMethod);
+        if ($activeMethodEnum === null || ! in_array($activeMethodEnum, $publicMethods, true)) {
+            $activeMethodEnum = $publicMethods[0] ?? PaymentMethod::GCash;
+        }
+        $selectedPaymentAccount = $this->business->paymentAccountFor($activeMethodEnum);
+        $selectedPaymentQrUrl = $this->business->paymentQrUrlFor($activeMethodEnum);
 
+        $selectedMinutes = array_reduce(
+            $this->selectedSlots,
+            static fn (int $sum, string $k): int => $sum + (count(explode('|', $k)) === 4 ? 30 : 60),
+            0,
+        );
+        $selectedHoursValue = $selectedMinutes / 60;
+        $selectedHoursLabel = fmod($selectedHoursValue, 1.0) === 0.0
+            ? (string) (int) $selectedHoursValue
+            : number_format($selectedHoursValue, 1);
+
+        $nowManila = CarbonImmutable::now('Asia/Manila');
         $upcomingSessions = $this->business->group_sessions_enabled
             ? $this->business->groupSessions()
                 ->with(['bookableUnit'])
@@ -605,8 +661,11 @@ class BusinessSlotBooking extends Component
                 ])
                 ->orderBy('session_date')
                 ->orderBy('start_time')
-                ->limit(4)
+                ->limit(8)
                 ->get()
+                ->filter(fn ($session): bool => CarbonImmutable::parse($session->session_date->toDateString().' '.$session->end_time, 'Asia/Manila')->greaterThan($nowManila))
+                ->take(4)
+                ->values()
             : collect();
 
         return view('livewire.public.business-slot-booking', [
@@ -616,10 +675,22 @@ class BusinessSlotBooking extends Component
             'selectedDetails' => $selectedDetails,
             'groupedSummary' => $groupedSummary,
             'selectedTotalAmount' => $selectedTotalAmount,
-            'acceptedMethods' => $this->business->acceptedPaymentMethods(),
+            'selectedConsumableCredit' => $selectedConsumableCredit,
+            'selectedHoursLabel' => $selectedHoursLabel,
+            'selectedHoursValue' => $selectedHoursValue,
+            'isFreeSelection' => $isFreeSelection,
+            'hasFreeUnit' => $hasFreeUnit,
+            'acceptedMethods' => $publicMethods,
+            'selectedPaymentAccount' => $selectedPaymentAccount,
+            'selectedPaymentQrUrl' => $selectedPaymentQrUrl,
+            'onlinePaymentReady' => $onlinePaymentReady,
             'requiresQrHold' => $requiresQrHold,
+            'isAutoConfirmMode' => (bool) $this->business->auto_confirm_bookings,
             'isPaused' => ! $this->business->isAcceptingPublicBookings(),
+            'bookingBlocked' => ! $this->business->isAcceptingPublicBookings() || (! $onlinePaymentReady && ! $isFreeSelection && ! $hasFreeUnit),
             'dateStrip' => $dateStrip,
+            'minDate' => $today->toDateString(),
+            'maxDate' => $today->addDays(14)->toDateString(),
             'activeDateLabel' => $activeCarbon->format('D, M j, Y'),
             'canGoPrevious' => $activeCarbon->greaterThan($today),
             'canGoNext' => $activeCarbon->lessThan($today->addDays(14)),
@@ -629,6 +700,8 @@ class BusinessSlotBooking extends Component
             'viewerCounts' => $viewerCounts,
             'anyHalfHourEnabled' => $anyHalfHourEnabled,
             'halfHourSampleUnit' => $halfHourSampleUnit,
+        ])->layoutData([
+            'themePreset' => $this->business->resolvedThemePreset(),
         ])->title("{$this->business->name} — Book {$this->business->unitLabelPlural()} | myreservation.space");
     }
 
@@ -662,6 +735,69 @@ class BusinessSlotBooking extends Component
         }
 
         return null;
+    }
+
+    private function applyRequestedSchedule(SlotAvailabilityService $availabilityService): void
+    {
+        $rawTime = trim($this->requestedTime);
+        if ($rawTime === '') {
+            return;
+        }
+
+        if (in_array($rawTime, ['morning', 'afternoon', 'evening'], true)) {
+            $this->periodFilter = $rawTime;
+
+            return;
+        }
+
+        if (preg_match('/^([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/', $rawTime) !== 1) {
+            $this->requestedTime = '';
+            $this->requestedEnd = '';
+            $this->requestedHours = 0;
+
+            return;
+        }
+
+        $normalizedStart = BookingSlot::normalizeTime($rawTime);
+        $rawEnd = trim($this->requestedEnd);
+        $normalizedEnd = preg_match('/^([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/', $rawEnd) === 1
+            ? BookingSlot::normalizeTime($rawEnd)
+            : null;
+        $hours = ($this->requestedHours >= 1 && $this->requestedHours <= 8) ? $this->requestedHours : null;
+
+        $startHour = (int) substr($normalizedStart, 0, 2);
+        $startPeriod = $startHour < 12 ? 'morning' : ($startHour < 17 ? 'afternoon' : 'evening');
+
+        if ($normalizedEnd !== null && $normalizedEnd > $normalizedStart) {
+            [$eh, $em] = array_map('intval', explode(':', $normalizedEnd));
+            $lastSlotStartHour = $em > 0 ? $eh : max($startHour, $eh - 1);
+        } else {
+            $lastSlotStartHour = $startHour + max(0, ($hours ?? 1) - 1);
+        }
+
+        $endPeriod = $lastSlotStartHour < 12 ? 'morning' : ($lastSlotStartHour < 17 ? 'afternoon' : 'evening');
+        $this->periodFilter = $startPeriod === $endPeriod ? $startPeriod : 'all';
+
+        if (! $this->business->isAcceptingPublicBookings() || ! $this->business->hasOnlinePaymentConfigured()) {
+            return;
+        }
+
+        $match = $availabilityService->findFirstAvailableSlotsForRequest(
+            $this->business,
+            $this->date,
+            $normalizedStart,
+            $normalizedEnd,
+            $hours,
+        );
+
+        if ($match['matched']) {
+            $this->selectedSlots = $match['slot_keys'];
+            $this->preselectedNotice = $match['capped_by_daily_limit']
+                ? "Pre-selected {$match['unit_name']} ({$match['start_label']} – {$match['end_label']}). This venue allows up to {$match['daily_limit']} ".($match['daily_limit'] === 1 ? 'hr' : 'hrs').'/day per guest.'
+                : "Pre-selected from your search: {$match['unit_name']} · {$match['start_label']} – {$match['end_label']}. Enter your name & mobile below to reserve, or tap slots to adjust.";
+        } else {
+            $this->preselectedNotice = 'Your searched time is no longer fully open — pick another open slot below or join the waitlist.';
+        }
     }
 
     private function resolveValidDate(string $raw): string

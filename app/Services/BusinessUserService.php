@@ -7,6 +7,7 @@ use App\Enums\UserRole;
 use App\Http\Middleware\EnsureOwnerHasBusinessAccess;
 use App\Models\Business;
 use App\Models\User;
+use App\Models\UserNotification;
 use DomainException;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
@@ -18,6 +19,7 @@ class BusinessUserService
 
     public function __construct(
         private readonly AuditLogger $auditLogger,
+        private readonly NotificationService $notificationService,
     ) {}
 
     /**
@@ -47,10 +49,11 @@ class BusinessUserService
             $staffCount = User::query()
                 ->where('business_id', $lockedBusiness->id)
                 ->where('role', UserRole::BusinessStaff->value)
+                ->where('is_active', true)
                 ->count();
 
             if ($staffCount >= self::MAX_STAFF_PER_BUSINESS) {
-                throw new DomainException('This business has reached the maximum limit of '.self::MAX_STAFF_PER_BUSINESS.' staff accounts.');
+                throw new DomainException('This business has reached the maximum limit of '.self::MAX_STAFF_PER_BUSINESS.' active staff accounts.');
             }
 
             $this->assertEmailAvailable($normalizedEmail);
@@ -77,6 +80,16 @@ class BusinessUserService
                     'email' => $staff->email,
                     'staff_permissions' => $resolvedPermissions,
                 ],
+            );
+
+            $this->notificationService->notifyUser(
+                user: $staff,
+                type: 'staff.welcome',
+                title: "Welcome to {$lockedBusiness->name}",
+                body: 'Your Business Staff workspace account is active. Review your permissions and today\'s agenda anytime.',
+                actionUrl: '/owner',
+                severity: UserNotification::SEVERITY_SUCCESS,
+                business: $lockedBusiness,
             );
 
             return $staff->fresh();
@@ -135,6 +148,19 @@ class BusinessUserService
                 ],
             );
 
+            if ($permissions !== null && $oldValues['staff_permissions'] !== $locked->effectiveStaffPermissions()) {
+                $count = count($locked->effectiveStaffPermissions());
+                $this->notificationService->notifyUser(
+                    user: $locked,
+                    type: 'staff.permissions_updated',
+                    title: 'Your Staff Permissions Updated',
+                    body: "{$actor->name} updated your operational access for {$business->name} ({$count} ".($count === 1 ? 'permission' : 'permissions').' enabled).',
+                    actionUrl: '/owner/profile',
+                    severity: UserNotification::SEVERITY_INFO,
+                    business: $business,
+                );
+            }
+
             return $locked->fresh();
         });
     }
@@ -169,6 +195,16 @@ class BusinessUserService
                 subject: "{$locked->name} ({$locked->email})",
                 oldValues: ['staff_permissions' => $oldPermissions],
                 newValues: ['staff_permissions' => $sanitized],
+            );
+
+            $this->notificationService->notifyUser(
+                user: $locked,
+                type: 'staff.permissions_updated',
+                title: 'Your Staff Permissions Updated',
+                body: "{$actor->name} updated your operational access for {$business->name} (".count($sanitized).' '.(count($sanitized) === 1 ? 'permission' : 'permissions').' enabled).',
+                actionUrl: '/owner/profile',
+                severity: UserNotification::SEVERITY_INFO,
+                business: $business,
             );
 
             return $locked->fresh();
@@ -239,6 +275,18 @@ class BusinessUserService
                 oldValues: ['is_active' => $wasActive],
                 newValues: ['is_active' => $active, 'staff_user_id' => $locked->id],
             );
+
+            if ($active && ! $wasActive) {
+                $this->notificationService->notifyUser(
+                    user: $locked,
+                    type: 'staff.reactivated',
+                    title: 'Your Staff Access Was Restored',
+                    body: "{$actor->name} reactivated your staff access for {$business->name}.",
+                    actionUrl: '/owner',
+                    severity: UserNotification::SEVERITY_SUCCESS,
+                    business: $business,
+                );
+            }
 
             return $locked->fresh();
         });
@@ -323,6 +371,16 @@ class BusinessUserService
                 );
             }
 
+            $this->notificationService->notifyUser(
+                user: $user,
+                type: 'account.assigned',
+                title: "Welcome to {$lockedBusiness->name}",
+                body: "You've been assigned as {$role->label()} for {$lockedBusiness->name}.",
+                actionUrl: '/owner',
+                severity: UserNotification::SEVERITY_SUCCESS,
+                business: $lockedBusiness,
+            );
+
             return $user->fresh();
         });
     }
@@ -394,6 +452,18 @@ class BusinessUserService
                     'staff_permissions' => $resolvedPermissions,
                 ],
             );
+
+            if ($oldValues['role'] !== $role->value || $oldValues['staff_permissions'] !== $resolvedPermissions) {
+                $this->notificationService->notifyUser(
+                    user: $locked,
+                    type: 'business_user.updated',
+                    title: 'Account Role or Access Updated',
+                    body: "Your profile at {$business->name} was updated to {$role->label()}.",
+                    actionUrl: '/owner/profile',
+                    severity: UserNotification::SEVERITY_INFO,
+                    business: $business,
+                );
+            }
 
             return $locked->fresh();
         });

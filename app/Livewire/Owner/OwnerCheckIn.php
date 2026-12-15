@@ -11,6 +11,7 @@ use App\Models\Booking;
 use App\Models\Business;
 use App\Models\User;
 use App\Services\SlotBookingService;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Attributes\Layout;
@@ -31,8 +32,16 @@ class OwnerCheckIn extends Component
 
     public ?string $resultMessage = null;
 
-    /** @var array{code: string, customer_name: string, slots_summary: string}|null */
+    /** @var array{booking_id: int, code: string, customer_name: string, slots_summary: string, has_payment_proof: bool, payment_method_label: string, total_amount_formatted: string, is_auto_confirmed: bool, is_consumable: bool, consumable_credit: float, actual_spend_amount: ?float, consumable_balance_due: float, consumable_notes: ?string, consumable_settled: bool}|null */
     public ?array $verifiedDetails = null;
+
+    public string $checkInSpendAmount = '';
+
+    public string $checkInSpendNotes = '';
+
+    public ?string $consumableMessage = null;
+
+    public ?string $consumableError = null;
 
     public function mount(): void
     {
@@ -53,6 +62,70 @@ class OwnerCheckIn extends Component
     {
         $actor = $this->authorizeOwnerAction();
         $this->processVerification($actor, $this->bookingCode, $bookingService);
+    }
+
+    public function loadCheckedInBooking(int $bookingId): void
+    {
+        $this->authorizeOwnerAction();
+        $this->consumableMessage = null;
+        $this->consumableError = null;
+
+        $booking = Booking::query()
+            ->with('slots.bookableUnit')
+            ->where('business_id', $this->business->id)
+            ->where('booking_type', BookingType::Standard->value)
+            ->findOrFail($bookingId);
+
+        $this->populateVerifiedDetails($booking);
+        $this->resultStatus = 'already';
+        $this->resultMessage = "Loaded {$booking->customer_name} ({$booking->booking_code}).";
+    }
+
+    public function saveVerifiedConsumableSpend(SlotBookingService $bookingService, bool $markSettled = false): void
+    {
+        $actor = $this->authorizeOwnerAction();
+        $this->consumableMessage = null;
+        $this->consumableError = null;
+
+        $bookingId = $this->verifiedDetails['booking_id'] ?? null;
+        if ($bookingId === null) {
+            return;
+        }
+
+        $this->validate([
+            'checkInSpendAmount' => ['required', 'numeric', 'min:0', 'max:1000000'],
+            'checkInSpendNotes' => ['nullable', 'string', 'max:255'],
+        ], [
+            'checkInSpendAmount.required' => 'Enter the total on-site spend (coffee, snacks, etc.).',
+        ]);
+
+        $booking = Booking::query()
+            ->with('slots.bookableUnit')
+            ->where('business_id', $this->business->id)
+            ->findOrFail($bookingId);
+
+        try {
+            $updated = $bookingService->recordConsumableSpend(
+                actor: $actor,
+                booking: $booking,
+                actualSpend: (float) $this->checkInSpendAmount,
+                notes: $this->checkInSpendNotes,
+                markSettled: $markSettled,
+            );
+
+            $this->populateVerifiedDetails($updated);
+
+            $spendFmt = '₱'.number_format((float) $updated->actual_spend_amount, 0);
+            $creditFmt = '₱'.number_format($updated->consumable_credit, 0);
+            $balanceFmt = '₱'.number_format($updated->consumable_balance_due, 0);
+
+            $this->consumableMessage = $markSettled
+                ? "Settled! {$spendFmt} orders − {$creditFmt} consumable credit = {$balanceFmt} paid."
+                : "Computed! {$spendFmt} orders − {$creditFmt} consumable credit = {$balanceFmt} remaining balance.";
+            $this->dispatch('rally-toast', message: $this->consumableMessage);
+        } catch (\Throwable $e) {
+            $this->consumableError = $e->getMessage();
+        }
     }
 
     /**
@@ -91,7 +164,7 @@ class OwnerCheckIn extends Component
 
     public function render(): View
     {
-        $this->authorizeOwnerAction();
+        $actor = $this->authorizeOwnerAction();
 
         $recentCheckIns = Booking::query()
             ->with('slots.bookableUnit')
@@ -104,6 +177,7 @@ class OwnerCheckIn extends Component
 
         return view('livewire.owner.owner-check-in', [
             'recentCheckIns' => $recentCheckIns,
+            'canViewPaymentProof' => $actor->hasStaffPermission(StaffPermission::VerifyQrPayments),
         ])->layoutData([
             'portal' => 'owner',
             'title' => "QR Check-In — {$this->business->name} | myreservation.space",
@@ -116,7 +190,14 @@ class OwnerCheckIn extends Component
     {
         $this->resultStatus = null;
         $this->resultMessage = null;
+        $previousBookingId = $this->verifiedDetails['booking_id'] ?? null;
+        $previousSpendAmount = $this->checkInSpendAmount;
+        $previousSpendNotes = $this->checkInSpendNotes;
         $this->verifiedDetails = null;
+        $this->consumableMessage = null;
+        $this->consumableError = null;
+        $this->checkInSpendAmount = '';
+        $this->checkInSpendNotes = '';
 
         $rateKey = 'owner:check-in:'.$actor->id;
         if (RateLimiter::tooManyAttempts($rateKey, 60)) {
@@ -138,7 +219,7 @@ class OwnerCheckIn extends Component
         $code = self::extractBookingCode($rawInput);
         if ($code === null) {
             $this->resultStatus = 'error';
-            $this->resultMessage = 'Unrecognized QR code or booking code format. Scan a RALLY Digital Booking Pass or enter an RL-... code.';
+            $this->resultMessage = 'Unrecognized QR code or booking code format. Scan a Digital Booking Pass or enter an RL-... code.';
 
             return;
         }
@@ -163,15 +244,13 @@ class OwnerCheckIn extends Component
 
         try {
             $checked = $bookingService->checkIn($actor, $booking);
-            $summary = $checked->slots
-                ->map(fn ($s) => ($s->bookableUnit?->name ?? 'Unit').' · '.$s->formattedTimeRange())
-                ->implode(' | ');
+            $this->populateVerifiedDetails($checked);
 
-            $this->verifiedDetails = [
-                'code' => $checked->booking_code,
-                'customer_name' => $checked->customer_name,
-                'slots_summary' => $summary,
-            ];
+            // Preserve in-progress counter inputs if the camera re-scanned the same open QR pass
+            if ($previousBookingId === $checked->id && ($previousSpendAmount !== '' || $previousSpendNotes !== '')) {
+                $this->checkInSpendAmount = $previousSpendAmount;
+                $this->checkInSpendNotes = $previousSpendNotes;
+            }
 
             $this->resultStatus = $alreadyCheckedIn ? 'already' : 'success';
             $this->resultMessage = $alreadyCheckedIn
@@ -183,6 +262,46 @@ class OwnerCheckIn extends Component
             $this->resultStatus = 'error';
             $this->resultMessage = $e->getMessage();
         }
+    }
+
+    private function populateVerifiedDetails(Booking $booking): void
+    {
+        $todayManila = CarbonImmutable::now('Asia/Manila')->toDateString();
+        $slotDates = $booking->slots
+            ->map(fn ($s) => $s->date?->toDateString())
+            ->filter()
+            ->unique()
+            ->values();
+        $isDifferentDate = $slotDates->isNotEmpty() && ! $slotDates->contains($todayManila);
+        $scheduledDateLabel = $booking->slots->first()?->date?->format('D, M j, Y');
+
+        $summary = $booking->slots
+            ->map(fn ($s) => ($s->date ? $s->date->format('M j, Y').' · ' : '').($s->bookableUnit?->name ?? 'Unit').' · '.$s->formattedTimeRange())
+            ->implode(' | ');
+
+        $this->verifiedDetails = [
+            'booking_id' => $booking->id,
+            'code' => $booking->booking_code,
+            'customer_name' => $booking->customer_name,
+            'slots_summary' => $summary,
+            'scheduled_date_label' => $scheduledDateLabel,
+            'is_different_date' => $isDifferentDate,
+            'has_payment_proof' => is_string($booking->payment_proof_path) && $booking->payment_proof_path !== '',
+            'payment_method_label' => $booking->payment_method->shortLabel(),
+            'total_amount_formatted' => $booking->formattedTotalAmount(),
+            'is_auto_confirmed' => $booking->isAutoConfirmedPayment(),
+            'is_consumable' => $booking->hasConsumableCredit(),
+            'consumable_credit' => (float) $booking->consumable_credit,
+            'actual_spend_amount' => $booking->actual_spend_amount !== null ? (float) $booking->actual_spend_amount : null,
+            'consumable_balance_due' => (float) $booking->consumable_balance_due,
+            'consumable_notes' => $booking->consumable_notes,
+            'consumable_settled' => $booking->isConsumableSettled(),
+        ];
+
+        $this->checkInSpendAmount = $booking->actual_spend_amount !== null
+            ? (string) (float) $booking->actual_spend_amount
+            : '';
+        $this->checkInSpendNotes = (string) ($booking->consumable_notes ?? '');
     }
 
     private function authorizeOwnerAction(): User

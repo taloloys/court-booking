@@ -90,6 +90,51 @@ class SuperAdminPortalTest extends TestCase
         ]);
     }
 
+    public function test_super_admin_blocks_duplicate_business_names_and_non_numeric_contact_phones(): void
+    {
+        $admin = User::factory()->superAdmin()->create();
+        $existingA = Business::factory()->create(['name' => 'Solana Spa', 'contact_phone' => '09178001111']);
+        $existingB = Business::factory()->create(['name' => 'Metro Courts', 'contact_phone' => '09178002222']);
+        $this->actingAs($admin);
+
+        // Duplicate name (case/whitespace-insensitive) & non-numeric phone rejected on create
+        Livewire::test(BusinessManager::class)
+            ->call('openOnboardModal')
+            ->set('newName', '  solana   spa ')
+            ->set('newCategory', 'salon_spa')
+            ->set('newAddress', 'Ormoc City, Leyte')
+            ->set('newContactPhone', '0917-ABC-1234')
+            ->set('newOperatingOpen', '08:00')
+            ->set('newOperatingClose', '20:00')
+            ->set('newMaxDailyHours', 2)
+            ->set('newUnitLabel', 'Chair')
+            ->set('newUnitName', 'Chair 1')
+            ->set('newUnitRate', 400)
+            ->set('newSlotDuration', 60)
+            ->call('createBusiness')
+            ->assertHasErrors(['newName', 'newContactPhone']);
+
+        $this->assertSame(2, Business::query()->count());
+
+        // Renaming Business B to Business A's name or entering non-digits in phone is rejected on edit
+        Livewire::test(BusinessManager::class)
+            ->call('openEditModal', $existingB->id)
+            ->set('editName', 'SOLANA SPA')
+            ->set('editContactPhone', '0917 800 2222')
+            ->call('saveBusiness')
+            ->assertHasErrors(['editName', 'editContactPhone']);
+
+        // Saving Business B with its own unchanged name and digits-only phone succeeds
+        Livewire::test(BusinessManager::class)
+            ->call('openEditModal', $existingB->id)
+            ->set('editName', 'Metro Courts')
+            ->set('editContactPhone', '09178009999')
+            ->call('saveBusiness')
+            ->assertHasNoErrors();
+
+        $this->assertSame('09178009999', $existingB->fresh()->contact_phone);
+    }
+
     public function test_super_admin_can_add_edit_and_toggle_bookable_units(): void
     {
         $admin = User::factory()->superAdmin()->create();
@@ -174,19 +219,17 @@ class SuperAdminPortalTest extends TestCase
             ->assertSee('Expiring Soon Venue')
             ->assertDontSee('Healthy Paid Venue');
 
-        // Record custom 60-day GoTyme payment with reference
+        // Record custom 60-day GoTyme payment
         Livewire::test(BusinessManager::class)
             ->call('openBillingModal', $expiringTrial->id)
             ->set('billingDays', 60)
             ->set('billingChannel', 'GoTyme')
-            ->set('billingReference', 'GT-884120')
             ->call('recordCustomPayment')
             ->assertHasNoErrors();
 
         $this->assertSame(SubscriptionStatus::Active, $expiringTrial->fresh()->subscription_status);
         $paymentAudit = AuditLog::query()->where('action', 'subscription.payment_recorded')->latest('id')->firstOrFail();
         $this->assertSame('GoTyme', $paymentAudit->new_values['payment_channel']);
-        $this->assertSame('GT-884120', $paymentAudit->new_values['payment_reference']);
 
         // Extend trial on overdue venue restores trial access
         Livewire::test(BusinessManager::class)
@@ -217,7 +260,6 @@ class SuperAdminPortalTest extends TestCase
             'booking_code' => 'RL-20261204-ALPH',
             'customer_name' => 'Rafael Dizon',
             'phone' => '09179990001',
-            'payment_reference_number' => 'GCASH-ALPHA-01',
         ]);
         Booking::factory()->for($bizB)->create([
             'booking_code' => 'RL-20261204-BETA',
@@ -239,7 +281,7 @@ class SuperAdminPortalTest extends TestCase
         $this->actingAs($admin);
 
         Livewire::test(AdminDashboard::class)
-            ->set('search', 'GCASH-ALPHA-01')
+            ->set('search', 'Rafael Dizon')
             ->assertSee('RL-20261204-ALPH')
             ->assertDontSee('RL-20261204-BETA')
             ->set('auditSearch', 'Beta renewal')
@@ -291,21 +333,19 @@ class SuperAdminPortalTest extends TestCase
             'amount' => 700,
             'days_extended' => 30,
             'payment_channel' => 'GCash',
-            'reference_number' => 'GCASH-APPR-01',
         ]);
         $pendingReject = SubscriptionPayment::factory()->pending()->create([
             'business_id' => $bizB->id,
             'amount' => 700,
             'days_extended' => 30,
             'payment_channel' => 'MariBank',
-            'reference_number' => 'MB-BAD-02',
         ]);
 
         $this->actingAs($admin);
 
         Livewire::test(AdminReports::class)
-            ->assertSee('GCASH-APPR-01')
-            ->assertSee('MB-BAD-02')
+            ->assertSee('Apex Courts')
+            ->assertSee('Zen Spa')
             ->call('approvePayment', $pendingApprove->id)
             ->call('openRejectModal', $pendingReject->id)
             ->set('rejectionReason', 'Screenshot amount mismatch')
@@ -355,7 +395,7 @@ class SuperAdminPortalTest extends TestCase
             'amount' => 700,
             'days_extended' => 30,
             'payment_channel' => 'GCash',
-            'reference_number' => 'GC-FIN-100',
+            'notes' => 'Metro monthly renewal',
             'status' => SubscriptionPaymentStatus::Approved,
             'paid_at' => now(),
         ]);
@@ -364,7 +404,7 @@ class SuperAdminPortalTest extends TestCase
             'amount' => 700,
             'days_extended' => 30,
             'payment_channel' => 'GoTyme',
-            'reference_number' => 'GT-FIN-200',
+            'notes' => 'Harbor trial upgrade',
             'paid_at' => now(),
         ]);
         SubscriptionPayment::factory()->create([
@@ -372,7 +412,7 @@ class SuperAdminPortalTest extends TestCase
             'amount' => 700,
             'days_extended' => 30,
             'payment_channel' => 'MariBank',
-            'reference_number' => 'MB-FIN-300',
+            'notes' => 'Paused reactivation attempt',
             'status' => SubscriptionPaymentStatus::Rejected,
             'rejection_reason' => 'Wrong account',
             'paid_at' => now(),
@@ -427,22 +467,23 @@ class SuperAdminPortalTest extends TestCase
         $this->assertSame(400.0, $report['bookings']['refunded_amount']);
         $this->assertSame(300.0, $report['bookings']['lost_volume']);
 
-        // UI Render, Ledger Channel/Ref Filtering, and Ledger CSV Export
+        // UI Render, Ledger Channel/Search Filtering, and Ledger CSV Export
         $this->actingAs($admin);
         Livewire::test(AdminReports::class)
             ->assertSee('Platform SaaS Revenue')
             ->assertSee('Partner Venue Customer Money Flow')
             ->assertSee('Partner Customer Payments by Method')
-            ->assertSee('GC-FIN-100')
-            ->assertSee('GT-FIN-200')
-            ->assertSee('MB-FIN-300')
+            ->assertSee('Metro Sports Complex')
+            ->assertSee('Harbor Pension House')
+            ->assertSee('Paused Studio')
             ->set('ledgerChannelFilter', 'GCash')
-            ->assertSee('GC-FIN-100')
-            ->assertDontSee('MB-FIN-300')
+            ->assertSee('1 transaction shown')
+            ->assertSee('Metro Sports Complex')
+            ->assertDontSee('Wrong account')
             ->call('resetLedgerFilters')
-            ->set('ledgerSearch', 'MB-FIN-300')
-            ->assertSee('MB-FIN-300')
-            ->assertDontSee('GC-FIN-100')
+            ->set('ledgerSearch', 'Paused reactivation attempt')
+            ->assertSee('1 transaction shown')
+            ->assertSee('Wrong account')
             ->call('exportLedgerCsv')
             ->assertFileDownloaded();
     }

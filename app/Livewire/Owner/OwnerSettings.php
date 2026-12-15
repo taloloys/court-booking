@@ -3,20 +3,28 @@
 namespace App\Livewire\Owner;
 
 use App\Enums\PaymentMethod;
+use App\Enums\PricingModel;
+use App\Enums\ThemePreset;
 use App\Http\Middleware\EnsureOwnerHasBusinessAccess;
 use App\Models\BookableUnit;
 use App\Models\Business;
 use App\Models\BusinessPromo;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Support\PhoneNormalizer;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 
 #[Layout('components.layouts.staff')]
 class OwnerSettings extends Component
 {
+    use WithFileUploads;
+
     #[Locked]
     public Business $business;
 
@@ -24,7 +32,7 @@ class OwnerSettings extends Component
 
     public string $operatingCloseTime = '22:00';
 
-    public int $maxDailyHoursPerCustomer = 2;
+    public int|string $maxDailyHoursPerCustomer = 2;
 
     public string $unitLabel = 'Unit';
 
@@ -33,6 +41,8 @@ class OwnerSettings extends Component
     public bool $groupSessionsEnabled = false;
 
     public string $rules = '';
+
+    public string $themePreset = 'plum';
 
     // Direct-to-Owner Payment & Anti-Ghosting Controls
     public bool $autoConfirmBookings = true;
@@ -43,18 +53,26 @@ class OwnerSettings extends Component
 
     public string $gcashAccountNumber = '';
 
-    public string $paymentInstructions = '';
+    public bool $useSeparatePaymentAccounts = false;
+
+    /** @var array<string, array{bank_name: string, account_name: string, account_number: string}> */
+    public array $paymentAccounts = [];
+
+    /** @var array<string, mixed> */
+    public array $paymentQrUploads = [];
 
     /** @var array<int, string> */
-    public array $acceptedPaymentMethods = ['on_site'];
+    public array $acceptedPaymentMethods = ['gcash'];
 
-    /** @var array<int, array{id: int, name: string, description: string, rate: float, capacity: int, is_active: bool}> */
+    /** @var array<int, array{id: int, name: string, description: string, rate: float, pricing_model: string, allow_half_hour: bool, half_hour_rate: ?float, capacity: int, is_active: bool}> */
     public array $unitsState = [];
 
     // Self-Service Add New Unit Form
     public string $newUnitName = '';
 
     public string $newUnitDescription = '';
+
+    public string $newUnitPricingModel = 'per_hour';
 
     public float|string $newUnitRate = 300;
 
@@ -75,6 +93,10 @@ class OwnerSettings extends Component
 
     public ?string $unitError = null;
 
+    public ?int $confirmingDeleteUnitId = null;
+
+    public string $confirmingDeleteUnitName = '';
+
     public function mount(): void
     {
         $this->business = $this->resolveBusiness();
@@ -93,14 +115,65 @@ class OwnerSettings extends Component
             'maxDailyHoursPerCustomer' => ['required', 'integer', 'min:1', 'max:12'],
             'unitLabel' => ['required', 'string', 'min:2', 'max:40'],
             'sessionLabel' => ['required', 'string', 'min:2', 'max:60'],
+            'themePreset' => ['required', 'string', Rule::in(ThemePreset::values())],
             'paymentHoldMinutes' => ['required', 'integer', 'min:5', 'max:120'],
             'gcashAccountName' => ['nullable', 'string', 'max:120'],
-            'gcashAccountNumber' => ['nullable', 'string', 'max:32'],
-            'paymentInstructions' => ['nullable', 'string', 'max:1000'],
+            'gcashAccountNumber' => [
+                'nullable',
+                'string',
+                'max:32',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    $trimmed = trim((string) $value);
+                    if ($trimmed !== '' && ! PhoneNormalizer::isValid($trimmed)) {
+                        $fail('Default mobile number must contain digits only (10–13 digits, e.g. 09178001122).');
+                    }
+                },
+            ],
             'acceptedPaymentMethods' => ['required', 'array', 'min:1'],
+            'paymentQrUploads.*' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+            'paymentAccounts.*.bank_name' => ['nullable', 'string', 'max:60'],
+            'paymentAccounts.*.account_name' => ['nullable', 'string', 'max:120'],
+            'paymentAccounts.*.account_number' => [
+                'nullable',
+                'string',
+                'max:32',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    $parts = explode('.', $attribute);
+                    $methodKey = $parts[1] ?? '';
+
+                    if (! in_array($methodKey, $this->acceptedPaymentMethods, true)) {
+                        return;
+                    }
+
+                    if (! $this->useSeparatePaymentAccounts && $methodKey !== PaymentMethod::BankTransfer->value) {
+                        return;
+                    }
+
+                    $trimmed = trim((string) $value);
+                    if ($trimmed === '') {
+                        return;
+                    }
+
+                    $methodEnum = PaymentMethod::tryFrom($methodKey);
+
+                    if ($methodEnum !== null && $methodEnum->usesBankAccountNumber()) {
+                        if (preg_match('/^\d{8,20}$/', $trimmed) !== 1) {
+                            $fail("{$methodEnum->shortLabel()} account/mobile number must contain 8 to 20 digits only.");
+                        }
+
+                        return;
+                    }
+
+                    if (! PhoneNormalizer::isValid($trimmed)) {
+                        $label = $methodEnum?->shortLabel() ?? 'E-wallet';
+                        $fail("{$label} mobile number must contain digits only (10–13 digits, e.g. 09178001122).");
+                    }
+                },
+            ],
             'unitsState.*.name' => ['required', 'string', 'min:2', 'max:80'],
             'unitsState.*.description' => ['nullable', 'string', 'max:160'],
             'unitsState.*.rate' => ['required', 'numeric', 'min:0', 'max:100000'],
+            'unitsState.*.pricing_model' => ['required', 'string', Rule::in(PricingModel::values())],
             'unitsState.*.allow_half_hour' => ['boolean'],
             'unitsState.*.half_hour_rate' => ['nullable', 'numeric', 'min:0', 'max:100000'],
             'unitsState.*.capacity' => ['required', 'integer', 'min:1', 'max:500'],
@@ -108,38 +181,114 @@ class OwnerSettings extends Component
 
         $validMethods = array_values(array_intersect(
             $this->acceptedPaymentMethods,
-            array_map(static fn (PaymentMethod $m) => $m->value, PaymentMethod::cases()),
+            array_map(static fn (PaymentMethod $m) => $m->value, PaymentMethod::publicOnlineCases()),
         ));
 
         if ($validMethods === []) {
-            $validMethods = [PaymentMethod::OnSite->value];
+            $validMethods = [PaymentMethod::GCash->value];
         }
+
+        $this->acceptedPaymentMethods = $validMethods;
 
         $oldValues = [
             'operating_open_time' => $this->business->operating_open_time,
             'operating_close_time' => $this->business->operating_close_time,
             'max_daily_hours_per_customer' => $this->business->max_daily_hours_per_customer,
+            'theme_preset' => $this->business->resolvedThemePreset(),
             'auto_confirm_bookings' => $this->business->auto_confirm_bookings,
             'payment_hold_minutes' => $this->business->payment_hold_minutes,
         ];
 
+        $cleanGcashNumber = preg_replace('/\D+/', '', trim($this->gcashAccountNumber)) ?? '';
+        $this->gcashAccountNumber = $cleanGcashNumber;
+        $maxDailySlots = (int) $this->maxDailyHoursPerCustomer;
+        $this->maxDailyHoursPerCustomer = $maxDailySlots;
+
+        $existingAccounts = is_array($this->business->payment_accounts) ? $this->business->payment_accounts : [];
+        $gcashQrPath = $this->business->gcash_qr_path;
+        $mayaQrPath = $this->business->maya_qr_path;
+
+        $cleanPaymentAccounts = [];
+        foreach (PaymentMethod::publicOnlineCases() as $methodCase) {
+            if (! in_array($methodCase->value, $validMethods, true)) {
+                continue;
+            }
+
+            $existingQr = trim((string) ($existingAccounts[$methodCase->value]['qr_path'] ?? ''));
+            $uploadedFile = $this->paymentQrUploads[$methodCase->value] ?? null;
+            $storedQrPath = $existingQr !== '' ? $existingQr : null;
+
+            if ($uploadedFile !== null) {
+                $newPath = $uploadedFile->store('payment-qrs');
+                if (is_string($newPath) && $newPath !== '') {
+                    if ($storedQrPath !== null && $storedQrPath !== $newPath) {
+                        Storage::disk()->delete($storedQrPath);
+                    }
+                    $storedQrPath = $newPath;
+
+                    if ($methodCase === PaymentMethod::GCash) {
+                        if ($gcashQrPath !== null && $gcashQrPath !== $newPath) {
+                            Storage::disk()->delete($gcashQrPath);
+                        }
+                        $gcashQrPath = $newPath;
+                    } elseif ($methodCase === PaymentMethod::Maya) {
+                        if ($mayaQrPath !== null && $mayaQrPath !== $newPath) {
+                            Storage::disk()->delete($mayaQrPath);
+                        }
+                        $mayaQrPath = $newPath;
+                    }
+                }
+            }
+
+            $includeOverrides = $this->useSeparatePaymentAccounts || $methodCase === PaymentMethod::BankTransfer;
+            $rawEntry = $includeOverrides ? ($this->paymentAccounts[$methodCase->value] ?? []) : [];
+            $entryBankName = $methodCase === PaymentMethod::BankTransfer
+                ? trim((string) ($rawEntry['bank_name'] ?? ''))
+                : '';
+            $entryAccountName = trim((string) ($rawEntry['account_name'] ?? ''));
+            $entryAccountNumber = preg_replace('/\D+/', '', trim((string) ($rawEntry['account_number'] ?? ''))) ?? '';
+
+            $entryData = array_filter([
+                'bank_name' => $entryBankName !== '' ? $entryBankName : null,
+                'account_name' => $entryAccountName !== '' ? $entryAccountName : null,
+                'account_number' => $entryAccountNumber !== '' ? $entryAccountNumber : null,
+                'qr_path' => $storedQrPath,
+            ], static fn ($v): bool => $v !== null);
+
+            if ($entryData !== []) {
+                $cleanPaymentAccounts[$methodCase->value] = $entryData;
+            }
+        }
+
+        $this->paymentQrUploads = [];
+
         $this->business->update([
             'operating_open_time' => $this->operatingOpenTime.':00',
             'operating_close_time' => $this->operatingCloseTime.':00',
-            'max_daily_hours_per_customer' => $this->maxDailyHoursPerCustomer,
+            'max_daily_hours_per_customer' => $maxDailySlots,
             'unit_label' => trim($this->unitLabel),
             'session_label' => trim($this->sessionLabel),
             'group_sessions_enabled' => $this->groupSessionsEnabled,
             'rules' => trim($this->rules),
+            'theme_preset' => $this->themePreset,
             'auto_confirm_bookings' => $this->autoConfirmBookings,
             'payment_hold_minutes' => $this->paymentHoldMinutes,
             'gcash_account_name' => trim($this->gcashAccountName) ?: null,
-            'gcash_account_number' => trim($this->gcashAccountNumber) ?: null,
-            'payment_instructions' => trim($this->paymentInstructions) ?: null,
+            'gcash_account_number' => $cleanGcashNumber !== '' ? $cleanGcashNumber : null,
+            'gcash_qr_path' => $gcashQrPath,
+            'maya_qr_path' => $mayaQrPath,
+            'payment_accounts' => $cleanPaymentAccounts !== [] ? $cleanPaymentAccounts : null,
             'accepted_payment_methods' => $validMethods,
         ]);
 
+        if ($actor->isBusinessOwner() && $actor->business_id === $this->business->id) {
+            $actor->forceFill(['theme_preset' => $this->themePreset])->save();
+        }
+
         foreach ($this->unitsState as $row) {
+            $pricingModel = PricingModel::tryFrom((string) ($row['pricing_model'] ?? 'per_hour')) ?? PricingModel::PerHour;
+            $allowHalfHour = $pricingModel->isConsumable() ? false : (bool) ($row['allow_half_hour'] ?? false);
+
             BookableUnit::query()
                 ->where('business_id', $this->business->id)
                 ->whereKey($row['id'])
@@ -147,8 +296,9 @@ class OwnerSettings extends Component
                     'name' => trim((string) $row['name']),
                     'description' => trim((string) ($row['description'] ?? '')) ?: null,
                     'rate' => (float) $row['rate'],
-                    'allow_half_hour' => (bool) ($row['allow_half_hour'] ?? false),
-                    'half_hour_rate' => isset($row['half_hour_rate']) && $row['half_hour_rate'] !== '' && $row['half_hour_rate'] !== null
+                    'pricing_model' => $pricingModel->value,
+                    'allow_half_hour' => $allowHalfHour,
+                    'half_hour_rate' => $allowHalfHour && isset($row['half_hour_rate']) && $row['half_hour_rate'] !== '' && $row['half_hour_rate'] !== null
                         ? (float) $row['half_hour_rate']
                         : null,
                     'capacity' => (int) $row['capacity'],
@@ -166,6 +316,7 @@ class OwnerSettings extends Component
                 'operating_open_time' => $this->business->operating_open_time,
                 'operating_close_time' => $this->business->operating_close_time,
                 'max_daily_hours_per_customer' => $this->business->max_daily_hours_per_customer,
+                'theme_preset' => $this->business->resolvedThemePreset(),
                 'auto_confirm_bookings' => $this->business->auto_confirm_bookings,
                 'payment_hold_minutes' => $this->business->payment_hold_minutes,
             ],
@@ -184,16 +335,20 @@ class OwnerSettings extends Component
         $this->validate([
             'newUnitName' => ['required', 'string', 'min:2', 'max:80'],
             'newUnitDescription' => ['nullable', 'string', 'max:160'],
+            'newUnitPricingModel' => ['required', 'string', Rule::in(PricingModel::values())],
             'newUnitRate' => ['required', 'numeric', 'min:0', 'max:100000'],
             'newUnitCapacity' => ['required', 'integer', 'min:1', 'max:500'],
         ], [
-            'newUnitName.required' => 'Enter a name for the new '.$this->business->unit_label.' (e.g. Court 3, Room 101).',
+            'newUnitName.required' => 'Enter a name for the new '.$this->business->unit_label.' (e.g. Court 3, Table 1, Room 101).',
         ]);
+
+        $pricingModel = PricingModel::tryFrom($this->newUnitPricingModel) ?? PricingModel::PerHour;
 
         $unit = $this->business->bookableUnits()->create([
             'name' => trim($this->newUnitName),
             'description' => trim($this->newUnitDescription) ?: null,
             'rate' => (float) $this->newUnitRate,
+            'pricing_model' => $pricingModel,
             'slot_duration_minutes' => 60,
             'capacity' => $this->newUnitCapacity,
             'is_active' => true,
@@ -204,13 +359,101 @@ class OwnerSettings extends Component
             business: $this->business,
             action: 'unit.created',
             subject: "{$this->business->name} · {$unit->name}",
-            newValues: ['unit_id' => $unit->id, 'name' => $unit->name, 'rate' => $unit->rate],
+            newValues: [
+                'unit_id' => $unit->id,
+                'name' => $unit->name,
+                'rate' => $unit->rate,
+                'pricing_model' => $pricingModel->value,
+            ],
         );
 
         $this->newUnitName = '';
         $this->newUnitDescription = '';
-        $this->loadUnitsState();
+        $this->unitsState[] = [
+            'id' => $unit->id,
+            'name' => $unit->name,
+            'description' => (string) ($unit->description ?? ''),
+            'rate' => (float) $unit->rate,
+            'pricing_model' => ($unit->pricing_model ?? PricingModel::PerHour)->value,
+            'allow_half_hour' => (bool) $unit->allow_half_hour,
+            'half_hour_rate' => $unit->half_hour_rate !== null ? (float) $unit->half_hour_rate : null,
+            'capacity' => (int) $unit->capacity,
+            'is_active' => (bool) $unit->is_active,
+        ];
         $this->dispatch('rally-toast', message: "Added {$unit->name}.");
+    }
+
+    public function removePaymentQr(string $methodValue, AuditLogger $auditLogger): void
+    {
+        $actor = $this->authorizeOwnerAction();
+        $method = PaymentMethod::tryFrom($methodValue);
+        if ($method === null || ! $method->requiresQrProof()) {
+            return;
+        }
+
+        $accounts = is_array($this->business->payment_accounts) ? $this->business->payment_accounts : [];
+        $oldPath = $this->business->paymentQrPathFor($method);
+
+        if (isset($accounts[$method->value]['qr_path'])) {
+            unset($accounts[$method->value]['qr_path']);
+            if ($accounts[$method->value] === []) {
+                unset($accounts[$method->value]);
+            }
+        }
+
+        $update = ['payment_accounts' => $accounts !== [] ? $accounts : null];
+        if ($method === PaymentMethod::GCash) {
+            $update['gcash_qr_path'] = null;
+        } elseif ($method === PaymentMethod::Maya) {
+            $update['maya_qr_path'] = null;
+        }
+
+        $this->business->update($update);
+        $this->business->refresh();
+
+        if ($oldPath !== null) {
+            Storage::disk()->delete($oldPath);
+        }
+
+        $auditLogger->log(
+            user: $actor,
+            business: $this->business,
+            action: 'business.payment_qr_removed',
+            subject: "{$this->business->name} ({$method->shortLabel()})",
+        );
+
+        $this->dispatch('rally-toast', message: "Removed {$method->shortLabel()} QR image.");
+    }
+
+    public function promptDeleteUnit(int $unitId): void
+    {
+        $this->authorizeOwnerAction();
+        $this->unitError = null;
+
+        $unit = BookableUnit::query()
+            ->where('business_id', $this->business->id)
+            ->findOrFail($unitId);
+
+        $this->confirmingDeleteUnitId = $unit->id;
+        $this->confirmingDeleteUnitName = $unit->name;
+    }
+
+    public function cancelDeleteUnit(): void
+    {
+        $this->confirmingDeleteUnitId = null;
+        $this->confirmingDeleteUnitName = '';
+    }
+
+    public function confirmDeleteUnit(AuditLogger $auditLogger): void
+    {
+        $unitId = $this->confirmingDeleteUnitId;
+        $this->cancelDeleteUnit();
+
+        if ($unitId === null) {
+            return;
+        }
+
+        $this->deleteUnit($unitId, $auditLogger);
     }
 
     public function deleteUnit(int $unitId, AuditLogger $auditLogger): void
@@ -240,7 +483,10 @@ class OwnerSettings extends Component
             oldValues: ['unit_id' => $unitId, 'name' => $unitName],
         );
 
-        $this->loadUnitsState();
+        $this->unitsState = array_values(array_filter(
+            $this->unitsState,
+            static fn (array $row): bool => (int) ($row['id'] ?? 0) !== $unitId,
+        ));
         $this->dispatch('rally-toast', message: "Removed {$unitName}.");
     }
 
@@ -265,12 +511,17 @@ class OwnerSettings extends Component
     {
         $actor = $this->authorizeOwnerAction();
 
+        $endsRules = ['nullable', 'date'];
+        if (trim($this->promoStartsOn) !== '') {
+            $endsRules[] = 'after_or_equal:promoStartsOn';
+        }
+
         $this->validate([
             'promoTitle' => ['required', 'string', 'min:3', 'max:120'],
             'promoBadge' => ['nullable', 'string', 'max:40'],
             'promoDescription' => ['nullable', 'string', 'max:300'],
             'promoStartsOn' => ['nullable', 'date'],
-            'promoEndsOn' => ['nullable', 'date', 'after_or_equal:promoStartsOn'],
+            'promoEndsOn' => $endsRules,
         ], [
             'promoTitle.required' => 'Enter a promo headline (e.g. 3+1 Hours or Free Water).',
         ]);
@@ -347,7 +598,9 @@ class OwnerSettings extends Component
         $this->authorizeOwnerAction();
 
         return view('livewire.owner.owner-settings', [
-            'paymentMethods' => PaymentMethod::cases(),
+            'paymentMethods' => PaymentMethod::publicOnlineCases(),
+            'pricingModels' => PricingModel::cases(),
+            'themePresets' => ThemePreset::cases(),
             'promos' => $this->business->promos()->get(),
         ])->layoutData([
             'portal' => 'owner',
@@ -366,16 +619,38 @@ class OwnerSettings extends Component
         $this->sessionLabel = $this->business->session_label;
         $this->groupSessionsEnabled = (bool) $this->business->group_sessions_enabled;
         $this->rules = (string) ($this->business->rules ?? '');
+        $this->themePreset = $this->business->resolvedThemePreset();
         $this->autoConfirmBookings = (bool) $this->business->auto_confirm_bookings;
         $this->paymentHoldMinutes = $this->business->payment_hold_minutes;
         $this->gcashAccountName = (string) ($this->business->gcash_account_name ?? '');
-        $this->gcashAccountNumber = (string) ($this->business->gcash_account_number ?? '');
-        $this->paymentInstructions = (string) ($this->business->payment_instructions ?? '');
-        $this->acceptedPaymentMethods = array_map(
-            static fn (PaymentMethod $m) => $m->value,
-            $this->business->acceptedPaymentMethods(),
-        );
+        $this->gcashAccountNumber = preg_replace('/\D+/', '', (string) ($this->business->gcash_account_number ?? '')) ?? '';
+        $publicMethods = $this->business->publicPaymentMethods();
+        $this->acceptedPaymentMethods = $publicMethods !== []
+            ? array_map(static fn (PaymentMethod $m) => $m->value, $publicMethods)
+            : [PaymentMethod::GCash->value];
 
+        $savedAccounts = is_array($this->business->payment_accounts) ? $this->business->payment_accounts : [];
+        $this->paymentAccounts = [];
+        $hasNonBankOverride = false;
+        foreach (PaymentMethod::publicOnlineCases() as $methodCase) {
+            $entry = is_array($savedAccounts[$methodCase->value] ?? null) ? $savedAccounts[$methodCase->value] : [];
+            $bankName = trim((string) ($entry['bank_name'] ?? ''));
+            $acctName = trim((string) ($entry['account_name'] ?? ''));
+            $acctNumber = preg_replace('/\D+/', '', trim((string) ($entry['account_number'] ?? ''))) ?? '';
+
+            $this->paymentAccounts[$methodCase->value] = [
+                'bank_name' => $bankName,
+                'account_name' => $acctName,
+                'account_number' => $acctNumber,
+            ];
+
+            if ($methodCase !== PaymentMethod::BankTransfer && ($acctName !== '' || $acctNumber !== '')) {
+                $hasNonBankOverride = true;
+            }
+        }
+        $this->useSeparatePaymentAccounts = $hasNonBankOverride;
+
+        $this->newUnitPricingModel = $this->business->defaultPricingModel()->value;
         $this->loadUnitsState();
     }
 
@@ -389,6 +664,7 @@ class OwnerSettings extends Component
                 'name' => $unit->name,
                 'description' => (string) ($unit->description ?? ''),
                 'rate' => (float) $unit->rate,
+                'pricing_model' => ($unit->pricing_model ?? PricingModel::PerHour)->value,
                 'allow_half_hour' => (bool) $unit->allow_half_hour,
                 'half_hour_rate' => $unit->half_hour_rate !== null ? (float) $unit->half_hour_rate : null,
                 'capacity' => (int) $unit->capacity,
@@ -419,10 +695,10 @@ class OwnerSettings extends Component
             return Business::query()->firstOrFail();
         }
 
-        if ($user->business === null) {
+        if ($user->business_id === null) {
             abort(403);
         }
 
-        return $user->business;
+        return Business::query()->findOrFail($user->business_id);
     }
 }

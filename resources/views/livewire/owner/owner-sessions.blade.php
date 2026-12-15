@@ -60,6 +60,7 @@
                                         <option value="{{ $unit->id }}">{{ $unit->name }}</option>
                                     @endforeach
                                 </select>
+                                @error('bookableUnitId') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                             </div>
                             <div>
                                 <label for="session-date" class="block text-xs font-semibold text-rally-charcoal">Date</label>
@@ -70,6 +71,7 @@
                                     required
                                     class="mt-1 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-sm focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
                                 >
+                                @error('sessionDate') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                             </div>
                         </div>
 
@@ -85,6 +87,7 @@
                                         <option value="{{ $opt['value'] }}">{{ $opt['label'] }}</option>
                                     @endforeach
                                 </select>
+                                @error('startTime') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                             </div>
                             <div>
                                 <label for="session-end" class="block text-xs font-semibold text-rally-charcoal">End Time</label>
@@ -97,6 +100,7 @@
                                         <option value="{{ $opt['value'] }}">{{ $opt['label'] }}</option>
                                     @endforeach
                                 </select>
+                                @error('endTime') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                             </div>
                         </div>
 
@@ -111,6 +115,7 @@
                                     wire:model="maxParticipants"
                                     class="mt-1 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-sm tabular-nums focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
                                 >
+                                @error('maxParticipants') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                             </div>
                             <div>
                                 <label for="session-rate" class="block text-xs font-semibold text-rally-charcoal">Fee (₱)</label>
@@ -118,10 +123,11 @@
                                     id="session-rate"
                                     type="number"
                                     min="0"
-                                    step="10"
+                                    step="1"
                                     wire:model="ratePerParticipant"
                                     class="mt-1 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-sm tabular-nums focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
                                 >
+                                @error('ratePerParticipant') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                             </div>
                             <div class="col-span-2 sm:col-span-1">
                                 <label for="session-batch" class="block text-xs font-semibold text-rally-charcoal">Per Round</label>
@@ -133,6 +139,7 @@
                                     wire:model="batchSize"
                                     class="mt-1 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-sm tabular-nums focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
                                 >
+                                @error('batchSize') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                             </div>
                         </div>
 
@@ -197,7 +204,11 @@
                     <div class="rounded-3xl border border-dashed border-rally-border bg-rally-surface p-10 text-center">
                         <p class="text-base font-bold text-rally-ink">No {{ strtolower($sessionLabel) }} sessions yet</p>
                         <p class="mt-1 text-sm text-rally-muted">
-                            Create your first drop-in session on the left to automatically lock the court and share a live signup link.
+                            @if ($canManageBusiness)
+                                Create your first drop-in session on the left to automatically lock the {{ strtolower($business->unit_label) }} and share a live signup link.
+                            @else
+                                No sessions have been scheduled yet. Ask your Business Owner to create one.
+                            @endif
                         </p>
                     </div>
                 @endforelse

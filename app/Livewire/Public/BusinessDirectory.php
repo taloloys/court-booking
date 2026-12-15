@@ -2,8 +2,8 @@
 
 namespace App\Livewire\Public;
 
-use App\Enums\BusinessCategory;
 use App\Models\Business;
+use App\Services\BusinessCategoryService;
 use App\Services\DirectorySearchParser;
 use App\Services\SlotAvailabilityService;
 use Carbon\CarbonImmutable;
@@ -17,6 +17,8 @@ use Livewire\Component;
 #[Title('myreservation.space — Book Courts, Rooms, Cafes & Spaces')]
 class BusinessDirectory extends Component
 {
+    public const PER_PAGE = 6;
+
     #[Url(except: '')]
     public string $search = '';
 
@@ -29,49 +31,125 @@ class BusinessDirectory extends Component
     #[Url(except: 'all')]
     public string $timeFilter = 'all';
 
-    public bool $onlyAvailable = false;
+    #[Url(except: 0)]
+    public int $durationHours = 0;
+
+    public int $visibleLimit = self::PER_PAGE;
+
+    public bool $dateManuallyOverridden = false;
 
     public function mount(): void
     {
         $this->date = $this->normalizeDateForUrl($this->date);
+        if (! in_array($this->timeFilter, $this->allowedTimeFilterValues(), true)) {
+            $this->timeFilter = 'all';
+        }
+        if ($this->durationHours < 0 || $this->durationHours > 4) {
+            $this->durationHours = 0;
+        }
     }
 
-    public function setCategory(string $category): void
+    public function showMore(): void
     {
-        $valid = array_merge(['all'], array_map(static fn (BusinessCategory $c) => $c->value, BusinessCategory::cases()));
+        $this->visibleLimit += self::PER_PAGE;
+    }
 
-        if (in_array($category, $valid, true)) {
+    public function showLess(): void
+    {
+        $this->visibleLimit = self::PER_PAGE;
+    }
+
+    public function submitSearch(): void
+    {
+        $this->search = trim($this->search);
+        $this->dateManuallyOverridden = false;
+        $this->syncDropdownsWithNaturalSearch();
+        $this->visibleLimit = self::PER_PAGE;
+        $this->dispatch('directory-search-submitted');
+    }
+
+    public function updatedSearch(): void
+    {
+        $this->dateManuallyOverridden = false;
+        $this->syncDropdownsWithNaturalSearch();
+        $this->visibleLimit = self::PER_PAGE;
+    }
+
+    public function updatedCategory(): void
+    {
+        $this->visibleLimit = self::PER_PAGE;
+    }
+
+    public function setCategory(string $category, BusinessCategoryService $categoryService): void
+    {
+        if ($category === 'all' || $categoryService->findActiveBySlug($category) !== null) {
             $this->category = $category;
+            $this->visibleLimit = self::PER_PAGE;
         }
     }
 
     public function setTimeFilter(string $timeFilter): void
     {
-        $allowed = ['all', 'morning', 'afternoon', 'evening', '09:00:00', '14:00:00', '17:00:00', '19:00:00'];
-        if (in_array($timeFilter, $allowed, true)) {
+        if (in_array($timeFilter, $this->allowedTimeFilterValues(), true)) {
             $this->timeFilter = $timeFilter;
+            $this->visibleLimit = self::PER_PAGE;
+        }
+    }
+
+    public function setDurationHours(int $hours): void
+    {
+        if ($hours >= 0 && $hours <= 4) {
+            $this->durationHours = $hours;
+            $this->visibleLimit = self::PER_PAGE;
         }
     }
 
     public function selectDate(string $date): void
     {
         $this->date = $this->normalizeDateForUrl($date);
+        $this->dateManuallyOverridden = true;
+        $this->visibleLimit = self::PER_PAGE;
     }
 
     public function updatedDate(string $value): void
     {
         $this->date = $this->normalizeDateForUrl($value);
+        $this->dateManuallyOverridden = true;
+        $this->visibleLimit = self::PER_PAGE;
+    }
+
+    public function updatedTimeFilter(string $value): void
+    {
+        if (! in_array($value, $this->allowedTimeFilterValues(), true)) {
+            $this->timeFilter = 'all';
+        }
+        $this->visibleLimit = self::PER_PAGE;
+    }
+
+    public function updatedDurationHours(mixed $value): void
+    {
+        $intVal = (int) $value;
+        $this->durationHours = ($intVal >= 0 && $intVal <= 4) ? $intVal : 0;
+        $this->visibleLimit = self::PER_PAGE;
     }
 
     public function clearSearch(): void
     {
         $this->search = '';
+        $this->dateManuallyOverridden = false;
+        $this->visibleLimit = self::PER_PAGE;
     }
 
     public function applySuggestedSearch(string $term): void
     {
         $this->search = trim($term);
         $this->category = 'all';
+        $this->timeFilter = 'all';
+        $this->durationHours = 0;
+        $this->date = '';
+        $this->dateManuallyOverridden = false;
+        $this->syncDropdownsWithNaturalSearch();
+        $this->visibleLimit = self::PER_PAGE;
     }
 
     public function resetFilters(): void
@@ -79,13 +157,16 @@ class BusinessDirectory extends Component
         $this->search = '';
         $this->category = 'all';
         $this->timeFilter = 'all';
-        $this->onlyAvailable = false;
+        $this->durationHours = 0;
         $this->date = '';
+        $this->dateManuallyOverridden = false;
+        $this->visibleLimit = self::PER_PAGE;
     }
 
     public function render(
         SlotAvailabilityService $availabilityService,
         DirectorySearchParser $searchParser,
+        BusinessCategoryService $categoryService,
     ): View {
         $today = CarbonImmutable::now('Asia/Manila')->startOfDay();
         $minDate = $today->toDateString();
@@ -94,21 +175,50 @@ class BusinessDirectory extends Component
         $selectedDate = $this->resolveValidDate($this->date);
         $this->date = $selectedDate === $minDate ? '' : $selectedDate;
 
-        $activeCountsByCategory = Business::query()
+        $activeCategories = $categoryService->active();
+        $showcaseCategories = $categoryService->showcase();
+
+        $activeCountsByCategoryId = Business::query()
             ->active()
-            ->selectRaw('category, COUNT(*) as total')
-            ->groupBy('category')
-            ->pluck('total', 'category')
+            ->selectRaw('business_category_id, COUNT(*) as total')
+            ->groupBy('business_category_id')
+            ->pluck('total', 'business_category_id')
             ->map(static fn ($count): int => (int) $count)
             ->all();
 
-        $totalActiveBusinesses = array_sum($activeCountsByCategory);
+        $totalActiveBusinesses = array_sum($activeCountsByCategoryId);
 
         $parsedSearch = $searchParser->parse($this->search, $today, 14);
-        $effectiveDate = $parsedSearch['detected_date'] ?? $selectedDate;
+        $effectiveDate = $this->dateManuallyOverridden
+            ? $selectedDate
+            : ($parsedSearch['detected_date'] ?? $selectedDate);
         $effectiveTimeFilter = $this->timeFilter !== 'all'
             ? $this->timeFilter
             : ($parsedSearch['detected_time'] ?? 'all');
+
+        $effectiveDurationHours = $this->durationHours > 0
+            ? $this->durationHours
+            : ($parsedSearch['detected_duration_hours'] ?? null);
+
+        $effectiveEndTime = null;
+        if ($this->timeFilter === 'all' && $this->durationHours === 0) {
+            $effectiveEndTime = $parsedSearch['detected_end_time'];
+        } elseif (
+            preg_match('/^\d{2}:\d{2}:\d{2}$/', $effectiveTimeFilter) === 1
+            && $effectiveDurationHours !== null
+            && $effectiveDurationHours > 1
+        ) {
+            [$h, $m] = array_map('intval', explode(':', $effectiveTimeFilter));
+            $endMinutes = ($h * 60) + $m + ($effectiveDurationHours * 60);
+            if ($endMinutes <= (23 * 60) + 59) {
+                $effectiveEndTime = sprintf('%02d:%02d:00', intdiv($endMinutes, 60), $endMinutes % 60);
+            } else {
+                $effectiveEndTime = '23:59:00';
+            }
+        }
+
+        $isClockTimeSelected = preg_match('/^\d{2}:\d{2}:\d{2}$/', $effectiveTimeFilter) === 1;
+        $isExplicitRange = $isClockTimeSelected && $effectiveEndTime !== null;
 
         $businesses = collect();
         $openCounts = [];
@@ -118,83 +228,206 @@ class BusinessDirectory extends Component
         if ($totalActiveBusinesses > 0) {
             $businessesQuery = Business::query()
                 ->active()
-                ->with(['activeUnits', 'activePromos'])
+                ->with(['businessCategory', 'activeUnits', 'activePromos'])
                 ->orderBy('name');
 
-            if ($this->category !== 'all' && BusinessCategory::tryFrom($this->category) !== null) {
-                $businessesQuery->category($this->category);
+            if ($this->category !== 'all') {
+                $selectedCat = $categoryService->findActiveBySlug($this->category);
+                if ($selectedCat !== null) {
+                    $businessesQuery->where('business_category_id', $selectedCat->id);
+                }
             }
 
             foreach ($parsedSearch['keywords'] as $token) {
-                $like = '%'.mb_strtolower($token).'%';
-                $matchingCategories = $searchParser->matchingCategoryValues($token);
+                $likes = array_map(
+                    static fn (string $variant): string => '%'.$variant.'%',
+                    $searchParser->tokenVariants($token),
+                );
+                $matchingCategoryIds = $searchParser->matchingCategoryIds($token);
 
-                $businessesQuery->where(function ($query) use ($like, $matchingCategories): void {
-                    $query->whereRaw('LOWER(name) LIKE ?', [$like])
-                        ->orWhereRaw('LOWER(address) LIKE ?', [$like])
-                        ->orWhereRaw("LOWER(COALESCE(description, '')) LIKE ?", [$like])
-                        ->orWhereRaw('LOWER(unit_label) LIKE ?', [$like])
-                        ->orWhereRaw("LOWER(COALESCE(session_label, '')) LIKE ?", [$like])
-                        ->orWhereRaw('LOWER(category) LIKE ?', [$like])
-                        ->orWhereHas('activeUnits', fn ($unitQuery) => $unitQuery
-                            ->whereRaw('LOWER(name) LIKE ?', [$like])
-                            ->orWhereRaw("LOWER(COALESCE(description, '')) LIKE ?", [$like]))
-                        ->orWhereHas('activePromos', fn ($promoQuery) => $promoQuery
-                            ->whereRaw('LOWER(title) LIKE ?', [$like])
-                            ->orWhereRaw("LOWER(COALESCE(badge_text, '')) LIKE ?", [$like])
-                            ->orWhereRaw("LOWER(COALESCE(description, '')) LIKE ?", [$like]));
+                $businessesQuery->where(function ($query) use ($likes, $matchingCategoryIds): void {
+                    foreach ($likes as $like) {
+                        $query->orWhereRaw('LOWER(name) LIKE ?', [$like])
+                            ->orWhereRaw('LOWER(address) LIKE ?', [$like])
+                            ->orWhereRaw("LOWER(COALESCE(description, '')) LIKE ?", [$like])
+                            ->orWhereRaw('LOWER(unit_label) LIKE ?', [$like])
+                            ->orWhereRaw("LOWER(COALESCE(session_label, '')) LIKE ?", [$like])
+                            ->orWhereHas('activeUnits', fn ($unitQuery) => $unitQuery
+                                ->whereRaw('LOWER(name) LIKE ?', [$like])
+                                ->orWhereRaw("LOWER(COALESCE(description, '')) LIKE ?", [$like]))
+                            ->orWhereHas('activePromos', fn ($promoQuery) => $promoQuery
+                                ->whereRaw('LOWER(title) LIKE ?', [$like])
+                                ->orWhereRaw("LOWER(COALESCE(badge_text, '')) LIKE ?", [$like])
+                                ->orWhereRaw("LOWER(COALESCE(description, '')) LIKE ?", [$like]));
+                    }
 
-                    if ($matchingCategories !== []) {
-                        $query->orWhereIn('category', $matchingCategories);
+                    if ($matchingCategoryIds !== []) {
+                        $query->orWhereIn('business_category_id', $matchingCategoryIds);
                     }
                 });
             }
 
             $businesses = $businessesQuery->get();
-            $openCounts = $availabilityService->countOpenSlotsByBusinessForDate($businesses, $effectiveDate, $effectiveTimeFilter);
+            $openCounts = $availabilityService->countOpenSlotsByBusinessForDate(
+                $businesses,
+                $effectiveDate,
+                $effectiveTimeFilter,
+                $effectiveEndTime,
+                $effectiveDurationHours,
+            );
 
-            if ($parsedSearch['detected_time'] !== null && $this->timeFilter === 'all') {
-                $businesses = $businesses
-                    ->filter(fn (Business $b) => ($openCounts[$b->id] ?? 0) > 0 && $b->hasActiveSubscription())
-                    ->values();
-            } else {
-                // Automatically surface businesses with available slots first for the selected date
-                $businesses = $businesses
-                    ->sortByDesc(fn (Business $b): int => ($openCounts[$b->id] ?? 0) > 0 && $b->hasActiveSubscription() ? 1 : 0)
-                    ->values();
-            }
+            $shouldRequireOpen = $effectiveTimeFilter !== 'all'
+                || ($effectiveDurationHours !== null && $effectiveDurationHours >= 1);
 
-            if ($parsedSearch['keywords'] !== [] && $businesses->isNotEmpty()) {
-                foreach ($businesses as $business) {
-                    $reason = $searchParser->buildMatchReason($business, $parsedSearch['keywords']);
-                    if ($reason !== null) {
-                        $matchReasons[$business->id] = $reason;
-                    }
-                }
+            if ($shouldRequireOpen) {
+                $businesses = $businesses
+                    ->filter(fn (Business $b) => ($openCounts[$b->id] ?? 0) > 0
+                        && $b->hasActiveSubscription()
+                        && ($b->hasOnlinePaymentConfigured() || $b->startingRate() <= 0.0))
+                    ->values();
             }
 
             if ($parsedSearch['keywords'] !== [] && $businesses->isEmpty()) {
-                $allActive = Business::query()->active()->with('activeUnits')->orderBy('name')->get();
+                $allActive = Business::query()->active()->with(['businessCategory', 'activeUnits'])->orderBy('name')->get();
                 $didYouMeanSuggestions = $searchParser->suggestCorrections($parsedSearch['keywords'], $allActive, 3);
             }
         }
 
+        $totalMatchedBusinesses = $businesses->count();
+        $visibleBusinesses = $businesses->take(max(self::PER_PAGE, $this->visibleLimit))->values();
+        $remainingBusinessesCount = max(0, $totalMatchedBusinesses - $visibleBusinesses->count());
+        $canShowLess = $this->visibleLimit > self::PER_PAGE && $totalMatchedBusinesses > self::PER_PAGE;
+
+        if ($parsedSearch['keywords'] !== [] && $visibleBusinesses->isNotEmpty()) {
+            foreach ($visibleBusinesses as $business) {
+                $reason = $searchParser->buildMatchReason($business, $parsedSearch['keywords']);
+                if ($reason !== null) {
+                    $matchReasons[$business->id] = $reason;
+                }
+            }
+        }
+
+        $bookingLinkParams = ['date' => $effectiveDate];
+        if ($effectiveTimeFilter !== 'all') {
+            $bookingLinkParams['time'] = $effectiveTimeFilter;
+        }
+        if ($effectiveEndTime !== null) {
+            $bookingLinkParams['end'] = $effectiveEndTime;
+        } elseif ($effectiveDurationHours !== null && $effectiveDurationHours > 1) {
+            $bookingLinkParams['hours'] = $effectiveDurationHours;
+        }
+
+        $effectiveTimeLabel = $this->formatEffectiveTimeLabel($effectiveTimeFilter, $effectiveEndTime, $effectiveDurationHours);
+
         return view('livewire.public.business-directory', [
-            'businesses' => $businesses,
+            'businesses' => $visibleBusinesses,
+            'totalMatchedBusinesses' => $totalMatchedBusinesses,
+            'remainingBusinessesCount' => $remainingBusinessesCount,
+            'canShowLess' => $canShowLess,
             'totalActiveBusinesses' => $totalActiveBusinesses,
-            'activeCountsByCategory' => $activeCountsByCategory,
+            'activeCountsByCategoryId' => $activeCountsByCategoryId,
             'openCounts' => $openCounts,
             'minDate' => $minDate,
             'maxDate' => $maxDate,
             'selectedDate' => $selectedDate,
             'effectiveDate' => $effectiveDate,
+            'effectiveTimeFilter' => $effectiveTimeFilter,
+            'effectiveEndTime' => $effectiveEndTime,
+            'effectiveDurationHours' => $effectiveDurationHours,
+            'effectiveTimeLabel' => $effectiveTimeLabel,
+            'isExplicitRange' => $isExplicitRange,
+            'bookingLinkParams' => $bookingLinkParams,
+            'timeOptions' => $this->timeFilterOptions(),
             'parsedSearch' => $parsedSearch,
             'matchReasons' => $matchReasons,
             'didYouMeanSuggestions' => $didYouMeanSuggestions,
-            'quickSearches' => ['Salon', 'Clinic', 'Studio', 'Pickleball', '2pm tomorrow', 'Free Water'],
-            'categories' => BusinessCategory::cases(),
+            'quickSearches' => ['Court 2-5pm tomorrow', 'Salon', 'Clinic', 'Studio', '2pm tomorrow', 'Free Water'],
+            'categories' => $activeCategories,
+            'showcaseCategories' => $showcaseCategories,
             'selectedDateLabel' => CarbonImmutable::parse($effectiveDate, 'Asia/Manila')->format('D, M j, Y'),
         ]);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function timeFilterOptions(): array
+    {
+        $options = [
+            'all' => 'Any Time',
+            'morning' => 'Morning (6 AM – 12 PM)',
+            'afternoon' => 'Afternoon (12 PM – 5 PM)',
+            'evening' => 'Evening (5 PM – 10 PM)',
+        ];
+
+        for ($hour = 6; $hour <= 21; $hour++) {
+            $key = sprintf('%02d:00:00', $hour);
+            $options[$key] = CarbonImmutable::createFromTime($hour, 0, 0, 'Asia/Manila')->format('g:i A');
+        }
+
+        return $options;
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function allowedTimeFilterValues(): array
+    {
+        return array_keys($this->timeFilterOptions());
+    }
+
+    private function formatEffectiveTimeLabel(string $timeFilter, ?string $endTime, ?int $durationHours): ?string
+    {
+        if ($timeFilter === 'all') {
+            if ($durationHours !== null && $durationHours > 1) {
+                return "{$durationHours} hrs";
+            }
+
+            return null;
+        }
+
+        if (in_array($timeFilter, ['morning', 'afternoon', 'evening'], true)) {
+            $label = ucfirst($timeFilter);
+
+            return ($durationHours !== null && $durationHours > 1)
+                ? "{$label} · {$durationHours} hrs"
+                : $label;
+        }
+
+        if (preg_match('/^\d{2}:\d{2}:\d{2}$/', $timeFilter) === 1) {
+            [$sh, $sm] = array_map('intval', explode(':', $timeFilter));
+            $startLabel = CarbonImmutable::createFromTime($sh, $sm, 0, 'Asia/Manila')->format('g:i A');
+
+            if ($endTime !== null && preg_match('/^\d{2}:\d{2}:\d{2}$/', $endTime) === 1) {
+                [$eh, $em] = array_map('intval', explode(':', $endTime));
+                $endLabel = CarbonImmutable::createFromTime($eh, $em, 0, 'Asia/Manila')->format('g:i A');
+
+                return "{$startLabel} – {$endLabel}";
+            }
+
+            return $startLabel;
+        }
+
+        return null;
+    }
+
+    private function syncDropdownsWithNaturalSearch(): void
+    {
+        $trimmed = trim($this->search);
+        if ($trimmed === '') {
+            return;
+        }
+
+        $today = CarbonImmutable::now('Asia/Manila')->startOfDay();
+        $parsed = app(DirectorySearchParser::class)->parse($trimmed, $today, 14);
+
+        if ($parsed['detected_time'] !== null) {
+            $this->timeFilter = 'all';
+        }
+
+        if ($parsed['detected_end_time'] !== null || $parsed['detected_duration_hours'] !== null) {
+            $this->durationHours = 0;
+        }
     }
 
     private function normalizeDateForUrl(string $raw): string

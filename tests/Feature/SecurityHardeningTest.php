@@ -145,13 +145,6 @@ class SecurityHardeningTest extends TestCase
         $ownerA = User::factory()->businessOwner($bizA)->create();
         $ownerB = User::factory()->businessOwner($bizB)->create();
 
-        // Existing booking already holds reference DUP-REF-99
-        Booking::factory()->for($bizA)->create([
-            'booking_type' => BookingType::Standard,
-            'status' => BookingStatus::Confirmed,
-            'payment_reference_number' => 'DUP-REF-99',
-        ]);
-
         // Already-confirmed booking must reject upload BEFORE writing any file
         $confirmedBooking = Booking::factory()->for($bizA)->create([
             'booking_type' => BookingType::Standard,
@@ -159,7 +152,6 @@ class SecurityHardeningTest extends TestCase
         ]);
 
         Livewire::test(DigitalBookingPass::class, ['booking' => $confirmedBooking])
-            ->set('paymentReferenceNumber', 'NEW-REF-11')
             ->set('paymentProof', UploadedFile::fake()->image('receipt.png'))
             ->call('submitPaymentProof')
             ->assertSee('while your verification hold is active');
@@ -167,7 +159,22 @@ class SecurityHardeningTest extends TestCase
         $this->assertEmpty(Storage::disk('local')->allFiles('payment-proofs'));
         $this->assertEmpty(Storage::disk('public')->allFiles('payment-proofs'));
 
-        // Pending booking with duplicate reference must clean up orphaned upload
+        // Expired pending booking must reject upload BEFORE leaving orphaned files
+        $expiredBooking = Booking::factory()->for($bizA)->create([
+            'booking_type' => BookingType::Standard,
+            'status' => BookingStatus::PendingVerification,
+            'payment_method' => PaymentMethod::GCash,
+            'hold_expires_at' => now()->subMinutes(5),
+        ]);
+
+        Livewire::test(DigitalBookingPass::class, ['booking' => $expiredBooking])
+            ->set('paymentProof', UploadedFile::fake()->image('expired.png'))
+            ->call('submitPaymentProof')
+            ->assertSee('while your verification hold is active');
+
+        $this->assertEmpty(Storage::disk('local')->allFiles('payment-proofs'));
+
+        // Valid upload stores privately on local disk (not public)
         $pendingBooking = Booking::factory()->for($bizA)->create([
             'booking_type' => BookingType::Standard,
             'status' => BookingStatus::PendingVerification,
@@ -176,16 +183,6 @@ class SecurityHardeningTest extends TestCase
         ]);
 
         Livewire::test(DigitalBookingPass::class, ['booking' => $pendingBooking])
-            ->set('paymentReferenceNumber', 'DUP-REF-99')
-            ->set('paymentProof', UploadedFile::fake()->image('dup.png'))
-            ->call('submitPaymentProof')
-            ->assertSee('already been submitted');
-
-        $this->assertEmpty(Storage::disk('local')->allFiles('payment-proofs'));
-
-        // Valid upload stores privately on local disk (not public)
-        Livewire::test(DigitalBookingPass::class, ['booking' => $pendingBooking])
-            ->set('paymentReferenceNumber', 'VALID-REF-77')
             ->set('paymentProof', UploadedFile::fake()->image('valid.png'))
             ->call('submitPaymentProof')
             ->assertSee('Payment proof submitted!');

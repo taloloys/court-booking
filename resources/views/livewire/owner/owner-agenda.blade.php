@@ -1,32 +1,50 @@
 <div
-    wire:poll.8s
-    x-on:keydown.escape.window="$wire.closeRescheduleModal(); $wire.closeDisapproveModal(); $wire.closeRefundModal(); $wire.closeProofModal(); $wire.closeDeclineModal();"
+    @if (! $anyModalOpen) wire:poll.8s @endif
+    x-on:keydown.escape.window="if ($event.target && $event.target.tagName === 'SELECT') return; $wire.closeRescheduleModal(); $wire.closeDenialModal(); $wire.closeRefundModal(); $wire.closeConsumableModal(); $wire.dismissBillingWarningModal();"
 >
     <section class="mx-auto max-w-[1440px] px-4 py-6 pb-20 sm:px-6 lg:px-8">
-        {{-- Pre-Expiry Subscription Reminder Banner --}}
-        @if ($isExpiringSoon)
-            <div role="status" class="mb-5 overflow-hidden rounded-[22px] border border-slot-waitlist-border bg-slot-waitlist-bg/70 shadow-[var(--shadow-rally-card)]">
+        {{-- Past-Due Grace Period & Pre-Expiry Subscription Reminder Banner (Owners Only) --}}
+        @if ($canManageBusiness && ($isPastDueGrace || $isExpiringSoon))
+            <div
+                role="{{ $isPastDueGrace ? 'alert' : 'status' }}"
+                class="mb-5 overflow-hidden rounded-[22px] border shadow-[var(--shadow-rally-card)] {{ $isPastDueGrace ? 'border-slot-danger-fg/40 bg-slot-danger-bg/85' : 'border-slot-waitlist-border bg-slot-waitlist-bg/70' }}"
+            >
                 <div class="flex flex-col justify-between gap-3 px-5 py-4 sm:flex-row sm:items-center">
                     <div>
-                        <div class="font-mono text-xs font-bold tracking-wider text-slot-waitlist-fg uppercase">
-                            Subscription Renewal Reminder · {{ max(1, (int) ($daysUntilExpiry ?? 1)) }} {{ max(1, (int) ($daysUntilExpiry ?? 1)) === 1 ? 'Day' : 'Days' }} Left
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="font-mono text-xs font-bold tracking-wider uppercase {{ $isPastDueGrace ? 'text-slot-danger-fg' : 'text-slot-waitlist-fg' }}">
+                                @if ($isPastDueGrace)
+                                    Payment Overdue · {{ $graceDaysRemaining }} {{ $graceDaysRemaining === 1 ? 'Day' : 'Days' }} Left in 5-Day Grace Period
+                                @else
+                                    Subscription Renewal Reminder · {{ max(1, (int) ($daysUntilExpiry ?? 1)) }} {{ max(1, (int) ($daysUntilExpiry ?? 1)) === 1 ? 'Day' : 'Days' }} Left
+                                @endif
+                            </span>
+                            @if ($hasPendingRenewalPayment)
+                                <span class="inline-flex items-center rounded-full border border-slot-available-border bg-slot-available-bg px-2.5 py-0.5 font-mono text-[10px] font-bold text-slot-available-fg">
+                                    Proof Submitted · Pending Review
+                                </span>
+                            @endif
                         </div>
                         <p class="mt-0.5 text-xs text-rally-charcoal">
-                            Your {{ $business->subscription_status->label() }} window ends on <strong class="font-mono text-rally-ink">{{ $renewalExpiryLabel }}</strong>. Submit your ₱700 GCash / GoTyme / MariBank proof (<span class="font-mono font-bold">09224689057</span>) before cutoff so online bookings stay uninterrupted.
+                            @if ($isPastDueGrace)
+                                Your subscription is past due (Day <strong class="font-mono text-rally-ink">{{ $daysOverdue }}</strong> of {{ \App\Models\Business::SUBSCRIPTION_GRACE_DAYS }}). Please settle your ₱{{ number_format((int) config('billing.monthly_rate', 700), 0) }} GCash / GoTyme / MariBank payment (<span class="font-mono font-bold">{{ config('billing.account_number') }}</span>) before <strong class="font-mono text-slot-danger-fg">{{ $graceCutoffLabel }}</strong> so your workspace and online bookings are not paused.
+                            @else
+                                Your {{ $business->subscription_status->label() }} window ends on <strong class="font-mono text-rally-ink">{{ $renewalExpiryLabel }}</strong>. Please settle your ₱{{ number_format((int) config('billing.monthly_rate', 700), 0) }} GCash / GoTyme / MariBank renewal (<span class="font-mono font-bold">{{ config('billing.account_number') }}</span>) before cutoff so online bookings stay uninterrupted.
+                            @endif
                         </p>
                     </div>
                     <button
                         type="button"
                         wire:click="toggleRenewalForm"
-                        class="min-h-11 shrink-0 cursor-pointer rounded-[12px] bg-rally-accent px-4 text-xs font-bold text-white transition hover:bg-rally-accent-hover"
+                        class="min-h-11 shrink-0 cursor-pointer rounded-[12px] px-4 text-xs font-bold text-white transition {{ $isPastDueGrace ? 'bg-slot-danger-fg hover:opacity-90' : 'bg-rally-accent hover:bg-rally-accent-hover' }}"
                     >
-                        {{ $showRenewalForm ? 'Hide Proof Form' : 'Upload Renewal Proof' }}
+                        {{ $showRenewalForm ? 'Hide Proof Form' : ($isPastDueGrace ? 'Settle Payment Now' : 'Upload Renewal Proof') }}
                     </button>
                 </div>
 
                 @if ($showRenewalForm)
-                    <div class="border-t border-slot-waitlist-border/40 bg-rally-surface p-5">
-                        <livewire:owner.subscription-renewal-form :business="$business" :compact="true" />
+                    <div class="border-t {{ $isPastDueGrace ? 'border-slot-danger-fg/20' : 'border-slot-waitlist-border/40' }} bg-rally-surface p-5">
+                        <livewire:owner.subscription-renewal-form :business="$business" :compact="true" :wire:key="'owner-agenda-renewal-'.$business->id" />
                     </div>
                 @endif
             </div>
@@ -46,12 +64,31 @@
                 </div>
                 <p class="mt-1 text-sm text-rally-muted">
                     <strong class="font-semibold text-rally-ink">{{ $business->name }}</strong>
-                    · {{ $business->auto_confirm_bookings ? 'Instant Auto-Confirm' : "Manual QR Verification ({$business->payment_hold_minutes}m hold)" }}
+                    · {{ $business->auto_confirm_bookings ? 'Auto-Accept (Verify On-Site)' : "Manual Verification ({$business->payment_hold_minutes}m hold)" }}
                     · {{ $business->formattedOperatingHours() }}
                 </p>
             </div>
 
             <div class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+                @if ($canManageBusiness)
+                    <button
+                        type="button"
+                        role="switch"
+                        aria-checked="{{ $business->auto_confirm_bookings ? 'true' : 'false' }}"
+                        wire:click="toggleAutoConfirmMode"
+                        wire:loading.attr="disabled"
+                        wire:target="toggleAutoConfirmMode"
+                        class="col-span-2 inline-flex min-h-11 cursor-pointer items-center justify-between gap-2.5 rounded-[12px] border px-3.5 text-xs font-bold transition sm:col-span-1 {{ $business->auto_confirm_bookings ? 'border-slot-available-border bg-slot-available-bg text-slot-available-fg hover:opacity-90' : 'border-slot-waitlist-border bg-slot-waitlist-bg text-slot-waitlist-fg hover:opacity-90' }}"
+                        title="Switch between Auto-Accept on receipt upload (verified on-site) and Manual owner/staff review"
+                    >
+                        <span class="truncate">
+                            {{ $business->auto_confirm_bookings ? 'Mode: Auto-Accept' : 'Mode: Manual Verify' }}
+                        </span>
+                        <span class="inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition {{ $business->auto_confirm_bookings ? 'bg-slot-available-fg justify-end' : 'bg-slot-waitlist-fg justify-start' }}">
+                            <span class="h-4 w-4 rounded-full bg-white shadow-xs"></span>
+                        </span>
+                    </button>
+                @endif
                 <a
                     href="{{ route('businesses.show', ['business' => $business->slug, 'date' => $date]) }}"
                     target="_blank"
@@ -97,11 +134,7 @@
                     {{ $attentionTotal }}
                 </dd>
                 <dd class="mt-0.5 text-[11px] text-rally-on-dark-muted tabular-nums">
-                    @if ($canManageBusiness)
-                        {{ $canVerifyQrPayments ? count($pendingVerifications).' QR hold · ' : '' }}{{ $pendingRefundRequests->count() }} refund
-                    @else
-                        {{ $canVerifyQrPayments ? count($pendingVerifications).' QR hold · ' : '' }}{{ count($promotableQueues) }} queue · {{ count($awaitingCheckIn) }} check-in
-                    @endif
+                    {{ $canVerifyQrPayments ? count($pendingVerifications).' hold · ' : '' }}{{ $canManageBusiness ? $pendingRefundRequests->count().' refund · ' : '' }}{{ count($promotableQueues) }} queue · {{ count($awaitingCheckIn) }} check-in
                 </dd>
             </div>
 
@@ -315,7 +348,7 @@
                                         @foreach ($visibleUnitSlots as $slot)
                                             @php
                                                 $ab = $slot['active_booking'];
-                                                $isPast = (bool) ($slot['is_past'] ?? false);
+                                                $isPast = (bool) ($slot['has_ended'] ?? $slot['is_past'] ?? false);
                                                 $isSelected = $inspectedSlotKey === $slot['key'];
                                                 $isPassedOpen = $slot['status'] === 'available' && $isPast;
 
@@ -401,13 +434,32 @@
                                                         <span class="font-mono text-xs font-semibold text-rally-muted tabular-nums">{{ $inspectedSlot['formatted_rate'] }}</span>
                                                     </div>
                                                     @if ($iab)
-                                                        <h3 class="font-display mt-1 text-base font-bold text-rally-ink">{{ $iab['customer_name'] }}</h3>
+                                                        <div class="mt-1 flex flex-wrap items-center gap-2">
+                                                            <h3 class="font-display text-base font-bold text-rally-ink">{{ $iab['customer_name'] }}</h3>
+                                                            @if (isset($iab['verification_badge']))
+                                                                <x-rally.status-pill :variant="$iab['verification_badge']['variant']">
+                                                                    {{ $iab['verification_badge']['label'] }}
+                                                                </x-rally.status-pill>
+                                                            @endif
+                                                        </div>
                                                         <p class="mt-0.5 font-mono text-[11px] text-rally-muted">
                                                             {{ $iab['booking_code'] }} · {{ $iab['phone'] }}
-                                                            @if ($iab['payment_reference_number'])
-                                                                · Ref: <strong class="text-rally-ink">{{ $iab['payment_reference_number'] }}</strong>
-                                                            @endif
                                                         </p>
+                                                        @if (! empty($iab['is_consumable']) && ($iab['consumable_credit'] ?? 0) > 0)
+                                                            <div class="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
+                                                                <span class="inline-flex items-center rounded-full bg-slot-available-bg px-2.5 py-0.5 font-mono font-bold text-slot-available-fg tabular-nums">
+                                                                    Consumable Paid: ₱{{ number_format((float) $iab['consumable_credit'], 0) }}
+                                                                </span>
+                                                                @if ($iab['actual_spend_amount'] !== null)
+                                                                    <span class="inline-flex items-center rounded-full border border-rally-border bg-rally-surface px-2.5 py-0.5 font-mono font-semibold text-rally-ink tabular-nums">
+                                                                        Orders: ₱{{ number_format((float) $iab['actual_spend_amount'], 0) }} · Balance: ₱{{ number_format((float) $iab['consumable_balance_due'], 0) }}
+                                                                    </span>
+                                                                    @if ($iab['consumable_settled_at'])
+                                                                        <span class="inline-flex items-center rounded-full bg-rally-accent-soft px-2.5 py-0.5 font-bold text-rally-accent">Settled ✓</span>
+                                                                    @endif
+                                                                @endif
+                                                            </div>
+                                                        @endif
                                                     @elseif ($inspectedSlot['waitlist_count'] > 0)
                                                         <h3 class="font-display mt-1 text-base font-bold text-rally-ink">
                                                             Open Slot · {{ $inspectedSlot['waitlist_count'] }} in Waitlist
@@ -415,10 +467,6 @@
                                                         <p class="mt-0.5 text-xs text-rally-charcoal">
                                                             Next in queue: <strong>#1 {{ $inspectedSlot['waitlist'][0]['customer_name'] }}</strong> (<span class="font-mono">{{ $inspectedSlot['waitlist'][0]['phone'] }}</span>)
                                                         </p>
-                                                        <div class="mt-2 flex flex-wrap items-center gap-2">
-                                                            <a href="tel:{{ $inspectedSlot['waitlist'][0]['phone'] }}" class="inline-flex min-h-8 items-center rounded-lg border border-rally-border bg-rally-surface px-2.5 text-[11px] font-bold text-rally-ink hover:border-rally-accent">Call #1</a>
-                                                            <a href="sms:{{ $inspectedSlot['waitlist'][0]['phone'] }}" class="inline-flex min-h-8 items-center rounded-lg border border-rally-border bg-rally-surface px-2.5 text-[11px] font-bold text-rally-ink hover:border-rally-accent">SMS #1</a>
-                                                        </div>
                                                     @else
                                                         <h3 class="font-display mt-1 text-base font-bold text-slot-available-fg">Open &amp; Available</h3>
                                                         <p class="mt-0.5 text-xs text-rally-muted">Lock this slot for a physical walk-in guest with 1 tap.</p>
@@ -457,32 +505,30 @@
                                                 @elseif ($inspectedSlot['status'] === 'pending_verification' && $iab)
                                                     @if ($canVerifyQrPayments)
                                                         @if ($iab['has_payment_proof'])
-                                                            <div class="mb-3 w-full rounded-2xl border border-rally-border bg-rally-surface p-2.5">
-                                                                <div class="mb-1.5 flex items-center justify-between gap-2 text-[11px]">
-                                                                    <span class="font-bold text-rally-ink">Uploaded Payment Screenshot</span>
-                                                                    <button type="button" wire:click="openProofModal({{ $iab['id'] }})" class="cursor-pointer font-bold text-rally-accent hover:underline">
-                                                                        Tap to Zoom / Inspect
-                                                                    </button>
-                                                                </div>
-                                                                <button type="button" wire:click="openProofModal({{ $iab['id'] }})" class="block w-full cursor-zoom-in overflow-hidden rounded-xl border border-rally-border bg-rally-ink-deep/90">
-                                                                    <img
-                                                                        src="{{ route('owner.bookings.payment-proof', ['booking' => $iab['id']]) }}"
-                                                                        alt="Payment screenshot for {{ $iab['booking_code'] }}"
-                                                                        class="mx-auto max-h-56 w-full object-contain"
-                                                                    >
-                                                                </button>
-                                                            </div>
+                                                            <a href="{{ route('owner.bookings.payment-proof', ['booking' => $iab['id']]) }}" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-11 items-center rounded-[12px] border border-rally-border bg-rally-surface px-3.5 text-xs font-bold text-rally-ink hover:border-rally-accent">
+                                                                View Receipt ↗
+                                                            </a>
                                                         @endif
                                                         <button type="button" wire:click="approvePayment({{ $iab['id'] }})" class="min-h-11 cursor-pointer rounded-[12px] bg-rally-accent px-4 text-xs font-bold text-white hover:bg-rally-accent-hover">
-                                                            APPROVE
+                                                            Approve Payment
                                                         </button>
-                                                        <button type="button" wire:click="openDeclineModal({{ $iab['id'] }})" class="min-h-11 cursor-pointer rounded-[12px] border border-slot-danger-fg/30 bg-rally-surface px-3.5 text-xs font-bold text-slot-danger-fg hover:bg-slot-danger-bg">
-                                                            DECLINE
+                                                        <button type="button" wire:click="openRejectModal({{ $iab['id'] }})" class="min-h-11 cursor-pointer rounded-[12px] border border-slot-danger-fg/30 bg-rally-surface px-3.5 text-xs font-bold text-slot-danger-fg hover:bg-slot-danger-bg">
+                                                            Reject Hold
                                                         </button>
                                                     @else
                                                         <span class="rounded-full bg-slot-waitlist-bg px-3 py-1.5 font-mono text-[11px] font-semibold text-slot-waitlist-fg">Awaiting Owner Verification</span>
                                                     @endif
                                                 @elseif ($iab)
+                                                    @if ($iab['has_payment_proof'] && $canVerifyQrPayments)
+                                                        <a href="{{ route('owner.bookings.payment-proof', ['booking' => $iab['id']]) }}" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-11 items-center rounded-[12px] border border-rally-border bg-rally-surface px-3.5 text-xs font-bold text-rally-ink hover:border-rally-accent">
+                                                            View Receipt ↗
+                                                        </a>
+                                                    @endif
+                                                    @if (! empty($iab['is_consumable']) && ($iab['consumable_credit'] ?? 0) > 0 && $canCheckIn)
+                                                        <button type="button" wire:click="openConsumableModal({{ $iab['id'] }})" class="min-h-11 cursor-pointer rounded-[12px] border border-slot-available-border bg-slot-available-bg px-3.5 text-xs font-bold text-slot-available-fg transition hover:bg-slot-available-fg hover:text-white">
+                                                            {{ $iab['actual_spend_amount'] !== null ? 'Update Consumable Bill' : 'Compute Consumable Bill' }}
+                                                        </button>
+                                                    @endif
                                                     @if ($iab['status'] !== 'checked_in')
                                                         @if ($canCheckIn)
                                                             <button type="button" wire:click="checkInBooking({{ $iab['id'] }})" class="min-h-11 cursor-pointer rounded-[12px] bg-rally-accent px-4 text-xs font-bold text-white hover:bg-rally-accent-hover">
@@ -499,11 +545,11 @@
                                                                 Disapprove
                                                             </button>
                                                         @endif
-                                                    @endif
-                                                    @if ($canMarkNoShow)
-                                                        <button type="button" wire:click="markNoShow({{ $iab['id'] }})" class="min-h-11 cursor-pointer rounded-[12px] border border-slot-danger-fg/30 bg-slot-danger-bg px-3.5 text-xs font-bold text-slot-danger-fg hover:bg-slot-danger-fg hover:text-white">
-                                                            Mark No-Show
-                                                        </button>
+                                                        @if ($canMarkNoShow)
+                                                            <button type="button" wire:click="markNoShow({{ $iab['id'] }})" wire:confirm="Mark this reservation as No-Show and release the slot?" class="min-h-11 cursor-pointer rounded-[12px] border border-slot-danger-fg/30 bg-slot-danger-bg px-3.5 text-xs font-bold text-slot-danger-fg hover:bg-slot-danger-fg hover:text-white">
+                                                                Mark No-Show
+                                                            </button>
+                                                        @endif
                                                     @endif
                                                 @endif
                                             </div>
@@ -569,13 +615,18 @@
                                             @foreach ($units as $u)
                                                 @php
                                                     $s = $u['slots'][$t['start_time']] ?? null;
-                                                    $isPastCell = (bool) ($s['is_past'] ?? false);
+                                                    $isPastCell = (bool) ($s['has_ended'] ?? $s['is_past'] ?? false);
                                                 @endphp
                                                 <td class="border-l border-rally-border p-2">
                                                     @if ($s && $s['status'] === 'available' && $isPastCell)
                                                         <div class="flex min-h-11 items-center rounded-[10px] bg-rally-subtle/50 px-3 text-[11px] text-rally-muted opacity-60">
                                                             Passed
                                                         </div>
+                                                    @elseif ($s && $s['status'] === 'available' && ($s['waitlist_count'] ?? 0) > 0)
+                                                        <button type="button" wire:click="inspectUnitSlot({{ $u['id'] }}, '{{ $s['key'] }}')" class="flex min-h-11 w-full cursor-pointer items-center justify-between rounded-[10px] border border-slot-waitlist-border bg-slot-waitlist-bg/65 px-3 py-2 text-[11px] font-bold text-slot-waitlist-fg transition hover:border-rally-accent">
+                                                            <span>Open</span>
+                                                            <span class="rounded-full bg-rally-surface px-1.5 py-0.5 font-mono text-[10px]">Q:{{ $s['waitlist_count'] }}</span>
+                                                        </button>
                                                     @elseif ($s && $s['status'] === 'available')
                                                         @if ($canManageWalkIns)
                                                             <button type="button" wire:click="blockWalkIn({{ $u['id'] }}, '{{ $s['start_time'] }}')" class="flex min-h-11 w-full cursor-pointer items-center justify-between rounded-[10px] border border-slot-available-border/35 bg-slot-available-bg/70 px-3 py-2 text-[11px] font-bold text-slot-available-fg transition hover:border-rally-accent hover:bg-rally-accent-soft hover:text-rally-accent">
@@ -588,17 +639,22 @@
                                                             </div>
                                                         @endif
                                                     @elseif ($s && $s['status'] === 'walk_in_blocked' && $s['active_booking'])
-                                                        <button type="button" wire:click="inspectUnit({{ $u['id'] }})" class="w-full cursor-pointer rounded-[10px] border border-dashed border-rally-muted/40 bg-slot-blocked-bg px-3 py-2 text-left transition hover:border-rally-accent">
+                                                        <button type="button" wire:click="inspectUnitSlot({{ $u['id'] }}, '{{ $s['key'] }}')" class="w-full cursor-pointer rounded-[10px] border border-dashed border-rally-muted/40 bg-slot-blocked-bg px-3 py-2 text-left transition hover:border-rally-accent">
                                                             <div class="truncate font-bold text-slot-blocked-fg">Walk-In Blocked</div>
                                                             <div class="font-mono text-[10px] text-rally-muted">{{ $s['active_booking']['booking_code'] }}</div>
                                                         </button>
+                                                    @elseif ($s && $s['status'] === 'group_session' && $s['active_booking'])
+                                                        <button type="button" wire:click="inspectUnitSlot({{ $u['id'] }}, '{{ $s['key'] }}')" class="w-full cursor-pointer rounded-[10px] border border-rally-accent/35 bg-rally-accent-soft/80 px-3 py-2 text-left transition hover:border-rally-accent">
+                                                            <div class="truncate font-bold text-rally-accent">{{ $s['active_booking']['customer_name'] }}</div>
+                                                            <div class="font-mono text-[10px] text-rally-muted">{{ $business->session_label ?: 'Group Session' }}</div>
+                                                        </button>
                                                     @elseif ($s && $s['status'] === 'pending_verification' && $s['active_booking'])
-                                                        <button type="button" wire:click="{{ $canVerifyQrPayments ? 'openProofModal('.$s['active_booking']['id'].')' : 'inspectUnit('.$u['id'].')' }}" class="w-full cursor-pointer rounded-[10px] border border-slot-waitlist-border bg-slot-waitlist-bg/70 px-3 py-2 text-left transition hover:border-rally-accent">
+                                                        <button type="button" wire:click="inspectUnitSlot({{ $u['id'] }}, '{{ $s['key'] }}')" class="w-full cursor-pointer rounded-[10px] border border-slot-waitlist-border bg-slot-waitlist-bg/70 px-3 py-2 text-left transition hover:border-rally-accent">
                                                             <div class="truncate font-bold text-slot-waitlist-fg">{{ $s['active_booking']['customer_name'] }}</div>
-                                                            <div class="font-mono text-[10px] text-slot-waitlist-fg/80">Pending Verification · Tap</div>
+                                                            <div class="font-mono text-[10px] text-slot-waitlist-fg/80">Pending Payment</div>
                                                         </button>
                                                     @elseif ($s && $s['active_booking'])
-                                                        <button type="button" wire:click="inspectUnit({{ $u['id'] }})" class="w-full cursor-pointer rounded-[10px] border border-rally-accent/30 bg-rally-accent-soft px-3 py-2 text-left transition hover:border-rally-accent">
+                                                        <button type="button" wire:click="inspectUnitSlot({{ $u['id'] }}, '{{ $s['key'] }}')" class="w-full cursor-pointer rounded-[10px] border border-rally-accent/30 bg-rally-accent-soft px-3 py-2 text-left transition hover:border-rally-accent">
                                                             <div class="truncate font-bold text-rally-ink">{{ $s['active_booking']['customer_name'] }}</div>
                                                             <div class="font-mono text-[10px] text-rally-muted">{{ $s['active_booking']['status'] === 'checked_in' ? 'Checked In' : $s['active_booking']['booking_code'] }}</div>
                                                         </button>
@@ -660,37 +716,26 @@
                                     @foreach ($pendingVerifications as $item)
                                         <div wire:key="att-pv-{{ $item['booking']['id'] }}" class="rounded-[18px] border border-slot-waitlist-border bg-slot-waitlist-bg/60 p-3.5">
                                             <div class="flex items-center justify-between gap-2 text-[11px]">
-                                                <span class="font-bold text-slot-waitlist-fg uppercase">Verify Payment</span>
+                                                <span class="font-bold text-slot-waitlist-fg uppercase">Verify QR Payment</span>
                                                 <span class="font-mono font-bold text-rally-ink">{{ $item['unit_name'] }} · {{ $item['slot']['start_label'] }}</span>
                                             </div>
                                             <p class="mt-1 text-xs font-bold text-rally-ink">{{ $item['booking']['customer_name'] }}</p>
-                                            <div class="mt-0.5 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-rally-muted">
-                                                <span>{{ $item['booking']['payment_reference_number'] ? 'Ref: '.$item['booking']['payment_reference_number'] : 'Screenshot submitted' }}</span>
+                                            <div class="mt-1 flex flex-wrap items-center justify-between gap-2 text-[11px] text-rally-muted">
                                                 @if ($item['booking']['has_payment_proof'])
-                                                    <button type="button" wire:click="openProofModal({{ $item['booking']['id'] }})" class="cursor-pointer font-sans font-bold text-rally-accent hover:underline">
-                                                        Inspect Full Image
-                                                    </button>
+                                                    <span class="font-semibold text-slot-available-fg">Receipt uploaded</span>
+                                                    <a href="{{ route('owner.bookings.payment-proof', ['booking' => $item['booking']['id']]) }}" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-8 items-center rounded-lg border border-rally-border bg-rally-surface px-2.5 text-[11px] font-bold text-rally-accent transition hover:border-rally-accent">
+                                                        View Receipt ↗
+                                                    </a>
+                                                @else
+                                                    <span>Awaiting receipt screenshot</span>
                                                 @endif
                                             </div>
-                                            @if ($item['booking']['has_payment_proof'])
-                                                <button
-                                                    type="button"
-                                                    wire:click="openProofModal({{ $item['booking']['id'] }})"
-                                                    class="mt-2 block w-full cursor-zoom-in overflow-hidden rounded-xl border border-rally-border bg-rally-ink-deep/90"
-                                                >
-                                                    <img
-                                                        src="{{ route('owner.bookings.payment-proof', ['booking' => $item['booking']['id']]) }}"
-                                                        alt="Payment screenshot for {{ $item['booking']['booking_code'] }}"
-                                                        class="mx-auto max-h-40 w-full object-contain"
-                                                    >
-                                                </button>
-                                            @endif
                                             <div class="mt-2.5 flex gap-2">
                                                 <button type="button" wire:click="approvePayment({{ $item['booking']['id'] }})" class="min-h-11 flex-1 cursor-pointer rounded-[12px] bg-rally-accent px-3 text-xs font-bold text-white hover:bg-rally-accent-hover">
-                                                    APPROVE
+                                                    Approve
                                                 </button>
-                                                <button type="button" wire:click="openDeclineModal({{ $item['booking']['id'] }})" class="min-h-11 cursor-pointer rounded-[12px] border border-slot-danger-fg/30 bg-rally-surface px-3.5 text-xs font-bold text-slot-danger-fg hover:bg-slot-danger-bg">
-                                                    DECLINE
+                                                <button type="button" wire:click="openRejectModal({{ $item['booking']['id'] }})" class="min-h-11 cursor-pointer rounded-[12px] border border-slot-danger-fg/30 bg-rally-surface px-3.5 text-xs font-bold text-slot-danger-fg hover:bg-slot-danger-bg">
+                                                    Reject
                                                 </button>
                                             </div>
                                         </div>
@@ -705,12 +750,6 @@
                                                 <span class="font-mono font-bold text-rally-ink">{{ $item['unit_name'] }} · {{ $item['slot']['start_label'] }}</span>
                                             </div>
                                             <p class="mt-1 text-xs font-bold text-rally-ink">#1 {{ $item['next']['customer_name'] }} waiting</p>
-                                            <div class="mt-1 flex items-center gap-2 font-mono text-[11px] text-rally-muted">
-                                                <span>{{ $item['next']['phone'] }}</span>
-                                                <a href="tel:{{ $item['next']['phone'] }}" class="font-sans font-bold text-rally-accent hover:underline">Call</a>
-                                                <span>·</span>
-                                                <a href="sms:{{ $item['next']['phone'] }}" class="font-sans font-bold text-rally-accent hover:underline">SMS</a>
-                                            </div>
                                             <button type="button" wire:click="promoteWaitlist({{ $item['unit_id'] }}, '{{ $item['slot']['start_time'] }}')" class="mt-2.5 min-h-11 w-full cursor-pointer rounded-[12px] bg-rally-accent px-3 text-xs font-bold text-white hover:bg-rally-accent-hover">
                                                 Promote #1 {{ $item['next']['customer_name'] }}
                                             </button>
@@ -811,140 +850,17 @@
             </div>
         @endif
 
-        {{-- Mobile-Friendly Payment Screenshot Inspection Modal --}}
-        @if ($inspectedProofBooking && $canVerifyQrPayments)
-            <div class="rally-modal-backdrop fixed inset-0 z-50 flex items-end justify-center bg-rally-ink-deep/80 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" wire:click.self="closeProofModal">
-                <div class="rally-sheet-enter max-h-[94dvh] w-full max-w-2xl overflow-y-auto rounded-t-[28px] border border-rally-border bg-rally-surface p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[var(--shadow-rally-float)] sm:rounded-[28px] sm:p-6" role="dialog" aria-modal="true" aria-labelledby="agenda-proof-title">
-                    <div class="flex items-start justify-between gap-3">
-                        <div class="min-w-0">
-                            <span class="font-mono text-xs font-bold text-rally-accent">{{ $inspectedProofBooking->booking_code }}</span>
-                            <h3 id="agenda-proof-title" class="font-display mt-0.5 text-xl font-bold text-rally-ink">{{ $inspectedProofBooking->customer_name }}</h3>
-                            <p class="mt-0.5 font-mono text-xs text-rally-muted">
-                                {{ $inspectedProofBooking->phone }} · {{ $inspectedProofBooking->payment_method->label() }} · <strong class="text-rally-ink">{{ $inspectedProofBooking->formattedTotalAmount() }}</strong>
-                            </p>
-                        </div>
-                        <button type="button" wire:click="closeProofModal" class="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-rally-border bg-rally-subtle text-rally-ink" aria-label="Close screenshot viewer">
-                            <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15"/></svg>
-                        </button>
-                    </div>
-
-                    <div class="mt-3 space-y-1 rounded-2xl border border-rally-border bg-rally-subtle p-3 text-xs">
-                        @foreach ($inspectedProofBooking->slots as $ps)
-                            <div class="flex flex-wrap items-center justify-between gap-2">
-                                <span class="font-bold text-rally-ink">{{ $ps->bookableUnit?->name ?? 'Unit' }}</span>
-                                <span class="font-mono text-rally-charcoal">{{ $ps->date?->format('D, M j, Y') }} · {{ $ps->formattedTimeRange() }}</span>
-                            </div>
-                        @endforeach
-                        @if ($inspectedProofBooking->payment_reference_number)
-                            <div class="border-t border-rally-border pt-1 font-mono text-[11px] text-rally-muted">
-                                Ref #: <strong class="text-rally-ink">{{ $inspectedProofBooking->payment_reference_number }}</strong>
-                            </div>
-                        @endif
-                    </div>
-
-                    <div class="mt-4">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="text-xs font-bold text-rally-ink">Payment Screenshot</span>
-                            <div class="flex items-center gap-2">
-                                <button type="button" wire:click="toggleProofZoom" class="min-h-8 cursor-pointer rounded-lg border border-rally-border bg-rally-subtle px-2.5 text-[11px] font-bold text-rally-charcoal">
-                                    {{ $zoomProof ? 'Fit to Screen' : 'Zoom In' }}
-                                </button>
-                                <a href="{{ route('owner.bookings.payment-proof', ['booking' => $inspectedProofBooking->id]) }}" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-8 items-center rounded-lg border border-rally-border bg-rally-subtle px-2.5 text-[11px] font-bold text-rally-accent">
-                                    Open Original ↗
-                                </a>
-                            </div>
-                        </div>
-                        @if ($inspectedProofBooking->payment_proof_path)
-                            <div class="mt-2 overflow-auto rounded-2xl border border-rally-border bg-rally-ink-deep/95 p-2 text-center">
-                                <img
-                                    src="{{ route('owner.bookings.payment-proof', ['booking' => $inspectedProofBooking->id]) }}"
-                                    alt="Payment screenshot for {{ $inspectedProofBooking->booking_code }}"
-                                    wire:click="toggleProofZoom"
-                                    class="mx-auto cursor-zoom-in rounded-xl transition-all duration-200 {{ $zoomProof ? 'w-full max-w-none' : 'max-h-[58dvh] w-auto max-w-full object-contain' }}"
-                                >
-                            </div>
-                        @else
-                            <div class="mt-2 rounded-2xl border border-dashed border-rally-border bg-rally-subtle p-5 text-center text-xs text-rally-muted">
-                                No payment screenshot attached.
-                            </div>
-                        @endif
-                    </div>
-
-                    @if ($inspectedProofBooking->status === \App\Enums\BookingStatus::PendingVerification)
-                        <div class="mt-5 flex flex-col gap-2.5 sm:flex-row">
-                            <button type="button" wire:click="approvePayment({{ $inspectedProofBooking->id }})" class="min-h-12 flex-1 cursor-pointer rounded-xl bg-rally-accent px-5 text-sm font-bold text-white hover:bg-rally-accent-hover">
-                                APPROVE PAYMENT
-                            </button>
-                            <button type="button" wire:click="openDeclineModal({{ $inspectedProofBooking->id }})" class="min-h-12 flex-1 cursor-pointer rounded-xl border border-slot-danger-fg/35 bg-slot-danger-bg px-5 text-sm font-bold text-slot-danger-fg hover:bg-slot-danger-fg hover:text-white">
-                                DECLINE RESERVATION
-                            </button>
-                        </div>
-                    @endif
-                </div>
-            </div>
-        @endif
-
-        {{-- Decline Pending Reservation Modal (Selectable Reasons + Additional Explanation) --}}
-        @if ($showDeclineModal && $canVerifyQrPayments)
-            <div class="rally-modal-backdrop fixed inset-0 z-50 flex items-end justify-center bg-rally-ink-deep/75 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" wire:click.self="closeDeclineModal">
-                <div class="rally-sheet-enter max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-[28px] border border-rally-border bg-rally-surface p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[var(--shadow-rally-float)] sm:rounded-[28px] sm:p-6" role="dialog" aria-modal="true" aria-labelledby="owner-decline-title">
-                    <h3 id="owner-decline-title" class="font-display text-xl font-bold tracking-tight text-rally-ink">Decline Reservation</h3>
-                    <p class="mt-1 text-xs text-rally-muted">{{ $declineBookingLabel }} · Declining releases the slot immediately.</p>
-
-                    <form wire:submit="confirmDeclinePayment" class="mt-4 space-y-3.5">
-                        <div class="space-y-2">
-                            <span class="block text-xs font-bold text-rally-charcoal">Select Reason for Declining</span>
-                            @foreach ($declineReasons as $reasonOpt)
-                                <label class="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-xs font-semibold {{ $declineReasonOption === $reasonOpt ? 'border-slot-danger-fg bg-slot-danger-bg/35 text-rally-ink' : 'border-rally-border bg-rally-subtle text-rally-charcoal' }}">
-                                    <input type="radio" wire:model.live="declineReasonOption" value="{{ $reasonOpt }}" class="accent-slot-danger-fg">
-                                    <span>{{ $reasonOpt }}</span>
-                                </label>
-                            @endforeach
-                        </div>
-
-                        <div>
-                            <label for="decline-additional-notes" class="block text-xs font-bold text-rally-charcoal">
-                                Additional Explanation {{ $declineReasonOption === 'Other reasons.' ? '(Required)' : '(Optional)' }}
-                            </label>
-                            <textarea
-                                id="decline-additional-notes"
-                                rows="3"
-                                wire:model="declineAdditionalNotes"
-                                placeholder="Provide extra details (e.g., amount mismatch, screenshot cut off, transfer not found)..."
-                                class="mt-1 w-full rounded-[12px] border border-rally-border bg-rally-subtle p-3 text-xs text-rally-charcoal focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
-                            ></textarea>
-                            @error('declineAdditionalNotes') <p class="mt-1 text-xs font-semibold text-slot-danger-fg">{{ $message }}</p> @enderror
-                        </div>
-
-                        <div class="flex gap-3">
-                            <x-rally.button type="button" variant="ghost" wire:click="closeDeclineModal" class="flex-1">Cancel</x-rally.button>
-                            <x-rally.button type="submit" variant="danger" class="flex-1">Confirm Decline</x-rally.button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        @endif
-
-        {{-- Owner Disapprove / Cancel Confirmed Booking Modal --}}
-        @if ($showDisapproveModal && $canManageBusiness)
-            <div class="rally-modal-backdrop fixed inset-0 z-50 flex items-end justify-center bg-rally-ink-deep/75 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" wire:click.self="closeDisapproveModal">
-                <div class="rally-sheet-enter max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-[28px] border border-rally-border bg-rally-surface p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[var(--shadow-rally-float)] sm:rounded-[28px] sm:p-6" role="dialog" aria-modal="true" aria-labelledby="owner-disapprove-title">
-                    <h3 id="owner-disapprove-title" class="font-display text-xl font-bold tracking-tight text-rally-ink">Disapprove &amp; Release Slot</h3>
-                    <p class="mt-1 text-xs text-rally-muted">{{ $disapproveBookingLabel }} · Cancels this booking and immediately opens the slot.</p>
-                    <form wire:submit="confirmDisapproveBooking" class="mt-4 space-y-3.5">
-                        <div>
-                            <label for="disapprove-reason" class="block text-xs font-bold text-rally-charcoal">Reason</label>
-                            <input id="disapprove-reason" type="text" wire:model="disapproveReason" required class="mt-1 min-h-11 w-full rounded-[12px] border border-rally-border bg-rally-subtle px-3.5 text-sm">
-                            @error('disapproveReason') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
-                        </div>
-                        <div class="flex gap-3">
-                            <x-rally.button type="button" variant="ghost" wire:click="closeDisapproveModal" class="flex-1">Keep Booking</x-rally.button>
-                            <x-rally.button type="submit" variant="danger" class="flex-1">Disapprove Booking</x-rally.button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        @endif
+        {{-- Unified Reject Hold / Disapprove Booking Modal --}}
+        <x-rally.payment-denial-modal
+            :show="$showDenialModal"
+            :mode="$denialMode"
+            :booking-label="$denialBookingLabel"
+            close-method="closeDenialModal"
+            submit-method="confirmDenial"
+            reason-model="denialReasonCode"
+            custom-note-model="denialCustomNote"
+            :selected-reason-code="$denialReasonCode"
+        />
 
         {{-- Owner Refund Resolution Modal --}}
         @if ($showRefundModal && $canManageBusiness)
@@ -960,7 +876,7 @@
 
                     <div class="mt-3.5">
                         <label for="owner-refund-notes" class="block text-xs font-bold text-rally-charcoal">Owner Resolution Notes (Optional)</label>
-                        <input id="owner-refund-notes" type="text" wire:model="refundNotes" placeholder="e.g. Refunded ₱300 via GCash ref #..." class="mt-1 min-h-11 w-full rounded-[12px] border border-rally-border bg-rally-subtle px-3.5 text-xs">
+                        <input id="owner-refund-notes" type="text" wire:model="refundNotes" placeholder="e.g. Refunded ₱300 via GCash" class="mt-1 min-h-11 w-full rounded-[12px] border border-rally-border bg-rally-subtle px-3.5 text-xs">
                     </div>
 
                     <p class="mt-2.5 text-[11px] text-rally-muted">
@@ -972,6 +888,197 @@
                         <x-rally.button type="button" variant="secondary" wire:click="rejectRefundRequest" class="flex-1">Decline</x-rally.button>
                         <x-rally.button type="button" variant="danger" wire:click="approveRefundRequest" class="w-full">Approve &amp; Mark Refunded</x-rally.button>
                     </div>
+                </div>
+            </div>
+        @endif
+
+        {{-- Consumable Credit & On-Site Balance Calculator Modal --}}
+        @if ($showConsumableModal && $canCheckIn)
+            <div
+                class="rally-modal-backdrop fixed inset-0 z-50 flex items-end justify-center bg-rally-ink-deep/75 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+                wire:click.self="closeConsumableModal"
+            >
+                <div
+                    x-data="{
+                        credit: {{ (float) $consumableCreditAmount }},
+                        spend: @entangle('consumableActualSpend'),
+                        get parsedSpend() { const v = parseFloat(this.spend); return Number.isFinite(v) && v >= 0 ? v : 0; },
+                        get balanceDue() { return Math.max(0, Math.round((this.parsedSpend - this.credit) * 100) / 100); },
+                        get creditLeft() { return Math.max(0, Math.round((this.credit - this.parsedSpend) * 100) / 100); }
+                    }"
+                    class="rally-sheet-enter max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-[28px] border border-rally-border bg-rally-surface p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[var(--shadow-rally-float)] sm:rounded-[28px] sm:p-6"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="owner-consumable-title"
+                >
+                    <h3 id="owner-consumable-title" class="font-display text-xl font-bold tracking-tight text-rally-ink">Consumable Credit &amp; Balance</h3>
+                    <p class="mt-1 font-mono text-xs text-rally-muted">{{ $consumableBookingLabel }}</p>
+
+                    @if ($consumableError)
+                        <div role="alert" class="mt-3 rounded-xl border border-slot-danger-fg/30 bg-slot-danger-bg px-3.5 py-2.5 text-xs font-semibold text-slot-danger-fg">
+                            {{ $consumableError }}
+                        </div>
+                    @endif
+
+                    <div class="mt-4 space-y-3.5">
+                        <div>
+                            <label for="owner-consumable-spend" class="block text-xs font-bold text-rally-charcoal">Total On-Site Orders (Coffee, Snacks, etc.) in ₱</label>
+                            <input
+                                id="owner-consumable-spend"
+                                type="number"
+                                min="0"
+                                step="1"
+                                wire:model="consumableActualSpend"
+                                placeholder="e.g. 450"
+                                class="mt-1 min-h-12 w-full rounded-[12px] border border-rally-border bg-rally-subtle px-3.5 font-mono text-base font-bold text-rally-ink focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                            >
+                            @error('consumableActualSpend') <p class="mt-1 text-xs font-semibold text-slot-danger-fg">{{ $message }}</p> @enderror
+                        </div>
+
+                        <div class="rounded-[18px] border border-rally-border bg-rally-cream p-4 text-xs space-y-2">
+                            <div class="flex items-center justify-between">
+                                <span class="text-rally-muted">Total Orders / Spend</span>
+                                <span class="font-mono font-bold text-rally-ink tabular-nums" x-text="'₱' + parsedSpend.toLocaleString('en-PH', { maximumFractionDigits: 2 })">₱0</span>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <span class="text-rally-muted">Less Reservation Consumable Paid</span>
+                                <span class="font-mono font-bold text-slot-available-fg tabular-nums">−₱{{ number_format((float) $consumableCreditAmount, 0) }}</span>
+                            </div>
+                            <div class="flex items-center justify-between border-t border-rally-border pt-2">
+                                <span class="font-bold text-rally-ink">Remaining Balance Customer Pays</span>
+                                <span class="font-mono text-lg font-bold text-rally-accent tabular-nums" x-text="'₱' + balanceDue.toLocaleString('en-PH', { maximumFractionDigits: 2 })">₱0</span>
+                            </div>
+                            <p x-show="parsedSpend > 0 && creditLeft > 0" x-cloak class="text-[11px] font-semibold text-slot-available-fg">
+                                Fully covered by reservation consumable · <strong x-text="'₱' + creditLeft.toLocaleString('en-PH', { maximumFractionDigits: 2 })"></strong> unused credit remaining.
+                            </p>
+                        </div>
+
+                        <div>
+                            <label for="owner-consumable-notes" class="block text-xs font-bold text-rally-charcoal">Order Notes (Optional)</label>
+                            <input
+                                id="owner-consumable-notes"
+                                type="text"
+                                wire:model="consumableNotes"
+                                placeholder="e.g. 2 Iced Spanish Latte, 1 Pasta"
+                                class="mt-1 min-h-11 w-full rounded-[12px] border border-rally-border bg-rally-subtle px-3.5 text-xs text-rally-charcoal"
+                            >
+                        </div>
+
+                        <div class="flex flex-wrap gap-2.5 pt-1">
+                            <x-rally.button type="button" variant="ghost" wire:click="closeConsumableModal" class="flex-1">Cancel</x-rally.button>
+                            <x-rally.button type="button" variant="secondary" wire:click="saveConsumableSpend(false)" class="flex-1">Save Bill</x-rally.button>
+                            <x-rally.button type="button" variant="primary" wire:click="saveConsumableSpend(true)" class="w-full">Save &amp; Mark Balance Paid</x-rally.button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        @endif
+
+        {{-- Owner Past-Due Grace Period & Pre-Expiry Settlement Pop-Up Modal --}}
+        @if ($showBillingWarningModal && $canManageBusiness && ($isPastDueGrace || $isExpiringSoon))
+            <div
+                class="rally-modal-backdrop fixed inset-0 z-50 flex items-end justify-center bg-rally-ink-deep/75 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+                wire:click.self="dismissBillingWarningModal"
+            >
+                <div
+                    class="rally-sheet-enter max-h-[92dvh] w-full {{ $showModalRenewalForm ? 'max-w-xl' : 'max-w-lg' }} overflow-y-auto rounded-t-[28px] border {{ $isPastDueGrace ? 'border-slot-danger-fg/40' : 'border-slot-waitlist-border' }} bg-rally-surface p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[var(--shadow-rally-float)] sm:rounded-[28px] sm:p-6"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="owner-billing-warning-title"
+                >
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="flex items-start gap-3.5">
+                            <div
+                                class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl {{ $isPastDueGrace ? 'bg-slot-danger-bg text-slot-danger-fg' : 'bg-slot-waitlist-bg text-slot-waitlist-fg' }}"
+                                aria-hidden="true"
+                            >
+                                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M12 9v4m0 4h.01" />
+                                    <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z" />
+                                </svg>
+                            </div>
+                            <div class="min-w-0">
+                                <span class="inline-flex items-center rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold tracking-wider uppercase {{ $isPastDueGrace ? 'bg-slot-danger-bg text-slot-danger-fg' : 'bg-slot-waitlist-bg text-slot-waitlist-fg' }}">
+                                    {{ $isPastDueGrace ? 'Past Due · 5-Day Grace Period' : 'Renewal Warning' }}
+                                </span>
+                                <h3 id="owner-billing-warning-title" class="font-display mt-1.5 text-xl font-bold tracking-tight text-rally-ink">
+                                    {{ $isPastDueGrace ? 'Payment Overdue — Please Settle Payment' : 'Subscription Expiring Soon — Please Settle Payment' }}
+                                </h3>
+                            </div>
+                        </div>
+                        <button
+                            type="button"
+                            wire:click="dismissBillingWarningModal"
+                            class="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-rally-border text-rally-muted transition hover:border-rally-accent hover:text-rally-ink"
+                            aria-label="Dismiss payment warning"
+                        >
+                            <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15"/></svg>
+                        </button>
+                    </div>
+
+                    <p class="mt-3 text-sm leading-relaxed text-rally-charcoal">
+                        @if ($isPastDueGrace)
+                            <strong class="font-semibold text-rally-ink">{{ $business->name }}</strong> is past due (Day <strong class="font-mono text-slot-danger-fg">{{ $daysOverdue }}</strong> of {{ \App\Models\Business::SUBSCRIPTION_GRACE_DAYS }}). Your workspace and online bookings stay active during your grace window, but access will pause automatically if payment is not settled by <strong class="font-mono text-slot-danger-fg">{{ $graceCutoffLabel }}</strong>.
+                        @else
+                            <strong class="font-semibold text-rally-ink">{{ $business->name }}</strong>'s {{ $business->subscription_status->label() }} window ends on <strong class="font-mono text-rally-ink">{{ $renewalExpiryLabel }}</strong> ({{ max(1, (int) ($daysUntilExpiry ?? 1)) }} {{ max(1, (int) ($daysUntilExpiry ?? 1)) === 1 ? 'day' : 'days' }} remaining). Please settle your ₱700/month renewal to avoid any interruption.
+                        @endif
+                    </p>
+
+                    <dl class="mt-4 grid grid-cols-1 gap-2.5 rounded-[18px] border border-rally-border bg-rally-subtle p-4 text-xs sm:grid-cols-3">
+                        <div>
+                            <dt class="text-rally-muted">{{ $isPastDueGrace ? 'Grace Remaining' : 'Time Remaining' }}</dt>
+                            <dd class="mt-0.5 font-mono font-bold tabular-nums {{ $isPastDueGrace ? 'text-slot-danger-fg' : 'text-slot-waitlist-fg' }}">
+                                @if ($isPastDueGrace)
+                                    {{ $graceDaysRemaining }} {{ $graceDaysRemaining === 1 ? 'Day' : 'Days' }} Left
+                                @else
+                                    {{ max(1, (int) ($daysUntilExpiry ?? 1)) }} {{ max(1, (int) ($daysUntilExpiry ?? 1)) === 1 ? 'Day' : 'Days' }} Left
+                                @endif
+                            </dd>
+                        </div>
+                        <div>
+                            <dt class="text-rally-muted">{{ $isPastDueGrace ? 'Suspension Cutoff' : 'Renewal Due Date' }}</dt>
+                            <dd class="mt-0.5 font-mono font-bold text-rally-ink tabular-nums">
+                                {{ $isPastDueGrace ? $graceCutoffLabel : $renewalExpiryLabel }}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt class="text-rally-muted">Flat Monthly Plan</dt>
+                            <dd class="mt-0.5 font-mono font-bold text-rally-accent tabular-nums">₱700 / mo · 0% Cut</dd>
+                        </div>
+                    </dl>
+
+                    @if ($showModalRenewalForm)
+                        <div class="mt-4 rounded-[20px] border border-rally-border bg-rally-surface p-4">
+                            <livewire:owner.subscription-renewal-form :business="$business" :compact="true" :wire:key="'owner-modal-renewal-'.$business->id" />
+                        </div>
+
+                        <div class="mt-4 flex justify-end">
+                            <button
+                                type="button"
+                                wire:click="dismissBillingWarningModal"
+                                class="min-h-11 cursor-pointer rounded-[12px] border border-rally-border bg-rally-subtle px-5 text-xs font-bold text-rally-charcoal transition hover:border-rally-accent hover:text-rally-ink"
+                            >
+                                Close
+                            </button>
+                        </div>
+                    @else
+                        <div class="mt-5 flex flex-col gap-2.5 sm:flex-row">
+                            <button
+                                type="button"
+                                wire:click="openModalRenewalForm"
+                                class="min-h-11 flex-1 cursor-pointer rounded-[12px] px-4 text-xs font-bold text-white transition {{ $isPastDueGrace ? 'bg-slot-danger-fg hover:opacity-90' : 'bg-rally-accent hover:bg-rally-accent-hover' }}"
+                            >
+                                Settle Payment / Upload Proof
+                            </button>
+                            <button
+                                type="button"
+                                wire:click="dismissBillingWarningModal"
+                                class="min-h-11 cursor-pointer rounded-[12px] border border-rally-border bg-rally-subtle px-4 text-xs font-bold text-rally-charcoal transition hover:border-rally-accent hover:text-rally-ink"
+                            >
+                                Remind Me Later
+                            </button>
+                        </div>
+                    @endif
                 </div>
             </div>
         @endif

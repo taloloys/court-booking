@@ -10,6 +10,9 @@ enum ThemePreset: string
     case Sapphire = 'sapphire';
     case Emerald = 'emerald';
     case Burgundy = 'burgundy';
+    case Buttercream = 'buttercream';
+    case Lemon = 'lemon';
+    case Vanilla = 'vanilla';
 
     public function label(): string
     {
@@ -20,6 +23,9 @@ enum ThemePreset: string
             self::Sapphire => 'Velvet Sapphire',
             self::Emerald => 'Forest Emerald',
             self::Burgundy => 'Velvet Burgundy',
+            self::Buttercream => 'Sunlit Buttercream & Honey',
+            self::Lemon => 'Fresh Lemon & Charcoal',
+            self::Vanilla => 'Soft Vanilla & Goldenrod',
         };
     }
 
@@ -32,6 +38,9 @@ enum ThemePreset: string
             self::Sapphire => 'Ocean sapphire & velvet navy',
             self::Emerald => 'Botanical jade & soft sage',
             self::Burgundy => 'Rich wineberry & pale rose',
+            self::Buttercream => 'Warm sunlit cream & honey yellow',
+            self::Lemon => 'Crisp alabaster & bright lemon yellow',
+            self::Vanilla => 'Soft vanilla cream & warm goldenrod',
         };
     }
 
@@ -47,6 +56,9 @@ enum ThemePreset: string
             self::Sapphire => ['#0F1A2E', '#1D6FE2', '#6CE5D5'],
             self::Emerald => ['#0E1E19', '#1F7A5C', '#8CE0C2'],
             self::Burgundy => ['#1D0C12', '#9F2D46', '#F2B4C2'],
+            self::Buttercream => ['#FEF3C7', '#F5B800', '#1F1A14'],
+            self::Lemon => ['#FEF9C3', '#FACC15', '#18181B'],
+            self::Vanilla => ['#F6E7BE', '#D99B07', '#262018'],
         };
     }
 

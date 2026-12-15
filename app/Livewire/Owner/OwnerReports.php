@@ -11,6 +11,7 @@ use App\Models\Booking;
 use App\Models\Business;
 use App\Models\User;
 use App\Services\OwnerReportService;
+use App\Services\SlotBookingService;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
@@ -59,6 +60,16 @@ class OwnerReports extends Component
             $this->period = $period;
             $this->resetPage('ledgerPage');
         }
+    }
+
+    public function updatingCustomFrom(): void
+    {
+        $this->resetPage('ledgerPage');
+    }
+
+    public function updatingCustomTo(): void
+    {
+        $this->resetPage('ledgerPage');
     }
 
     public function updatingLedgerFilter(): void
@@ -112,9 +123,10 @@ class OwnerReports extends Component
         return $this->streamCsv($csvRows, $filename);
     }
 
-    public function render(OwnerReportService $reportService): View
+    public function render(OwnerReportService $reportService, SlotBookingService $bookingService): View
     {
         $this->authorizeBusinessAction();
+        $bookingService->releaseExpiredHolds($this->business->id);
         $this->business->refresh();
 
         $report = $reportService->buildReport(
@@ -168,10 +180,15 @@ class OwnerReports extends Component
         $query = Booking::query()
             ->with(['slots.bookableUnit'])
             ->where('business_id', $this->business->id)
+            ->where('booking_type', '!=', BookingType::GroupSession->value)
             ->latest('created_at');
 
         if ($start !== null && $end !== null) {
-            $query->whereBetween('created_at', [$start->utc(), $end->utc()]);
+            $appTimezone = config('app.timezone', 'Asia/Manila');
+            $query->whereBetween('created_at', [
+                $start->timezone($appTimezone),
+                $end->timezone($appTimezone),
+            ]);
         }
 
         if ($this->paymentMethodFilter !== 'all' && PaymentMethod::tryFrom($this->paymentMethodFilter) !== null) {
@@ -184,8 +201,7 @@ class OwnerReports extends Component
             $query->where(function (Builder $q) use ($like): void {
                 $q->whereRaw('LOWER(booking_code) LIKE ?', [$like])
                     ->orWhereRaw('LOWER(customer_name) LIKE ?', [$like])
-                    ->orWhereRaw('LOWER(phone) LIKE ?', [$like])
-                    ->orWhereRaw("LOWER(COALESCE(payment_reference_number, '')) LIKE ?", [$like]);
+                    ->orWhereRaw('LOWER(phone) LIKE ?', [$like]);
             });
         }
 
