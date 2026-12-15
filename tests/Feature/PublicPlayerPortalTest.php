@@ -16,6 +16,8 @@ use App\Services\DirectorySearchParser;
 use App\Services\SlotBookingService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -190,6 +192,8 @@ class PublicPlayerPortalTest extends TestCase
 
     public function test_manual_qr_hold_pass_accepts_reference_and_blocks_duplicates(): void
     {
+        Storage::fake();
+
         $business = Business::factory()->salonSpa()->manualPaymentApproval(15)->create();
         $chair = BookableUnit::factory()->for($business)->create(['name' => 'Chair 1', 'rate' => 450]);
         $tomorrow = now('Asia/Manila')->addDay()->toDateString();
@@ -200,10 +204,12 @@ class PublicPlayerPortalTest extends TestCase
             ->set('customerName', 'Tricia Aquino')
             ->set('customerPhone', '09175550100')
             ->set('paymentMethod', PaymentMethod::GCash->value)
+            ->set('paymentProof', UploadedFile::fake()->image('gcash-receipt.jpg'))
             ->call('confirmBooking');
 
         $booking = Booking::query()->firstOrFail();
         $this->assertSame(BookingStatus::PendingVerification, $booking->status);
+        $this->assertNotNull($booking->payment_proof_path);
 
         // Pre-existing booking with REF-8888
         Booking::factory()->for($business)->create([
@@ -212,7 +218,7 @@ class PublicPlayerPortalTest extends TestCase
         ]);
 
         Livewire::test(DigitalBookingPass::class, ['booking' => $booking])
-            ->assertSee('Slot Held — Submit Direct QR Payment Proof')
+            ->assertSee('Reservation Submitted — Payment Subject to Verification')
             ->set('paymentReferenceNumber', 'REF-8888')
             ->call('submitPaymentProof')
             ->assertSee('already been submitted')

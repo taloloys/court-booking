@@ -323,6 +323,9 @@
                             GMT+8 · Asia/Manila
                         </span>
                         <x-rally.theme-toggle tone="auto" />
+                        @if ($portal === 'owner' && ! request()->routeIs('owner.billing-locked'))
+                            <livewire:owner.owner-notification-bell />
+                        @endif
                         @if ($portal === 'owner' && $canCheckInNav)
                             <a href="{{ route('owner.check-in') }}" class="hidden min-h-11 items-center gap-1.5 rounded-[12px] border border-rally-border bg-rally-surface px-3.5 text-xs font-bold text-rally-ink transition hover:border-rally-accent hover:text-rally-accent lg:inline-flex">
                                 <svg class="h-4 w-4 text-rally-accent" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

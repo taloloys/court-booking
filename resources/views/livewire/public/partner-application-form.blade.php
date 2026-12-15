@@ -195,7 +195,7 @@
 
                 <div class="group">
                     <label for="pa-contact-email" class="block text-xs font-bold text-rally-charcoal transition-colors duration-200 group-focus-within:text-rally-accent">
-                        Work Email <span class="text-slot-danger-fg" aria-hidden="true">*</span>
+                        Work Email (Login Username) <span class="text-slot-danger-fg" aria-hidden="true">*</span>
                     </label>
                     <input
                         id="pa-contact-email"
@@ -203,9 +203,10 @@
                         wire:model="contactEmail"
                         required
                         aria-required="true"
-                        placeholder="owner@company.ph"
+                        placeholder="owner@company.space"
                         class="mt-1 h-12 w-full rounded-[12px] border border-rally-border bg-rally-subtle px-3 text-sm text-rally-charcoal placeholder:text-rally-muted focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
                     >
+                    <p class="mt-1 text-[11px] text-rally-muted">This email will be your Username when logging in.</p>
                     @error('contactEmail') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                 </div>
             </div>

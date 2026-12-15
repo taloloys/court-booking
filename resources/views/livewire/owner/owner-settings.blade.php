@@ -1,9 +1,9 @@
 <div>
-    <section class="mx-auto max-w-3xl px-4 py-6 pb-24 sm:px-6 lg:px-8">
+    <section class="mx-auto max-w-[1440px] px-4 py-6 pb-24 sm:px-6 lg:px-8">
         <div class="flex flex-wrap items-center justify-between gap-4">
             <div>
                 <h1 class="text-2xl font-bold tracking-tight text-rally-ink sm:text-3xl">Business Settings &amp; Direct Payments</h1>
-                <p class="mt-1 text-sm text-rally-muted">Configure operating hours, resource rates, and Auto-Accept vs. Manual QR Payment Approval for {{ $business->name }}.</p>
+                <p class="mt-1 text-sm text-rally-muted">Configure operating hours, resource rates, and direct payment details (GCash, Maya, Online Banking, or On-Site) for {{ $business->name }}.</p>
             </div>
             <div class="flex flex-wrap items-center gap-3">
                 <a
@@ -28,9 +28,12 @@
             </div>
         @endif
 
-        <form wire:submit="saveSettings" class="mt-6 space-y-6">
-            {{-- Schedule, Labels & Anti-Hoarding Cap --}}
-            <div class="rounded-3xl border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-card)]">
+        <form wire:submit="saveSettings" class="mt-6">
+            <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+                {{-- Left Column: Schedule & Bookable Units --}}
+                <div class="space-y-6 lg:col-span-7">
+                    {{-- Schedule, Labels & Anti-Hoarding Cap --}}
+                    <div class="rounded-3xl border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-card)]">
                 <h2 class="text-base font-bold text-rally-ink">Schedule, Terminology &amp; Customer Cap</h2>
                 <p class="mt-1 text-xs text-rally-muted">Customize how your bookable spaces appear to customers.</p>
 
@@ -72,57 +75,6 @@
                 <div class="mt-4">
                     <label for="business-rules" class="block text-xs font-semibold text-rally-charcoal">Public Rules &amp; Policies</label>
                     <textarea id="business-rules" rows="3" wire:model="rules" class="mt-1.5 w-full rounded-xl border border-rally-border bg-rally-subtle p-3.5 text-sm text-rally-charcoal focus:border-rally-accent focus:bg-rally-surface focus:outline-none"></textarea>
-                </div>
-            </div>
-
-            {{-- Direct-to-Owner Payment Verification & Auto-Accept Toggle --}}
-            <div class="rounded-3xl border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-card)]">
-                <h2 class="text-base font-bold text-rally-ink">Direct-to-Owner Payment &amp; Approval Mode</h2>
-                <p class="mt-1 text-xs text-rally-muted">Customers pay directly to your GCash/Maya QR or on-site. myreservation.space takes 0% commission.</p>
-
-                <x-rally.section-divider class="my-5" />
-
-                <div class="rounded-2xl border border-rally-border bg-rally-subtle p-4">
-                    <label class="flex cursor-pointer items-start justify-between gap-4">
-                        <div>
-                            <div class="text-sm font-bold text-rally-ink">
-                                {{ $autoConfirmBookings ? 'Auto-Accept Bookings (Instant Confirm)' : 'Manual QR Payment Approval (Anti-Ghosting Hold)' }}
-                            </div>
-                            <p class="mt-1 text-xs text-rally-muted">
-                                {{ $autoConfirmBookings
-                                    ? 'Bookings confirm immediately upon submission. Best for pay-on-site or trust-based regulars.'
-                                    : "Online QR bookings lock temporarily for {$paymentHoldMinutes} minutes while customers upload their GCash/Maya reference number for your approval." }}
-                            </p>
-                        </div>
-                        <input type="checkbox" wire:model.live="autoConfirmBookings" class="mt-1 h-5 w-5 shrink-0 accent-rally-accent">
-                    </label>
-                </div>
-
-                <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
-                    <div>
-                        <label for="hold-minutes" class="block text-xs font-semibold text-rally-charcoal">Hold Window (Minutes)</label>
-                        <input id="hold-minutes" type="number" min="5" max="120" wire:model="paymentHoldMinutes" class="mt-1.5 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 font-mono text-sm focus:border-rally-accent focus:bg-rally-surface focus:outline-none">
-                    </div>
-                    <div>
-                        <label for="gcash-name" class="block text-xs font-semibold text-rally-charcoal">GCash / Maya Account Name</label>
-                        <input id="gcash-name" type="text" wire:model="gcashAccountName" class="mt-1.5 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 text-sm focus:border-rally-accent focus:bg-rally-surface focus:outline-none">
-                    </div>
-                    <div>
-                        <label for="gcash-number" class="block text-xs font-semibold text-rally-charcoal">GCash / Maya Mobile #</label>
-                        <input id="gcash-number" type="text" wire:model="gcashAccountNumber" class="mt-1.5 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 font-mono text-sm focus:border-rally-accent focus:bg-rally-surface focus:outline-none">
-                    </div>
-                </div>
-
-                <div class="mt-4">
-                    <span class="block text-xs font-semibold text-rally-charcoal">Accepted Payment Methods</span>
-                    <div class="mt-2 flex flex-wrap gap-2.5">
-                        @foreach ($paymentMethods as $method)
-                            <label class="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-rally-border bg-rally-subtle px-3.5 text-xs font-semibold text-rally-charcoal">
-                                <input type="checkbox" wire:model="acceptedPaymentMethods" value="{{ $method->value }}" class="h-4 w-4 accent-rally-accent">
-                                <span>{{ $method->label() }}</span>
-                            </label>
-                        @endforeach
-                    </div>
                 </div>
             </div>
 
@@ -222,16 +174,87 @@
                     @endforeach
                 </div>
             </div>
+                </div>
 
-            <div class="flex justify-end">
-                <x-rally.button type="submit" variant="primary" :arrow="true">
-                    Save Business Settings
-                </x-rally.button>
+                {{-- Right Column: Direct-to-Owner Payment Details & Save Action --}}
+                <div class="space-y-6 lg:col-span-5">
+                    <div class="rounded-3xl border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-card)]">
+                        <h2 class="text-base font-bold text-rally-ink">Direct-to-Owner Payment Details</h2>
+                        <p class="mt-1 text-xs text-rally-muted">Configure your GCash, Maya, Online Banking, or On-Site payment details shown to customers when they reserve and upload their payment screenshot. 0% commission.</p>
+
+                        <x-rally.section-divider class="my-5" />
+
+                        <div class="rounded-2xl border border-rally-border bg-rally-subtle p-4">
+                            <label class="flex cursor-pointer items-start justify-between gap-4">
+                                <div>
+                                    <div class="text-sm font-bold text-rally-ink">
+                                        {{ $autoConfirmBookings ? 'Auto-Accept On-Site Bookings' : 'Manual Payment Screenshot Approval' }}
+                                    </div>
+                                    <p class="mt-1 text-xs text-rally-muted">
+                                        {{ $autoConfirmBookings
+                                            ? 'Pay-on-site bookings confirm immediately. Online payment uploads are always queued for your screenshot verification.'
+                                            : "Online bookings lock for {$paymentHoldMinutes} minutes while you inspect the uploaded payment screenshot and approve or decline." }}
+                                    </p>
+                                </div>
+                                <input type="checkbox" wire:model.live="autoConfirmBookings" class="mt-1 h-5 w-5 shrink-0 accent-rally-accent">
+                            </label>
+                        </div>
+
+                        <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <div>
+                                <label for="gcash-name" class="block text-xs font-semibold text-rally-charcoal">Account Name (GCash / Maya / Bank)</label>
+                                <input id="gcash-name" type="text" wire:model="gcashAccountName" placeholder="e.g. Juan Dela Cruz" class="mt-1.5 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 text-sm focus:border-rally-accent focus:bg-rally-surface focus:outline-none">
+                            </div>
+                            <div>
+                                <label for="gcash-number" class="block text-xs font-semibold text-rally-charcoal">Account / Mobile Number</label>
+                                <input id="gcash-number" type="text" wire:model="gcashAccountNumber" placeholder="e.g. 0917 000 0000" class="mt-1.5 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 font-mono text-sm focus:border-rally-accent focus:bg-rally-surface focus:outline-none">
+                            </div>
+                        </div>
+
+                        <div class="mt-4">
+                            <label for="payment-instructions" class="block text-xs font-semibold text-rally-charcoal">Additional Payment Details (Bank Name, Maya #, Notes)</label>
+                            <textarea
+                                id="payment-instructions"
+                                rows="3"
+                                wire:model="paymentInstructions"
+                                placeholder="e.g. GCash: 0917-xxx-xxxx&#10;Maya: 0918-xxx-xxxx&#10;BDO / BPI / GoTyme Account #: xxxx-xxxx-xxxx"
+                                class="mt-1.5 w-full rounded-xl border border-rally-border bg-rally-subtle p-3.5 text-xs text-rally-charcoal focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                            ></textarea>
+                            @error('paymentInstructions') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
+                        </div>
+
+                        <div class="mt-4">
+                            <label for="hold-minutes" class="block text-xs font-semibold text-rally-charcoal">Verification Hold Window (Minutes)</label>
+                            <input id="hold-minutes" type="number" min="5" max="120" wire:model="paymentHoldMinutes" class="mt-1.5 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 font-mono text-sm focus:border-rally-accent focus:bg-rally-surface focus:outline-none">
+                        </div>
+
+                        <div class="mt-4">
+                            <span class="block text-xs font-semibold text-rally-charcoal">Accepted Payment Methods</span>
+                            <div class="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                @foreach ($paymentMethods as $method)
+                                    <label class="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-rally-border bg-rally-subtle px-3.5 text-xs font-semibold text-rally-charcoal">
+                                        <input type="checkbox" wire:model="acceptedPaymentMethods" value="{{ $method->value }}" class="h-4 w-4 accent-rally-accent">
+                                        <span>{{ $method->label() }}</span>
+                                    </label>
+                                @endforeach
+                            </div>
+                        </div>
+
+                        <div class="mt-6 flex justify-end border-t border-rally-border pt-5">
+                            <x-rally.button type="submit" variant="primary" :arrow="true" class="w-full justify-between sm:w-auto">
+                                Save Business Settings
+                            </x-rally.button>
+                        </div>
+                    </div>
+                </div>
             </div>
         </form>
 
-        {{-- Add New Bookable Unit (Self-Service) --}}
-        <div class="mt-8 rounded-3xl border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-card)]">
+        {{-- Secondary Management Grid (Units, Promos & Subscription) --}}
+        <div class="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-12">
+            <div class="space-y-6 lg:col-span-7">
+                {{-- Add New Bookable Unit (Self-Service) --}}
+                <div class="rounded-3xl border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-card)]">
             <h2 class="text-base font-bold text-rally-ink">Add New {{ $business->unit_label }}</h2>
             <p class="mt-1 text-xs text-rally-muted">Add another court, room, table, chair, or hall directly without waiting for admin intervention.</p>
 
@@ -340,14 +363,18 @@
         </div>
 
         {{-- SaaS Subscription Billing & Renewal Proof Upload (REQ-03) --}}
-        <div class="mt-8 rounded-3xl border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-card)]">
-            <div class="flex flex-wrap items-center justify-between gap-2 pb-4">
-                <div>
-                    <h2 class="text-base font-bold text-rally-ink">Platform Subscription &amp; Renewal Proof</h2>
-                    <p class="mt-1 text-xs text-rally-muted">Status: <strong class="font-mono text-rally-ink">{{ $business->subscriptionBadgeText() }}</strong> · Flat ₱700/month with 0% commission.</p>
+            </div>
+            <div class="lg:col-span-5">
+                <div class="rounded-3xl border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-card)]">
+                    <div class="flex flex-wrap items-center justify-between gap-2 pb-4">
+                        <div>
+                            <h2 class="text-base font-bold text-rally-ink">Platform Subscription &amp; Renewal Proof</h2>
+                            <p class="mt-1 text-xs text-rally-muted">Status: <strong class="font-mono text-rally-ink">{{ $business->subscriptionBadgeText() }}</strong> · Flat ₱700/month with 0% commission.</p>
+                        </div>
+                    </div>
+                    <livewire:owner.subscription-renewal-form :business="$business" />
                 </div>
             </div>
-            <livewire:owner.subscription-renewal-form :business="$business" />
         </div>
     </section>
 </div>

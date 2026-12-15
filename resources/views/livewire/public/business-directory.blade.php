@@ -71,7 +71,6 @@
     $hasActiveFilters = trim($search) !== ''
         || $category !== 'all'
         || $timeFilter !== 'all'
-        || $onlyAvailable
         || $selectedDate !== $minDate;
 @endphp
 
@@ -358,14 +357,17 @@
                             @endforeach
                         </select>
 
-                        <label class="inline-flex h-12 min-w-0 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-[12px] border border-white/14 bg-rally-ink-deep/90 px-2.5 text-xs font-semibold text-white transition duration-200 hover:border-white/30 sm:px-3.5">
-                            <input
-                                type="checkbox"
-                                wire:model.live="onlyAvailable"
-                                class="h-4 w-4 rounded accent-rally-accent-vivid"
-                            >
-                            <span>Available only</span>
-                        </label>
+                        <button
+                            type="button"
+                            x-on:click="document.getElementById('partner-businesses')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })"
+                            class="col-span-2 inline-flex h-12 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-[12px] bg-rally-accent px-5 text-xs font-bold text-white transition duration-200 hover:bg-rally-accent-hover sm:col-span-1"
+                        >
+                            <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="9" cy="9" r="6"/>
+                                <path d="M17 17l-3.5-3.5"/>
+                            </svg>
+                            <span>Search</span>
+                        </button>
 
                         @if ($hasActiveFilters)
                             <button

@@ -97,6 +97,7 @@ class SlotBookingService
         PaymentMethod $paymentMethod = PaymentMethod::OnSite,
         ?string $paymentReferenceNumber = null,
         ?string $paymentProofPath = null,
+        bool $requireVerification = false,
     ): Booking {
         if (! $business->isAcceptingPublicBookings()) {
             throw new InvalidSlotRequestException('This business is currently not accepting online reservations.');
@@ -135,6 +136,7 @@ class SlotBookingService
                 $paymentMethod,
                 $cleanRef,
                 $paymentProofPath,
+                $requireVerification,
             ): Booking {
                 $this->releaseExpiredHolds($business->id);
 
@@ -218,7 +220,9 @@ class SlotBookingService
                     }
                 }
 
-                $isInstantConfirm = $business->auto_confirm_bookings || $paymentMethod === PaymentMethod::OnSite;
+                $isInstantConfirm = ! $requireVerification
+                    && $paymentProofPath === null
+                    && ($business->auto_confirm_bookings || $paymentMethod === PaymentMethod::OnSite);
                 $status = $isInstantConfirm ? BookingStatus::Confirmed : BookingStatus::PendingVerification;
                 $holdExpiresAt = $isInstantConfirm ? null : now()->addMinutes(max(5, $business->payment_hold_minutes));
 
@@ -241,7 +245,7 @@ class SlotBookingService
                     'total_amount' => $totalAmount,
                     'payment_reference_number' => $cleanRef,
                     'payment_proof_path' => $paymentProofPath,
-                    'payment_submitted_at' => $cleanRef !== null ? now() : null,
+                    'payment_submitted_at' => ($cleanRef !== null || $paymentProofPath !== null) ? now() : null,
                     'payment_verified_at' => $isInstantConfirm ? now() : null,
                     'hold_expires_at' => $holdExpiresAt,
                 ]);

@@ -7,7 +7,7 @@
 @endphp
 
 <div>
-    <section class="mx-auto max-w-5xl px-4 py-6 pb-20 sm:px-6 lg:px-8">
+    <section class="mx-auto max-w-[1440px] px-4 py-6 pb-20 sm:px-6 lg:px-8">
         {{-- Header --}}
         <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
@@ -16,7 +16,7 @@
                     Account &amp; Profile Settings
                 </h1>
                 <p class="mt-1 text-sm text-rally-muted">
-                    Update your display name, sign-in email, and password. Sensitive changes require your current password.
+                    Update your display name, login username (email address), and encrypted password. Sensitive changes require your current password.
                 </p>
             </div>
 
@@ -70,10 +70,27 @@
                             </div>
                         @endif
 
+                        <div class="rounded-2xl border border-rally-accent/25 bg-rally-accent-soft/55 p-3.5 text-[11px]">
+                            <div class="font-mono text-[10px] font-bold tracking-wider text-rally-accent uppercase">Your Sign-In Credentials</div>
+                            <dl class="mt-2 space-y-1.5">
+                                <div>
+                                    <dt class="text-[10px] font-semibold text-rally-muted">Username (Use this to sign in)</dt>
+                                    <dd class="mt-0.5 truncate font-mono text-xs font-bold text-rally-ink">{{ $actor->email }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-[10px] font-semibold text-rally-muted">Password</dt>
+                                    <dd class="mt-0.5 font-mono text-xs font-semibold text-rally-charcoal">•••••••••••• <span class="font-sans text-[10px] font-normal text-rally-muted">(Encrypted)</span></dd>
+                                </div>
+                            </dl>
+                            <p class="mt-2 text-[10px] leading-relaxed text-rally-muted">
+                                Always sign in using your <strong>Username (Email Address)</strong> above — not your display name. Passwords are one-way encrypted and never stored in plain text.
+                            </p>
+                        </div>
+
                         <div class="rounded-2xl border border-rally-border bg-rally-cream p-3.5 text-[11px] leading-relaxed text-rally-muted">
                             <div class="font-bold text-rally-ink">Security Protection</div>
                             <p class="mt-1">
-                                Changing your email or password requires re-entering your current password. Password updates sign out all other active devices and rotate remember-me tokens.
+                                Changing your username (email) or password requires re-entering your current password. Password updates sign out all other active devices and rotate remember-me tokens.
                             </p>
                         </div>
                     </div>
@@ -140,16 +157,17 @@
 
                             <div>
                                 <label for="profile-email" class="block text-xs font-bold text-rally-charcoal">
-                                    Login Email <span class="text-slot-danger-fg">*</span>
+                                    Username (Email Address) <span class="text-slot-danger-fg">*</span>
                                 </label>
                                 <input
                                     id="profile-email"
                                     type="email"
                                     wire:model.live.debounce.250ms="email"
                                     required
-                                    autocomplete="email"
+                                    autocomplete="username"
                                     class="mt-1.5 min-h-11 w-full rounded-[12px] border border-rally-border bg-rally-subtle px-3.5 text-sm text-rally-ink transition focus:border-rally-accent focus:bg-rally-surface focus:ring-2 focus:ring-rally-accent/20 focus:outline-none"
                                 >
+                                <p class="mt-1 text-[11px] text-rally-muted">This email serves as your login username on myreservation.space.</p>
                                 @error('email') <p class="mt-1 text-xs font-medium text-slot-danger-fg">{{ $message }}</p> @enderror
                             </div>
                         </div>

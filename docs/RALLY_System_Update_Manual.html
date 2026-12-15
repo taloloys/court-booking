@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>myreservation.space — System Update & Feature Manual</title>
+    <style>
+        @page {
+            size: A4;
+            margin: 16mm 16mm 18mm 16mm;
+        }
+        * {
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+            color: #1F2937;
+            background: #FFFFFF;
+            margin: 0;
+            padding: 0;
+            line-height: 1.52;
+            font-size: 10.5pt;
+        }
+        .cover {
+            background: linear-gradient(135deg, #0B0F19 0%, #111827 58%, #312E81 100%);
+            color: #FFFFFF;
+            padding: 30px 32px;
+            border-radius: 16px;
+            margin-bottom: 22px;
+        }
+        .cover-eyebrow {
+            font-family: Consolas, 'Courier New', monospace;
+            font-size: 9pt;
+            font-weight: 700;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            color: #A5B4FC;
+            margin-bottom: 8px;
+        }
+        .cover h1 {
+            margin: 0 0 8px 0;
+            font-size: 23pt;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            line-height: 1.12;
+        }
+        .cover p {
+            margin: 0;
+            color: #CBD5E1;
+            font-size: 10.5pt;
+            max-width: 92%;
+        }
+        .cover-meta {
+            margin-top: 18px;
+            padding-top: 14px;
+            border-top: 1px solid rgba(255, 255, 255, 0.16);
+            display: flex;
+            justify-content: space-between;
+            font-family: Consolas, 'Courier New', monospace;
+            font-size: 8.5pt;
+            color: #E2E8F0;
+        }
+        h2 {
+            font-size: 13.5pt;
+            font-weight: 800;
+            color: #111827;
+            margin: 22px 0 8px 0;
+            padding-bottom: 5px;
+            border-bottom: 2px solid #EEF2FF;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            page-break-after: avoid;
+        }
+        .sec-num {
+            display: inline-block;
+            background: #4338CA;
+            color: #FFFFFF;
+            font-family: Consolas, 'Courier New', monospace;
+            font-size: 9pt;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 999px;
+        }
+        .badge {
+            display: inline-block;
+            font-family: Consolas, 'Courier New', monospace;
+            font-size: 7.5pt;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            padding: 2px 8px;
+            border-radius: 999px;
+            margin-left: auto;
+        }
+        .badge-new {
+            background: #ECFDF5;
+            color: #047857;
+            border: 1px solid #A7F3D0;
+        }
+        .badge-enhanced {
+            background: #EEF2FF;
+            color: #4338CA;
+            border: 1px solid #C7D2FE;
+        }
+        .card {
+            background: #F8FAFC;
+            border: 1px solid #E2E8F0;
+            border-radius: 12px;
+            padding: 14px 16px;
+            margin: 10px 0 14px 0;
+            page-break-inside: avoid;
+        }
+        .card-accent {
+            background: #EEF2FF;
+            border: 1px solid #C7D2FE;
+            border-radius: 12px;
+            padding: 12px 16px;
+            margin: 10px 0 14px 0;
+            page-break-inside: avoid;
+        }
+        .card-warn {
+            background: #FEF3C7;
+            border: 1px solid #FCD34D;
+            border-radius: 12px;
+            padding: 12px 16px;
+            margin: 10px 0 14px 0;
+            color: #78350F;
+            page-break-inside: avoid;
+        }
+        ul, ol {
+            margin: 6px 0 10px 0;
+            padding-left: 20px;
+        }
+        li {
+            margin-bottom: 5px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 10px 0 16px 0;
+            font-size: 9.5pt;
+            page-break-inside: avoid;
+        }
+        th, td {
+            border: 1px solid #E2E8F0;
+            padding: 8px 10px;
+            text-align: left;
+            vertical-align: top;
+        }
+        th {
+            background: #111827;
+            color: #FFFFFF;
+            font-weight: 700;
+            font-size: 8.5pt;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+        tr:nth-child(even) td {
+            background: #F8FAFC;
+        }
+        code {
+            font-family: Consolas, 'Courier New', monospace;
+            background: #EEF2FF;
+            color: #3730A3;
+            padding: 1px 5px;
+            border-radius: 4px;
+            font-size: 9pt;
+        }
+        .page-break {
+            page-break-before: always;
+        }
+        .footer-note {
+            margin-top: 24px;
+            padding-top: 10px;
+            border-top: 1px solid #E2E8F0;
+            font-size: 8.5pt;
+            color: #64748B;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="cover">
+        <div class="cover-eyebrow">myreservation.space · System Update Manual</div>
+        <h1>System Improvements &amp; Operations Manual</h1>
+        <p>
+            A complete guide to the newly implemented security, interface, simplified payment screenshot upload,
+            privacy, waitlist, notification bell, and approval/decline workflows.
+        </p>
+        <div class="cover-meta">
+            <span>Platform: myreservation.space (RALLY)</span>
+            <span>Timezone: Asia/Manila (GMT+8)</span>
+            <span>Version: System Update 2.0</span>
+        </div>
+    </div>
+
+    <div class="card-accent">
+        <strong>Summary of What Was Audited vs. Added:</strong>
+        Before making changes, the existing system was audited against all 7 required improvements. Existing secure features
+        (such as bcrypt password hashing, Admin/Owner Profile password &amp; email management, and private payment proof storage)
+        were preserved and enhanced, while all missing features were newly implemented and verified with automated tests.
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th style="width: 28%;">Improvement Area</th>
+                <th style="width: 18%;">Status</th>
+                <th style="width: 54%;">Key Changes Delivered</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td><strong>1. Admin Account &amp; Security</strong></td>
+                <td>Already Existed + Enhanced</td>
+                <td>One-way hashed passwords, changeable Username (Email) &amp; Password at <code>/admin/profile</code>, session revocation on password change, plus clearer <em>Username (Email Address)</em> and <em>Encrypted</em> indicators.</td>
+            </tr>
+            <tr>
+                <td><strong>2. Owner Registration &amp; Profile Layout</strong></td>
+                <td>Enhanced</td>
+                <td>Expanded Settings &amp; Profile pages to full <code>1440px</code> multi-column layouts; clearly labeled <strong>Username (Email Address)</strong> and <strong>Password</strong> across Login, Profile, Partner Registration, and Admin Onboarding.</td>
+            </tr>
+            <tr>
+                <td><strong>3. Simplified Customer Reservation &amp; Payment</strong></td>
+                <td>Newly Added</td>
+                <td>Customers enter Name + Cellphone, see establishment payment details (GCash, Maya, Online Banking / Bank Transfer), upload their actual payment screenshot directly during booking (no QR code shown), and submit as <strong>Pending Verification</strong>.</td>
+            </tr>
+            <tr>
+                <td><strong>4. Mobile Payment Screenshot Verification</strong></td>
+                <td>Newly Added</td>
+                <td>Actual uploaded screenshots render inline as thumbnails in the Owner/Staff portal with a tap-to-zoom full-screen mobile viewer for comparing against GCash/Maya/bank records.</td>
+            </tr>
+            <tr>
+                <td><strong>5. Reservation Search</strong></td>
+                <td>Newly Added</td>
+                <td>Removed the unnecessary <em>"Available only"</em> checkbox; added a direct <strong>Search</strong> button and automatic prioritization of venues with open slots for the selected date.</td>
+            </tr>
+            <tr>
+                <td><strong>6. Calendar Privacy &amp; Waitlist Clarity</strong></td>
+                <td>Newly Added</td>
+                <td>Public calendar displays <code>BOOKED</code> only (never customer names or phones for guests or logged-in users). Added clear 5-point Waitlist Policy &amp; 1-tap owner Call/SMS links.</td>
+            </tr>
+            <tr>
+                <td><strong>7. Owner Notification Bell &amp; Approve/Decline</strong></td>
+                <td>Newly Added</td>
+                <td>Live-polling Notification Bell in header + Calendar Inspection Modal with actual screenshot viewer, <strong>APPROVE</strong> action, and <strong>DECLINE</strong> modal with 4 selectable reasons + additional explanation.</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <h2><span class="sec-num">01</span> Admin Account and Security <span class="badge badge-enhanced">Existing + Enhanced</span></h2>
+    <div class="card">
+        <p><strong>How Credentials Are Protected:</strong></p>
+        <ul>
+            <li><strong>One-Way Encryption (Hashing):</strong> All Admin, Business Owner, and Staff passwords are automatically hashed using Laravel's secure password hasher. Plain-text passwords are never stored in the database, never returned in API/Livewire payloads, and never written to audit logs.</li>
+            <li><strong>Secure Self-Service Updates:</strong> Super Admins can open <strong>Profile Settings</strong> (<code>/admin/profile</code>) from the left sidebar or mobile drawer to update their Display Name, <strong>Username (Email Address)</strong>, or <strong>Password</strong>.</li>
+            <li><strong>Re-Authentication &amp; Session Revocation:</strong> Changing the login username (email) or password requires entering the current password (protected by rate limiting). Updating the password automatically signs out all other active devices and rotates remember-me tokens.</li>
+        </ul>
+    </div>
+
+    <h2><span class="sec-num">02</span> Business Owner Registration, Login &amp; Profile <span class="badge badge-enhanced">Enhanced</span></h2>
+    <div class="card">
+        <ul>
+            <li><strong>Maximized .space Workspace Layout:</strong> Both <strong>Business Settings &amp; Direct Payments</strong> (<code>/owner/settings</code>) and <strong>Account &amp; Profile Settings</strong> (<code>/owner/profile</code>) now span up to <code>1440px</code> using clean, balanced 2-column desktop grids (Schedule &amp; Units on the left; Direct Payment Details, Promos &amp; Subscription on the right), eliminating wasted whitespace.</li>
+            <li><strong>Zero Confusion on Login Credentials:</strong>
+                <ul>
+                    <li>The Staff Sign-In page (<code>/login</code>) clearly labels <strong>Username (Email Address)</strong> and <strong>Password</strong>, with a helper note clarifying: <em>"Sign in with your registered email address as your username — not your display name or business name."</em></li>
+                    <li>The Partner Application Form labels <strong>Work Email (Login Username)</strong> so applicants know in advance which credential they will use to log in.</li>
+                    <li>The Profile sidebar displays a dedicated <strong>Your Sign-In Credentials</strong> card showing the exact Username (Email) and encrypted Password status.</li>
+                </ul>
+            </li>
+            <li><strong>Establishment Payment Details Configuration:</strong> In <code>/owner/settings</code>, each business owner can configure their Account Name, Mobile/Account Number, additional <strong>Payment Instructions</strong> (GCash, Maya, BDO/BPI/GoTyme/Online Banking account details), and choose from accepted payment methods including <strong>GCash</strong>, <strong>Maya</strong>, <strong>Online Banking / Bank Transfer</strong>, and <strong>Pay On-Site</strong>.</li>
+        </ul>
+    </div>
+
+    <div class="page-break"></div>
+
+    <h2><span class="sec-num">03</span> Simplified Customer Reservation &amp; Payment Process <span class="badge badge-new">Newly Added</span></h2>
+    <div class="card">
+        <p><strong>Step-by-Step Customer Flow on <code>/b/{slug}</code>:</strong></p>
+        <ol>
+            <li>Customer picks a date and taps one or more <strong>Available</strong> time slots.</li>
+            <li>Customer enters their <strong>Name</strong> and <strong>Cellphone Number</strong> and selects their payment method (GCash, Maya, Online Banking, or On-Site).</li>
+            <li>When an online payment method is selected, the establishment's configured payment details (account name, account/mobile number, and bank/e-wallet instructions) are displayed directly inside the booking form. <strong>No QR code is displayed during the reservation process.</strong></li>
+            <li>Customer taps <strong>Choose Payment Screenshot</strong> to upload their actual GCash, Maya, or online banking payment receipt image (with instant preview on mobile and desktop). Uploading a valid screenshot is required for online payments.</li>
+            <li>Customer taps <strong>Submit for Payment Verification</strong>.</li>
+        </ol>
+    </div>
+    <div class="card-warn">
+        <strong>Important Verification Guarantee:</strong> Online reservations with uploaded payment screenshots are <strong>always</strong> submitted with status <strong>Pending Verification</strong> (<em>"Reservation Submitted — Payment Subject to Verification"</em>). The customer is never told their booking is confirmed until the establishment approves it, and the check-in QR code remains hidden until approval.
+    </div>
+
+    <h2><span class="sec-num">04</span> Payment Screenshot Verification (Mobile-Ready) <span class="badge badge-new">Newly Added</span></h2>
+    <div class="card">
+        <ul>
+            <li><strong>Actual Image Display (Not Just Filenames):</strong> Uploaded payment screenshots are served securely through the authenticated, business-isolated endpoint <code>/owner/bookings/{id}/payment-proof</code> and displayed directly as crisp <code>&lt;img&gt;</code> previews inside:
+                <ul>
+                    <li>The <strong>Needs Attention</strong> verification cards on Today's Agenda.</li>
+                    <li>The <strong>Slot Inspection Drawer</strong> when clicking a pending slot tile.</li>
+                    <li>The <strong>Notification Bell</strong> inspection modal.</li>
+                </ul>
+            </li>
+            <li><strong>Mobile Tap-to-Zoom Inspection Modal:</strong> Tapping any screenshot thumbnail opens a mobile-optimized inspection modal showing the full reservation details (Customer Name, Cellphone, Slot Date/Time, Payment Method, Amount Due, Reference #) alongside the zoomable payment screenshot (<strong>Zoom In / Fit to Screen</strong> toggle + <strong>Open Original ↗</strong> option) so owners/staff can verify directly against their GCash, Maya, or banking app on their phone.</li>
+        </ul>
+    </div>
+
+    <h2><span class="sec-num">05</span> Reservation Search — Simplified Discovery <span class="badge badge-new">Newly Added</span></h2>
+    <div class="card">
+        <ul>
+            <li><strong>Removed "Available Only" Checkbox:</strong> Customers searching for reservations no longer have to manually tick an <em>"Available only"</em> filter.</li>
+            <li><strong>Direct Search Action:</strong> Customers simply pick their date (and optional keyword, time window, or category) and click the <strong>Search</strong> button.</li>
+            <li><strong>Automatic Open-Slot Prioritization:</strong> Establishments with available slots for the selected date are automatically surfaced first with live open-slot counts.</li>
+        </ul>
+    </div>
+
+    <h2><span class="sec-num">06</span> Reservation Status Privacy &amp; Clear Waitlist Process <span class="badge badge-new">Newly Added</span></h2>
+    <div class="card">
+        <p><strong>Public Calendar Privacy Protection:</strong></p>
+        <ul>
+            <li>The public-facing reservation calendar (<code>/b/{slug}</code>) displays only <strong><code>BOOKED</code></strong> for reserved, pending-verification, or walk-in blocked slots.</li>
+            <li>Customer names, cellphone numbers, and personal booking details are stripped server-side inside <code>SlotAvailabilityService::getDailyMatrix(..., includeCustomerDetails: false)</code> so personal data is never exposed in the HTML or Livewire payload — whether the viewer is a guest or a logged-in user.</li>
+        </ul>
+        <p style="margin-top: 10px;"><strong>Clarified Waitlist Policy (Displayed to Customers &amp; Owners):</strong></p>
+        <table>
+            <thead>
+                <tr>
+                    <th style="width: 34%;">Waitlist Question</th>
+                    <th style="width: 66%;">How It Works in the System</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><strong>When does a waitlisted customer pay?</strong></td>
+                    <td><strong>No upfront payment</strong> is required to join the waitlist. Payment is only required after the slot opens and the establishment contacts/promotes the customer.</td>
+                </tr>
+                <tr>
+                    <td><strong>Does the establishment contact them?</strong></td>
+                    <td><strong>Yes.</strong> The Owner Portal displays 1-tap <strong>Call</strong> and <strong>SMS</strong> buttons beside the #1 waitlisted customer's mobile number, and their digital pass auto-refreshes every 10 seconds.</td>
+                </tr>
+                <tr>
+                    <td><strong>What if the original customer reschedules?</strong></td>
+                    <td>Moving/rescheduling frees the original slot lock immediately. The slot becomes open for the establishment to offer and promote to #1 on the waitlist.</td>
+                </tr>
+                <tr>
+                    <td><strong>What if the original customer requests a refund / cancels?</strong></td>
+                    <td>Once cancelled or refunded, the slot lock is released and the establishment can immediately notify and promote the next waitlisted customer.</td>
+                </tr>
+                <tr>
+                    <td><strong>How is the next person notified &amp; given the slot?</strong></td>
+                    <td>The owner contacts #1 via SMS/Call and clicks <strong>Promote #1</strong>. If #1 cannot confirm in time, the owner cancels/moves to the next person in sequential order (#2, #3, etc.).</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <h2><span class="sec-num">07</span> Owner/Staff Portal — Notification Bell &amp; Actions <span class="badge badge-new">Newly Added</span></h2>
+    <div class="card">
+        <p><strong>Two Ways to View &amp; Inspect Reservations:</strong></p>
+        <ul>
+            <li><strong>Header Notification Bell:</strong> Available on every Owner/Staff portal page (mobile and desktop). Displays a live unread badge count of pending payment verifications (auto-refreshes every 10 seconds). Clicking any notification opens the full Reservation &amp; Payment Screenshot Inspection Modal.</li>
+            <li><strong>Date Calendar / Slot Matrix:</strong> Clicking any pending slot tile in Single-Unit Grid or All-Units Timeline on Today's Agenda opens the reservation details and actual payment screenshot.</li>
+        </ul>
+        <p style="margin-top: 10px;"><strong>Available Verification Actions:</strong></p>
+        <ul>
+            <li><strong>A. APPROVE:</strong> Clicking <strong>APPROVE / APPROVE PAYMENT</strong> marks the reservation as <code>Confirmed</code>, unlocks the customer's scannable check-in pass, keeps the slot booked, and records an audit log entry.</li>
+            <li><strong>B. DECLINE:</strong> Clicking <strong>DECLINE / DECLINE RESERVATION</strong> opens the Decline Modal with 4 selectable reasons:
+                <ol>
+                    <li><em>Payment details do not match.</em></li>
+                    <li><em>Payment not received.</em></li>
+                    <li><em>Invalid or unverifiable payment screenshot.</em></li>
+                    <li><em>Other reasons.</em> (requires an additional explanation)</li>
+                </ol>
+                Owners can also enter an <strong>Additional Explanation</strong> for any option. Confirming the decline cancels the reservation, releases the time slot immediately, logs the reason in the audit trail, and displays the reason clearly on the customer's booking pass.
+            </li>
+        </ul>
+    </div>
+
+    <div class="footer-note">
+        myreservation.space · System Update &amp; Operations Manual · Generated automatically from verified implementation
+    </div>
+</body>
+</html>

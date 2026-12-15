@@ -22,15 +22,19 @@ use App\Support\PhoneNormalizer;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 
 #[Layout('components.layouts.app')]
 class BusinessSlotBooking extends Component
 {
+    use WithFileUploads;
+
     public Business $business;
 
     #[Url(except: '')]
@@ -51,6 +55,10 @@ class BusinessSlotBooking extends Component
     public string $customerPhone = '';
 
     public string $paymentMethod = 'on_site';
+
+    public mixed $paymentProof = null;
+
+    public string $paymentReferenceNumber = '';
 
     public bool $showMobileBookingSheet = false;
 
@@ -94,7 +102,9 @@ class BusinessSlotBooking extends Component
         $this->viewerToken = $this->resolveViewerToken();
 
         $accepted = $this->business->acceptedPaymentMethods();
-        $this->paymentMethod = $accepted[0]->value;
+        $this->paymentMethod = ($this->business->auto_confirm_bookings && in_array(PaymentMethod::OnSite, $accepted, true))
+            ? PaymentMethod::OnSite->value
+            : $accepted[0]->value;
     }
 
     public function selectDate(string $date, SlotPresenceService $presenceService): void
@@ -177,7 +187,7 @@ class BusinessSlotBooking extends Component
             return;
         }
 
-        $matrix = $availabilityService->getDailyMatrix($this->business, $this->date);
+        $matrix = $availabilityService->getDailyMatrix($this->business, $this->date, includeCustomerDetails: false);
         $slotData = $isHalfHour
             ? $this->findHalfHourSlotInMatrix($matrix, $unitId, $normalizedStart)
             : $this->findSlotInMatrix($matrix, $unitId, $normalizedStart);
@@ -250,7 +260,10 @@ class BusinessSlotBooking extends Component
             return null;
         }
 
-        $this->validate([
+        $method = PaymentMethod::tryFrom($this->paymentMethod) ?? PaymentMethod::OnSite;
+        $requiresOnlineScreenshot = $method->requiresQrProof();
+
+        $rules = [
             'customerName' => ['required', 'string', 'min:2', 'max:100'],
             'customerPhone' => ['required', 'string', 'max:32', function (string $attribute, mixed $value, \Closure $fail): void {
                 if (! PhoneNormalizer::isValid((string) $value)) {
@@ -258,12 +271,22 @@ class BusinessSlotBooking extends Component
                 }
             }],
             'paymentMethod' => ['required', 'string'],
-        ], [
-            'customerName.required' => 'Enter your name to continue.',
-            'customerPhone.required' => 'Enter your mobile number so the business can verify your pass.',
-        ]);
+            'paymentReferenceNumber' => ['nullable', 'string', 'min:4', 'max:80'],
+        ];
 
-        $method = PaymentMethod::tryFrom($this->paymentMethod) ?? PaymentMethod::OnSite;
+        if ($requiresOnlineScreenshot) {
+            $rules['paymentProof'] = ['required', 'image', 'max:5120'];
+        } else {
+            $rules['paymentProof'] = ['nullable', 'image', 'max:5120'];
+        }
+
+        $this->validate($rules, [
+            'customerName.required' => 'Enter your name to continue.',
+            'customerPhone.required' => 'Enter your cellphone number so the establishment can contact you.',
+            'paymentProof.required' => 'Please upload a screenshot of your payment (GCash, Maya, or online banking) before submitting.',
+            'paymentProof.image' => 'The uploaded payment proof must be a valid image file (JPG, PNG, or WebP).',
+            'paymentProof.max' => 'Payment screenshot must be 5MB or smaller.',
+        ]);
 
         $requestedSlots = [];
         foreach ($this->selectedSlots as $slotKey) {
@@ -293,6 +316,11 @@ class BusinessSlotBooking extends Component
             return null;
         }
 
+        $storedProofPath = null;
+        if ($this->paymentProof !== null) {
+            $storedProofPath = $this->paymentProof->store('payment-proofs');
+        }
+
         try {
             $booking = $bookingService->bookAvailableSlots(
                 business: $this->business,
@@ -300,18 +328,28 @@ class BusinessSlotBooking extends Component
                 phone: $this->customerPhone,
                 requestedSlots: $requestedSlots,
                 paymentMethod: $method,
+                paymentReferenceNumber: trim($this->paymentReferenceNumber) !== '' ? trim($this->paymentReferenceNumber) : null,
+                paymentProofPath: $storedProofPath,
+                requireVerification: $requiresOnlineScreenshot,
             );
 
+            $this->paymentProof = null;
             $presenceService->clearViewer($this->business->id, $this->date, $this->resolveViewerToken());
             session()->put('rally.last_booking_code', $booking->booking_code);
 
             return $this->redirectRoute('bookings.pass', ['booking' => $booking->booking_code]);
         } catch (DailyBookingLimitExceededException|InvalidSlotRequestException|DuplicatePaymentReferenceException $e) {
+            if ($storedProofPath !== null) {
+                Storage::disk()->delete($storedProofPath);
+            }
             $this->bookingError = $e->getMessage();
         } catch (SlotAlreadyTakenException $e) {
+            if ($storedProofPath !== null) {
+                Storage::disk()->delete($storedProofPath);
+            }
             $this->bookingError = $e->getMessage();
 
-            $matrix = $availabilityService->getDailyMatrix($this->business, $this->date);
+            $matrix = $availabilityService->getDailyMatrix($this->business, $this->date, includeCustomerDetails: false);
             $this->selectedSlots = array_values(array_filter(
                 $this->selectedSlots,
                 function (string $key) use ($matrix): bool {
@@ -362,7 +400,7 @@ class BusinessSlotBooking extends Component
         }
 
         $normalizedStart = BookingSlot::normalizeTime($startTime);
-        $matrix = $availabilityService->getDailyMatrix($this->business, $this->date);
+        $matrix = $availabilityService->getDailyMatrix($this->business, $this->date, includeCustomerDetails: false);
         $slot = $this->findSlotInMatrix($matrix, $unitId, $normalizedStart);
 
         if ($slot === null || $slot['is_past'] || $slot['status'] !== 'booked') {
@@ -452,7 +490,7 @@ class BusinessSlotBooking extends Component
     ): View {
         $this->date = $this->resolveValidDate($this->date);
         $token = $this->resolveViewerToken();
-        $matrix = $availabilityService->getDailyMatrix($this->business, $this->date);
+        $matrix = $availabilityService->getDailyMatrix($this->business, $this->date, includeCustomerDetails: false);
 
         $this->selectedSlots = array_values(array_filter(
             $this->selectedSlots,
@@ -547,7 +585,7 @@ class BusinessSlotBooking extends Component
         ));
 
         $selectedMethod = PaymentMethod::tryFrom($this->paymentMethod) ?? PaymentMethod::OnSite;
-        $requiresQrHold = ! $this->business->auto_confirm_bookings && $selectedMethod->requiresQrProof();
+        $requiresQrHold = $selectedMethod->requiresQrProof();
 
         $upcomingSessions = $this->business->group_sessions_enabled
             ? $this->business->groupSessions()

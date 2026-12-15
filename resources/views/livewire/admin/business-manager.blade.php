@@ -698,7 +698,7 @@
                                                     @error('editUserName') <p class="mt-0.5 text-[11px] text-slot-danger-fg">{{ $message }}</p> @enderror
                                                 </div>
                                                 <div>
-                                                    <label class="block text-[10px] font-bold text-rally-charcoal">Email</label>
+                                                    <label class="block text-[10px] font-bold text-rally-charcoal">Username (Email)</label>
                                                     <input type="email" wire:model="editUserEmail" required class="mt-0.5 min-h-10 w-full rounded-lg border border-rally-border bg-rally-surface px-2.5 text-xs">
                                                     @error('editUserEmail') <p class="mt-0.5 text-[11px] text-slot-danger-fg">{{ $message }}</p> @enderror
                                                 </div>
@@ -776,8 +776,8 @@
                                 @error('assignOwnerName') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                             </div>
                             <div>
-                                <label for="assign-owner-email" class="block text-[11px] font-semibold text-rally-charcoal">Work Email</label>
-                                <input id="assign-owner-email" type="email" wire:model="assignOwnerEmail" required placeholder="user@venue.ph" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs">
+                                <label for="assign-owner-email" class="block text-[11px] font-semibold text-rally-charcoal">Username (Work Email)</label>
+                                <input id="assign-owner-email" type="email" wire:model="assignOwnerEmail" required placeholder="owner@venue.space" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs">
                                 @error('assignOwnerEmail') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                             </div>
                         </div>

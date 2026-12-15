@@ -84,7 +84,7 @@ class FrontendRoutesTest extends TestCase
         $this->get('/b/ormoc-pickleball-hub?date='.$date)
             ->assertOk()
             ->assertSee('Ormoc Pickleball Hub')
-            ->assertSee('Instant Booking');
+            ->assertSee('Reserve Slot');
 
         $this->get('/b/atelier-glow-salon-spa?date='.$date)
             ->assertOk()
@@ -140,7 +140,7 @@ class FrontendRoutesTest extends TestCase
         $this->actingAs($owner)
             ->get('/owner/settings')
             ->assertOk()
-            ->assertSee('Direct-to-Owner Payment & Approval Mode');
+            ->assertSee('Direct-to-Owner Payment Details');
 
         $this->actingAs($admin)
             ->get('/admin')

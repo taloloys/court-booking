@@ -74,7 +74,7 @@ class SlotAvailabilityService
      *     units: array<int, array<string, mixed>>
      * }
      */
-    public function getDailyMatrix(Business $business, string $date): array
+    public function getDailyMatrix(Business $business, string $date, bool $includeCustomerDetails = true): array
     {
         $this->bookingService->releaseExpiredHolds($business->id);
 
@@ -127,13 +127,17 @@ class SlotAvailabilityService
                     'booking' => $booking,
                 ];
             } elseif ($booking->status === BookingStatus::Waitlisted) {
-                $waitlistByCoord[$coord][] = [
-                    'booking_id' => $booking->id,
-                    'booking_code' => $booking->booking_code,
-                    'customer_name' => $booking->customer_name,
-                    'phone' => $booking->phone,
-                    'queue_position' => $booking->queue_position ?? 9999,
-                ];
+                $waitlistByCoord[$coord][] = $includeCustomerDetails
+                    ? [
+                        'booking_id' => $booking->id,
+                        'booking_code' => $booking->booking_code,
+                        'customer_name' => $booking->customer_name,
+                        'phone' => $booking->phone,
+                        'queue_position' => $booking->queue_position ?? 9999,
+                    ]
+                    : [
+                        'queue_position' => $booking->queue_position ?? 9999,
+                    ];
             }
         }
 
@@ -141,7 +145,7 @@ class SlotAvailabilityService
             usort(
                 $entries,
                 static fn (array $a, array $b): int => ($a['queue_position'] <=> $b['queue_position'])
-                    ?: ($a['booking_id'] <=> $b['booking_id'])
+                    ?: (($a['booking_id'] ?? 0) <=> ($b['booking_id'] ?? 0))
             );
         }
         unset($entries);
@@ -212,7 +216,7 @@ class SlotAvailabilityService
                     'is_past' => $isPast,
                     'waitlist_count' => count($waitlist),
                     'waitlist' => $waitlist,
-                    'active_booking' => $activeBooking ? [
+                    'active_booking' => $activeBooking ? ($includeCustomerDetails ? [
                         'id' => $activeBooking->id,
                         'booking_code' => $activeBooking->booking_code,
                         'customer_name' => $activeBooking->customer_name,
@@ -220,15 +224,22 @@ class SlotAvailabilityService
                         'status' => $activeBooking->status->value,
                         'booking_type' => $activeBooking->booking_type->value,
                         'payment_method' => $activeBooking->payment_method->value,
+                        'total_amount' => (float) $activeBooking->total_amount,
                         'payment_reference_number' => $activeBooking->payment_reference_number,
                         'has_payment_proof' => is_string($activeBooking->payment_proof_path) && $activeBooking->payment_proof_path !== '',
+                        'payment_submitted_at' => $activeBooking->payment_submitted_at?->toIso8601String(),
                         'hold_expires_at' => $activeBooking->hold_expires_at?->toIso8601String(),
                         'reschedule_count' => (int) $activeBooking->reschedule_count,
                         'refund_status' => $activeBooking->refund_status?->value,
                         'external_bridge_url' => $activeBooking->external_bridge_url,
                         'group_session_id' => $linkedSession?->id,
                         'group_session_slug' => $linkedSession?->slug,
-                    ] : null,
+                    ] : [
+                        'status' => $activeBooking->status->value,
+                        'booking_type' => $activeBooking->booking_type->value,
+                        'group_session_title' => $linkedSession?->title,
+                        'group_session_slug' => $linkedSession?->slug,
+                    ]) : null,
                 ];
             }
 

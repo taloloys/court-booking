@@ -17,6 +17,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
@@ -88,6 +89,24 @@ class OwnerAgenda extends Component
     public string $refundCustomerReason = '';
 
     public string $refundNotes = '';
+
+    // Payment Screenshot Inspection Lightbox Modal
+    #[Locked]
+    public ?int $inspectProofBookingId = null;
+
+    public bool $zoomProof = false;
+
+    // Decline Pending Payment Modal (Selectable Reasons + Additional Explanation)
+    public bool $showDeclineModal = false;
+
+    #[Locked]
+    public ?int $declineBookingId = null;
+
+    public string $declineBookingLabel = '';
+
+    public string $declineReasonOption = 'Payment details do not match.';
+
+    public string $declineAdditionalNotes = '';
 
     public function mount(): void
     {
@@ -204,6 +223,85 @@ class OwnerAgenda extends Component
         }
     }
 
+    #[On('owner-booking-updated')]
+    public function refreshFromNotification(): void
+    {
+        // Re-render agenda when an action is taken from the Notification Bell
+    }
+
+    public function openProofModal(int $bookingId): void
+    {
+        $this->authorizeOperationalAction(StaffPermission::VerifyQrPayments);
+        $booking = Booking::query()->where('business_id', $this->business->id)->findOrFail($bookingId);
+        $this->inspectProofBookingId = $booking->id;
+        $this->zoomProof = false;
+    }
+
+    public function closeProofModal(): void
+    {
+        $this->inspectProofBookingId = null;
+        $this->zoomProof = false;
+    }
+
+    public function toggleProofZoom(): void
+    {
+        $this->zoomProof = ! $this->zoomProof;
+    }
+
+    public function openDeclineModal(int $bookingId): void
+    {
+        $this->authorizeOperationalAction(StaffPermission::VerifyQrPayments);
+        $booking = Booking::query()->where('business_id', $this->business->id)->findOrFail($bookingId);
+
+        $this->inspectProofBookingId = null;
+        $this->declineBookingId = $booking->id;
+        $this->declineBookingLabel = "{$booking->customer_name} ({$booking->booking_code})";
+        $this->declineReasonOption = OwnerNotificationBell::DECLINE_REASONS[0];
+        $this->declineAdditionalNotes = '';
+        $this->resetValidation();
+        $this->showDeclineModal = true;
+    }
+
+    public function closeDeclineModal(): void
+    {
+        $this->showDeclineModal = false;
+        $this->declineBookingId = null;
+        $this->declineAdditionalNotes = '';
+        $this->resetValidation();
+    }
+
+    public function confirmDeclinePayment(SlotBookingService $bookingService): void
+    {
+        $actor = $this->authorizeOperationalAction(StaffPermission::VerifyQrPayments);
+
+        if ($this->declineBookingId === null) {
+            return;
+        }
+
+        $this->validate([
+            'declineReasonOption' => ['required', 'string', 'in:'.implode(',', OwnerNotificationBell::DECLINE_REASONS)],
+            'declineAdditionalNotes' => $this->declineReasonOption === 'Other reasons.'
+                ? ['required', 'string', 'min:4', 'max:500']
+                : ['nullable', 'string', 'max:500'],
+        ], [
+            'declineAdditionalNotes.required' => 'Please provide an explanation when selecting "Other reasons."',
+        ]);
+
+        $booking = Booking::query()->where('business_id', $this->business->id)->findOrFail($this->declineBookingId);
+        $notes = trim($this->declineAdditionalNotes);
+        $finalReason = $notes !== ''
+            ? "{$this->declineReasonOption} — {$notes}"
+            : $this->declineReasonOption;
+
+        try {
+            $bookingService->rejectPendingBooking($actor, $booking, $finalReason);
+            $this->closeDeclineModal();
+            $this->dispatch('rally-toast', message: "Declined {$booking->booking_code} and released slot.");
+        } catch (\Throwable $e) {
+            $this->dispatch('rally-toast', message: $e->getMessage());
+        }
+    }
+
     public function approvePayment(int $bookingId, SlotBookingService $bookingService): void
     {
         $actor = $this->authorizeOperationalAction(StaffPermission::VerifyQrPayments);
@@ -211,6 +309,7 @@ class OwnerAgenda extends Component
 
         try {
             $bookingService->approvePendingBooking($actor, $booking);
+            $this->closeProofModal();
             $this->dispatch('rally-toast', message: "Approved payment & confirmed {$booking->booking_code}.");
         } catch (\Throwable $e) {
             $this->dispatch('rally-toast', message: $e->getMessage());
@@ -618,7 +717,16 @@ class OwnerAgenda extends Component
             + ($canCheckIn ? count($awaitingCheckIn) : 0)
             + ($canManageBusiness ? $pendingRefundRequests->count() : 0);
 
+        $inspectedProofBooking = ($this->inspectProofBookingId !== null && $canVerifyQrPayments)
+            ? Booking::query()
+                ->with(['slots.bookableUnit'])
+                ->where('business_id', $this->business->id)
+                ->find($this->inspectProofBookingId)
+            : null;
+
         return view('livewire.owner.owner-agenda', [
+            'inspectedProofBooking' => $inspectedProofBooking,
+            'declineReasons' => OwnerNotificationBell::DECLINE_REASONS,
             'matrix' => $matrix,
             'units' => $units,
             'activeUnit' => $activeUnit,

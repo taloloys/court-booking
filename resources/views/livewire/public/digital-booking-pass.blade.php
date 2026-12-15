@@ -4,10 +4,12 @@
     $statusBanner = match ($booking->status) {
         BookingStatus::PendingVerification => [
             'class' => 'bg-slot-waitlist-bg text-slot-waitlist-fg border-b border-slot-waitlist-border/40',
-            'title' => 'Slot Held — Submit Direct QR Payment Proof',
-            'subtitle' => $booking->hold_expires_at
-                ? 'Hold expires at '.$booking->hold_expires_at->timezone('Asia/Manila')->format('h:i A').'. Pay directly to the business and enter your reference number below.'
-                : 'Pay directly to the business and enter your reference number below.',
+            'title' => 'Reservation Submitted — Payment Subject to Verification',
+            'subtitle' => $booking->payment_proof_path
+                ? 'Your payment screenshot has been received and is awaiting verification by the establishment. Your reservation is NOT confirmed yet until approved.'
+                : ($booking->hold_expires_at
+                    ? 'Hold expires at '.$booking->hold_expires_at->timezone('Asia/Manila')->format('h:i A').'. Upload your payment screenshot below so the establishment can verify and confirm your reservation.'
+                    : 'Upload your payment screenshot below so the establishment can verify and confirm your reservation.'),
             'pill' => 'Pending Verification',
         ],
         BookingStatus::Waitlisted => [
@@ -37,7 +39,9 @@
         BookingStatus::Cancelled => [
             'class' => 'bg-slot-blocked-bg text-slot-blocked-fg border-b border-rally-border',
             'title' => 'Cancelled — Slot Released',
-            'subtitle' => 'This booking is no longer active and the slot has been released.',
+            'subtitle' => $booking->cancelled_reason
+                ? 'Reason: '.$booking->cancelled_reason
+                : 'This booking is no longer active and the slot has been released.',
             'pill' => 'Inactive',
         ],
         default => [
@@ -102,9 +106,15 @@
                                     {{ $booking->business->gcash_account_name }} · <strong>{{ $booking->business->gcash_account_number }}</strong>
                                 </div>
                             @endif
-                            @if ($booking->payment_submitted_at)
-                                <div class="mt-2 inline-flex rounded-full bg-slot-available-bg px-2.5 py-0.5 text-[11px] font-bold text-slot-available-fg">
-                                    Submitted Ref: {{ $booking->payment_reference_number }} · Waiting for owner approval
+                            @if ($booking->payment_proof_path || $booking->payment_submitted_at)
+                                <div class="mt-2 inline-flex flex-wrap items-center gap-1.5 rounded-full bg-slot-available-bg px-2.5 py-0.5 text-[11px] font-bold text-slot-available-fg">
+                                    @if ($booking->payment_proof_path)
+                                        <span>Payment screenshot uploaded</span>
+                                    @endif
+                                    @if ($booking->payment_reference_number)
+                                        <span>· Submitted Ref: {{ $booking->payment_reference_number }}</span>
+                                    @endif
+                                    <span>· Awaiting owner verification</span>
                                 </div>
                             @endif
                         </div>
@@ -151,15 +161,25 @@
                     </div>
                 @endif
 
-                <div class="flex flex-col items-center rounded-[22px] border border-rally-border bg-rally-cream p-5 text-center transition sm:p-6 {{ $isInactive ? 'opacity-45 grayscale' : '' }}">
-                    <div class="max-w-full rounded-[18px] bg-white p-3.5 shadow-xs ring-1 ring-rally-border [&>svg]:h-auto [&>svg]:max-w-full" role="img" aria-label="Scannable QR code for booking {{ $booking->booking_code }}">
-                        {!! $qrSvg !!}
+                @if ($booking->status !== BookingStatus::PendingVerification)
+                    <div class="flex flex-col items-center rounded-[22px] border border-rally-border bg-rally-cream p-5 text-center transition sm:p-6 {{ $isInactive ? 'opacity-45 grayscale' : '' }}">
+                        <div class="max-w-full rounded-[18px] bg-white p-3.5 shadow-xs ring-1 ring-rally-border [&>svg]:h-auto [&>svg]:max-w-full" role="img" aria-label="Scannable QR code for booking {{ $booking->booking_code }}">
+                            {!! $qrSvg !!}
+                        </div>
+                        <p class="mt-3.5 font-mono text-base font-bold tracking-wider text-rally-ink">{{ $booking->booking_code }}</p>
+                        <p class="mt-0.5 text-xs text-rally-muted">
+                            {{ $isInactive ? 'Pass voided — slot returned to availability' : 'Screenshot or print this pass for check-in' }}
+                        </p>
                     </div>
-                    <p class="mt-3.5 font-mono text-base font-bold tracking-wider text-rally-ink">{{ $booking->booking_code }}</p>
-                    <p class="mt-0.5 text-xs text-rally-muted">
-                        {{ $isInactive ? 'Pass voided — slot returned to availability' : 'Screenshot or print this pass for check-in' }}
-                    </p>
-                </div>
+                @else
+                    <div class="rounded-[22px] border border-slot-waitlist-border/50 bg-rally-cream p-5 text-center">
+                        <div class="font-mono text-xs font-bold tracking-wider text-slot-waitlist-fg uppercase">Verification Pending</div>
+                        <p class="mt-1.5 font-mono text-lg font-bold tracking-wider text-rally-ink">{{ $booking->booking_code }}</p>
+                        <p class="mt-1 text-xs leading-relaxed text-rally-muted">
+                            Keep this page open or save your booking code. Your confirmed pass will appear automatically once {{ $booking->business?->name }} approves your payment screenshot.
+                        </p>
+                    </div>
+                @endif
 
                 @if ($booking->status === BookingStatus::Waitlisted)
                     <div class="mt-5 rounded-2xl border border-slot-waitlist-border/45 bg-slot-waitlist-bg/65 p-4">
@@ -169,9 +189,10 @@
                                 #{{ $booking->queue_position ?? 1 }} IN LINE
                             </span>
                         </div>
-                        <p class="mt-1.5 text-xs leading-relaxed text-rally-muted">
-                            You will be promoted manually by the Business Owner if the current slot holder cancels or is marked No-Show.
-                        </p>
+                        <ul class="mt-2 space-y-1 text-xs leading-relaxed text-rally-charcoal">
+                            <li><strong>• Payment:</strong> No payment is required while waitlisted. Pay only after the establishment confirms your slot is open.</li>
+                            <li><strong>• Notification:</strong> If the original customer cancels, reschedules, or requests a refund, the establishment will contact you via your mobile number and promote your pass (this page refreshes every 10s).</li>
+                        </ul>
                     </div>
                 @endif
 

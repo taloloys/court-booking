@@ -45,6 +45,7 @@ use Illuminate\Support\Str;
     'maya_qr_path',
     'gcash_account_name',
     'gcash_account_number',
+    'payment_instructions',
     'accepted_payment_methods',
     'auto_confirm_bookings',
     'payment_hold_minutes',

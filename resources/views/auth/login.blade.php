@@ -118,7 +118,7 @@
                     <input type="hidden" id="altcha-payload-input" name="altcha" value="">
 
                     <div>
-                        <label for="staff-email" class="block text-xs font-semibold text-rally-charcoal">Work Email</label>
+                        <label for="staff-email" class="block text-xs font-semibold text-rally-charcoal">Username (Email Address)</label>
                         <input
                             id="staff-email"
                             name="email"
@@ -126,10 +126,13 @@
                             value="{{ old('email') }}"
                             required
                             autofocus
-                            autocomplete="email"
-                            placeholder="owner@yourbusiness.ph"
+                            autocomplete="username"
+                            placeholder="owner@yourbusiness.space"
                             class="mt-1.5 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-4 text-sm text-rally-charcoal placeholder:text-rally-muted focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
                         >
+                        <p class="mt-1 text-[11px] text-rally-muted">
+                            Sign in with your registered <strong>email address</strong> as your username — not your display name or business name.
+                        </p>
                     </div>
 
                     <div>

@@ -219,11 +219,11 @@
                     </span>
                     <span class="inline-flex items-center gap-1.5">
                         <span class="h-3 w-3 rounded-sm border border-slot-waitlist-border bg-slot-waitlist-bg"></span>
-                        Booked · Join Queue / Pending Hold
+                        BOOKED · Join Waitlist
                     </span>
                     <span class="inline-flex items-center gap-1.5">
                         <span class="h-3 w-3 rounded-sm border border-dashed border-rally-muted/50 bg-slot-blocked-bg"></span>
-                        Walk-In Blocked
+                        BOOKED (Unavailable)
                     </span>
                     <span class="inline-flex items-center gap-1.5 text-rally-accent font-semibold">
                         <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -405,7 +405,7 @@
                                                                     @elseif ($slot['waitlist_count'] > 0)
                                                                         {{ $slot['waitlist_count'] }} in waitlist · Open now
                                                                     @else
-                                                                        {{ $business->auto_confirm_bookings ? 'Instant confirm' : 'QR hold available' }}
+                                                                        Tap to reserve
                                                                     @endif
                                                                 </span>
                                                                 @if ($otherViewers > 0)
@@ -430,21 +430,21 @@
                                                                     <span class="text-xs font-bold text-rally-accent">{{ $business->session_label ?: 'Open Play' }}</span>
                                                                     <span class="font-mono text-[10px] font-bold text-rally-accent">JOIN →</span>
                                                                 </div>
-                                                                <span class="truncate text-[11px] text-rally-charcoal">{{ $slot['active_booking']['customer_name'] ?? 'Drop-In Session' }}</span>
+                                                                <span class="truncate text-[11px] text-rally-charcoal">{{ $slot['active_booking']['group_session_title'] ?? 'Drop-In Session' }}</span>
                                                             </a>
                                                         @else
                                                             <div class="flex min-h-16 flex-col justify-between rounded-xl border border-rally-accent/30 bg-rally-accent-soft px-3.5 py-2.5">
                                                                 <span class="text-xs font-bold text-rally-accent">{{ $business->session_label ?: 'Open Play' }}</span>
-                                                                <span class="truncate text-[11px] text-rally-charcoal">{{ $slot['active_booking']['customer_name'] ?? 'Drop-In Session' }}</span>
+                                                                <span class="truncate text-[11px] text-rally-charcoal">{{ $slot['active_booking']['group_session_title'] ?? 'Drop-In Session' }}</span>
                                                             </div>
                                                         @endif
                                                     @elseif ($slot['status'] === 'pending_verification')
                                                         <div class="flex min-h-16 flex-col justify-between rounded-xl border border-slot-waitlist-border/60 bg-slot-waitlist-bg/65 px-3.5 py-2.5" aria-disabled="true">
                                                             <div class="flex items-center justify-between gap-2">
-                                                                <span class="text-xs font-bold text-slot-waitlist-fg">Pending QR Hold</span>
+                                                                <span class="font-mono text-xs font-bold tracking-wide text-slot-waitlist-fg uppercase">BOOKED</span>
                                                                 <span class="h-2 w-2 rounded-full bg-slot-waitlist-border"></span>
                                                             </div>
-                                                            <span class="text-[11px] text-slot-waitlist-fg/85">Awaiting payment proof</span>
+                                                            <span class="text-[11px] text-slot-waitlist-fg/85">Payment verification in progress</span>
                                                         </div>
                                                     @elseif ($slot['status'] === 'booked')
                                                         <button
@@ -454,22 +454,22 @@
                                                             class="flex min-h-16 w-full cursor-pointer flex-col justify-between rounded-xl border border-slot-waitlist-border bg-slot-waitlist-bg px-3.5 py-2.5 text-left transition duration-200 ease-[var(--ease-onda)] hover:border-slot-waitlist-fg active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
                                                         >
                                                             <div class="flex w-full items-center justify-between gap-2">
-                                                                <span class="text-xs font-bold text-slot-waitlist-fg">Booked · Join Queue</span>
+                                                                <span class="font-mono text-xs font-bold tracking-wide text-slot-waitlist-fg uppercase">BOOKED</span>
                                                                 <span class="rounded-full bg-slot-waitlist-fg/12 px-2 py-0.5 font-mono text-[10px] font-bold text-slot-waitlist-fg tabular-nums">
-                                                                    #{{ $slot['waitlist_count'] }} queue
+                                                                    Waitlist #{{ $slot['waitlist_count'] }}
                                                                 </span>
                                                             </div>
                                                             <div class="text-[11px] text-slot-waitlist-fg/85">
-                                                                {{ $slot['waitlist_count'] > 0 ? $slot['waitlist_count'].' waiting · Tap for #'.($slot['waitlist_count'] + 1) : 'Tap to claim #1 in waitlist' }}
+                                                                {{ $slot['waitlist_count'] > 0 ? $slot['waitlist_count'].' waiting · Tap to join waitlist' : 'Tap to join waitlist (#1)' }}
                                                             </div>
                                                         </button>
                                                     @else
                                                         <div class="flex min-h-16 flex-col justify-between rounded-xl border border-dashed border-rally-muted/45 bg-slot-blocked-bg px-3.5 py-2.5 opacity-90" aria-disabled="true">
                                                             <div class="flex items-center justify-between">
-                                                                <span class="text-xs font-semibold text-slot-blocked-fg">Walk-In Blocked</span>
+                                                                <span class="font-mono text-xs font-bold tracking-wide text-slot-blocked-fg uppercase">BOOKED</span>
                                                                 <span class="h-2 w-2 rounded-full bg-slot-blocked-fg/60"></span>
                                                             </div>
-                                                            <span class="text-[11px] text-rally-muted">Reserved on-site</span>
+                                                            <span class="text-[11px] text-rally-muted">Unavailable</span>
                                                         </div>
                                                     @endif
                                                 </td>
@@ -572,8 +572,8 @@
                                                 <div wire:key="m-slot-{{ $slot['key'] }}" class="flex min-h-[84px] flex-col justify-between rounded-2xl border border-slot-waitlist-border/60 bg-slot-waitlist-bg/65 p-3" aria-disabled="true">
                                                     <span class="font-mono text-xs font-bold text-slot-waitlist-fg tabular-nums">{{ $slot['start_label'] }}</span>
                                                     <div>
-                                                        <div class="text-xs font-bold text-slot-waitlist-fg">Pending Hold</div>
-                                                        <div class="text-[11px] text-slot-waitlist-fg/80">QR Verification</div>
+                                                        <div class="font-mono text-xs font-bold tracking-wide text-slot-waitlist-fg uppercase">BOOKED</div>
+                                                        <div class="text-[11px] text-slot-waitlist-fg/80">Verifying</div>
                                                     </div>
                                                 </div>
                                             @elseif ($slot['status'] === 'booked')
@@ -589,16 +589,16 @@
                                                         <span class="rounded-full bg-slot-waitlist-fg/12 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slot-waitlist-fg tabular-nums">#{{ $slot['waitlist_count'] }}</span>
                                                     </div>
                                                     <div>
-                                                        <div class="text-xs font-bold text-slot-waitlist-fg">Join Queue</div>
-                                                        <div class="text-[11px] text-slot-waitlist-fg/85">Claim #{{ $slot['waitlist_count'] + 1 }}</div>
+                                                        <div class="font-mono text-xs font-bold tracking-wide text-slot-waitlist-fg uppercase">BOOKED</div>
+                                                        <div class="text-[11px] text-slot-waitlist-fg/85">Join Waitlist (#{{ $slot['waitlist_count'] + 1 }})</div>
                                                     </div>
                                                 </button>
                                             @else
                                                 <div wire:key="m-slot-{{ $slot['key'] }}" class="flex min-h-[84px] flex-col justify-between rounded-2xl border border-dashed border-rally-muted/45 bg-slot-blocked-bg p-3 opacity-90" aria-disabled="true">
                                                     <span class="font-mono text-xs font-bold text-slot-blocked-fg tabular-nums">{{ $slot['start_label'] }}</span>
                                                     <div>
-                                                        <div class="text-xs font-semibold text-slot-blocked-fg">Walk-In Blocked</div>
-                                                        <div class="text-[11px] text-rally-muted">On-site only</div>
+                                                        <div class="font-mono text-xs font-bold tracking-wide text-slot-blocked-fg uppercase">BOOKED</div>
+                                                        <div class="text-[11px] text-rally-muted">Unavailable</div>
                                                     </div>
                                                 </div>
                                             @endif
@@ -632,7 +632,7 @@
                 <div class="sticky top-24 rounded-3xl border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-card)]">
                     <div class="flex items-center justify-between pb-4">
                         <h2 class="text-lg font-bold tracking-tight text-rally-ink">
-                            {{ $requiresQrHold ? 'Hold & Pay via QR' : 'Instant Booking' }}
+                            {{ $requiresQrHold ? 'Reserve & Upload Payment' : 'Reserve Slot' }}
                         </h2>
                         <span class="rounded-full px-3 py-1 font-mono text-xs font-bold tabular-nums {{ count($selectedSlots) >= $business->max_daily_hours_per_customer ? 'bg-rally-accent text-white' : 'bg-rally-subtle text-rally-ink ring-1 ring-rally-border' }}">
                             {{ count($selectedSlots) }} / {{ $business->max_daily_hours_per_customer }} slots
@@ -703,7 +703,7 @@
                         </div>
 
                         <div>
-                            <label for="desktop-customer-phone" class="block text-xs font-semibold text-rally-charcoal">Mobile Number</label>
+                            <label for="desktop-customer-phone" class="block text-xs font-semibold text-rally-charcoal">Cellphone Number</label>
                             <input
                                 id="desktop-customer-phone"
                                 type="tel"
@@ -718,7 +718,7 @@
                         </div>
 
                         <div>
-                            <span class="block text-xs font-semibold text-rally-charcoal">Payment Method (Direct to Business)</span>
+                            <span class="block text-xs font-semibold text-rally-charcoal">Payment Method (Direct to Establishment)</span>
                             <div class="mt-1.5 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
                                 @foreach ($acceptedMethods as $method)
                                     <label class="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 text-xs font-semibold transition {{ $paymentMethod === $method->value ? 'border-rally-accent bg-rally-accent-soft text-rally-accent font-bold' : 'border-rally-border bg-rally-subtle text-rally-charcoal' }}">
@@ -730,8 +730,79 @@
                         </div>
 
                         @if ($requiresQrHold)
+                            {{-- Establishment Payment Details (No QR code needed during reservation) --}}
+                            <div class="rounded-2xl border border-rally-accent/30 bg-rally-accent-soft/55 p-3.5 text-xs">
+                                <div class="font-mono text-[10px] font-bold tracking-wider text-rally-accent uppercase">
+                                    Send Payment Directly To {{ $business->name }}
+                                </div>
+                                @if ($business->gcash_account_name || $business->gcash_account_number)
+                                    <div class="mt-1.5 font-semibold text-rally-ink">
+                                        {{ $business->gcash_account_name ?: $business->name }}
+                                        @if ($business->gcash_account_number)
+                                            · <span class="font-mono font-bold">{{ $business->gcash_account_number }}</span>
+                                        @endif
+                                    </div>
+                                @endif
+                                @if ($business->payment_instructions)
+                                    <p class="mt-1 whitespace-pre-line text-[11px] leading-relaxed text-rally-charcoal">{{ $business->payment_instructions }}</p>
+                                @elseif (! $business->gcash_account_number)
+                                    <p class="mt-1 text-[11px] text-rally-muted">Contact {{ $business->contact_phone }} for payment account details, then upload your payment screenshot below.</p>
+                                @endif
+                            </div>
+
+                            {{-- Required Payment Screenshot Upload --}}
+                            <div class="rounded-2xl border border-rally-border bg-rally-subtle p-3.5">
+                                <label for="desktop-payment-proof" class="block text-xs font-bold text-rally-ink">
+                                    Upload Payment Screenshot <span class="text-slot-danger-fg">*</span>
+                                </label>
+                                <p class="mt-0.5 text-[11px] text-rally-muted">
+                                    Upload your actual GCash, Maya, or online banking payment receipt screenshot.
+                                </p>
+                                <label
+                                    for="desktop-payment-proof"
+                                    class="mt-2.5 flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-rally-accent/60 bg-rally-surface px-3.5 py-2.5 text-xs font-bold text-rally-accent transition hover:bg-rally-accent-soft"
+                                >
+                                    <svg class="h-4 w-4 shrink-0" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M10 13V4m0 0-3.5 3.5M10 4l3.5 3.5M4 15v1a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-1"/>
+                                    </svg>
+                                    <span wire:loading.remove wire:target="paymentProof">
+                                        {{ $paymentProof ? 'Change Payment Screenshot' : 'Choose Payment Screenshot' }}
+                                    </span>
+                                    <span wire:loading wire:target="paymentProof">Uploading screenshot…</span>
+                                </label>
+                                <input
+                                    id="desktop-payment-proof"
+                                    type="file"
+                                    accept="image/*"
+                                    wire:model="paymentProof"
+                                    class="sr-only"
+                                >
+                                @if ($paymentProof && method_exists($paymentProof, 'temporaryUrl'))
+                                    <div class="mt-2.5 overflow-hidden rounded-xl border border-rally-border bg-rally-surface p-1.5">
+                                        <img src="{{ $paymentProof->temporaryUrl() }}" alt="Uploaded payment screenshot preview" class="max-h-40 w-full rounded-lg object-contain">
+                                    </div>
+                                @endif
+                                @error('paymentProof')
+                                    <p class="mt-1.5 text-xs font-semibold text-slot-danger-fg">{{ $message }}</p>
+                                @enderror
+
+                                <div class="mt-2.5">
+                                    <label for="desktop-payment-ref" class="block text-[11px] font-semibold text-rally-muted">Reference Number (Optional)</label>
+                                    <input
+                                        id="desktop-payment-ref"
+                                        type="text"
+                                        wire:model="paymentReferenceNumber"
+                                        placeholder="e.g. 901248812345"
+                                        class="mt-1 min-h-10 w-full rounded-xl border border-rally-border bg-rally-surface px-3 font-mono text-xs uppercase text-rally-charcoal focus:border-rally-accent focus:outline-none"
+                                    >
+                                    @error('paymentReferenceNumber')
+                                        <p class="mt-1 text-xs font-semibold text-slot-danger-fg">{{ $message }}</p>
+                                    @enderror
+                                </div>
+                            </div>
+
                             <div class="rounded-2xl border border-slot-waitlist-border/50 bg-slot-waitlist-bg/65 p-3 text-[11px] leading-relaxed text-slot-waitlist-fg">
-                                Your slot will be locked for <strong>{{ $business->payment_hold_minutes }} minutes</strong>. On the next screen, scan the owner's QR and submit your reference number.
+                                <strong>Subject to Verification:</strong> Your reservation will be submitted as <strong>Pending Verification</strong> until {{ $business->name }} inspects and approves your payment screenshot.
                             </div>
                         @endif
 
@@ -742,12 +813,12 @@
                             class="w-full justify-between"
                             :disabled="count($selectedSlots) === 0 || $isPaused"
                             wire:loading.attr="disabled"
-                            wire:target="confirmBooking"
+                            wire:target="confirmBooking,paymentProof"
                         >
                             <span wire:loading.remove wire:target="confirmBooking">
-                                {{ $requiresQrHold ? 'Hold Slot & Pay via QR' : 'Confirm Reservation' }}
+                                {{ $requiresQrHold ? 'Submit for Payment Verification' : 'Confirm Reservation' }}
                             </span>
-                            <span wire:loading wire:target="confirmBooking">Locking Slot...</span>
+                            <span wire:loading wire:target="confirmBooking">Submitting Reservation...</span>
                         </x-rally.button>
                     </form>
                 </div>
@@ -790,7 +861,7 @@
                     <div class="mx-auto mb-4 h-1.5 w-12 rounded-full bg-rally-border" aria-hidden="true"></div>
                     <div class="flex items-start justify-between gap-4">
                         <div>
-                            <x-rally.status-pill variant="accent">{{ $requiresQrHold ? "QR Hold ({$business->payment_hold_minutes}m)" : 'Instant Confirmation' }}</x-rally.status-pill>
+                            <x-rally.status-pill variant="accent">{{ $requiresQrHold ? 'Payment Subject to Verification' : 'Reserve Slot' }}</x-rally.status-pill>
                             <h3 id="mobile-booking-sheet-title" class="mt-2 text-xl font-bold tracking-tight text-rally-ink">Complete Reservation</h3>
                             <p class="mt-0.5 font-mono text-xs text-rally-muted">{{ $activeDateLabel }} · {{ $business->name }}</p>
                         </div>
@@ -830,7 +901,7 @@
                             @enderror
                         </div>
                         <div>
-                            <label for="mobile-customer-phone" class="block text-xs font-semibold text-rally-charcoal">Mobile Number</label>
+                            <label for="mobile-customer-phone" class="block text-xs font-semibold text-rally-charcoal">Cellphone Number</label>
                             <input
                                 id="mobile-customer-phone"
                                 type="tel"
@@ -851,10 +922,52 @@
                                 </label>
                             @endforeach
                         </div>
+                        @if ($requiresQrHold)
+                            <div class="rounded-2xl border border-rally-accent/30 bg-rally-accent-soft/55 p-3 text-xs">
+                                <div class="font-mono text-[10px] font-bold tracking-wider text-rally-accent uppercase">Payment Details</div>
+                                @if ($business->gcash_account_name || $business->gcash_account_number)
+                                    <div class="mt-1 font-semibold text-rally-ink">
+                                        {{ $business->gcash_account_name ?: $business->name }}
+                                        @if ($business->gcash_account_number)
+                                            · <span class="font-mono font-bold">{{ $business->gcash_account_number }}</span>
+                                        @endif
+                                    </div>
+                                @endif
+                                @if ($business->payment_instructions)
+                                    <p class="mt-1 whitespace-pre-line text-[11px] text-rally-charcoal">{{ $business->payment_instructions }}</p>
+                                @endif
+                            </div>
+
+                            <div class="rounded-2xl border border-rally-border bg-rally-subtle p-3">
+                                <label for="mobile-payment-proof" class="block text-xs font-bold text-rally-ink">
+                                    Upload Payment Screenshot <span class="text-slot-danger-fg">*</span>
+                                </label>
+                                <label
+                                    for="mobile-payment-proof"
+                                    class="mt-2 flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-rally-accent/60 bg-rally-surface px-3 text-xs font-bold text-rally-accent"
+                                >
+                                    <span wire:loading.remove wire:target="paymentProof">{{ $paymentProof ? 'Change Payment Screenshot' : 'Choose Payment Screenshot' }}</span>
+                                    <span wire:loading wire:target="paymentProof">Uploading…</span>
+                                </label>
+                                <input id="mobile-payment-proof" type="file" accept="image/*" wire:model="paymentProof" class="sr-only">
+                                @if ($paymentProof && method_exists($paymentProof, 'temporaryUrl'))
+                                    <div class="mt-2 overflow-hidden rounded-xl border border-rally-border bg-rally-surface p-1">
+                                        <img src="{{ $paymentProof->temporaryUrl() }}" alt="Payment screenshot preview" class="max-h-36 w-full rounded-lg object-contain">
+                                    </div>
+                                @endif
+                                @error('paymentProof')
+                                    <p class="mt-1 text-xs font-semibold text-slot-danger-fg">{{ $message }}</p>
+                                @enderror
+                            </div>
+
+                            <p class="rounded-xl border border-slot-waitlist-border/50 bg-slot-waitlist-bg/65 p-2.5 text-[11px] text-slot-waitlist-fg">
+                                <strong>Subject to Verification:</strong> Your reservation stays pending until the establishment approves your payment screenshot.
+                            </p>
+                        @endif
                         <div class="flex gap-3 pt-1">
                             <x-rally.button type="button" variant="ghost" wire:click="closeMobileBookingSheet" class="shrink-0 px-5">Back</x-rally.button>
-                            <x-rally.button type="submit" variant="primary" :arrow="true" class="flex-1 justify-between whitespace-nowrap" wire:loading.attr="disabled" wire:target="confirmBooking">
-                                {{ $requiresQrHold ? 'Hold & Pay QR' : 'Confirm Booking' }}
+                            <x-rally.button type="submit" variant="primary" :arrow="true" class="flex-1 justify-between whitespace-nowrap" wire:loading.attr="disabled" wire:target="confirmBooking,paymentProof">
+                                {{ $requiresQrHold ? 'Submit for Verification' : 'Confirm Booking' }}
                             </x-rally.button>
                         </div>
                     </form>
@@ -889,9 +1002,11 @@
                         <p class="text-sm font-bold text-slot-waitlist-fg">
                             You will be #{{ $waitlistNextRank }} in line for this slot.
                         </p>
-                        <p class="mt-1 text-xs leading-relaxed text-rally-muted">
-                            If the primary booking cancels or is marked No-Show, the business owner promotes the next waitlisted customer in 1 tap.
-                        </p>
+                        <ul class="mt-2 space-y-1.5 text-[11px] leading-relaxed text-rally-charcoal">
+                            <li><strong>• No upfront payment:</strong> You do NOT pay to join the waitlist. Payment is only required after the establishment confirms your slot is open.</li>
+                            <li><strong>• How you're notified:</strong> If the original customer cancels, reschedules, or requests a refund, the establishment contacts #1 in line via SMS/call and promotes your pass.</li>
+                            <li><strong>• Opportunity to reserve:</strong> Keep your mobile line reachable and your pass link open; if you do not confirm in time, the slot passes to the next person on the waitlist.</li>
+                        </ul>
                     </div>
 
                     @if ($waitlistError)

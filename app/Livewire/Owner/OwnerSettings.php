@@ -43,6 +43,8 @@ class OwnerSettings extends Component
 
     public string $gcashAccountNumber = '';
 
+    public string $paymentInstructions = '';
+
     /** @var array<int, string> */
     public array $acceptedPaymentMethods = ['on_site'];
 
@@ -94,6 +96,7 @@ class OwnerSettings extends Component
             'paymentHoldMinutes' => ['required', 'integer', 'min:5', 'max:120'],
             'gcashAccountName' => ['nullable', 'string', 'max:120'],
             'gcashAccountNumber' => ['nullable', 'string', 'max:32'],
+            'paymentInstructions' => ['nullable', 'string', 'max:1000'],
             'acceptedPaymentMethods' => ['required', 'array', 'min:1'],
             'unitsState.*.name' => ['required', 'string', 'min:2', 'max:80'],
             'unitsState.*.description' => ['nullable', 'string', 'max:160'],
@@ -132,6 +135,7 @@ class OwnerSettings extends Component
             'payment_hold_minutes' => $this->paymentHoldMinutes,
             'gcash_account_name' => trim($this->gcashAccountName) ?: null,
             'gcash_account_number' => trim($this->gcashAccountNumber) ?: null,
+            'payment_instructions' => trim($this->paymentInstructions) ?: null,
             'accepted_payment_methods' => $validMethods,
         ]);
 
@@ -366,6 +370,7 @@ class OwnerSettings extends Component
         $this->paymentHoldMinutes = $this->business->payment_hold_minutes;
         $this->gcashAccountName = (string) ($this->business->gcash_account_name ?? '');
         $this->gcashAccountNumber = (string) ($this->business->gcash_account_number ?? '');
+        $this->paymentInstructions = (string) ($this->business->payment_instructions ?? '');
         $this->acceptedPaymentMethods = array_map(
             static fn (PaymentMethod $m) => $m->value,
             $this->business->acceptedPaymentMethods(),
