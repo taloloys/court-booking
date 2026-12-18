@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\PricingModel;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -14,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'default_unit_label',
     'default_session_label',
     'default_group_sessions_enabled',
+    'default_booking_modes',
     'search_keywords',
     'sort_order',
     'is_active',
@@ -25,6 +27,7 @@ class BusinessCategory extends Model
     {
         return [
             'default_group_sessions_enabled' => 'boolean',
+            'default_booking_modes' => 'array',
             'sort_order' => 'integer',
             'is_active' => 'boolean',
             'show_in_showcase' => 'boolean',
@@ -69,5 +72,33 @@ class BusinessCategory extends Model
     public function defaultSessionLabel(): string
     {
         return $this->default_session_label ?: 'Group Session';
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public function defaultBookingModes(): array
+    {
+        $raw = $this->default_booking_modes;
+        if (is_array($raw)) {
+            $sanitized = PricingModel::sanitizeValues($raw);
+            if ($sanitized !== []) {
+                return $sanitized;
+            }
+        }
+
+        return match ($this->slug) {
+            'pension_house' => [PricingModel::ShortTime->value, PricingModel::PerDay->value],
+            'apartment_boarding' => [PricingModel::PerMonth->value, PricingModel::PerDay->value],
+            'coffee_shop', 'study_hub' => [PricingModel::PerTableConsumable->value],
+            default => [PricingModel::PerHour->value],
+        };
+    }
+
+    public function primaryDefaultPricingModel(): PricingModel
+    {
+        $modes = $this->defaultBookingModes();
+
+        return PricingModel::tryFrom($modes[0] ?? '') ?? PricingModel::PerHour;
     }
 }

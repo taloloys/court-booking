@@ -8,6 +8,7 @@ enum BookingStatus: string
     case Confirmed = 'confirmed';
     case Waitlisted = 'waitlisted';
     case CheckedIn = 'checked_in';
+    case CheckedOut = 'checked_out';
     case Cancelled = 'cancelled';
     case NoShow = 'no_show';
     case Expired = 'expired';
@@ -19,6 +20,7 @@ enum BookingStatus: string
             self::Confirmed => 'Confirmed',
             self::Waitlisted => 'Waitlisted',
             self::CheckedIn => 'Checked In',
+            self::CheckedOut => 'Checked Out',
             self::Cancelled => 'Cancelled',
             self::NoShow => 'No-Show',
             self::Expired => 'Hold Expired',
@@ -31,6 +33,7 @@ enum BookingStatus: string
             self::PendingVerification, self::Waitlisted => 'waitlisted',
             self::Confirmed => 'confirmed',
             self::CheckedIn => 'checked_in',
+            self::CheckedOut => 'checked_out',
             self::Cancelled, self::NoShow, self::Expired => 'cancelled',
         };
     }
@@ -38,6 +41,31 @@ enum BookingStatus: string
     public function holdsSlotLock(): bool
     {
         return in_array($this, [self::PendingVerification, self::Confirmed, self::CheckedIn], true);
+    }
+
+    public function isSuccessful(): bool
+    {
+        return in_array($this, [self::Confirmed, self::CheckedIn, self::CheckedOut], true);
+    }
+
+    /**
+     * @return array<int, self>
+     */
+    public static function successfulCases(): array
+    {
+        return [self::Confirmed, self::CheckedIn, self::CheckedOut];
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public static function successfulValues(): array
+    {
+        return [
+            self::Confirmed->value,
+            self::CheckedIn->value,
+            self::CheckedOut->value,
+        ];
     }
 
     public function countsTowardDailyCap(): bool

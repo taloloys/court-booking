@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\PartnerApplicationStatus;
+use App\Enums\PricingModel;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -13,8 +14,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'business_name',
     'business_category_id',
     'unit_label',
+    'preferred_booking_modes',
     'units_count',
     'starting_rate',
+    'preferred_booking_modes',
     'address',
     'contact_name',
     'contact_phone',
@@ -32,8 +35,10 @@ class PartnerApplication extends Model
     {
         return [
             'business_category_id' => 'integer',
+            'preferred_booking_modes' => 'array',
             'units_count' => 'integer',
             'starting_rate' => 'float',
+            'preferred_booking_modes' => 'array',
             'status' => PartnerApplicationStatus::class,
             'reviewed_at' => 'datetime',
         ];
@@ -72,5 +77,25 @@ class PartnerApplication extends Model
     public function isPending(): bool
     {
         return $this->status === PartnerApplicationStatus::Pending;
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public function preferredBookingModes(): array
+    {
+        $raw = $this->preferred_booking_modes;
+        if (is_array($raw)) {
+            $sanitized = PricingModel::sanitizeValues($raw);
+            if ($sanitized !== []) {
+                return $sanitized;
+            }
+        }
+
+        if ($this->businessCategory !== null) {
+            return $this->businessCategory->defaultBookingModes();
+        }
+
+        return [PricingModel::PerHour->value];
     }
 }

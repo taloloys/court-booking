@@ -26,6 +26,7 @@ use Illuminate\Support\Str;
     'unit_label',
     'session_label',
     'group_sessions_enabled',
+    'enabled_booking_modes',
     'address',
     'lat',
     'lng',
@@ -37,7 +38,10 @@ use Illuminate\Support\Str;
     'gallery_photos',
     'operating_open_time',
     'operating_close_time',
+    'check_in_time',
+    'check_out_time',
     'max_daily_hours_per_customer',
+    'max_advance_booking_days',
     'status',
     'subscription_status',
     'trial_ends_at',
@@ -67,10 +71,12 @@ class Business extends Model
         return [
             'business_category_id' => 'integer',
             'group_sessions_enabled' => 'boolean',
+            'enabled_booking_modes' => 'array',
             'lat' => 'float',
             'lng' => 'float',
             'gallery_photos' => 'array',
             'max_daily_hours_per_customer' => 'integer',
+            'max_advance_booking_days' => 'integer',
             'status' => BusinessStatus::class,
             'subscription_status' => SubscriptionStatus::class,
             'trial_ends_at' => 'datetime',
@@ -604,11 +610,108 @@ class Business extends Model
         return $units->isNotEmpty() && $units->every(static fn (BookableUnit $unit): bool => $unit->isConsumable());
     }
 
+    /**
+     * @return array<int, string>
+     */
+    public function enabledBookingModeValues(): array
+    {
+        $raw = $this->enabled_booking_modes;
+        if (is_array($raw)) {
+            $sanitized = PricingModel::sanitizeValues($raw);
+            if ($sanitized !== []) {
+                return $sanitized;
+            }
+        }
+
+        if ($this->businessCategory !== null) {
+            return $this->businessCategory->defaultBookingModes();
+        }
+
+        return [PricingModel::PerHour->value];
+    }
+
+    /**
+     * @return array<int, PricingModel>
+     */
+    public function enabledBookingModes(): array
+    {
+        return array_values(array_filter(array_map(
+            static fn (string $v): ?PricingModel => PricingModel::tryFrom($v),
+            $this->enabledBookingModeValues(),
+        )));
+    }
+
+    public function supportsBookingMode(PricingModel|string $mode): bool
+    {
+        $value = $mode instanceof PricingModel ? $mode->value : trim($mode);
+
+        return in_array($value, $this->enabledBookingModeValues(), true);
+    }
+
+    public function hasLodgingModes(): bool
+    {
+        foreach ($this->enabledBookingModes() as $mode) {
+            if ($mode->isLodging()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public function hasHourlyGridModes(): bool
+    {
+        foreach ($this->enabledBookingModes() as $mode) {
+            if ($mode->usesHourlyGrid()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public function normalizedCheckInTime(): string
+    {
+        $raw = trim((string) ($this->check_in_time ?? ''));
+
+        return $raw !== '' ? BookingSlot::normalizeTime($raw) : '14:00:00';
+    }
+
+    public function normalizedCheckOutTime(): string
+    {
+        $raw = trim((string) ($this->check_out_time ?? ''));
+
+        return $raw !== '' ? BookingSlot::normalizeTime($raw) : '12:00:00';
+    }
+
+    public function formattedCheckInTime(): string
+    {
+        return CarbonImmutable::parse($this->normalizedCheckInTime())->format('h:i A');
+    }
+
+    public function formattedCheckOutTime(): string
+    {
+        return CarbonImmutable::parse($this->normalizedCheckOutTime())->format('h:i A');
+    }
+
+    public function effectiveAdvanceBookingDays(): int
+    {
+        $configured = (int) ($this->max_advance_booking_days ?? 0);
+        if ($configured >= 1) {
+            return min(365, $configured);
+        }
+
+        $maxDefault = 14;
+        foreach ($this->enabledBookingModes() as $mode) {
+            $maxDefault = max($maxDefault, $mode->defaultAdvanceBookingDays());
+        }
+
+        return $maxDefault;
+    }
+
     public function defaultPricingModel(): PricingModel
     {
-        return in_array($this->categorySlug(), ['study_hub', 'coffee_shop'], true)
-            ? PricingModel::PerTableConsumable
-            : PricingModel::PerHour;
+        return $this->enabledBookingModes()[0] ?? PricingModel::PerHour;
     }
 
     public function subscriptionBadgeText(): string

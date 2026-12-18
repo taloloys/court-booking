@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\BookingStatus;
 use App\Enums\BookingType;
 use App\Enums\PaymentMethod;
+use App\Enums\PricingModel;
 use App\Enums\RefundStatus;
 use Carbon\CarbonImmutable;
 use Database\Factories\BookingFactory;
@@ -21,6 +22,15 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'customer_name',
     'phone',
     'booking_type',
+    'booking_mode',
+    'unit_rate_package_id',
+    'package_label',
+    'check_in_at',
+    'check_out_at',
+    'stay_units_count',
+    'checked_in_at',
+    'checked_out_at',
+    'checked_out_by_user_id',
     'status',
     'queue_position',
     'payment_method',
@@ -60,6 +70,14 @@ class Booking extends Model
     {
         return [
             'booking_type' => BookingType::class,
+            'booking_mode' => PricingModel::class,
+            'unit_rate_package_id' => 'integer',
+            'check_in_at' => 'datetime',
+            'check_out_at' => 'datetime',
+            'stay_units_count' => 'integer',
+            'checked_in_at' => 'datetime',
+            'checked_out_at' => 'datetime',
+            'checked_out_by_user_id' => 'integer',
             'status' => BookingStatus::class,
             'queue_position' => 'integer',
             'payment_method' => PaymentMethod::class,
@@ -127,6 +145,93 @@ class Booking extends Model
     public function consumableSettledBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'consumable_settled_by_user_id');
+    }
+
+    public function unitRatePackage(): BelongsTo
+    {
+        return $this->belongsTo(UnitRatePackage::class);
+    }
+
+    public function checkedOutBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'checked_out_by_user_id');
+    }
+
+    public function resolvedBookingMode(): PricingModel
+    {
+        return $this->booking_mode ?? PricingModel::PerHour;
+    }
+
+    public function isStayBooking(): bool
+    {
+        return $this->resolvedBookingMode()->isLodging() || ($this->check_in_at !== null && $this->check_out_at !== null);
+    }
+
+    public function isOverdueCheckOut(): bool
+    {
+        if (! $this->isStayBooking() || $this->status !== BookingStatus::CheckedIn || $this->check_out_at === null) {
+            return false;
+        }
+
+        return CarbonImmutable::now('Asia/Manila')->greaterThan($this->check_out_at->timezone('Asia/Manila'));
+    }
+
+    public function canCheckOut(): bool
+    {
+        return in_array($this->status, [BookingStatus::CheckedIn, BookingStatus::Confirmed], true);
+    }
+
+    public function stayDurationLabel(): string
+    {
+        $mode = $this->resolvedBookingMode();
+        $count = (int) ($this->stay_units_count ?? 0);
+
+        if ($mode === PricingModel::ShortTime) {
+            if (is_string($this->package_label) && trim($this->package_label) !== '') {
+                return trim($this->package_label);
+            }
+
+            return $count > 0 ? "{$count} ".($count === 1 ? 'hr' : 'hrs').' Short-Time' : 'Short-Time Stay';
+        }
+
+        if ($mode === PricingModel::PerDay) {
+            $nights = max(1, $count);
+
+            return $nights === 1 ? '1 Night' : "{$nights} Nights";
+        }
+
+        if ($mode === PricingModel::PerMonth) {
+            $months = max(1, $count);
+
+            return $months === 1 ? '1 Month' : "{$months} Months";
+        }
+
+        return $mode->shortLabel();
+    }
+
+    public function stayWindowLabel(): ?string
+    {
+        if ($this->check_in_at === null || $this->check_out_at === null) {
+            return null;
+        }
+
+        $in = $this->check_in_at->timezone('Asia/Manila');
+        $out = $this->check_out_at->timezone('Asia/Manila');
+
+        return $in->format('M j, Y · h:i A').' → '.$out->format('M j, Y · h:i A');
+    }
+
+    public function staySummaryLabel(): ?string
+    {
+        if (! $this->isStayBooking()) {
+            return null;
+        }
+
+        $window = $this->stayWindowLabel();
+
+        return $window !== null
+            ? "{$this->stayDurationLabel()} · {$window}"
+            : $this->stayDurationLabel();
     }
 
     public function hasConsumableCredit(): bool
@@ -214,6 +319,10 @@ class Booking extends Model
                 : ['label' => 'Awaiting Payment Proof', 'variant' => 'pending_verification'];
         }
 
+        if ($this->status === BookingStatus::CheckedOut) {
+            return ['label' => 'Checked Out', 'variant' => 'checked_out'];
+        }
+
         if ($this->payment_verified_by_user_id !== null) {
             return ['label' => 'Manually Verified', 'variant' => 'confirmed'];
         }
@@ -227,6 +336,10 @@ class Booking extends Model
 
     public function earliestSlotStart(): ?CarbonImmutable
     {
+        if ($this->check_in_at !== null) {
+            return CarbonImmutable::instance($this->check_in_at)->timezone('Asia/Manila');
+        }
+
         $slots = $this->relationLoaded('slots') ? $this->slots : $this->slots()->get();
         $first = $slots->first();
 
@@ -242,7 +355,7 @@ class Booking extends Model
 
     public function canGuestReschedule(): bool
     {
-        if ($this->booking_type !== BookingType::Standard) {
+        if ($this->booking_type !== BookingType::Standard || $this->isStayBooking()) {
             return false;
         }
 
@@ -272,7 +385,7 @@ class Booking extends Model
             return false;
         }
 
-        if (! in_array($this->status, [BookingStatus::Confirmed, BookingStatus::CheckedIn, BookingStatus::Cancelled], true)) {
+        if (! in_array($this->status, [BookingStatus::Confirmed, BookingStatus::CheckedIn, BookingStatus::CheckedOut, BookingStatus::Cancelled], true)) {
             return false;
         }
 
@@ -280,7 +393,7 @@ class Booking extends Model
             return false;
         }
 
-        if ($this->payment_method === PaymentMethod::OnSite && $this->status !== BookingStatus::CheckedIn) {
+        if ($this->payment_method === PaymentMethod::OnSite && ! in_array($this->status, [BookingStatus::CheckedIn, BookingStatus::CheckedOut], true)) {
             return false;
         }
 
