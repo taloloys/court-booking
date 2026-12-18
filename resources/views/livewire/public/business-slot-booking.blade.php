@@ -377,6 +377,25 @@
             </div>
         @endif
 
+        {{-- Dynamic Reservation Mode Switcher (Only Shown When Business Supports Multiple Modes) --}}
+        @if (count($bookingModeTabs) > 1)
+            <div class="mb-5 flex flex-wrap items-center gap-2 rounded-2xl border border-rally-border bg-rally-surface p-2 shadow-[var(--shadow-rally-card)]" role="tablist" aria-label="Choose reservation type">
+                @foreach ($bookingModeTabs as $tab)
+                    <button
+                        type="button"
+                        role="tab"
+                        wire:key="mode-tab-{{ $tab['key'] }}"
+                        wire:click="setActiveBookingMode('{{ $tab['key'] }}')"
+                        aria-selected="{{ $activeBookingMode === $tab['key'] ? 'true' : 'false' }}"
+                        class="min-h-11 flex-1 cursor-pointer rounded-xl px-4 text-xs font-bold transition sm:flex-none {{ $activeBookingMode === $tab['key'] ? 'bg-rally-accent text-white shadow-xs' : 'bg-rally-subtle text-rally-charcoal hover:bg-rally-accent-soft hover:text-rally-ink' }}"
+                    >
+                        {{ $tab['label'] }}
+                    </button>
+                @endforeach
+            </div>
+        @endif
+
+        @if ($activeBookingMode === 'hourly')
         {{-- Date Stepper, Resource & Period Filters, and Legend --}}
         <div id="booking-slot-matrix" class="scroll-mt-24 rounded-2xl border border-rally-border bg-rally-surface p-4 shadow-[var(--shadow-rally-card)] sm:p-5">
             <div class="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
@@ -1094,6 +1113,236 @@
                 </div>
             </aside>
         </div>
+        @else
+            {{-- =============================================================
+                 LODGING / STAY BOOKING INTERFACE (Short-Time, Per-Day, Monthly)
+            ============================================================== --}}
+            <div id="booking-slot-matrix" class="scroll-mt-24 grid grid-cols-1 gap-6 lg:grid-cols-12">
+                <div class="space-y-5 lg:col-span-8">
+                    {{-- Stay Schedule Controls --}}
+                    <div class="rounded-2xl border border-rally-border bg-rally-surface p-5 shadow-[var(--shadow-rally-card)]">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <span class="font-mono text-[11px] font-bold tracking-[0.12em] text-rally-accent uppercase">
+                                    {{ match ($activeBookingMode) {
+                                        'short_time' => 'Short-Time Stay Packages',
+                                        'per_day' => 'Per Day / Overnight Stays',
+                                        default => 'Monthly Room & Unit Stays',
+                                    } }}
+                                </span>
+                                <h2 class="mt-1 text-lg font-bold text-rally-ink">Choose Your Stay Dates</h2>
+                            </div>
+                            <span class="rounded-full bg-rally-subtle px-3 py-1 font-mono text-[11px] font-semibold text-rally-muted">
+                                Check-in {{ $business->formattedCheckInTime() }} · Out {{ $business->formattedCheckOutTime() }}
+                            </span>
+                        </div>
+
+                        <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            @if ($activeBookingMode === 'short_time')
+                                <div>
+                                    <label for="st-date" class="block text-xs font-semibold text-rally-charcoal">Check-In Date</label>
+                                    <input id="st-date" type="date" wire:model.live="stayCheckInDate" min="{{ $minDate }}" max="{{ $maxDate }}" class="mt-1 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 font-mono text-sm font-bold text-rally-ink">
+                                </div>
+                                <div>
+                                    <label for="st-time" class="block text-xs font-semibold text-rally-charcoal">Check-In Time (24-Hr Supported)</label>
+                                    <select id="st-time" wire:model.live="shortTimeStart" class="mt-1 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 font-mono text-sm font-bold text-rally-ink">
+                                        @for ($h = 0; $h < 24; $h++)
+                                            @php $val = sprintf('%02d:00', $h); $lbl = \Carbon\CarbonImmutable::createFromTime($h, 0)->format('h:i A'); @endphp
+                                            <option value="{{ $val }}">{{ $lbl }}</option>
+                                        @endfor
+                                    </select>
+                                </div>
+                            @elseif ($activeBookingMode === 'per_day')
+                                <div>
+                                    <label for="pd-in" class="block text-xs font-semibold text-rally-charcoal">Check-In Date</label>
+                                    <input id="pd-in" type="date" wire:model.live="stayCheckInDate" min="{{ $minDate }}" max="{{ $maxDate }}" class="mt-1 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 font-mono text-sm font-bold text-rally-ink">
+                                </div>
+                                <div>
+                                    <label for="pd-out" class="block text-xs font-semibold text-rally-charcoal">Check-Out Date ({{ $stayNights }} {{ $stayNights === 1 ? 'night' : 'nights' }})</label>
+                                    <input id="pd-out" type="date" wire:model.live="stayCheckOutDate" min="{{ \Carbon\CarbonImmutable::parse($stayCheckInDate)->addDay()->toDateString() }}" class="mt-1 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 font-mono text-sm font-bold text-rally-ink">
+                                </div>
+                            @else
+                                <div>
+                                    <label for="pm-in" class="block text-xs font-semibold text-rally-charcoal">Move-In Date</label>
+                                    <input id="pm-in" type="date" wire:model.live="stayCheckInDate" min="{{ $minDate }}" max="{{ $maxDate }}" class="mt-1 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 font-mono text-sm font-bold text-rally-ink">
+                                </div>
+                                <div>
+                                    <label for="pm-months" class="block text-xs font-semibold text-rally-charcoal">Duration</label>
+                                    <select id="pm-months" wire:model.live="stayMonths" class="mt-1 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 font-mono text-sm font-bold text-rally-ink">
+                                        @for ($m = 1; $m <= 12; $m++)
+                                            <option value="{{ $m }}">{{ $m }} {{ $m === 1 ? 'Month' : 'Months' }}</option>
+                                        @endfor
+                                    </select>
+                                </div>
+                            @endif
+                        </div>
+
+                        <p class="mt-3 font-mono text-xs font-semibold text-rally-muted">{{ $stayWindowLabel }}</p>
+                    </div>
+
+                    {{-- Available Rooms / Units List --}}
+                    <div class="space-y-3">
+                        @forelse ($stayUnits as $sUnit)
+                            @php $isPickedUnit = $selectedStayUnitId === $sUnit['id']; @endphp
+                            <div wire:key="stay-unit-{{ $activeBookingMode }}-{{ $sUnit['id'] }}" class="rounded-2xl border p-5 transition {{ $isPickedUnit ? 'border-rally-accent bg-rally-accent-soft/40 ring-1 ring-rally-accent' : 'border-rally-border bg-rally-surface shadow-[var(--shadow-rally-card)]' }}">
+                                <div class="flex flex-wrap items-start justify-between gap-3">
+                                    <div>
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <h3 class="text-base font-bold text-rally-ink">{{ $sUnit['name'] }}</h3>
+                                            <span class="rounded-full bg-rally-subtle px-2.5 py-0.5 font-mono text-[11px] font-semibold text-rally-muted">Up to {{ $sUnit['capacity'] }} guests</span>
+                                            @if ($sUnit['available'])
+                                                <x-rally.status-pill variant="confirmed">Available</x-rally.status-pill>
+                                            @else
+                                                <x-rally.status-pill variant="cancelled">Occupied</x-rally.status-pill>
+                                            @endif
+                                        </div>
+                                        @if (! empty($sUnit['description']))
+                                            <p class="mt-1 text-xs text-rally-muted">{{ $sUnit['description'] }}</p>
+                                        @endif
+                                    </div>
+
+                                    @if ($activeBookingMode !== 'short_time')
+                                        @php
+                                            $mult = $activeBookingMode === 'per_day' ? $stayNights : $stayMonths;
+                                            $stayCost = round(((float) $sUnit['rate']) * $mult, 2);
+                                        @endphp
+                                        <div class="text-right">
+                                            <div class="font-mono text-lg font-bold text-rally-ink tabular-nums">
+                                                {{ $stayCost <= 0 ? 'Free' : '₱'.number_format($stayCost, 0) }}
+                                            </div>
+                                            <div class="font-mono text-[11px] text-rally-muted tabular-nums">
+                                                {{ $sUnit['formatted_rate'] }}{{ $activeBookingMode === 'per_day' ? '/night' : '/month' }}
+                                            </div>
+                                            <button
+                                                type="button"
+                                                wire:click="selectStayUnit({{ $sUnit['id'] }})"
+                                                @disabled(! $sUnit['available'] || $isPaused)
+                                                class="mt-2 inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl px-4 text-xs font-bold transition {{ $isPickedUnit ? 'bg-rally-ink text-white' : 'bg-rally-accent text-white hover:bg-rally-accent-hover' }} disabled:cursor-not-allowed disabled:opacity-45"
+                                            >
+                                                {{ $isPickedUnit ? 'Selected ✓' : ($sUnit['available'] ? 'Select '.$business->unit_label : 'Unavailable') }}
+                                            </button>
+                                        </div>
+                                    @endif
+                                </div>
+
+                                @if ($activeBookingMode === 'short_time')
+                                    <div class="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                        @foreach ($sUnit['packages'] as $pkg)
+                                            @php $isPickedPkg = $isPickedUnit && $selectedPackageId === $pkg['id']; @endphp
+                                            <button
+                                                type="button"
+                                                wire:key="stay-pkg-{{ $pkg['id'] }}"
+                                                wire:click="selectStayUnit({{ $sUnit['id'] }}, {{ $pkg['id'] }})"
+                                                @disabled(! $pkg['available'] || $isPaused)
+                                                class="flex min-h-14 cursor-pointer items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left transition {{ $isPickedPkg ? 'border-rally-accent bg-rally-accent text-white' : ($pkg['available'] ? 'border-slot-available-border/60 bg-slot-available-bg/60 text-rally-ink hover:border-rally-accent' : 'border-rally-border bg-rally-subtle text-rally-muted opacity-55') }} disabled:cursor-not-allowed"
+                                            >
+                                                <div>
+                                                    <div class="text-xs font-bold">{{ $pkg['label'] }}</div>
+                                                    <div class="font-mono text-[11px] {{ $isPickedPkg ? 'text-white/85' : 'text-rally-muted' }}">
+                                                        Out {{ $pkg['check_out_label'] }}@if ($pkg['is_cross_midnight']) (Next day)@endif
+                                                    </div>
+                                                </div>
+                                                <div class="text-right">
+                                                    <div class="font-mono text-sm font-bold tabular-nums">{{ $pkg['formatted_price'] }}</div>
+                                                    <div class="text-[10px] font-semibold {{ $isPickedPkg ? 'text-white/90' : ($pkg['available'] ? 'text-slot-available-fg' : 'text-slot-danger-fg') }}">
+                                                        {{ $isPickedPkg ? 'Selected' : ($pkg['available'] ? 'Available' : 'Occupied') }}
+                                                    </div>
+                                                </div>
+                                            </button>
+                                        @endforeach
+                                    </div>
+                                @endif
+                            </div>
+                        @empty
+                            <div class="rounded-2xl border border-dashed border-rally-border bg-rally-surface p-8 text-center text-xs text-rally-muted">
+                                No {{ strtolower($business->unitLabelPlural()) }} are configured for this booking mode yet.
+                            </div>
+                        @endforelse
+                    </div>
+                </div>
+
+                {{-- Sticky Stay Checkout Rail --}}
+                <aside class="lg:col-span-4">
+                    <div class="sticky top-24 rounded-3xl border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-card)]">
+                        <h2 class="text-lg font-bold tracking-tight text-rally-ink">
+                            {{ ($staySelectedSummary['is_free'] ?? false) ? 'Confirm Free Stay' : 'Hold & Pay Direct' }}
+                        </h2>
+                        <x-rally.section-divider class="my-4" />
+
+                        @if ($bookingError)
+                            <div role="alert" class="mb-4 rounded-2xl border border-slot-waitlist-border bg-slot-waitlist-bg px-3.5 py-3 text-xs font-semibold text-slot-waitlist-fg">
+                                {{ $bookingError }}
+                            </div>
+                        @endif
+
+                        @if ($staySelectedSummary)
+                            <div class="space-y-2 rounded-2xl border border-rally-accent/25 bg-rally-accent-soft p-3.5 text-xs">
+                                <div class="flex items-start justify-between gap-2">
+                                    <div>
+                                        <div class="font-bold text-rally-ink">{{ $staySelectedSummary['unit_name'] }}</div>
+                                        <div class="mt-0.5 font-mono text-[11px] font-semibold text-rally-accent">{{ $staySelectedSummary['detail'] }}</div>
+                                        @if (! empty($staySelectedSummary['breakdown']))
+                                            <div class="mt-0.5 font-mono text-[11px] text-rally-muted">{{ $staySelectedSummary['breakdown'] }}</div>
+                                        @endif
+                                    </div>
+                                    <button type="button" wire:click="clearStaySelection" aria-label="Clear selection" class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-rally-accent/25 bg-rally-surface font-bold text-rally-ink">×</button>
+                                </div>
+                                <div class="flex items-center justify-between border-t border-rally-accent/20 pt-2 font-bold text-rally-ink">
+                                    <span>Total Due (Direct to Owner)</span>
+                                    <span class="font-mono text-sm tabular-nums">{{ $staySelectedSummary['formatted_total'] }}</span>
+                                </div>
+                            </div>
+                        @else
+                            <div class="rounded-2xl border border-dashed border-rally-border bg-rally-subtle px-4 py-5 text-center text-xs text-rally-muted">
+                                Pick an <strong class="font-semibold text-slot-available-fg">Available</strong> {{ strtolower($business->unit_label) }} to hold your stay.
+                            </div>
+                        @endif
+
+                        <form wire:submit="confirmStayBooking" class="mt-5 space-y-3.5">
+                            <div>
+                                <label for="stay-customer-name" class="block text-xs font-semibold text-rally-charcoal">Full Name</label>
+                                <input id="stay-customer-name" type="text" wire:model="customerName" required placeholder="e.g. Juan Dela Cruz" class="mt-1 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 text-sm">
+                                @error('customerName') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
+                            </div>
+                            <div>
+                                <label for="stay-customer-phone" class="block text-xs font-semibold text-rally-charcoal">Mobile Number</label>
+                                <input id="stay-customer-phone" type="tel" inputmode="numeric" wire:model="customerPhone" required placeholder="09175550194" class="mt-1 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 font-mono text-sm">
+                                @error('customerPhone') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
+                            </div>
+
+                            @if (! ($staySelectedSummary['is_free'] ?? false) && count($acceptedMethods) > 0)
+                                <div>
+                                    <span class="block text-xs font-semibold text-rally-charcoal">Direct Payment Channel</span>
+                                    <div class="mt-1.5 grid grid-cols-2 gap-2">
+                                        @foreach ($acceptedMethods as $mCase)
+                                            <label wire:key="stay-pm-{{ $mCase->value }}" class="flex min-h-11 cursor-pointer items-center justify-center rounded-xl border px-3 text-xs font-bold transition {{ $paymentMethod === $mCase->value ? 'border-rally-accent bg-rally-accent text-white' : 'border-rally-border bg-rally-subtle text-rally-charcoal' }}">
+                                                <input type="radio" wire:model.live="paymentMethod" value="{{ $mCase->value }}" class="sr-only">
+                                                <span>{{ $mCase->shortLabel() }}</span>
+                                            </label>
+                                        @endforeach
+                                    </div>
+                                </div>
+                            @endif
+
+                            <x-rally.button
+                                type="submit"
+                                variant="primary"
+                                :arrow="true"
+                                class="w-full justify-between"
+                                :disabled="! $staySelectedSummary || $bookingBlocked"
+                                wire:loading.attr="disabled"
+                                wire:target="confirmStayBooking"
+                            >
+                                <span wire:loading.remove wire:target="confirmStayBooking">
+                                    {{ ($staySelectedSummary['is_free'] ?? false) ? 'Confirm Free Stay' : 'Hold Stay & Proceed to Pay' }}
+                                </span>
+                                <span wire:loading wire:target="confirmStayBooking">Locking Stay...</span>
+                            </x-rally.button>
+                        </form>
+                    </div>
+                </aside>
+            </div>
+        @endif
 
         {{-- Mobile Floating Grouped Summary Bar --}}
         @if (count($selectedDetails) > 0)

@@ -31,6 +31,14 @@
             'subtitle' => 'Verified at the reception desk.',
             'pill' => 'Verified',
         ],
+        BookingStatus::CheckedOut => [
+            'class' => 'bg-slot-available-bg text-slot-available-fg border-b border-slot-available-border/40',
+            'title' => 'Checked Out — Stay Completed',
+            'subtitle' => $booking->checked_out_at
+                ? 'Checked out on '.$booking->checked_out_at->timezone('Asia/Manila')->format('M j, Y · h:i A').'. Thank you for booking with us!'
+                : 'Your stay has been checked out. Thank you for booking with us!',
+            'pill' => 'Completed',
+        ],
         BookingStatus::NoShow => [
             'class' => 'bg-slot-danger-bg text-slot-danger-fg border-b border-slot-danger-fg/20',
             'title' => 'No-Show — Slot Released',
@@ -67,7 +75,7 @@
     };
 
     $isInactive = in_array($booking->status, [BookingStatus::Cancelled, BookingStatus::NoShow, BookingStatus::Expired], true);
-    $isTerminal = $isInactive || $booking->status === BookingStatus::CheckedIn;
+    $isTerminal = $isInactive || in_array($booking->status, [BookingStatus::CheckedIn, BookingStatus::CheckedOut], true);
     $isHoldExpiredNow = $booking->status === BookingStatus::PendingVerification && $booking->isHoldExpired();
     $shouldPoll = ! $isTerminal && ! $showReschedulePanel && ! $showRefundPanel;
     $passUrl = route('bookings.pass', ['booking' => $booking->booking_code]);
@@ -288,6 +296,8 @@
                                 <strong class="font-semibold text-rally-ink">Check-In QR Locked.</strong> Upload your online payment receipt screenshot above to unlock your check-in QR.
                             @elseif ($booking->status === BookingStatus::Waitlisted)
                                 <strong class="font-semibold text-rally-ink">Check-In QR Locked.</strong> You are currently #{{ $booking->queue_position ?? 1 }} on the waitlist.
+                            @elseif ($booking->status === BookingStatus::CheckedOut)
+                                <strong class="font-semibold text-slot-available-fg">Stay Completed.</strong> You have been checked out. Keep this receipt link for your records.
                             @else
                                 Pass voided — slot returned to availability.
                             @endif
@@ -434,8 +444,32 @@
                         <dd class="text-right font-mono text-xs font-bold text-rally-charcoal tabular-nums">{{ $displayDate }}</dd>
                     </div>
                     <div class="py-3.5">
-                        <dt class="text-xs font-medium text-rally-muted">Reserved {{ $booking->business?->unitLabelPlural() ?? 'Slots' }}</dt>
+                        <dt class="text-xs font-medium text-rally-muted">{{ $booking->isStayBooking() ? 'Stay Details' : 'Reserved '.($booking->business?->unitLabelPlural() ?? 'Slots') }}</dt>
                         <dd class="mt-2 space-y-2">
+                            @if ($booking->isStayBooking())
+                                @php
+                                    $stayUnitName = $booking->slots->first()?->bookableUnit?->name ?? ($booking->business?->unit_label ?? 'Room');
+                                @endphp
+                                <div class="rounded-xl border border-rally-border bg-rally-subtle p-4 text-xs">
+                                    <div class="flex flex-wrap items-center justify-between gap-2">
+                                        <span class="font-bold text-rally-ink">{{ $stayUnitName }}</span>
+                                        <span class="rounded-full bg-rally-accent-soft px-2.5 py-0.5 font-mono text-[11px] font-bold text-rally-accent">
+                                            {{ ($booking->booking_mode ?? \App\Enums\PricingModel::PerDay)->shortLabel() }}
+                                        </span>
+                                    </div>
+                                    <div class="mt-2 font-mono text-xs font-semibold text-rally-charcoal">{{ $booking->staySummaryLabel() }}</div>
+                                    <div class="mt-2 grid grid-cols-2 gap-2 border-t border-rally-border pt-2 font-mono text-[11px] text-rally-muted">
+                                        <div>
+                                            <span class="block text-[10px] uppercase">Check-In</span>
+                                            <strong class="text-rally-ink">{{ $booking->check_in_at?->timezone('Asia/Manila')->format('M j, Y · h:i A') ?? '—' }}</strong>
+                                        </div>
+                                        <div>
+                                            <span class="block text-[10px] uppercase">Check-Out</span>
+                                            <strong class="text-rally-ink">{{ $booking->check_out_at?->timezone('Asia/Manila')->format('M j, Y · h:i A') ?? '—' }}</strong>
+                                        </div>
+                                    </div>
+                                </div>
+                            @else
                             @foreach ($booking->slots as $bookedSlot)
                                 <div wire:key="pass-slot-{{ $bookedSlot->id }}" class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rally-border bg-rally-subtle px-3.5 py-2.5 text-xs">
                                     <div class="min-w-0">
@@ -454,6 +488,7 @@
                                     <span class="shrink-0 font-mono font-semibold text-rally-charcoal tabular-nums">{{ $bookedSlot->formattedTimeRange() }}</span>
                                 </div>
                             @endforeach
+                            @endif
                         </dd>
                     </div>
                     <div class="flex items-center justify-between gap-4 py-3.5">

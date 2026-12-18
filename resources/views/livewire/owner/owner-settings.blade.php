@@ -59,10 +59,51 @@
                     </div>
                     <div>
                         <label for="max-daily-hours" class="block text-xs font-semibold text-rally-charcoal">Daily Slot Limit</label>
-                        <input id="max-daily-hours" type="number" min="1" max="12" wire:model="maxDailyHoursPerCustomer" class="mt-1.5 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 font-mono text-sm font-semibold text-rally-ink focus:border-rally-accent focus:bg-rally-surface focus:outline-none">
-                        <p class="mt-1 text-[11px] text-rally-muted">Max per customer (1–12)</p>
+                        <input id="max-daily-hours" type="number" min="1" max="24" wire:model="maxDailyHoursPerCustomer" class="mt-1.5 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 font-mono text-sm font-semibold text-rally-ink focus:border-rally-accent focus:bg-rally-surface focus:outline-none">
+                        <p class="mt-1 text-[11px] text-rally-muted">Hourly cap per customer (1–24)</p>
                         @error('maxDailyHoursPerCustomer') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                     </div>
+                </div>
+
+                @php
+                    $hasLodgingModeSelected = array_intersect($enabledBookingModes, ['short_time', 'per_day', 'per_month']) !== [];
+                @endphp
+
+                <div class="mt-5 rounded-2xl border border-rally-border bg-rally-subtle/60 p-4">
+                    <span class="block text-xs font-bold text-rally-ink">Enabled Reservation Modes</span>
+                    <p class="mt-0.5 text-[11px] text-rally-muted">Choose every booking format your business accepts. Your public storefront adapts automatically.</p>
+                    <div class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                        @foreach ($pricingModels as $modeCase)
+                            <label wire:key="owner-mode-{{ $modeCase->value }}" class="flex min-h-12 cursor-pointer items-start gap-2.5 rounded-xl border px-3 py-2.5 text-xs transition {{ in_array($modeCase->value, $enabledBookingModes, true) ? 'border-rally-accent bg-rally-accent-soft text-rally-ink' : 'border-rally-border bg-rally-surface text-rally-charcoal hover:border-rally-accent' }}">
+                                <input type="checkbox" wire:model.live="enabledBookingModes" value="{{ $modeCase->value }}" class="mt-0.5 h-4 w-4 shrink-0 accent-rally-accent">
+                                <span>
+                                    <strong class="block font-bold">{{ $modeCase->label() }}</strong>
+                                    <span class="mt-0.5 block text-[10px] leading-snug text-rally-muted">{{ $modeCase->description() }}</span>
+                                </span>
+                            </label>
+                        @endforeach
+                    </div>
+                    @error('enabledBookingModes') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
+
+                    @if ($hasLodgingModeSelected)
+                        <div class="mt-4 grid grid-cols-1 gap-3 border-t border-rally-border pt-4 sm:grid-cols-3">
+                            <div>
+                                <label for="checkin-time" class="block text-xs font-semibold text-rally-charcoal">Standard Check-In Time</label>
+                                <input id="checkin-time" type="time" wire:model="checkInTime" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-surface px-3 font-mono text-sm">
+                                <p class="mt-1 text-[10px] text-rally-muted">Default 2:00 PM for daily/monthly stays</p>
+                            </div>
+                            <div>
+                                <label for="checkout-time" class="block text-xs font-semibold text-rally-charcoal">Standard Check-Out Time</label>
+                                <input id="checkout-time" type="time" wire:model="checkOutTime" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-surface px-3 font-mono text-sm">
+                                <p class="mt-1 text-[10px] text-rally-muted">Default 12:00 PM (same-day turnaround)</p>
+                            </div>
+                            <div>
+                                <label for="max-advance-days" class="block text-xs font-semibold text-rally-charcoal">Max Advance Booking (Days)</label>
+                                <input id="max-advance-days" type="number" min="1" max="365" wire:model="maxAdvanceBookingDays" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-surface px-3 font-mono text-sm font-semibold text-rally-ink">
+                                <p class="mt-1 text-[10px] text-rally-muted">Up to 365 days ahead for rooms/stays</p>
+                            </div>
+                        </div>
+                    @endif
                 </div>
 
                 <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -352,7 +393,17 @@
                                     </select>
                                 </div>
                                 <div class="sm:col-span-2">
-                                    <label class="block text-[11px] font-semibold text-rally-muted">{{ $rowIsConsumable ? 'Consumable (₱)' : 'Rate / Hr (₱)' }}</label>
+                                    @php
+                                        $rowPricingVal = $unitRow['pricing_model'] ?? 'per_hour';
+                                        $rowRateLabel = match ($rowPricingVal) {
+                                            'per_table_consumable' => 'Consumable (₱)',
+                                            'per_day' => 'Rate / Night (₱)',
+                                            'per_month' => 'Rate / Month (₱)',
+                                            'short_time' => 'Base Rate (₱)',
+                                            default => 'Rate / Hr (₱)',
+                                        };
+                                    @endphp
+                                    <label class="block text-[11px] font-semibold text-rally-muted">{{ $rowRateLabel }}</label>
                                     <input
                                         type="number"
                                         min="0"
@@ -384,7 +435,7 @@
                                         <span class="inline-flex items-center rounded-full border border-slot-available-border/50 bg-slot-available-bg px-3 py-1 text-[11px] font-bold text-slot-available-fg">
                                             Flat ₱{{ number_format((float) ($unitRow['rate'] ?? 0), 0) }} consumable per {{ strtolower($business->unit_label) }} · Credited to coffee/snacks
                                         </span>
-                                    @else
+                                    @elseif (($unitRow['pricing_model'] ?? 'per_hour') === 'per_hour')
                                         <label class="inline-flex min-h-10 cursor-pointer items-center gap-2 text-xs font-semibold text-rally-charcoal">
                                             <input type="checkbox" wire:model.live="unitsState.{{ $index }}.allow_half_hour" class="h-5 w-5 accent-rally-accent">
                                             <span>Allow 30-Min Upsell</span>
@@ -404,6 +455,20 @@
                                             </div>
                                         @endif
                                     @endif
+
+                                    @if (in_array('per_day', $enabledBookingModes, true) && ($unitRow['pricing_model'] ?? '') !== 'per_day')
+                                        <div class="inline-flex items-center gap-1.5">
+                                            <label class="text-[11px] font-semibold text-rally-muted">Optional Daily (₱)</label>
+                                            <input type="number" min="0" step="1" wire:model="unitsState.{{ $index }}.daily_rate" placeholder="e.g. 1500" class="min-h-9 w-24 rounded-lg border border-rally-border bg-rally-subtle px-2 font-mono text-xs font-bold text-rally-ink">
+                                        </div>
+                                    @endif
+
+                                    @if (in_array('per_month', $enabledBookingModes, true) && ($unitRow['pricing_model'] ?? '') !== 'per_month')
+                                        <div class="inline-flex items-center gap-1.5">
+                                            <label class="text-[11px] font-semibold text-rally-muted">Optional Monthly (₱)</label>
+                                            <input type="number" min="0" step="1" wire:model="unitsState.{{ $index }}.monthly_rate" placeholder="e.g. 12000" class="min-h-9 w-28 rounded-lg border border-rally-border bg-rally-subtle px-2 font-mono text-xs font-bold text-rally-ink">
+                                        </div>
+                                    @endif
                                 </div>
                                 <button
                                     type="button"
@@ -413,6 +478,71 @@
                                     Delete Unused
                                 </button>
                             </div>
+
+                            @if (in_array('short_time', $enabledBookingModes, true))
+                                @php
+                                    $unitModelForPkgs = $unitsById->get($unitRow['id']);
+                                    $unitPkgs = $unitModelForPkgs?->ratePackages ?? collect();
+                                @endphp
+                                <div class="rounded-xl border border-rally-border/80 bg-rally-subtle/50 p-3">
+                                    <div class="flex flex-wrap items-center justify-between gap-2">
+                                        <span class="text-[11px] font-bold tracking-wide text-rally-ink uppercase">Short-Time Rate Packages (3 / 6 / 12 / 24 hrs)</span>
+                                        <button
+                                            type="button"
+                                            wire:click="seedDefaultPackages({{ $unitRow['id'] }})"
+                                            class="min-h-8 cursor-pointer rounded-lg border border-rally-border bg-rally-surface px-2.5 text-[11px] font-bold text-rally-accent hover:border-rally-accent"
+                                        >
+                                            + Add 3h / 6h / 12h / 24h Presets
+                                        </button>
+                                    </div>
+                                    @if ($unitPkgs->isNotEmpty())
+                                        <div class="mt-2 flex flex-wrap gap-2">
+                                            @foreach ($unitPkgs as $pkg)
+                                                <div wire:key="unit-pkg-{{ $pkg->id }}" class="inline-flex items-center gap-2 rounded-lg border border-rally-border bg-rally-surface px-2.5 py-1.5 text-xs {{ $pkg->is_active ? '' : 'opacity-55' }}">
+                                                    <span class="font-semibold text-rally-ink">{{ $pkg->label }}</span>
+                                                    <span class="font-mono text-[11px] font-bold text-rally-accent">{{ $pkg->formattedPrice() }}</span>
+                                                    <button type="button" wire:click="toggleRatePackage({{ $pkg->id }})" class="cursor-pointer text-[10px] font-bold text-rally-muted hover:text-rally-ink">{{ $pkg->is_active ? 'Pause' : 'Enable' }}</button>
+                                                    <button type="button" wire:click="deleteRatePackage({{ $pkg->id }})" class="cursor-pointer text-[10px] font-bold text-slot-danger-fg hover:underline">Remove</button>
+                                                </div>
+                                            @endforeach
+                                        </div>
+                                    @else
+                                        <p class="mt-1.5 text-[11px] text-rally-muted">No short-time packages configured for this {{ strtolower($business->unit_label) }} yet.</p>
+                                    @endif
+
+                                    <div class="mt-2.5 flex flex-wrap items-end gap-2">
+                                        <div class="min-w-36 flex-1">
+                                            <label class="block text-[10px] font-semibold text-rally-muted">Package Label</label>
+                                            <input type="text" wire:model="newPackageLabel" placeholder="e.g. 6 Hours Short-Time" class="mt-0.5 min-h-9 w-full rounded-lg border border-rally-border bg-rally-surface px-2.5 text-xs">
+                                        </div>
+                                        <div class="w-24">
+                                            <label class="block text-[10px] font-semibold text-rally-muted">Mins</label>
+                                            <select wire:model="newPackageDurationMinutes" class="mt-0.5 min-h-9 w-full rounded-lg border border-rally-border bg-rally-surface px-2 font-mono text-xs">
+                                                <option value="60">1 hr</option>
+                                                <option value="120">2 hrs</option>
+                                                <option value="180">3 hrs</option>
+                                                <option value="360">6 hrs</option>
+                                                <option value="720">12 hrs</option>
+                                                <option value="1440">24 hrs</option>
+                                            </select>
+                                        </div>
+                                        <div class="w-24">
+                                            <label class="block text-[10px] font-semibold text-rally-muted">Price (₱)</label>
+                                            <input type="number" min="0" step="1" wire:model="newPackagePrice" class="mt-0.5 min-h-9 w-full rounded-lg border border-rally-border bg-rally-surface px-2 font-mono text-xs font-bold">
+                                        </div>
+                                        <button
+                                            type="button"
+                                            wire:click="addRatePackage({{ $unitRow['id'] }})"
+                                            class="min-h-9 cursor-pointer rounded-lg bg-rally-accent px-3 text-xs font-bold text-white hover:bg-rally-accent-hover"
+                                        >
+                                            Add Package
+                                        </button>
+                                    </div>
+                                    @if ($packageError)
+                                        <p class="mt-1 text-xs text-slot-danger-fg">{{ $packageError }}</p>
+                                    @endif
+                                </div>
+                            @endif
                         </div>
                     @endforeach
                 </div>

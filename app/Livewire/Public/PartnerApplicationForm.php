@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Public;
 
+use App\Enums\PricingModel;
 use App\Services\BusinessAdminService;
 use App\Services\BusinessCategoryService;
 use App\Services\PartnerApplicationService;
@@ -18,6 +19,9 @@ class PartnerApplicationForm extends Component
     public string $category = 'sports_court';
 
     public string $unitLabel = 'Court';
+
+    /** @var array<int, string> */
+    public array $preferredBookingModes = ['per_hour'];
 
     public string $unitsCount = '2';
 
@@ -50,6 +54,7 @@ class PartnerApplicationForm extends Component
         if ($defaultCategory !== null) {
             $this->category = $defaultCategory->slug;
             $this->unitLabel = $defaultCategory->defaultUnitLabel();
+            $this->preferredBookingModes = $defaultCategory->defaultBookingModes();
         }
     }
 
@@ -58,6 +63,7 @@ class PartnerApplicationForm extends Component
         $parsed = $categoryService->findActiveBySlug($value);
         if ($parsed !== null) {
             $this->unitLabel = $parsed->defaultUnitLabel();
+            $this->preferredBookingModes = $parsed->defaultBookingModes();
         }
     }
 
@@ -100,6 +106,8 @@ class PartnerApplicationForm extends Component
                 ],
                 'category' => ['required', 'string', Rule::exists('business_categories', 'slug')->where('is_active', true)],
                 'unitLabel' => ['required', 'string', 'min:2', 'max:40'],
+                'preferredBookingModes' => ['required', 'array', 'min:1'],
+                'preferredBookingModes.*' => ['string', Rule::in(PricingModel::values())],
                 'unitsCount' => ['required', 'regex:/^\d+$/', 'integer', 'min:1', 'max:50'],
                 'startingRate' => ['required', 'regex:/^\d+$/', 'integer', 'min:0', 'max:100000'],
                 'address' => ['required', 'string', 'min:4', 'max:255'],
@@ -132,6 +140,7 @@ class PartnerApplicationForm extends Component
                 'business_name' => $this->businessName,
                 'category' => $this->category,
                 'unit_label' => $this->unitLabel,
+                'preferred_booking_modes' => PricingModel::sanitizeValues($this->preferredBookingModes),
                 'units_count' => (int) $this->unitsCount,
                 'starting_rate' => (float) $this->startingRate,
                 'address' => $this->address,
@@ -175,6 +184,7 @@ class PartnerApplicationForm extends Component
     {
         return view('livewire.public.partner-application-form', [
             'categories' => $categoryService->active(),
+            'bookingModes' => PricingModel::cases(),
         ]);
     }
 }

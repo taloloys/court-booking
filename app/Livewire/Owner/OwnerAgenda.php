@@ -4,6 +4,7 @@ namespace App\Livewire\Owner;
 
 use App\Enums\BookingStatus;
 use App\Enums\PaymentDenialReason;
+use App\Enums\PricingModel;
 use App\Enums\RefundStatus;
 use App\Enums\StaffPermission;
 use App\Enums\SubscriptionPaymentStatus;
@@ -15,6 +16,7 @@ use App\Models\User;
 use App\Services\BusinessPaymentSettingsService;
 use App\Services\SlotAvailabilityService;
 use App\Services\SlotBookingService;
+use App\Services\StayBookingService;
 use App\Services\WalkInBlockerService;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
@@ -119,12 +121,52 @@ class OwnerAgenda extends Component
 
     public ?string $consumableError = null;
 
+    // Extend Stay Modal (Owner-Only)
+    public bool $showExtendStayModal = false;
+
+    #[Locked]
+    public ?int $extendBookingId = null;
+
+    public string $extendBookingLabel = '';
+
+    #[Locked]
+    public string $extendBookingMode = 'per_day';
+
+    public int $extendUnits = 1;
+
+    public ?string $extendStayError = null;
+
+    // Walk-In Stay Block Modal (Lodging Modes)
+    public bool $showWalkInStayModal = false;
+
+    public ?int $walkInStayUnitId = null;
+
+    public string $walkInStayMode = 'per_day';
+
+    public string $walkInStayStartDate = '';
+
+    public string $walkInStayEndDate = '';
+
+    public string $walkInStayStartTime = '14:00';
+
+    public ?int $walkInStayPackageId = null;
+
+    public int $walkInStayMonths = 1;
+
+    public string $walkInStayGuestLabel = '';
+
+    public ?string $walkInStayError = null;
+
     public function mount(): void
     {
         $this->business = $this->resolveBusiness();
         $actor = $this->authorizeOperationalAction();
         $this->date = $this->resolveValidDate($this->date);
         $this->activeUnitId = $this->business->activeUnits()->value('id');
+
+        if ($this->business->hasLodgingModes() && ! $this->business->hasHourlyGridModes()) {
+            $this->viewMode = 'stays';
+        }
 
         if ($actor->canManageBusiness($this->business) && $this->business->needsRenewalPopup()) {
             $hasPendingRenewal = $this->business->subscriptionPayments()
@@ -161,7 +203,7 @@ class OwnerAgenda extends Component
 
     public function nextDate(): void
     {
-        $maxDate = CarbonImmutable::now('Asia/Manila')->startOfDay()->addDays(14);
+        $maxDate = CarbonImmutable::now('Asia/Manila')->startOfDay()->addDays($this->business->effectiveAdvanceBookingDays());
         $current = CarbonImmutable::parse($this->resolveValidDate($this->date), 'Asia/Manila')->startOfDay();
 
         if ($current->lessThan($maxDate)) {
@@ -189,9 +231,144 @@ class OwnerAgenda extends Component
 
     public function setViewMode(string $mode): void
     {
-        if (in_array($mode, ['grid', 'timeline'], true)) {
+        if (in_array($mode, ['grid', 'timeline', 'stays'], true)) {
             $this->viewMode = $mode;
             $this->inspectedSlotKey = null;
+        }
+    }
+
+    public function checkOutBooking(int $bookingId, StayBookingService $stayService): void
+    {
+        $actor = $this->authorizeOperationalAction(StaffPermission::CheckIn);
+
+        $booking = Booking::query()
+            ->where('business_id', $this->business->id)
+            ->findOrFail($bookingId);
+
+        try {
+            $checkedOut = $stayService->checkOut($actor, $booking, releaseRemainingSlots: true);
+            $this->inspectedSlotKey = null;
+            $this->dispatch('rally-toast', message: "Checked out {$checkedOut->customer_name} ({$checkedOut->booking_code}). Room locks released.");
+        } catch (\Throwable $e) {
+            $this->dispatch('rally-toast', message: $e->getMessage());
+        }
+    }
+
+    public function openExtendStayModal(int $bookingId): void
+    {
+        $this->authorizeOwnerFinancialAction();
+        $this->extendStayError = null;
+
+        $booking = Booking::query()
+            ->where('business_id', $this->business->id)
+            ->findOrFail($bookingId);
+
+        $this->extendBookingId = $booking->id;
+        $this->extendBookingLabel = "{$booking->customer_name} ({$booking->booking_code})";
+        $this->extendBookingMode = ($booking->booking_mode ?? PricingModel::PerDay)->value;
+        $this->extendUnits = 1;
+        $this->showExtendStayModal = true;
+    }
+
+    public function closeExtendStayModal(): void
+    {
+        $this->showExtendStayModal = false;
+        $this->extendBookingId = null;
+        $this->extendStayError = null;
+    }
+
+    public function submitExtendStay(StayBookingService $stayService): void
+    {
+        $actor = $this->authorizeOwnerFinancialAction();
+        $this->extendStayError = null;
+
+        if ($this->extendBookingId === null) {
+            return;
+        }
+
+        $booking = Booking::query()
+            ->where('business_id', $this->business->id)
+            ->findOrFail($this->extendBookingId);
+
+        try {
+            $updated = $stayService->extendStay($actor, $booking, max(1, (int) $this->extendUnits));
+            $this->closeExtendStayModal();
+            $this->dispatch('rally-toast', message: "Extended {$updated->customer_name}'s stay to ".$updated->check_out_at?->timezone('Asia/Manila')->format('M j, Y · h:i A').'.');
+        } catch (\Throwable $e) {
+            $this->extendStayError = $e->getMessage();
+        }
+    }
+
+    public function openWalkInStayModal(): void
+    {
+        $this->authorizeOperationalAction(StaffPermission::ManageWalkIns);
+        $this->walkInStayError = null;
+
+        $firstUnit = $this->business->activeUnits()->with('activeRatePackages')->first();
+        $this->walkInStayUnitId = $firstUnit?->id;
+        $this->walkInStayMode = $this->business->supportsBookingMode(PricingModel::PerDay)
+            ? PricingModel::PerDay->value
+            : ($this->business->supportsBookingMode(PricingModel::ShortTime)
+                ? PricingModel::ShortTime->value
+                : PricingModel::PerMonth->value);
+        $this->walkInStayStartDate = $this->date;
+        $this->walkInStayEndDate = CarbonImmutable::parse($this->date, 'Asia/Manila')->addDay()->toDateString();
+        $this->walkInStayStartTime = CarbonImmutable::now('Asia/Manila')->format('H:00');
+        $this->walkInStayPackageId = $firstUnit?->activeRatePackages->first()?->id;
+        $this->walkInStayMonths = 1;
+        $this->walkInStayGuestLabel = '';
+        $this->showWalkInStayModal = true;
+    }
+
+    public function closeWalkInStayModal(): void
+    {
+        $this->showWalkInStayModal = false;
+        $this->walkInStayError = null;
+    }
+
+    public function submitWalkInStay(StayBookingService $stayService): void
+    {
+        $actor = $this->authorizeOperationalAction(StaffPermission::ManageWalkIns);
+        $this->walkInStayError = null;
+
+        $unit = BookableUnit::query()
+            ->where('business_id', $this->business->id)
+            ->where('is_active', true)
+            ->find($this->walkInStayUnitId);
+
+        if ($unit === null) {
+            $this->walkInStayError = 'Select an active '.$this->business->unit_label.'.';
+
+            return;
+        }
+
+        $mode = PricingModel::tryFrom($this->walkInStayMode);
+        if ($mode === null || ! $mode->isLodging()) {
+            $this->walkInStayError = 'Select a valid stay mode.';
+
+            return;
+        }
+
+        try {
+            $booking = $stayService->walkInBlockStay(
+                actor: $actor,
+                unit: $unit,
+                mode: $mode,
+                params: [
+                    'date' => $this->walkInStayStartDate,
+                    'start_time' => $this->walkInStayStartTime,
+                    'package_id' => $this->walkInStayPackageId,
+                    'check_in_date' => $this->walkInStayStartDate,
+                    'check_out_date' => $this->walkInStayEndDate,
+                    'move_in_date' => $this->walkInStayStartDate,
+                    'months' => $this->walkInStayMonths,
+                ],
+                guestLabel: $this->walkInStayGuestLabel,
+            );
+            $this->closeWalkInStayModal();
+            $this->dispatch('rally-toast', message: "Walk-in stay locked on {$unit->name} ({$booking->booking_code}).");
+        } catch (\Throwable $e) {
+            $this->walkInStayError = $e->getMessage();
         }
     }
 
@@ -870,7 +1047,18 @@ class OwnerAgenda extends Component
             + ($canCheckIn ? count($awaitingCheckIn) : 0)
             + ($canManageBusiness ? $pendingRefundRequests->count() : 0);
 
+        $hasLodgingModes = $this->business->hasLodgingModes();
+        $lodgingAgenda = $hasLodgingModes
+            ? $availabilityService->getLodgingAgenda($this->business, $this->date)
+            : null;
+        $walkInStayUnits = $this->showWalkInStayModal
+            ? $this->business->activeUnits()->with('activeRatePackages')->get()
+            : collect();
+
         return view('livewire.owner.owner-agenda', [
+            'hasLodgingModes' => $hasLodgingModes,
+            'lodgingAgenda' => $lodgingAgenda,
+            'walkInStayUnits' => $walkInStayUnits,
             'matrix' => $matrix,
             'units' => $units,
             'activeUnit' => $activeUnit,
@@ -916,6 +1104,8 @@ class OwnerAgenda extends Component
                 || $this->showDenialModal
                 || $this->showRefundModal
                 || $this->showConsumableModal
+                || $this->showExtendStayModal
+                || $this->showWalkInStayModal
                 || $this->showBillingWarningModal
                 || $this->showRenewalForm,
         ])->layoutData([
@@ -983,7 +1173,7 @@ class OwnerAgenda extends Component
     private function resolveValidDate(string $raw): string
     {
         $today = CarbonImmutable::now('Asia/Manila')->startOfDay();
-        $maxDate = $today->addDays(14);
+        $maxDate = $today->addDays($this->business->effectiveAdvanceBookingDays());
 
         if ($raw === '') {
             return $today->toDateString();

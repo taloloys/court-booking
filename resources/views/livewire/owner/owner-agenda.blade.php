@@ -214,7 +214,18 @@
                 </div>
 
                 {{-- Integrated View Switcher (Replaces Obtrusive Floating Bottom Dock) --}}
-                <div class="grid w-full grid-cols-2 items-center gap-1 rounded-[14px] border border-rally-border bg-rally-subtle p-1 sm:inline-flex sm:w-fit" role="tablist" aria-label="Switch agenda view">
+                <div class="grid w-full {{ $hasLodgingModes ? 'grid-cols-3' : 'grid-cols-2' }} items-center gap-1 rounded-[14px] border border-rally-border bg-rally-subtle p-1 sm:inline-flex sm:w-fit" role="tablist" aria-label="Switch agenda view">
+                    @if ($hasLodgingModes)
+                        <button
+                            type="button"
+                            role="tab"
+                            wire:click="setViewMode('stays')"
+                            aria-selected="{{ $viewMode === 'stays' ? 'true' : 'false' }}"
+                            class="min-h-10 cursor-pointer truncate rounded-[10px] px-3 text-xs font-bold transition sm:px-3.5 {{ $viewMode === 'stays' ? 'bg-rally-surface text-rally-ink shadow-xs ring-1 ring-rally-border' : 'text-rally-muted hover:text-rally-ink' }}"
+                        >
+                            Stays &amp; Rooms
+                        </button>
+                    @endif
                     <button
                         type="button"
                         role="tab"
@@ -235,6 +246,90 @@
                     </button>
                 </div>
             </div>
+
+            @if ($viewMode === 'stays' && $lodgingAgenda)
+                <div class="mt-4 space-y-5 border-t border-rally-border pt-4">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex flex-wrap items-center gap-2 text-xs">
+                            <span class="rounded-full bg-rally-accent-soft px-3 py-1 font-mono font-bold text-rally-accent">Arrivals: {{ $lodgingAgenda['counts']['arrivals'] }}</span>
+                            <span class="rounded-full bg-slot-checked-bg px-3 py-1 font-mono font-bold text-slot-checked-fg">Occupied: {{ $lodgingAgenda['counts']['occupied'] }}</span>
+                            <span class="rounded-full bg-slot-waitlist-bg px-3 py-1 font-mono font-bold text-slot-waitlist-fg">Departures: {{ $lodgingAgenda['counts']['departures'] }}</span>
+                            @if ($lodgingAgenda['counts']['overdue'] > 0)
+                                <span class="rounded-full bg-slot-danger-bg px-3 py-1 font-mono font-bold text-slot-danger-fg">Overdue Check-Out: {{ $lodgingAgenda['counts']['overdue'] }}</span>
+                            @endif
+                            <span class="rounded-full bg-slot-available-bg px-3 py-1 font-mono font-bold text-slot-available-fg">Checked Out: {{ $lodgingAgenda['counts']['checked_out'] }}</span>
+                        </div>
+
+                        @if ($canManageWalkIns)
+                            <button
+                                type="button"
+                                wire:click="openWalkInStayModal"
+                                class="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl bg-rally-accent px-4 text-xs font-bold text-white transition hover:bg-rally-accent-hover"
+                            >
+                                + 1-Tap Walk-In Stay
+                            </button>
+                        @endif
+                    </div>
+
+                    @if (count($lodgingAgenda['occupied']) === 0 && count($lodgingAgenda['arrivals']) === 0 && count($lodgingAgenda['checked_out']) === 0)
+                        <div class="rounded-2xl border border-dashed border-rally-border bg-rally-subtle p-8 text-center text-xs text-rally-muted">
+                            No Short-Time, Per-Day, or Monthly stays scheduled for {{ $selectedDateLabel }}.
+                        </div>
+                    @else
+                        <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+                            @foreach ($lodgingAgenda['occupied'] as $stay)
+                                <div wire:key="stay-card-{{ $stay['id'] }}" class="rounded-2xl border p-4 {{ $stay['is_overdue_checkout'] ? 'border-slot-danger-fg/50 bg-slot-danger-bg/35' : 'border-rally-border bg-rally-surface' }}">
+                                    <div class="flex flex-wrap items-start justify-between gap-2">
+                                        <div>
+                                            <div class="flex flex-wrap items-center gap-1.5">
+                                                <span class="text-sm font-bold text-rally-ink">{{ $stay['unit_name'] }}</span>
+                                                <span class="rounded-full bg-rally-accent-soft px-2 py-0.5 font-mono text-[10px] font-bold text-rally-accent">{{ $stay['booking_mode_label'] }}</span>
+                                                <x-rally.status-pill :variant="$stay['status_variant']">{{ $stay['status_label'] }}</x-rally.status-pill>
+                                                @if ($stay['is_overdue_checkout'])
+                                                    <x-rally.status-pill variant="cancelled">Overdue Check-Out</x-rally.status-pill>
+                                                @endif
+                                            </div>
+                                            <div class="mt-1 text-xs font-semibold text-rally-charcoal">{{ $stay['customer_name'] }} · <span class="font-mono text-[11px] text-rally-muted">{{ $stay['booking_code'] }}</span></div>
+                                            <div class="mt-0.5 font-mono text-[11px] text-rally-muted">{{ $stay['stay_summary'] }} · <strong class="text-rally-ink">{{ $stay['formatted_total'] }}</strong></div>
+                                        </div>
+                                    </div>
+
+                                    <div class="mt-3 flex flex-wrap items-center gap-2 border-t border-rally-border pt-3">
+                                        @if ($canCheckIn && $stay['can_check_in'])
+                                            <button type="button" wire:click="checkInBooking({{ $stay['id'] }})" class="min-h-10 cursor-pointer rounded-xl bg-rally-accent px-3.5 text-xs font-bold text-white hover:bg-rally-accent-hover">
+                                                Check In
+                                            </button>
+                                        @endif
+                                        @if ($canCheckIn && $stay['can_check_out'])
+                                            <button type="button" wire:click="checkOutBooking({{ $stay['id'] }})" wire:confirm="Check out {{ $stay['customer_name'] }} now and free any remaining locked dates?" class="min-h-10 cursor-pointer rounded-xl bg-rally-ink px-3.5 text-xs font-bold text-white hover:bg-rally-ink-deep">
+                                                Check Out / Free Room
+                                            </button>
+                                        @endif
+                                        @if ($canManageBusiness && $stay['can_extend'])
+                                            <button type="button" wire:click="openExtendStayModal({{ $stay['id'] }})" class="min-h-10 cursor-pointer rounded-xl border border-rally-border bg-rally-subtle px-3.5 text-xs font-bold text-rally-ink hover:border-rally-accent">
+                                                Extend Stay
+                                            </button>
+                                        @endif
+                                    </div>
+                                </div>
+                            @endforeach
+
+                            @foreach ($lodgingAgenda['checked_out'] as $doneStay)
+                                <div wire:key="stay-done-{{ $doneStay['id'] }}" class="rounded-2xl border border-rally-border/70 bg-rally-subtle/60 p-4 opacity-85">
+                                    <div class="flex flex-wrap items-center justify-between gap-2">
+                                        <span class="text-sm font-bold text-rally-ink">{{ $doneStay['unit_name'] }} · {{ $doneStay['customer_name'] }}</span>
+                                        <x-rally.status-pill variant="checked_out">Checked Out ✓</x-rally.status-pill>
+                                    </div>
+                                    <div class="mt-1 font-mono text-[11px] text-rally-muted">{{ $doneStay['booking_code'] }} · {{ $doneStay['stay_summary'] }} · {{ $doneStay['formatted_total'] }}</div>
+                                    @if ($doneStay['checked_out_at_label'])
+                                        <div class="mt-1 text-[11px] font-semibold text-slot-available-fg">Departed {{ $doneStay['checked_out_at_label'] }}</div>
+                                    @endif
+                                </div>
+                            @endforeach
+                        </div>
+                    @endif
+                </div>
+            @endif
 
             {{-- Single Compact Resource Selector Strip (Replaces Duplicate Status Strip + Tabs) --}}
             @if ($viewMode === 'grid' && count($units) > 0)
@@ -1079,6 +1174,111 @@
                             </button>
                         </div>
                     @endif
+                </div>
+            </div>
+        @endif
+        @if ($showExtendStayModal)
+            <div class="fixed inset-0 z-50 flex items-end justify-center bg-rally-ink-deep/75 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" wire:click.self="closeExtendStayModal">
+                <div class="rally-sheet-enter w-full max-w-md rounded-t-3xl border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-float)] sm:rounded-3xl" role="dialog" aria-modal="true">
+                    <h3 class="text-lg font-bold text-rally-ink">Extend Stay</h3>
+                    <p class="mt-1 text-xs text-rally-muted">{{ $extendBookingLabel }}</p>
+                    @if ($extendStayError)
+                        <div role="alert" class="mt-3 rounded-xl border border-slot-danger-fg/30 bg-slot-danger-bg px-3 py-2 text-xs font-semibold text-slot-danger-fg">{{ $extendStayError }}</div>
+                    @endif
+                    <form wire:submit="submitExtendStay" class="mt-4 space-y-4">
+                        <div>
+                            <label for="extend-units" class="block text-xs font-semibold text-rally-charcoal">
+                                Additional {{ $extendBookingMode === 'per_month' ? 'Months' : 'Nights' }}
+                            </label>
+                            <input id="extend-units" type="number" min="1" max="{{ $extendBookingMode === 'per_month' ? 12 : 30 }}" wire:model="extendUnits" required class="mt-1 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 font-mono text-sm font-bold text-rally-ink">
+                        </div>
+                        <div class="flex justify-end gap-2">
+                            <button type="button" wire:click="closeExtendStayModal" class="min-h-11 cursor-pointer rounded-xl border border-rally-border px-4 text-xs font-bold text-rally-charcoal">Cancel</button>
+                            <button type="submit" class="min-h-11 cursor-pointer rounded-xl bg-rally-accent px-5 text-xs font-bold text-white hover:bg-rally-accent-hover">Confirm Extension</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        @endif
+
+        @if ($showWalkInStayModal)
+            <div class="fixed inset-0 z-50 flex items-end justify-center bg-rally-ink-deep/75 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" wire:click.self="closeWalkInStayModal">
+                <div class="rally-sheet-enter w-full max-w-md rounded-t-3xl border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-float)] sm:rounded-3xl" role="dialog" aria-modal="true">
+                    <h3 class="text-lg font-bold text-rally-ink">1-Tap Walk-In Stay Block</h3>
+                    <p class="mt-1 text-xs text-rally-muted">Lock a room immediately for an on-site guest.</p>
+                    @if ($walkInStayError)
+                        <div role="alert" class="mt-3 rounded-xl border border-slot-danger-fg/30 bg-slot-danger-bg px-3 py-2 text-xs font-semibold text-slot-danger-fg">{{ $walkInStayError }}</div>
+                    @endif
+                    <form wire:submit="submitWalkInStay" class="mt-4 space-y-3">
+                        <div>
+                            <label for="wi-unit" class="block text-xs font-semibold text-rally-charcoal">{{ $business->unit_label }}</label>
+                            <select id="wi-unit" wire:model.live="walkInStayUnitId" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-sm font-semibold">
+                                @foreach ($walkInStayUnits as $wUnit)
+                                    <option value="{{ $wUnit->id }}">{{ $wUnit->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label for="wi-mode" class="block text-xs font-semibold text-rally-charcoal">Stay Mode</label>
+                            <select id="wi-mode" wire:model.live="walkInStayMode" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-sm font-semibold">
+                                <option value="short_time">Short-Time Package</option>
+                                <option value="per_day">Per Day / Night</option>
+                                <option value="per_month">Monthly</option>
+                            </select>
+                        </div>
+                        @if ($walkInStayMode === 'short_time')
+                            @php $selectedWiUnit = $walkInStayUnits->firstWhere('id', (int) $walkInStayUnitId); @endphp
+                            <div class="grid grid-cols-2 gap-2">
+                                <div>
+                                    <label class="block text-xs font-semibold text-rally-charcoal">Date</label>
+                                    <input type="date" wire:model="walkInStayStartDate" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-xs">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-rally-charcoal">Start Time</label>
+                                    <input type="time" wire:model="walkInStayStartTime" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-xs">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-rally-charcoal">Package</label>
+                                <select wire:model="walkInStayPackageId" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-xs font-semibold">
+                                    <option value="">Select package...</option>
+                                    @foreach ($selectedWiUnit?->activeRatePackages ?? [] as $wPkg)
+                                        <option value="{{ $wPkg->id }}">{{ $wPkg->label }} ({{ $wPkg->formattedPrice() }})</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        @elseif ($walkInStayMode === 'per_day')
+                            <div class="grid grid-cols-2 gap-2">
+                                <div>
+                                    <label class="block text-xs font-semibold text-rally-charcoal">Check-In</label>
+                                    <input type="date" wire:model="walkInStayStartDate" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-xs">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-rally-charcoal">Check-Out</label>
+                                    <input type="date" wire:model="walkInStayEndDate" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-xs">
+                                </div>
+                            </div>
+                        @else
+                            <div class="grid grid-cols-2 gap-2">
+                                <div>
+                                    <label class="block text-xs font-semibold text-rally-charcoal">Move-In Date</label>
+                                    <input type="date" wire:model="walkInStayStartDate" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-xs">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-rally-charcoal">Months</label>
+                                    <input type="number" min="1" max="12" wire:model="walkInStayMonths" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-xs font-bold">
+                                </div>
+                            </div>
+                        @endif
+                        <div>
+                            <label class="block text-xs font-semibold text-rally-charcoal">Guest Name / Note (Optional)</label>
+                            <input type="text" wire:model="walkInStayGuestLabel" placeholder="Walk-In Guest" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-sm">
+                        </div>
+                        <div class="flex justify-end gap-2 pt-2">
+                            <button type="button" wire:click="closeWalkInStayModal" class="min-h-11 cursor-pointer rounded-xl border border-rally-border px-4 text-xs font-bold text-rally-charcoal">Cancel</button>
+                            <button type="submit" class="min-h-11 cursor-pointer rounded-xl bg-rally-accent px-5 text-xs font-bold text-white hover:bg-rally-accent-hover">Lock Walk-In Stay</button>
+                        </div>
+                    </form>
                 </div>
             </div>
         @endif

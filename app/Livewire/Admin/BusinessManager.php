@@ -60,6 +60,15 @@ class BusinessManager extends Component
 
     public bool $newGroupSessionsEnabled = false;
 
+    /** @var array<int, string> */
+    public array $newEnabledBookingModes = ['per_hour'];
+
+    public string $newCheckInTime = '14:00';
+
+    public string $newCheckOutTime = '12:00';
+
+    public int $newMaxAdvanceBookingDays = 14;
+
     public string $newUnitName = 'Court 1';
 
     public string $newUnitPricingModel = 'per_hour';
@@ -90,6 +99,15 @@ class BusinessManager extends Component
     public string $editSessionLabel = 'Open Play';
 
     public bool $editGroupSessionsEnabled = false;
+
+    /** @var array<int, string> */
+    public array $editEnabledBookingModes = ['per_hour'];
+
+    public string $editCheckInTime = '14:00';
+
+    public string $editCheckOutTime = '12:00';
+
+    public int $editMaxAdvanceBookingDays = 14;
 
     public string $editAddress = '';
 
@@ -278,9 +296,9 @@ class BusinessManager extends Component
             $this->newUnitLabel = $defaultCat->defaultUnitLabel();
             $this->newUnitName = $defaultCat->defaultUnitLabel().' 1';
             $this->newGroupSessionsEnabled = $defaultCat->default_group_sessions_enabled;
-            $this->newUnitPricingModel = in_array($defaultCat->slug, ['study_hub', 'coffee_shop'], true)
-                ? PricingModel::PerTableConsumable->value
-                : PricingModel::PerHour->value;
+            $this->newEnabledBookingModes = $defaultCat->defaultBookingModes();
+            $this->newUnitPricingModel = $defaultCat->primaryDefaultPricingModel()->value;
+            $this->newMaxAdvanceBookingDays = $defaultCat->primaryDefaultPricingModel()->defaultAdvanceBookingDays();
         }
 
         $this->showOnboardModal = true;
@@ -298,9 +316,9 @@ class BusinessManager extends Component
             $this->newUnitLabel = $cat->defaultUnitLabel();
             $this->newUnitName = $cat->defaultUnitLabel().' 1';
             $this->newGroupSessionsEnabled = $cat->default_group_sessions_enabled;
-            $this->newUnitPricingModel = in_array($cat->slug, ['study_hub', 'coffee_shop'], true)
-                ? PricingModel::PerTableConsumable->value
-                : PricingModel::PerHour->value;
+            $this->newEnabledBookingModes = $cat->defaultBookingModes();
+            $this->newUnitPricingModel = $cat->primaryDefaultPricingModel()->value;
+            $this->newMaxAdvanceBookingDays = $cat->primaryDefaultPricingModel()->defaultAdvanceBookingDays();
         }
     }
 
@@ -329,7 +347,12 @@ class BusinessManager extends Component
             'newContactPhone' => ['required', 'regex:/^[0-9]{10,13}$/'],
             'newOperatingOpen' => ['required', 'date_format:H:i'],
             'newOperatingClose' => ['required', 'date_format:H:i', 'after:newOperatingOpen'],
-            'newMaxDailyHours' => ['required', 'integer', 'min:1', 'max:12'],
+            'newMaxDailyHours' => ['required', 'integer', 'min:1', 'max:24'],
+            'newEnabledBookingModes' => ['required', 'array', 'min:1'],
+            'newEnabledBookingModes.*' => ['string', Rule::in(PricingModel::values())],
+            'newCheckInTime' => ['required', 'date_format:H:i'],
+            'newCheckOutTime' => ['required', 'date_format:H:i'],
+            'newMaxAdvanceBookingDays' => ['required', 'integer', 'min:1', 'max:365'],
             'newUnitName' => ['required', 'string', 'min:1', 'max:100'],
             'newUnitPricingModel' => ['required', 'string', Rule::in(PricingModel::values())],
             'newUnitRate' => ['required', 'numeric', 'min:0', 'max:100000'],
@@ -352,6 +375,10 @@ class BusinessManager extends Component
                 'operating_close_time' => $this->newOperatingClose,
                 'max_daily_hours_per_customer' => $this->newMaxDailyHours,
                 'group_sessions_enabled' => $this->newGroupSessionsEnabled,
+                'enabled_booking_modes' => PricingModel::sanitizeValues($this->newEnabledBookingModes),
+                'check_in_time' => $this->newCheckInTime,
+                'check_out_time' => $this->newCheckOutTime,
+                'max_advance_booking_days' => $this->newMaxAdvanceBookingDays,
                 'unit_name' => $this->newUnitName,
                 'unit_pricing_model' => $this->newUnitPricingModel,
                 'unit_rate' => $this->newUnitRate,
@@ -390,6 +417,10 @@ class BusinessManager extends Component
         $this->editUnitLabel = $business->unit_label;
         $this->editSessionLabel = $business->session_label;
         $this->editGroupSessionsEnabled = $business->group_sessions_enabled;
+        $this->editEnabledBookingModes = $business->enabledBookingModeValues();
+        $this->editCheckInTime = substr($business->normalizedCheckInTime(), 0, 5);
+        $this->editCheckOutTime = substr($business->normalizedCheckOutTime(), 0, 5);
+        $this->editMaxAdvanceBookingDays = $business->effectiveAdvanceBookingDays();
         $this->editAddress = $business->address;
         $this->editContactPhone = preg_replace('/\D+/', '', (string) $business->contact_phone) ?? (string) $business->contact_phone;
         $this->editOperatingOpen = substr((string) $business->operating_open_time, 0, 5);
@@ -437,7 +468,12 @@ class BusinessManager extends Component
             'editContactPhone' => ['required', 'regex:/^[0-9]{10,13}$/'],
             'editOperatingOpen' => ['required', 'date_format:H:i'],
             'editOperatingClose' => ['required', 'date_format:H:i', 'after:editOperatingOpen'],
-            'editMaxDailyHours' => ['required', 'integer', 'min:1', 'max:12'],
+            'editMaxDailyHours' => ['required', 'integer', 'min:1', 'max:24'],
+            'editEnabledBookingModes' => ['required', 'array', 'min:1'],
+            'editEnabledBookingModes.*' => ['string', Rule::in(PricingModel::values())],
+            'editCheckInTime' => ['required', 'date_format:H:i'],
+            'editCheckOutTime' => ['required', 'date_format:H:i'],
+            'editMaxAdvanceBookingDays' => ['required', 'integer', 'min:1', 'max:365'],
         ], [
             'editContactPhone.regex' => 'Contact number must contain digits only (10–13 digits, e.g. 09178001234).',
         ]);
@@ -452,6 +488,10 @@ class BusinessManager extends Component
                 'unit_label' => $this->editUnitLabel,
                 'session_label' => $this->editSessionLabel,
                 'group_sessions_enabled' => $this->editGroupSessionsEnabled,
+                'enabled_booking_modes' => PricingModel::sanitizeValues($this->editEnabledBookingModes),
+                'check_in_time' => $this->editCheckInTime,
+                'check_out_time' => $this->editCheckOutTime,
+                'max_advance_booking_days' => $this->editMaxAdvanceBookingDays,
                 'address' => $this->editAddress,
                 'contact_phone' => $this->editContactPhone,
                 'operating_open_time' => $this->editOperatingOpen,

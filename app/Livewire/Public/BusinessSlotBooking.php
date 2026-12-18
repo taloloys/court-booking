@@ -5,6 +5,7 @@ namespace App\Livewire\Public;
 use App\Enums\BusinessStatus;
 use App\Enums\GroupSessionStatus;
 use App\Enums\PaymentMethod;
+use App\Enums\PricingModel;
 use App\Enums\RegistrationStatus;
 use App\Exceptions\AlreadyWaitlistedException;
 use App\Exceptions\DailyBookingLimitExceededException;
@@ -14,11 +15,13 @@ use App\Exceptions\SlotNotBookedException;
 use App\Models\BookableUnit;
 use App\Models\BookingSlot;
 use App\Models\Business;
+use App\Models\UnitRatePackage;
 use App\Services\NotificationService;
 use App\Services\ShowroomMediaService;
 use App\Services\SlotAvailabilityService;
 use App\Services\SlotBookingService;
 use App\Services\SlotPresenceService;
+use App\Services\StayBookingService;
 use App\Support\PhoneNormalizer;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
@@ -55,6 +58,23 @@ class BusinessSlotBooking extends Component
     public string $periodFilter = 'all';
 
     public int $durationMode = 60;
+
+    // Multi-Mode Lodging State (hourly | short_time | per_day | per_month)
+    public string $activeBookingMode = 'hourly';
+
+    public string $stayCheckInDate = '';
+
+    public string $stayCheckOutDate = '';
+
+    public string $shortTimeStart = '14:00';
+
+    public int $stayMonths = 1;
+
+    #[Locked]
+    public ?int $selectedStayUnitId = null;
+
+    #[Locked]
+    public ?int $selectedPackageId = null;
 
     /** @var array<int, string> */
     #[Locked]
@@ -103,14 +123,243 @@ class BusinessSlotBooking extends Component
             abort(404);
         }
 
-        $this->business = $business->load(['businessCategory', 'activeUnits', 'activePromos']);
+        $this->business = $business->load(['businessCategory', 'activeUnits.activeRatePackages', 'activePromos']);
         $this->date = $this->resolveValidDate($this->date);
         $this->viewerToken = $this->resolveViewerToken();
+
+        $todayManila = CarbonImmutable::now('Asia/Manila')->startOfDay();
+        $this->stayCheckInDate = $this->date;
+        $this->stayCheckOutDate = CarbonImmutable::parse($this->date, 'Asia/Manila')->addDay()->toDateString();
+        $nextHour = CarbonImmutable::now('Asia/Manila')->addHour()->minute(0)->second(0);
+        $this->shortTimeStart = $nextHour->toDateString() === $todayManila->toDateString()
+            ? $nextHour->format('H:i')
+            : substr($this->business->normalizedCheckInTime(), 0, 5);
+
+        $modeTabs = $this->resolveBookingModeTabs();
+        $this->activeBookingMode = $modeTabs[0]['key'] ?? 'hourly';
 
         $accepted = $this->business->publicPaymentMethods();
         $this->paymentMethod = $accepted !== [] ? $accepted[0]->value : '';
 
-        $this->applyRequestedSchedule($availabilityService);
+        if ($this->activeBookingMode === 'hourly') {
+            $this->applyRequestedSchedule($availabilityService);
+        }
+    }
+
+    public function setActiveBookingMode(string $mode): void
+    {
+        $validKeys = array_column($this->resolveBookingModeTabs(), 'key');
+        if (! in_array($mode, $validKeys, true)) {
+            return;
+        }
+
+        if ($this->activeBookingMode !== $mode) {
+            $this->activeBookingMode = $mode;
+            $this->selectedSlots = [];
+            $this->selectedStayUnitId = null;
+            $this->selectedPackageId = null;
+            $this->bookingError = null;
+            $this->collisionSlot = null;
+            $this->showMobileBookingSheet = false;
+        }
+    }
+
+    public function updatedStayCheckInDate(): void
+    {
+        $this->stayCheckInDate = $this->resolveValidDate($this->stayCheckInDate);
+        $in = CarbonImmutable::parse($this->stayCheckInDate, 'Asia/Manila')->startOfDay();
+        $out = CarbonImmutable::parse($this->stayCheckOutDate ?: $this->stayCheckInDate, 'Asia/Manila')->startOfDay();
+        if ($out->lessThanOrEqualTo($in)) {
+            $this->stayCheckOutDate = $in->addDay()->toDateString();
+        }
+        $this->selectedStayUnitId = null;
+        $this->selectedPackageId = null;
+        $this->bookingError = null;
+    }
+
+    public function updatedStayCheckOutDate(): void
+    {
+        $in = CarbonImmutable::parse($this->resolveValidDate($this->stayCheckInDate), 'Asia/Manila')->startOfDay();
+        try {
+            $out = CarbonImmutable::parse($this->stayCheckOutDate, 'Asia/Manila')->startOfDay();
+        } catch (\Throwable) {
+            $out = $in->addDay();
+        }
+        if ($out->lessThanOrEqualTo($in)) {
+            $out = $in->addDay();
+        }
+        if ($in->diffInDays($out) > StayBookingService::MAX_PER_DAY_NIGHTS) {
+            $out = $in->addDays(StayBookingService::MAX_PER_DAY_NIGHTS);
+        }
+        $this->stayCheckOutDate = $out->toDateString();
+        $this->selectedStayUnitId = null;
+        $this->bookingError = null;
+    }
+
+    public function updatedShortTimeStart(): void
+    {
+        $this->selectedStayUnitId = null;
+        $this->selectedPackageId = null;
+        $this->bookingError = null;
+    }
+
+    public function updatedStayMonths(): void
+    {
+        $this->stayMonths = max(1, min(StayBookingService::MAX_PER_MONTH_DURATION, (int) $this->stayMonths));
+        $this->selectedStayUnitId = null;
+        $this->bookingError = null;
+    }
+
+    public function selectStayUnit(int $unitId, ?int $packageId = null): void
+    {
+        $this->bookingError = null;
+        if (! $this->business->isAcceptingPublicBookings()) {
+            $this->bookingError = 'Online reservations are temporarily paused for this business.';
+
+            return;
+        }
+
+        $unit = $this->business->activeUnits->firstWhere('id', $unitId);
+        if ($unit === null) {
+            return;
+        }
+
+        if ($this->activeBookingMode === 'short_time') {
+            if ($packageId === null) {
+                return;
+            }
+            $pkg = $unit->activeRatePackages->firstWhere('id', $packageId);
+            if ($pkg === null) {
+                return;
+            }
+            $this->selectedStayUnitId = $unit->id;
+            $this->selectedPackageId = $pkg->id;
+        } else {
+            $this->selectedStayUnitId = $unit->id;
+            $this->selectedPackageId = null;
+        }
+    }
+
+    public function clearStaySelection(): void
+    {
+        $this->selectedStayUnitId = null;
+        $this->selectedPackageId = null;
+        $this->bookingError = null;
+    }
+
+    public function confirmStayBooking(StayBookingService $stayService): mixed
+    {
+        $this->bookingError = null;
+
+        $throttleKey = 'public:booking:'.request()->ip();
+        if (RateLimiter::tooManyAttempts($throttleKey, 12)) {
+            $seconds = RateLimiter::availableIn($throttleKey);
+            $this->bookingError = "Too many booking attempts. Please wait {$seconds} seconds and try again.";
+
+            return null;
+        }
+        RateLimiter::hit($throttleKey, 60);
+
+        if ($this->selectedStayUnitId === null) {
+            $this->bookingError = 'Select an available '.$this->business->unit_label.' first.';
+
+            return null;
+        }
+
+        $this->validate([
+            'customerName' => ['required', 'string', 'min:2', 'max:100'],
+            'customerPhone' => ['required', 'string', 'max:32', function (string $attribute, mixed $value, \Closure $fail): void {
+                if (! PhoneNormalizer::isValid((string) $value)) {
+                    $fail('Mobile number must contain digits only (10–13 digits, e.g. 09175550194).');
+                }
+            }],
+            'paymentMethod' => ['nullable', 'string'],
+        ], [
+            'customerName.required' => 'Enter your name to continue.',
+            'customerPhone.required' => 'Enter your mobile number so the business can verify your pass.',
+        ]);
+
+        $unit = BookableUnit::query()
+            ->where('business_id', $this->business->id)
+            ->where('is_active', true)
+            ->find($this->selectedStayUnitId);
+
+        if ($unit === null) {
+            $this->bookingError = 'Selected '.$this->business->unit_label.' is no longer available.';
+
+            return null;
+        }
+
+        $configuredMethods = $this->business->configuredPublicPaymentMethods();
+        $method = PaymentMethod::tryFrom($this->paymentMethod);
+        if ($method === PaymentMethod::OnSite || ($this->paymentMethod !== '' && $method === null)) {
+            $this->bookingError = 'Online reservations require an accepted online payment method.';
+
+            return null;
+        }
+        if ($method === null) {
+            $method = $configuredMethods[0] ?? PaymentMethod::GCash;
+        }
+
+        try {
+            if ($this->activeBookingMode === 'short_time') {
+                $package = UnitRatePackage::query()
+                    ->where('bookable_unit_id', $unit->id)
+                    ->where('is_active', true)
+                    ->find($this->selectedPackageId);
+
+                if ($package === null) {
+                    $this->bookingError = 'Select an available short-time package first.';
+
+                    return null;
+                }
+
+                $booking = $stayService->bookShortTimePackage(
+                    business: $this->business,
+                    unit: $unit,
+                    package: $package,
+                    date: $this->stayCheckInDate,
+                    startTime: $this->shortTimeStart,
+                    customerName: $this->customerName,
+                    phone: $this->customerPhone,
+                    paymentMethod: $method,
+                );
+            } elseif ($this->activeBookingMode === 'per_day') {
+                $booking = $stayService->bookPerDayStay(
+                    business: $this->business,
+                    unit: $unit,
+                    checkInDate: $this->stayCheckInDate,
+                    checkOutDate: $this->stayCheckOutDate,
+                    customerName: $this->customerName,
+                    phone: $this->customerPhone,
+                    paymentMethod: $method,
+                );
+            } elseif ($this->activeBookingMode === 'per_month') {
+                $booking = $stayService->bookMonthlyStay(
+                    business: $this->business,
+                    unit: $unit,
+                    moveInDate: $this->stayCheckInDate,
+                    months: $this->stayMonths,
+                    customerName: $this->customerName,
+                    phone: $this->customerPhone,
+                    paymentMethod: $method,
+                );
+            } else {
+                $this->bookingError = 'Unsupported reservation mode.';
+
+                return null;
+            }
+
+            NotificationService::trackGuestBookingCode($booking->booking_code);
+
+            return $this->redirectRoute('bookings.pass', ['booking' => $booking->booking_code]);
+        } catch (InvalidSlotRequestException|SlotAlreadyTakenException $e) {
+            $this->bookingError = $e->getMessage();
+            $this->selectedStayUnitId = null;
+            $this->selectedPackageId = null;
+        }
+
+        return null;
     }
 
     public function dismissPreselectedNotice(): void
@@ -150,7 +399,7 @@ class BusinessSlotBooking extends Component
 
     public function nextDate(SlotPresenceService $presenceService): void
     {
-        $maxDate = CarbonImmutable::now('Asia/Manila')->startOfDay()->addDays(14);
+        $maxDate = CarbonImmutable::now('Asia/Manila')->startOfDay()->addDays($this->business->effectiveAdvanceBookingDays());
         $current = CarbonImmutable::parse($this->resolveValidDate($this->date), 'Asia/Manila')->startOfDay();
 
         if ($current->lessThan($maxDate)) {
@@ -725,7 +974,93 @@ class BusinessSlotBooking extends Component
             ),
         ));
 
+        $bookingModeTabs = $this->resolveBookingModeTabs();
+        $validModeKeys = array_column($bookingModeTabs, 'key');
+        if (! in_array($this->activeBookingMode, $validModeKeys, true)) {
+            $this->activeBookingMode = $validModeKeys[0] ?? 'hourly';
+        }
+
+        $stayUnits = [];
+        $stayNights = 1;
+        $staySelectedSummary = null;
+        $stayWindowLabel = '';
+        $stayAdvanceDays = $this->business->effectiveAdvanceBookingDays();
+
+        if ($this->activeBookingMode !== 'hourly') {
+            $inDate = $this->resolveValidDate($this->stayCheckInDate);
+            $this->stayCheckInDate = $inDate;
+
+            if ($this->activeBookingMode === 'short_time') {
+                $rawStart = trim((string) $this->shortTimeStart);
+                $startTime = preg_match('/^([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/', $rawStart) === 1
+                    ? BookingSlot::normalizeTime($rawStart)
+                    : '14:00:00';
+                $stayStart = CarbonImmutable::parse("{$inDate} {$startTime}", 'Asia/Manila');
+                $stayEnd = $stayStart->addHours(24);
+                $stayUnits = $availabilityService->getAvailableUnitsForStay($this->business, $stayStart, $stayEnd, PricingModel::ShortTime);
+                $stayWindowLabel = 'Check-in '.$stayStart->format('M j, Y · h:i A');
+            } elseif ($this->activeBookingMode === 'per_day') {
+                $inDay = CarbonImmutable::parse($inDate, 'Asia/Manila')->startOfDay();
+                $outDay = CarbonImmutable::parse($this->stayCheckOutDate ?: $inDay->addDay()->toDateString(), 'Asia/Manila')->startOfDay();
+                if ($outDay->lessThanOrEqualTo($inDay)) {
+                    $outDay = $inDay->addDay();
+                }
+                $this->stayCheckOutDate = $outDay->toDateString();
+                $stayNights = max(1, (int) $inDay->diffInDays($outDay));
+                $stayStart = CarbonImmutable::parse("{$inDate} {$this->business->normalizedCheckInTime()}", 'Asia/Manila');
+                $stayEnd = CarbonImmutable::parse("{$outDay->toDateString()} {$this->business->normalizedCheckOutTime()}", 'Asia/Manila');
+                $stayUnits = $availabilityService->getAvailableUnitsForStay($this->business, $stayStart, $stayEnd, PricingModel::PerDay);
+                $stayWindowLabel = $stayStart->format('M j (h:i A)').' → '.$stayEnd->format('M j, Y (h:i A)')." · {$stayNights} ".($stayNights === 1 ? 'night' : 'nights');
+            } elseif ($this->activeBookingMode === 'per_month') {
+                $months = max(1, min(StayBookingService::MAX_PER_MONTH_DURATION, (int) $this->stayMonths));
+                $this->stayMonths = $months;
+                $inDay = CarbonImmutable::parse($inDate, 'Asia/Manila')->startOfDay();
+                $outDay = $inDay->addMonthsNoOverflow($months);
+                $stayStart = CarbonImmutable::parse("{$inDate} {$this->business->normalizedCheckInTime()}", 'Asia/Manila');
+                $stayEnd = CarbonImmutable::parse("{$outDay->toDateString()} {$this->business->normalizedCheckOutTime()}", 'Asia/Manila');
+                $stayUnits = $availabilityService->getAvailableUnitsForStay($this->business, $stayStart, $stayEnd, PricingModel::PerMonth);
+                $stayWindowLabel = $stayStart->format('M j, Y').' → '.$stayEnd->format('M j, Y')." · {$months} ".($months === 1 ? 'month' : 'months');
+            }
+
+            if ($this->selectedStayUnitId !== null) {
+                $pickedUnit = collect($stayUnits)->firstWhere('id', $this->selectedStayUnitId);
+                if ($pickedUnit !== null) {
+                    if ($this->activeBookingMode === 'short_time') {
+                        $pickedPkg = collect($pickedUnit['packages'] ?? [])->firstWhere('id', $this->selectedPackageId);
+                        if ($pickedPkg !== null && ! empty($pickedPkg['available'])) {
+                            $staySelectedSummary = [
+                                'unit_name' => $pickedUnit['name'],
+                                'detail' => $pickedPkg['label'].' · Out '.$pickedPkg['check_out_label'],
+                                'total_amount' => (float) $pickedPkg['price'],
+                                'formatted_total' => $pickedPkg['formatted_price'],
+                                'is_free' => (float) $pickedPkg['price'] <= 0.0,
+                            ];
+                        }
+                    } elseif (! empty($pickedUnit['available'])) {
+                        $multiplier = $this->activeBookingMode === 'per_day' ? $stayNights : $this->stayMonths;
+                        $unitWord = $this->activeBookingMode === 'per_day'
+                            ? ($stayNights === 1 ? 'night' : 'nights')
+                            : ($this->stayMonths === 1 ? 'month' : 'months');
+                        $total = round(((float) $pickedUnit['rate']) * $multiplier, 2);
+                        $staySelectedSummary = [
+                            'unit_name' => $pickedUnit['name'],
+                            'detail' => "{$stayWindowLabel}",
+                            'breakdown' => "{$pickedUnit['formatted_rate']} × {$multiplier} {$unitWord}",
+                            'total_amount' => $total,
+                            'formatted_total' => $total <= 0 ? 'Free' : '₱'.number_format($total, 0),
+                            'is_free' => $total <= 0.0,
+                        ];
+                    }
+                }
+            }
+        }
+
         return view('livewire.public.business-slot-booking', [
+            'bookingModeTabs' => $bookingModeTabs,
+            'stayUnits' => $stayUnits,
+            'stayNights' => $stayNights,
+            'stayWindowLabel' => $stayWindowLabel,
+            'staySelectedSummary' => $staySelectedSummary,
             'showroomPhotos' => $filteredShowroomPhotos,
             'showroomTotalCount' => count($allShowroomPhotos),
             'showroomCategories' => $showroomCategories,
@@ -750,10 +1085,10 @@ class BusinessSlotBooking extends Component
             'bookingBlocked' => ! $this->business->isAcceptingPublicBookings() || (! $onlinePaymentReady && ! $isFreeSelection && ! $hasFreeUnit),
             'dateStrip' => $dateStrip,
             'minDate' => $today->toDateString(),
-            'maxDate' => $today->addDays(14)->toDateString(),
+            'maxDate' => $today->addDays($stayAdvanceDays)->toDateString(),
             'activeDateLabel' => $activeCarbon->format('D, M j, Y'),
             'canGoPrevious' => $activeCarbon->greaterThan($today),
-            'canGoNext' => $activeCarbon->lessThan($today->addDays(14)),
+            'canGoNext' => $activeCarbon->lessThan($today->addDays($stayAdvanceDays)),
             'rulesLines' => $rulesLines,
             'upcomingSessions' => $upcomingSessions,
             'activePromos' => $this->business->activePromos()->get(),
@@ -763,6 +1098,33 @@ class BusinessSlotBooking extends Component
         ])->layoutData([
             'themePreset' => $this->business->resolvedThemePreset(),
         ])->title("{$this->business->name} — Book {$this->business->unitLabelPlural()} | myreservation.space");
+    }
+
+    /**
+     * @return array<int, array{key: string, label: string}>
+     */
+    private function resolveBookingModeTabs(): array
+    {
+        $enabled = $this->business->enabledBookingModes();
+        $tabs = [];
+        $hasHourly = false;
+
+        foreach ($enabled as $mode) {
+            if ($mode->usesHourlyGrid()) {
+                if (! $hasHourly) {
+                    $tabs[] = ['key' => 'hourly', 'label' => $mode === PricingModel::PerTableConsumable ? 'Table Slots' : 'Hourly Slots'];
+                    $hasHourly = true;
+                }
+            } elseif ($mode === PricingModel::ShortTime) {
+                $tabs[] = ['key' => 'short_time', 'label' => 'Short-Time'];
+            } elseif ($mode === PricingModel::PerDay) {
+                $tabs[] = ['key' => 'per_day', 'label' => 'Per Day / Night'];
+            } elseif ($mode === PricingModel::PerMonth) {
+                $tabs[] = ['key' => 'per_month', 'label' => 'Monthly'];
+            }
+        }
+
+        return $tabs !== [] ? $tabs : [['key' => 'hourly', 'label' => 'Hourly Slots']];
     }
 
     private function resolveViewerToken(): string
@@ -863,7 +1225,7 @@ class BusinessSlotBooking extends Component
     private function resolveValidDate(string $raw): string
     {
         $today = CarbonImmutable::now('Asia/Manila')->startOfDay();
-        $maxDate = $today->addDays(14);
+        $maxDate = $today->addDays($this->business->effectiveAdvanceBookingDays());
 
         if ($raw === '') {
             return $today->toDateString();

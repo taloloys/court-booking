@@ -277,6 +277,20 @@
                             @error('formSearchKeywords') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                         </div>
 
+                        <div>
+                            <span class="block text-xs font-semibold text-rally-charcoal">Default Reservation Modes</span>
+                            <p class="mt-0.5 text-[11px] text-rally-muted">Pre-selected when onboarding a new business in this category.</p>
+                            <div class="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                @foreach (\App\Enums\PricingModel::cases() as $modeCase)
+                                    <label wire:key="cat-mode-{{ $modeCase->value }}" class="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-rally-border bg-rally-subtle/70 px-3 py-2 text-xs font-semibold text-rally-charcoal">
+                                        <input type="checkbox" wire:model="formDefaultBookingModes" value="{{ $modeCase->value }}" class="h-4 w-4 rounded border-rally-border text-rally-accent focus:ring-rally-accent">
+                                        <span>{{ $modeCase->label() }}</span>
+                                    </label>
+                                @endforeach
+                            </div>
+                            @error('formDefaultBookingModes') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
+                        </div>
+
                         <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                             <label class="flex min-h-12 cursor-pointer items-center gap-2.5 rounded-xl border border-rally-border bg-rally-subtle/70 px-3.5 py-2.5 text-xs font-semibold text-rally-charcoal">
                                 <input type="checkbox" wire:model="formShowInShowcase" class="h-4 w-4 rounded border-rally-border text-rally-accent focus:ring-rally-accent">

@@ -11,6 +11,7 @@ use App\Models\Booking;
 use App\Models\Business;
 use App\Models\User;
 use App\Services\SlotBookingService;
+use App\Services\StayBookingService;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\RateLimiter;
@@ -79,6 +80,31 @@ class OwnerCheckIn extends Component
         $this->populateVerifiedDetails($booking);
         $this->resultStatus = 'already';
         $this->resultMessage = "Loaded {$booking->customer_name} ({$booking->booking_code}).";
+    }
+
+    public function checkOutVerifiedBooking(StayBookingService $stayService): void
+    {
+        $actor = $this->authorizeOwnerAction();
+        $bookingId = $this->verifiedDetails['booking_id'] ?? null;
+        if ($bookingId === null) {
+            return;
+        }
+
+        $booking = Booking::query()
+            ->with('slots.bookableUnit')
+            ->where('business_id', $this->business->id)
+            ->findOrFail($bookingId);
+
+        try {
+            $checkedOut = $stayService->checkOut($actor, $booking, releaseRemainingSlots: true);
+            $this->populateVerifiedDetails($checkedOut);
+            $this->resultStatus = 'success';
+            $this->resultMessage = "Checked out {$checkedOut->customer_name} ({$checkedOut->booking_code}). Remaining room locks released.";
+            $this->dispatch('rally-toast', message: $this->resultMessage);
+        } catch (InvalidBookingStateException $e) {
+            $this->resultStatus = 'error';
+            $this->resultMessage = $e->getMessage();
+        }
     }
 
     public function saveVerifiedConsumableSpend(SlotBookingService $bookingService, bool $markSettled = false): void
@@ -275,14 +301,19 @@ class OwnerCheckIn extends Component
         $isDifferentDate = $slotDates->isNotEmpty() && ! $slotDates->contains($todayManila);
         $scheduledDateLabel = $booking->slots->first()?->date?->format('D, M j, Y');
 
-        $summary = $booking->slots
-            ->map(fn ($s) => ($s->date ? $s->date->format('M j, Y').' · ' : '').($s->bookableUnit?->name ?? 'Unit').' · '.$s->formattedTimeRange())
-            ->implode(' | ');
+        $summary = $booking->isStayBooking() && $booking->staySummaryLabel()
+            ? (($booking->slots->first()?->bookableUnit?->name ?? 'Room').' · '.$booking->staySummaryLabel())
+            : $booking->slots
+                ->map(fn ($s) => ($s->date ? $s->date->format('M j, Y').' · ' : '').($s->bookableUnit?->name ?? 'Unit').' · '.$s->formattedTimeRange())
+                ->implode(' | ');
 
         $this->verifiedDetails = [
             'booking_id' => $booking->id,
             'code' => $booking->booking_code,
             'customer_name' => $booking->customer_name,
+            'status' => $booking->status->value,
+            'can_check_out' => $booking->canCheckOut(),
+            'is_stay' => $booking->isStayBooking(),
             'slots_summary' => $summary,
             'scheduled_date_label' => $scheduledDateLabel,
             'is_different_date' => $isDifferentDate,

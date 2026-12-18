@@ -78,6 +78,20 @@
                 </div>
             </div>
 
+            <div class="rounded-2xl border border-rally-border bg-rally-subtle/60 p-3.5">
+                <span class="block text-xs font-bold text-rally-charcoal">Reservation Type(s) You Offer <span class="text-slot-danger-fg" aria-hidden="true">*</span></span>
+                <p class="mt-0.5 text-[11px] text-rally-muted">Pre-selected from your industry — select all that apply (you can change this anytime).</p>
+                <div class="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    @foreach ($bookingModes as $modeCase)
+                        <label wire:key="pa-mode-{{ $modeCase->value }}" class="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-rally-border bg-rally-surface px-3 py-1.5 text-xs font-semibold text-rally-charcoal">
+                            <input type="checkbox" wire:model="preferredBookingModes" value="{{ $modeCase->value }}" class="h-4 w-4 rounded accent-rally-accent">
+                            <span>{{ $modeCase->label() }}</span>
+                        </label>
+                    @endforeach
+                </div>
+                @error('preferredBookingModes') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
+            </div>
+
             <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
                 <div class="group col-span-2 sm:col-span-1">
                     <label for="pa-unit-label" class="block text-xs font-bold text-rally-charcoal transition-colors duration-200 group-focus-within:text-rally-accent">

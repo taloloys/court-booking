@@ -173,6 +173,20 @@
                                         </a>
                                     @endif
                                 </div>
+                                @if (! empty($verifiedDetails['can_check_out']))
+                                    <div class="mt-3 border-t border-rally-border/50 pt-3">
+                                        <button
+                                            type="button"
+                                            wire:click="checkOutVerifiedBooking"
+                                            wire:confirm="Check out {{ $verifiedDetails['customer_name'] }} now and release remaining locked dates?"
+                                            class="inline-flex min-h-10 cursor-pointer items-center rounded-xl bg-rally-ink px-4 text-xs font-bold text-white transition hover:bg-rally-ink-deep"
+                                        >
+                                            Check Out Guest &amp; Free Remaining Dates
+                                        </button>
+                                    </div>
+                                @elseif (($verifiedDetails['status'] ?? '') === 'checked_out')
+                                    <div class="mt-2 font-mono text-[11px] font-bold text-slot-available-fg">Checked Out ✓</div>
+                                @endif
                             @endif
                         </div>
                     @endif

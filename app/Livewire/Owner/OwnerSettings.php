@@ -10,10 +10,12 @@ use App\Http\Middleware\EnsureOwnerHasBusinessAccess;
 use App\Models\BookableUnit;
 use App\Models\Business;
 use App\Models\BusinessPromo;
+use App\Models\UnitRatePackage;
 use App\Models\User;
 use App\Services\AuditLogger;
 use App\Services\ImageUploadService;
 use App\Services\ShowroomMediaService;
+use App\Services\StayBookingService;
 use App\Support\PhoneNormalizer;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Storage;
@@ -35,13 +37,22 @@ class OwnerSettings extends Component
 
     public string $operatingCloseTime = '22:00';
 
+    public string $checkInTime = '14:00';
+
+    public string $checkOutTime = '12:00';
+
     public int|string $maxDailyHoursPerCustomer = 2;
+
+    public int|string $maxAdvanceBookingDays = 14;
 
     public string $unitLabel = 'Unit';
 
     public string $sessionLabel = 'Group Session';
 
     public bool $groupSessionsEnabled = false;
+
+    /** @var array<int, string> */
+    public array $enabledBookingModes = ['per_hour'];
 
     public string $rules = '';
 
@@ -67,8 +78,19 @@ class OwnerSettings extends Component
     /** @var array<int, string> */
     public array $acceptedPaymentMethods = ['gcash'];
 
-    /** @var array<int, array{id: int, name: string, description: string, rate: float, pricing_model: string, allow_half_hour: bool, half_hour_rate: ?float, capacity: int, is_active: bool}> */
+    /** @var array<int, array{id: int, name: string, description: string, rate: float, pricing_model: string, allow_half_hour: bool, half_hour_rate: ?float, daily_rate: ?float, monthly_rate: ?float, capacity: int, is_active: bool}> */
     public array $unitsState = [];
+
+    // Short-Time Rate Packages Form (per-unit)
+    public ?int $packageUnitId = null;
+
+    public string $newPackageLabel = '';
+
+    public int|string $newPackageDurationMinutes = 180;
+
+    public float|string $newPackagePrice = 450;
+
+    public ?string $packageError = null;
 
     // Self-Service Add New Unit Form
     public string $newUnitName = '';
@@ -138,7 +160,12 @@ class OwnerSettings extends Component
         $this->validate([
             'operatingOpenTime' => ['required', 'date_format:H:i'],
             'operatingCloseTime' => ['required', 'date_format:H:i', 'after:operatingOpenTime'],
-            'maxDailyHoursPerCustomer' => ['required', 'integer', 'min:1', 'max:12'],
+            'checkInTime' => ['required', 'date_format:H:i'],
+            'checkOutTime' => ['required', 'date_format:H:i'],
+            'maxDailyHoursPerCustomer' => ['required', 'integer', 'min:1', 'max:24'],
+            'maxAdvanceBookingDays' => ['required', 'integer', 'min:1', 'max:365'],
+            'enabledBookingModes' => ['required', 'array', 'min:1'],
+            'enabledBookingModes.*' => ['string', Rule::in(PricingModel::values())],
             'unitLabel' => ['required', 'string', 'min:2', 'max:40'],
             'sessionLabel' => ['required', 'string', 'min:2', 'max:60'],
             'themePreset' => ['required', 'string', Rule::in(ThemePreset::values())],
@@ -202,6 +229,8 @@ class OwnerSettings extends Component
             'unitsState.*.pricing_model' => ['required', 'string', Rule::in(PricingModel::values())],
             'unitsState.*.allow_half_hour' => ['boolean'],
             'unitsState.*.half_hour_rate' => ['nullable', 'numeric', 'min:0', 'max:100000'],
+            'unitsState.*.daily_rate' => ['nullable', 'numeric', 'min:0', 'max:500000'],
+            'unitsState.*.monthly_rate' => ['nullable', 'numeric', 'min:0', 'max:1000000'],
             'unitsState.*.capacity' => ['required', 'integer', 'min:1', 'max:500'],
         ]);
 
@@ -309,10 +338,14 @@ class OwnerSettings extends Component
             $this->business->update([
                 'operating_open_time' => $this->operatingOpenTime.':00',
                 'operating_close_time' => $this->operatingCloseTime.':00',
+                'check_in_time' => $this->checkInTime.':00',
+                'check_out_time' => $this->checkOutTime.':00',
                 'max_daily_hours_per_customer' => $maxDailySlots,
+                'max_advance_booking_days' => max(1, min(365, (int) $this->maxAdvanceBookingDays)),
                 'unit_label' => trim($this->unitLabel),
                 'session_label' => trim($this->sessionLabel),
                 'group_sessions_enabled' => $this->groupSessionsEnabled,
+                'enabled_booking_modes' => PricingModel::sanitizeValues($this->enabledBookingModes) ?: [PricingModel::PerHour->value],
                 'rules' => trim($this->rules),
                 'theme_preset' => $this->themePreset,
                 'auto_confirm_bookings' => $this->autoConfirmBookings,
@@ -341,7 +374,7 @@ class OwnerSettings extends Component
 
         foreach ($this->unitsState as $row) {
             $pricingModel = PricingModel::tryFrom((string) ($row['pricing_model'] ?? 'per_hour')) ?? PricingModel::PerHour;
-            $allowHalfHour = $pricingModel->isConsumable() ? false : (bool) ($row['allow_half_hour'] ?? false);
+            $allowHalfHour = $pricingModel === PricingModel::PerHour ? (bool) ($row['allow_half_hour'] ?? false) : false;
 
             BookableUnit::query()
                 ->where('business_id', $this->business->id)
@@ -354,6 +387,12 @@ class OwnerSettings extends Component
                     'allow_half_hour' => $allowHalfHour,
                     'half_hour_rate' => $allowHalfHour && isset($row['half_hour_rate']) && $row['half_hour_rate'] !== '' && $row['half_hour_rate'] !== null
                         ? (float) $row['half_hour_rate']
+                        : null,
+                    'daily_rate' => isset($row['daily_rate']) && $row['daily_rate'] !== '' && $row['daily_rate'] !== null
+                        ? (float) $row['daily_rate']
+                        : null,
+                    'monthly_rate' => isset($row['monthly_rate']) && $row['monthly_rate'] !== '' && $row['monthly_rate'] !== null
+                        ? (float) $row['monthly_rate']
                         : null,
                     'capacity' => (int) $row['capacity'],
                     'is_active' => (bool) $row['is_active'],
@@ -431,10 +470,85 @@ class OwnerSettings extends Component
             'pricing_model' => ($unit->pricing_model ?? PricingModel::PerHour)->value,
             'allow_half_hour' => (bool) $unit->allow_half_hour,
             'half_hour_rate' => $unit->half_hour_rate !== null ? (float) $unit->half_hour_rate : null,
+            'daily_rate' => $unit->daily_rate !== null ? (float) $unit->daily_rate : null,
+            'monthly_rate' => $unit->monthly_rate !== null ? (float) $unit->monthly_rate : null,
             'capacity' => (int) $unit->capacity,
             'is_active' => (bool) $unit->is_active,
         ];
         $this->dispatch('rally-toast', message: "Added {$unit->name}.");
+    }
+
+    public function addRatePackage(int $unitId, StayBookingService $stayService): void
+    {
+        $actor = $this->authorizeOwnerAction();
+        $this->packageError = null;
+
+        $this->validate([
+            'newPackageLabel' => ['required', 'string', 'min:2', 'max:80'],
+            'newPackageDurationMinutes' => ['required', 'integer', 'min:60', 'max:1440'],
+            'newPackagePrice' => ['required', 'numeric', 'min:0', 'max:500000'],
+        ]);
+
+        $unit = BookableUnit::query()
+            ->where('business_id', $this->business->id)
+            ->findOrFail($unitId);
+
+        try {
+            $pkg = $stayService->saveRatePackage($actor, $unit, [
+                'label' => $this->newPackageLabel,
+                'duration_minutes' => (int) $this->newPackageDurationMinutes,
+                'price' => (float) $this->newPackagePrice,
+                'is_active' => true,
+            ]);
+            $this->newPackageLabel = '';
+            $this->newPackageDurationMinutes = 180;
+            $this->newPackagePrice = 450;
+            $this->dispatch('rally-toast', message: "Added package \"{$pkg->label}\" to {$unit->name}.");
+        } catch (\Throwable $e) {
+            $this->packageError = $e->getMessage();
+        }
+    }
+
+    public function seedDefaultPackages(int $unitId, StayBookingService $stayService): void
+    {
+        $actor = $this->authorizeOwnerAction();
+        $this->packageError = null;
+
+        $unit = BookableUnit::query()
+            ->where('business_id', $this->business->id)
+            ->findOrFail($unitId);
+
+        $created = $stayService->seedDefaultShortTimePackages($actor, $unit);
+        $count = $created->count();
+        $this->dispatch('rally-toast', message: $count > 0
+            ? "Added {$count} standard short-time packages (3h/6h/12h/24h) to {$unit->name}."
+            : "{$unit->name} already has all standard duration packages.");
+    }
+
+    public function toggleRatePackage(int $packageId, StayBookingService $stayService): void
+    {
+        $actor = $this->authorizeOwnerAction();
+        $package = UnitRatePackage::query()
+            ->whereHas('bookableUnit', fn ($q) => $q->where('business_id', $this->business->id))
+            ->findOrFail($packageId);
+
+        $stayService->saveRatePackage($actor, $package->bookableUnit, [
+            'label' => $package->label,
+            'duration_minutes' => $package->duration_minutes,
+            'price' => $package->price,
+            'is_active' => ! $package->is_active,
+        ], $package->id);
+    }
+
+    public function deleteRatePackage(int $packageId, StayBookingService $stayService): void
+    {
+        $actor = $this->authorizeOwnerAction();
+        $package = UnitRatePackage::query()
+            ->whereHas('bookableUnit', fn ($q) => $q->where('business_id', $this->business->id))
+            ->findOrFail($packageId);
+
+        $stayService->deleteRatePackage($actor, $package);
+        $this->dispatch('rally-toast', message: 'Short-time rate package removed.');
     }
 
     public function removePaymentQr(string $methodValue, AuditLogger $auditLogger): void
@@ -777,7 +891,7 @@ class OwnerSettings extends Component
     {
         $this->authorizeOwnerAction();
         $this->business->refresh();
-        $unitsById = $this->business->bookableUnits()->orderBy('name')->get()->keyBy('id');
+        $unitsById = $this->business->bookableUnits()->with('ratePackages')->orderBy('name')->get()->keyBy('id');
 
         return view('livewire.owner.owner-settings', [
             'paymentMethods' => PaymentMethod::publicOnlineCases(),
@@ -799,10 +913,14 @@ class OwnerSettings extends Component
     {
         $this->operatingOpenTime = substr((string) $this->business->operating_open_time, 0, 5);
         $this->operatingCloseTime = substr((string) $this->business->operating_close_time, 0, 5);
+        $this->checkInTime = substr($this->business->normalizedCheckInTime(), 0, 5);
+        $this->checkOutTime = substr($this->business->normalizedCheckOutTime(), 0, 5);
         $this->maxDailyHoursPerCustomer = $this->business->max_daily_hours_per_customer;
+        $this->maxAdvanceBookingDays = $this->business->effectiveAdvanceBookingDays();
         $this->unitLabel = $this->business->unit_label;
         $this->sessionLabel = $this->business->session_label;
         $this->groupSessionsEnabled = (bool) $this->business->group_sessions_enabled;
+        $this->enabledBookingModes = $this->business->enabledBookingModeValues();
         $this->rules = (string) ($this->business->rules ?? '');
         $this->themePreset = $this->business->resolvedThemePreset();
         $this->autoConfirmBookings = (bool) $this->business->auto_confirm_bookings;
@@ -852,6 +970,8 @@ class OwnerSettings extends Component
                 'pricing_model' => ($unit->pricing_model ?? PricingModel::PerHour)->value,
                 'allow_half_hour' => (bool) $unit->allow_half_hour,
                 'half_hour_rate' => $unit->half_hour_rate !== null ? (float) $unit->half_hour_rate : null,
+                'daily_rate' => $unit->daily_rate !== null ? (float) $unit->daily_rate : null,
+                'monthly_rate' => $unit->monthly_rate !== null ? (float) $unit->monthly_rate : null,
                 'capacity' => (int) $unit->capacity,
                 'is_active' => (bool) $unit->is_active,
             ])

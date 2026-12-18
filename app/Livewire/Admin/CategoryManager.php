@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Admin;
 
+use App\Enums\PricingModel;
 use App\Models\BusinessCategory;
 use App\Models\User;
 use App\Services\BusinessCategoryService;
@@ -37,6 +38,9 @@ class CategoryManager extends Component
     public string $formDefaultSessionLabel = 'Group Session';
 
     public bool $formDefaultGroupSessions = false;
+
+    /** @var array<int, string> */
+    public array $formDefaultBookingModes = ['per_hour'];
 
     public string $formSearchKeywords = '';
 
@@ -94,6 +98,7 @@ class CategoryManager extends Component
         $this->formDefaultUnitLabel = 'Unit';
         $this->formDefaultSessionLabel = 'Group Session';
         $this->formDefaultGroupSessions = false;
+        $this->formDefaultBookingModes = [PricingModel::PerHour->value];
         $this->formSearchKeywords = '';
         $this->formShowInShowcase = true;
         $this->formSortOrder = '';
@@ -116,6 +121,7 @@ class CategoryManager extends Component
         $this->formDefaultUnitLabel = $category->default_unit_label;
         $this->formDefaultSessionLabel = $category->default_session_label;
         $this->formDefaultGroupSessions = $category->default_group_sessions_enabled;
+        $this->formDefaultBookingModes = $category->defaultBookingModes();
         $this->formSearchKeywords = (string) ($category->search_keywords ?? '');
         $this->formShowInShowcase = $category->show_in_showcase;
         $this->formSortOrder = (string) $category->sort_order;
@@ -156,6 +162,8 @@ class CategoryManager extends Component
             'formSummary' => ['nullable', 'string', 'max:160'],
             'formDefaultUnitLabel' => ['required', 'string', 'min:2', 'max:40'],
             'formDefaultSessionLabel' => ['required', 'string', 'min:2', 'max:60'],
+            'formDefaultBookingModes' => ['required', 'array', 'min:1'],
+            'formDefaultBookingModes.*' => ['string', 'in:'.implode(',', PricingModel::values())],
             'formSearchKeywords' => ['nullable', 'string', 'max:255'],
             'formSortOrder' => ['nullable', 'integer', 'min:0', 'max:65000'],
         ];
@@ -183,6 +191,7 @@ class CategoryManager extends Component
             'default_unit_label' => $this->formDefaultUnitLabel,
             'default_session_label' => $this->formDefaultSessionLabel,
             'default_group_sessions_enabled' => $this->formDefaultGroupSessions,
+            'default_booking_modes' => PricingModel::sanitizeValues($this->formDefaultBookingModes),
             'search_keywords' => $this->formSearchKeywords,
             'show_in_showcase' => $this->formShowInShowcase,
             'sort_order' => $this->formSortOrder,

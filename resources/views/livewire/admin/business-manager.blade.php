@@ -426,8 +426,39 @@
                             </div>
                             <div class="col-span-2 sm:col-span-1">
                                 <label for="new-daily-cap" class="block text-xs font-semibold text-rally-charcoal">Daily Cap</label>
-                                <input id="new-daily-cap" type="number" min="1" max="12" wire:model="newMaxDailyHours" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-sm">
+                                <input id="new-daily-cap" type="number" min="1" max="24" wire:model="newMaxDailyHours" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-sm">
                             </div>
+                        </div>
+
+                        <div class="rounded-2xl border border-rally-border bg-rally-subtle/50 p-3.5">
+                            <span class="block text-xs font-semibold text-rally-charcoal">Reservation Modes</span>
+                            <p class="mt-0.5 text-[11px] text-rally-muted">Auto-filled from category. Check all booking modes this business accepts.</p>
+                            <div class="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                @foreach (\App\Enums\PricingModel::cases() as $modeCase)
+                                    <label wire:key="onboard-mode-{{ $modeCase->value }}" class="flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-rally-border bg-rally-surface px-3 py-1.5 text-xs font-semibold text-rally-charcoal">
+                                        <input type="checkbox" wire:model.live="newEnabledBookingModes" value="{{ $modeCase->value }}" class="h-4 w-4 rounded accent-rally-accent">
+                                        <span>{{ $modeCase->label() }}</span>
+                                    </label>
+                                @endforeach
+                            </div>
+                            @error('newEnabledBookingModes') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
+
+                            @if (array_intersect($newEnabledBookingModes, ['short_time', 'per_day', 'per_month']) !== [])
+                                <div class="mt-3 grid grid-cols-3 gap-2 border-t border-rally-border/70 pt-3">
+                                    <div>
+                                        <label for="new-checkin-time" class="block text-[11px] font-semibold text-rally-charcoal">Check-In</label>
+                                        <input id="new-checkin-time" type="time" wire:model="newCheckInTime" class="mt-1 min-h-10 w-full rounded-xl border border-rally-border bg-rally-surface px-2.5 font-mono text-xs">
+                                    </div>
+                                    <div>
+                                        <label for="new-checkout-time" class="block text-[11px] font-semibold text-rally-charcoal">Check-Out</label>
+                                        <input id="new-checkout-time" type="time" wire:model="newCheckOutTime" class="mt-1 min-h-10 w-full rounded-xl border border-rally-border bg-rally-surface px-2.5 font-mono text-xs">
+                                    </div>
+                                    <div>
+                                        <label for="new-advance-days" class="block text-[11px] font-semibold text-rally-charcoal">Max Days Ahead</label>
+                                        <input id="new-advance-days" type="number" min="1" max="365" wire:model="newMaxAdvanceBookingDays" class="mt-1 min-h-10 w-full rounded-xl border border-rally-border bg-rally-surface px-2.5 font-mono text-xs">
+                                    </div>
+                                </div>
+                            @endif
                         </div>
 
                         <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -447,8 +478,9 @@
                             <div class="col-span-2 sm:col-span-1">
                                 <label for="new-unit-pricing" class="block text-xs font-semibold text-rally-charcoal">Billing Mode</label>
                                 <select id="new-unit-pricing" wire:model.live="newUnitPricingModel" class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-2.5 text-xs font-semibold text-rally-ink">
-                                    <option value="per_hour">Per Hour / Slot</option>
-                                    <option value="per_table_consumable">Per Table · Consumable</option>
+                                    @foreach (\App\Enums\PricingModel::cases() as $modeCase)
+                                        <option value="{{ $modeCase->value }}">{{ $modeCase->label() }}</option>
+                                    @endforeach
                                 </select>
                                 @error('newUnitPricingModel') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                             </div>
@@ -593,8 +625,38 @@
                             </div>
                             <div class="col-span-2 sm:col-span-1">
                                 <label for="edit-daily-cap" class="block text-xs font-semibold text-rally-charcoal">Daily Cap</label>
-                                <input id="edit-daily-cap" type="number" min="1" max="12" wire:model="editMaxDailyHours" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-sm">
+                                <input id="edit-daily-cap" type="number" min="1" max="24" wire:model="editMaxDailyHours" required class="mt-1 min-h-11 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-sm">
                             </div>
+                        </div>
+
+                        <div class="rounded-2xl border border-rally-border bg-rally-subtle/50 p-3.5">
+                            <span class="block text-xs font-semibold text-rally-charcoal">Reservation Modes</span>
+                            <div class="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                @foreach (\App\Enums\PricingModel::cases() as $modeCase)
+                                    <label wire:key="edit-mode-{{ $modeCase->value }}" class="flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-rally-border bg-rally-surface px-3 py-1.5 text-xs font-semibold text-rally-charcoal">
+                                        <input type="checkbox" wire:model.live="editEnabledBookingModes" value="{{ $modeCase->value }}" class="h-4 w-4 rounded accent-rally-accent">
+                                        <span>{{ $modeCase->label() }}</span>
+                                    </label>
+                                @endforeach
+                            </div>
+                            @error('editEnabledBookingModes') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
+
+                            @if (array_intersect($editEnabledBookingModes, ['short_time', 'per_day', 'per_month']) !== [])
+                                <div class="mt-3 grid grid-cols-3 gap-2 border-t border-rally-border/70 pt-3">
+                                    <div>
+                                        <label for="edit-checkin-time" class="block text-[11px] font-semibold text-rally-charcoal">Check-In</label>
+                                        <input id="edit-checkin-time" type="time" wire:model="editCheckInTime" class="mt-1 min-h-10 w-full rounded-xl border border-rally-border bg-rally-surface px-2.5 font-mono text-xs">
+                                    </div>
+                                    <div>
+                                        <label for="edit-checkout-time" class="block text-[11px] font-semibold text-rally-charcoal">Check-Out</label>
+                                        <input id="edit-checkout-time" type="time" wire:model="editCheckOutTime" class="mt-1 min-h-10 w-full rounded-xl border border-rally-border bg-rally-surface px-2.5 font-mono text-xs">
+                                    </div>
+                                    <div>
+                                        <label for="edit-advance-days" class="block text-[11px] font-semibold text-rally-charcoal">Max Days Ahead</label>
+                                        <input id="edit-advance-days" type="number" min="1" max="365" wire:model="editMaxAdvanceBookingDays" class="mt-1 min-h-10 w-full rounded-xl border border-rally-border bg-rally-surface px-2.5 font-mono text-xs">
+                                    </div>
+                                </div>
+                            @endif
                         </div>
 
                         <label class="flex cursor-pointer items-center gap-2.5 rounded-xl border border-rally-border bg-rally-subtle px-3.5 py-2.5 text-xs font-semibold text-rally-charcoal">
