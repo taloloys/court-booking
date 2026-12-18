@@ -73,6 +73,24 @@ class BusinessAdminService
                 $suffix++;
             }
 
+            $enabledModes = isset($payload['enabled_booking_modes']) && is_array($payload['enabled_booking_modes'])
+                ? PricingModel::sanitizeValues($payload['enabled_booking_modes'])
+                : $category->defaultBookingModes();
+            if ($enabledModes === []) {
+                $enabledModes = $category->defaultBookingModes();
+            }
+
+            $defaultAdvanceDays = 14;
+            foreach ($enabledModes as $modeVal) {
+                $parsedMode = PricingModel::tryFrom($modeVal);
+                if ($parsedMode !== null) {
+                    $defaultAdvanceDays = max($defaultAdvanceDays, $parsedMode->defaultAdvanceBookingDays());
+                }
+            }
+            $advanceDays = isset($payload['max_advance_booking_days']) && (int) $payload['max_advance_booking_days'] > 0
+                ? max(1, min(365, (int) $payload['max_advance_booking_days']))
+                : $defaultAdvanceDays;
+
             $business = Business::query()->create([
                 'name' => $name,
                 'slug' => $slug,
@@ -80,11 +98,15 @@ class BusinessAdminService
                 'unit_label' => $unitLabel,
                 'session_label' => $sessionLabel,
                 'group_sessions_enabled' => (bool) ($payload['group_sessions_enabled'] ?? false),
+                'enabled_booking_modes' => $enabledModes,
                 'address' => trim((string) ($payload['address'] ?? '')),
                 'contact_phone' => trim((string) ($payload['contact_phone'] ?? '')),
                 'operating_open_time' => $this->normalizeTime((string) ($payload['operating_open_time'] ?? '06:00:00')),
                 'operating_close_time' => $this->normalizeTime((string) ($payload['operating_close_time'] ?? '22:00:00')),
+                'check_in_time' => $this->normalizeTime((string) ($payload['check_in_time'] ?? '14:00:00')),
+                'check_out_time' => $this->normalizeTime((string) ($payload['check_out_time'] ?? '12:00:00')),
                 'max_daily_hours_per_customer' => (int) ($payload['max_daily_hours_per_customer'] ?? 2),
+                'max_advance_booking_days' => $advanceDays,
                 'status' => BusinessStatus::Active,
                 'subscription_status' => SubscriptionStatus::Trial,
                 'trial_ends_at' => now()->addDays(30),
@@ -102,6 +124,12 @@ class BusinessAdminService
                 'name' => trim((string) ($payload['unit_name'] ?? "{$unitLabel} 1")),
                 'rate' => (float) ($payload['unit_rate'] ?? 0),
                 'pricing_model' => $defaultUnitPricing,
+                'daily_rate' => isset($payload['unit_daily_rate']) && $payload['unit_daily_rate'] !== '' && $payload['unit_daily_rate'] !== null
+                    ? (float) $payload['unit_daily_rate']
+                    : null,
+                'monthly_rate' => isset($payload['unit_monthly_rate']) && $payload['unit_monthly_rate'] !== '' && $payload['unit_monthly_rate'] !== null
+                    ? (float) $payload['unit_monthly_rate']
+                    : null,
                 'slot_duration_minutes' => max(15, (int) ($payload['slot_duration_minutes'] ?? 60)),
                 'capacity' => max(1, (int) ($payload['unit_capacity'] ?? 1)),
                 'is_active' => true,
@@ -192,6 +220,10 @@ class BusinessAdminService
 
             $this->assertUniqueBusinessName($nextName, $locked->id);
 
+            $nextEnabledModes = array_key_exists('enabled_booking_modes', $payload) && is_array($payload['enabled_booking_modes'])
+                ? (PricingModel::sanitizeValues($payload['enabled_booking_modes']) ?: $locked->enabledBookingModeValues())
+                : $locked->enabled_booking_modes;
+
             $locked->update([
                 'name' => $nextName,
                 'business_category_id' => $category->id,
@@ -199,11 +231,21 @@ class BusinessAdminService
                 'unit_label' => trim((string) ($payload['unit_label'] ?? $locked->unit_label)),
                 'session_label' => trim((string) ($payload['session_label'] ?? $locked->session_label)) ?: $category->defaultSessionLabel(),
                 'group_sessions_enabled' => (bool) ($payload['group_sessions_enabled'] ?? $locked->group_sessions_enabled),
+                'enabled_booking_modes' => $nextEnabledModes,
                 'address' => trim((string) ($payload['address'] ?? $locked->address)),
                 'contact_phone' => trim((string) ($payload['contact_phone'] ?? $locked->contact_phone)),
                 'operating_open_time' => $this->normalizeTime((string) ($payload['operating_open_time'] ?? $locked->operating_open_time)),
                 'operating_close_time' => $this->normalizeTime((string) ($payload['operating_close_time'] ?? $locked->operating_close_time)),
+                'check_in_time' => array_key_exists('check_in_time', $payload)
+                    ? $this->normalizeTime((string) $payload['check_in_time'])
+                    : $locked->check_in_time,
+                'check_out_time' => array_key_exists('check_out_time', $payload)
+                    ? $this->normalizeTime((string) $payload['check_out_time'])
+                    : $locked->check_out_time,
                 'max_daily_hours_per_customer' => (int) ($payload['max_daily_hours_per_customer'] ?? $locked->max_daily_hours_per_customer),
+                'max_advance_booking_days' => array_key_exists('max_advance_booking_days', $payload)
+                    ? max(1, min(365, (int) $payload['max_advance_booking_days']))
+                    : $locked->max_advance_booking_days,
             ]);
 
             $this->auditLogger->log(
@@ -248,7 +290,13 @@ class BusinessAdminService
                 'description' => trim((string) ($payload['description'] ?? '')) ?: null,
                 'rate' => (float) ($payload['rate'] ?? 0),
                 'pricing_model' => $pricingModel,
-                'allow_half_hour' => $pricingModel->isConsumable() ? false : (bool) ($payload['allow_half_hour'] ?? false),
+                'allow_half_hour' => $pricingModel === PricingModel::PerHour ? (bool) ($payload['allow_half_hour'] ?? false) : false,
+                'daily_rate' => isset($payload['daily_rate']) && $payload['daily_rate'] !== '' && $payload['daily_rate'] !== null
+                    ? (float) $payload['daily_rate']
+                    : null,
+                'monthly_rate' => isset($payload['monthly_rate']) && $payload['monthly_rate'] !== '' && $payload['monthly_rate'] !== null
+                    ? (float) $payload['monthly_rate']
+                    : null,
                 'slot_duration_minutes' => max(15, (int) ($payload['slot_duration_minutes'] ?? 60)),
                 'capacity' => max(1, (int) ($payload['capacity'] ?? 1)),
                 'is_active' => (bool) ($payload['is_active'] ?? true),
@@ -304,7 +352,13 @@ class BusinessAdminService
                     : $locked->description,
                 'rate' => (float) ($payload['rate'] ?? $locked->rate),
                 'pricing_model' => $nextPricing,
-                'allow_half_hour' => $nextPricing->isConsumable() ? false : $locked->allow_half_hour,
+                'allow_half_hour' => $nextPricing === PricingModel::PerHour ? $locked->allow_half_hour : false,
+                'daily_rate' => array_key_exists('daily_rate', $payload)
+                    ? ($payload['daily_rate'] !== '' && $payload['daily_rate'] !== null ? (float) $payload['daily_rate'] : null)
+                    : $locked->daily_rate,
+                'monthly_rate' => array_key_exists('monthly_rate', $payload)
+                    ? ($payload['monthly_rate'] !== '' && $payload['monthly_rate'] !== null ? (float) $payload['monthly_rate'] : null)
+                    : $locked->monthly_rate,
                 'slot_duration_minutes' => max(15, (int) ($payload['slot_duration_minutes'] ?? $locked->slot_duration_minutes)),
                 'capacity' => max(1, (int) ($payload['capacity'] ?? $locked->capacity)),
                 'is_active' => (bool) ($payload['is_active'] ?? $locked->is_active),

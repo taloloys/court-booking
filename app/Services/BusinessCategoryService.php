@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\PricingModel;
 use App\Models\Business;
 use App\Models\BusinessCategory;
 use App\Models\PartnerApplication;
@@ -201,6 +202,12 @@ class BusinessCategoryService
         $defaultUnitLabel = self::cleanName((string) ($payload['default_unit_label'] ?? '')) ?: 'Unit';
         $defaultSessionLabel = self::cleanName((string) ($payload['default_session_label'] ?? '')) ?: 'Group Session';
         $defaultGroupSessions = (bool) ($payload['default_group_sessions_enabled'] ?? false);
+        $defaultBookingModes = isset($payload['default_booking_modes']) && is_array($payload['default_booking_modes'])
+            ? PricingModel::sanitizeValues($payload['default_booking_modes'])
+            : [PricingModel::PerHour->value];
+        if ($defaultBookingModes === []) {
+            $defaultBookingModes = [PricingModel::PerHour->value];
+        }
         $searchKeywords = self::cleanKeywords(isset($payload['search_keywords']) ? (string) $payload['search_keywords'] : null);
         $showInShowcase = (bool) ($payload['show_in_showcase'] ?? true);
         $isActive = (bool) ($payload['is_active'] ?? true);
@@ -222,6 +229,7 @@ class BusinessCategoryService
             $defaultUnitLabel,
             $defaultSessionLabel,
             $defaultGroupSessions,
+            $defaultBookingModes,
             $searchKeywords,
             $showInShowcase,
             $isActive,
@@ -240,6 +248,7 @@ class BusinessCategoryService
                 'default_unit_label' => $defaultUnitLabel,
                 'default_session_label' => $defaultSessionLabel,
                 'default_group_sessions_enabled' => $defaultGroupSessions,
+                'default_booking_modes' => $defaultBookingModes,
                 'search_keywords' => $searchKeywords,
                 'sort_order' => $sortOrder,
                 'is_active' => $isActive,
@@ -313,6 +322,9 @@ class BusinessCategoryService
                 'default_group_sessions_enabled' => array_key_exists('default_group_sessions_enabled', $payload)
                     ? (bool) $payload['default_group_sessions_enabled']
                     : $locked->default_group_sessions_enabled,
+                'default_booking_modes' => array_key_exists('default_booking_modes', $payload) && is_array($payload['default_booking_modes'])
+                    ? (PricingModel::sanitizeValues($payload['default_booking_modes']) ?: $locked->defaultBookingModes())
+                    : $locked->default_booking_modes,
                 'search_keywords' => array_key_exists('search_keywords', $payload)
                     ? self::cleanKeywords($payload['search_keywords'] !== null ? (string) $payload['search_keywords'] : null)
                     : $locked->search_keywords,

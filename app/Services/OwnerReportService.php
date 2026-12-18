@@ -88,7 +88,7 @@ class OwnerReportService
         $lifetimeNetIncome = (float) Booking::query()
             ->where('business_id', $business->id)
             ->where('booking_type', '!=', BookingType::GroupSession->value)
-            ->whereIn('status', [BookingStatus::Confirmed->value, BookingStatus::CheckedIn->value])
+            ->whereIn('status', BookingStatus::successfulValues())
             ->where(function ($q): void {
                 $q->whereNull('refund_status')
                     ->orWhere('refund_status', '!=', RefundStatus::Approved->value);
@@ -96,7 +96,7 @@ class OwnerReportService
             ->sum('total_amount');
 
         $successfulBookings = $bookings->filter(
-            fn (Booking $b): bool => in_array($b->status, [BookingStatus::Confirmed, BookingStatus::CheckedIn], true)
+            fn (Booking $b): bool => $b->status->isSuccessful()
                 && $b->refund_status !== RefundStatus::Approved
         );
         $pendingVerificationBookings = $bookings->where('status', BookingStatus::PendingVerification);
@@ -120,7 +120,7 @@ class OwnerReportService
             : 0.0;
 
         $confirmedCount = $bookings->where('status', BookingStatus::Confirmed)->count();
-        $checkedInCount = $bookings->where('status', BookingStatus::CheckedIn)->count();
+        $checkedInCount = $bookings->filter(fn (Booking $b): bool => in_array($b->status, [BookingStatus::CheckedIn, BookingStatus::CheckedOut], true))->count();
         $movedCount = $bookings->filter(fn (Booking $b): bool => (int) ($b->reschedule_count ?? 0) > 0)->count();
         $cancelledCount = $bookings->where('status', BookingStatus::Cancelled)->count();
         $noShowCount = $bookings->where('status', BookingStatus::NoShow)->count();
@@ -155,7 +155,7 @@ class OwnerReportService
                 fn (Booking $b): bool => $b->slots->contains('bookable_unit_id', $unit->id)
             );
             $unitSuccessful = $unitBookings->filter(
-                fn (Booking $b): bool => in_array($b->status, [BookingStatus::Confirmed, BookingStatus::CheckedIn], true)
+                fn (Booking $b): bool => $b->status->isSuccessful()
                     && $b->refund_status !== RefundStatus::Approved
             );
             $unitRefunded = $unitBookings->where('refund_status', RefundStatus::Approved);
@@ -386,7 +386,7 @@ class OwnerReportService
             $dayBookings = $grouped->has($key) ? $grouped->get($key) : collect();
             $count = $dayBookings->count();
             $income = (float) $dayBookings
-                ->filter(fn (Booking $b) => in_array($b->status, [BookingStatus::Confirmed, BookingStatus::CheckedIn], true) && $b->refund_status !== RefundStatus::Approved)
+                ->filter(fn (Booking $b) => $b->status->isSuccessful() && $b->refund_status !== RefundStatus::Approved)
                 ->sum('total_amount');
 
             if ($count > $max) {

@@ -6,9 +6,11 @@ use App\Enums\BookingStatus;
 use App\Enums\BookingType;
 use App\Enums\PricingModel;
 use App\Models\BookableUnit;
+use App\Models\Booking;
 use App\Models\BookingSlot;
 use App\Models\Business;
 use App\Models\GroupSession;
+use App\Models\UnitRatePackage;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
@@ -568,6 +570,319 @@ class SlotAvailabilityService
             'capped_by_daily_limit' => $cappedByDailyLimit,
             'daily_limit' => $dailyLimit,
         ];
+    }
+
+    /**
+     * Evaluate availability of all active units for a continuous stay window (Short-Time, Per-Day, or Per-Month)
+     * in a single batched query with zero N+1 queries.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function getAvailableUnitsForStay(
+        Business $business,
+        CarbonImmutable $startAt,
+        CarbonImmutable $endAt,
+        PricingModel $mode,
+    ): array {
+        $this->bookingService->releaseExpiredHolds($business->id);
+
+        $start = $startAt->timezone('Asia/Manila');
+        $end = $endAt->timezone('Asia/Manila');
+
+        $units = $business->activeUnits()->with('activeRatePackages')->get();
+        if ($units->isEmpty() || ! $end->greaterThan($start)) {
+            return [];
+        }
+
+        $matchingUnits = $units->filter(static fn (BookableUnit $u): bool => $u->supportsMode($mode))->values();
+        if ($matchingUnits->isEmpty()) {
+            return [];
+        }
+
+        $lockedSlots = BookingSlot::query()
+            ->whereIn('bookable_unit_id', $matchingUnits->pluck('id'))
+            ->whereDate('date', '>=', $start->toDateString())
+            ->whereDate('date', '<=', $end->toDateString())
+            ->whereNotNull('active_lock_key')
+            ->get(['bookable_unit_id', 'date', 'start_time', 'end_time']);
+
+        $lockedByUnitDate = [];
+        foreach ($lockedSlots as $slot) {
+            $d = $slot->date?->toDateString() ?? '';
+            if ($d === '') {
+                continue;
+            }
+            $lockedByUnitDate[$slot->bookable_unit_id][$d][] = [
+                'start_time' => BookingSlot::normalizeTime((string) $slot->start_time),
+                'end_time' => BookingSlot::normalizeTime((string) $slot->end_time),
+            ];
+        }
+
+        $segments = $this->buildWindowDateRanges($start, $end);
+        $results = [];
+
+        foreach ($matchingUnits as $unit) {
+            $unitLocks = $lockedByUnitDate[$unit->id] ?? [];
+
+            if ($mode === PricingModel::ShortTime) {
+                $packages = [];
+                $anyPackageAvailable = false;
+
+                foreach ($unit->activeRatePackages as $pkg) {
+                    /** @var UnitRatePackage $pkg */
+                    $pkgEnd = $start->addMinutes(max(30, $pkg->duration_minutes));
+                    $pkgSegments = $this->buildWindowDateRanges($start, $pkgEnd);
+                    $isOpen = $this->areSegmentsFree($pkgSegments, $unitLocks);
+                    if ($isOpen) {
+                        $anyPackageAvailable = true;
+                    }
+
+                    $packages[] = [
+                        'id' => $pkg->id,
+                        'label' => $pkg->label,
+                        'duration_minutes' => $pkg->duration_minutes,
+                        'duration_label' => $pkg->durationLabel(),
+                        'price' => (float) $pkg->price,
+                        'formatted_price' => $pkg->formattedPrice(),
+                        'check_out_label' => $pkgEnd->toDateString() === $start->toDateString()
+                            ? $pkgEnd->format('h:i A')
+                            : $pkgEnd->format('M j · h:i A'),
+                        'is_cross_midnight' => $pkgEnd->toDateString() !== $start->toDateString(),
+                        'available' => $isOpen,
+                    ];
+                }
+
+                if ($packages === []) {
+                    continue;
+                }
+
+                $results[] = [
+                    'id' => $unit->id,
+                    'name' => $unit->name,
+                    'description' => $unit->description,
+                    'capacity' => $unit->capacity,
+                    'available' => $anyPackageAvailable,
+                    'rate' => (float) ($unit->activeRatePackages->min('price') ?? $unit->rate),
+                    'packages' => $packages,
+                ];
+
+                continue;
+            }
+
+            $isAvailable = $this->areSegmentsFree($segments, $unitLocks);
+            $unitRate = $mode === PricingModel::PerDay
+                ? ($unit->effectiveDailyRate() ?? 0.0)
+                : ($unit->effectiveMonthlyRate() ?? 0.0);
+
+            $results[] = [
+                'id' => $unit->id,
+                'name' => $unit->name,
+                'description' => $unit->description,
+                'capacity' => $unit->capacity,
+                'available' => $isAvailable,
+                'rate' => $unitRate,
+                'formatted_rate' => $unitRate <= 0 ? 'Free' : '₱'.number_format($unitRate, 0),
+                'packages' => [],
+            ];
+        }
+
+        return $results;
+    }
+
+    /**
+     * Build the Owner Stays & Occupancy summary for a specific date (arrivals, occupied, departures, overdue, checked out).
+     *
+     * @return array{
+     *     date: string,
+     *     arrivals: array<int, array<string, mixed>>,
+     *     occupied: array<int, array<string, mixed>>,
+     *     departures: array<int, array<string, mixed>>,
+     *     checked_out: array<int, array<string, mixed>>,
+     *     overdue_count: int,
+     *     counts: array{arrivals: int, occupied: int, departures: int, overdue: int, checked_out: int}
+     * }
+     */
+    public function getLodgingAgenda(Business $business, string $date): array
+    {
+        $this->bookingService->releaseExpiredHolds($business->id);
+
+        $normalizedDate = CarbonImmutable::parse($date, 'Asia/Manila')->toDateString();
+        $dayStart = CarbonImmutable::parse("{$normalizedDate} 00:00:00", 'Asia/Manila');
+        $dayEnd = CarbonImmutable::parse("{$normalizedDate} 23:59:59", 'Asia/Manila');
+        $nowManila = CarbonImmutable::now('Asia/Manila');
+
+        $stays = Booking::query()
+            ->with(['slots.bookableUnit', 'unitRatePackage', 'checkedOutBy'])
+            ->where('business_id', $business->id)
+            ->whereIn('booking_mode', [
+                PricingModel::ShortTime->value,
+                PricingModel::PerDay->value,
+                PricingModel::PerMonth->value,
+            ])
+            ->whereIn('status', [
+                BookingStatus::PendingVerification->value,
+                BookingStatus::Confirmed->value,
+                BookingStatus::CheckedIn->value,
+                BookingStatus::CheckedOut->value,
+            ])
+            ->where(function ($q) use ($dayStart, $dayEnd): void {
+                $q->where(function ($w) use ($dayStart, $dayEnd): void {
+                    $w->whereNotNull('check_in_at')
+                        ->where('check_in_at', '<=', $dayEnd)
+                        ->where(function ($c) use ($dayStart): void {
+                            $c->whereNull('check_out_at')->orWhere('check_out_at', '>=', $dayStart);
+                        });
+                })->orWhereBetween('checked_out_at', [$dayStart, $dayEnd]);
+            })
+            ->orderBy('check_in_at')
+            ->get();
+
+        $arrivals = [];
+        $occupied = [];
+        $departures = [];
+        $checkedOut = [];
+        $overdueCount = 0;
+
+        foreach ($stays as $stay) {
+            $firstSlot = $stay->slots->first();
+            $unit = $firstSlot?->bookableUnit;
+            $checkIn = $stay->check_in_at ? CarbonImmutable::instance($stay->check_in_at)->timezone('Asia/Manila') : null;
+            $checkOut = $stay->check_out_at ? CarbonImmutable::instance($stay->check_out_at)->timezone('Asia/Manila') : null;
+            $isOverdue = $stay->isOverdueCheckOut();
+
+            if ($isOverdue) {
+                $overdueCount++;
+            }
+
+            $row = [
+                'id' => $stay->id,
+                'booking_code' => $stay->booking_code,
+                'customer_name' => $stay->customer_name,
+                'phone' => $stay->phone,
+                'unit_id' => $unit?->id,
+                'unit_name' => $unit?->name ?? 'Room',
+                'booking_type' => $stay->booking_type->value,
+                'booking_mode' => ($stay->booking_mode ?? PricingModel::PerDay)->value,
+                'booking_mode_label' => ($stay->booking_mode ?? PricingModel::PerDay)->shortLabel(),
+                'status' => $stay->status->value,
+                'status_label' => $stay->status->label(),
+                'status_variant' => $stay->status->badgeVariant(),
+                'stay_summary' => $stay->staySummaryLabel() ?? '',
+                'check_in_label' => $checkIn?->format('M j · h:i A') ?? '—',
+                'check_out_label' => $checkOut?->format('M j · h:i A') ?? '—',
+                'checked_out_at_label' => $stay->checked_out_at
+                    ? CarbonImmutable::instance($stay->checked_out_at)->timezone('Asia/Manila')->format('M j · h:i A')
+                    : null,
+                'total_amount' => (float) $stay->total_amount,
+                'formatted_total' => $stay->formattedTotalAmount(),
+                'is_overdue_checkout' => $isOverdue,
+                'can_check_in' => $stay->status === BookingStatus::Confirmed,
+                'can_check_out' => $stay->canCheckOut(),
+                'can_extend' => in_array($stay->booking_mode, [PricingModel::PerDay, PricingModel::PerMonth], true)
+                    && in_array($stay->status, [BookingStatus::Confirmed, BookingStatus::CheckedIn], true),
+                'has_payment_proof' => is_string($stay->payment_proof_path) && $stay->payment_proof_path !== '',
+                'payment_submitted_at' => $stay->payment_submitted_at?->toIso8601String(),
+                'verification_badge' => $stay->paymentVerificationBadge(),
+                'is_active_now' => $stay->status === BookingStatus::CheckedIn
+                    || ($stay->status === BookingStatus::Confirmed && $checkIn !== null && $checkIn->lessThanOrEqualTo($nowManila)),
+            ];
+
+            if ($stay->status === BookingStatus::CheckedOut) {
+                $checkedOut[] = $row;
+
+                continue;
+            }
+
+            if ($checkIn !== null && $checkIn->toDateString() === $normalizedDate) {
+                $arrivals[] = $row;
+            }
+
+            if ($checkOut !== null && $checkOut->toDateString() === $normalizedDate) {
+                $departures[] = $row;
+            }
+
+            if ($stay->status === BookingStatus::CheckedIn || ($checkIn !== null && $checkIn->toDateString() <= $normalizedDate && ($checkOut === null || $checkOut->toDateString() >= $normalizedDate))) {
+                $occupied[] = $row;
+            }
+        }
+
+        return [
+            'date' => $normalizedDate,
+            'arrivals' => $arrivals,
+            'occupied' => $occupied,
+            'departures' => $departures,
+            'checked_out' => $checkedOut,
+            'overdue_count' => $overdueCount,
+            'counts' => [
+                'arrivals' => count($arrivals),
+                'occupied' => count($occupied),
+                'departures' => count($departures),
+                'overdue' => $overdueCount,
+                'checked_out' => count($checkedOut),
+            ],
+        ];
+    }
+
+    /**
+     * @return array<int, array{date: string, start_time: string, end_time: string}>
+     */
+    private function buildWindowDateRanges(CarbonImmutable $start, CarbonImmutable $end): array
+    {
+        $startDate = $start->toDateString();
+        $endDate = $end->toDateString();
+
+        if ($startDate === $endDate) {
+            return [[
+                'date' => $startDate,
+                'start_time' => $start->format('H:i:s'),
+                'end_time' => $end->format('H:i:s'),
+            ]];
+        }
+
+        $ranges = [];
+        $cursor = $start->startOfDay();
+        $endDay = $end->startOfDay();
+
+        while ($cursor->lessThanOrEqualTo($endDay)) {
+            $d = $cursor->toDateString();
+            if ($d === $startDate) {
+                $s = $start->format('H:i:s');
+                $e = '23:59:59';
+            } elseif ($d === $endDate) {
+                if ($end->format('H:i:s') === '00:00:00') {
+                    break;
+                }
+                $s = '00:00:00';
+                $e = $end->format('H:i:s');
+            } else {
+                $s = '00:00:00';
+                $e = '23:59:59';
+            }
+
+            if ($s < $e) {
+                $ranges[] = ['date' => $d, 'start_time' => $s, 'end_time' => $e];
+            }
+
+            $cursor = $cursor->addDay();
+        }
+
+        return $ranges;
+    }
+
+    /**
+     * @param  array<int, array{date: string, start_time: string, end_time: string}>  $segments
+     * @param  array<string, array<int, array{start_time: string, end_time: string}>>  $unitLocksByDate
+     */
+    private function areSegmentsFree(array $segments, array $unitLocksByDate): bool
+    {
+        foreach ($segments as $seg) {
+            $dayLocks = $unitLocksByDate[$seg['date']] ?? [];
+            if ($this->isRangeLocked($dayLocks, $seg['start_time'], $seg['end_time'])) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**

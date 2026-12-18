@@ -1152,7 +1152,10 @@ class SlotBookingService
                 throw new InvalidBookingStateException('Only confirmed bookings can be checked in.');
             }
 
-            $locked->update(['status' => BookingStatus::CheckedIn]);
+            $locked->update([
+                'status' => BookingStatus::CheckedIn,
+                'checked_in_at' => $locked->checked_in_at ?? now(),
+            ]);
 
             $this->auditLogger->log(
                 user: $actor,

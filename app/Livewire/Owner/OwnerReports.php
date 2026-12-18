@@ -145,7 +145,7 @@ class OwnerReports extends Component
         $ledgerTotals = [
             'count' => $ledgerSummaryRows->count(),
             'verified_income' => (float) $ledgerSummaryRows
-                ->filter(fn (Booking $b) => in_array($b->status, [BookingStatus::Confirmed, BookingStatus::CheckedIn], true) && $b->refund_status !== RefundStatus::Approved)
+                ->filter(fn (Booking $b) => $b->status->isSuccessful() && $b->refund_status !== RefundStatus::Approved)
                 ->sum('total_amount'),
             'pending_qr' => (float) $ledgerSummaryRows
                 ->where('status', BookingStatus::PendingVerification)
@@ -207,7 +207,7 @@ class OwnerReports extends Component
 
         return match ($this->ledgerFilter) {
             'successful' => $query
-                ->whereIn('status', [BookingStatus::Confirmed->value, BookingStatus::CheckedIn->value])
+                ->whereIn('status', BookingStatus::successfulValues())
                 ->where(function (Builder $q): void {
                     $q->whereNull('refund_status')
                         ->orWhere('refund_status', '!=', RefundStatus::Approved->value);

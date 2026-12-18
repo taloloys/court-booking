@@ -200,7 +200,7 @@ class AdminReportService
         $periodBookings = $bookingsQuery->get();
 
         $verifiedBookings = $periodBookings->filter(
-            fn (Booking $b): bool => in_array($b->status, [BookingStatus::Confirmed, BookingStatus::CheckedIn], true)
+            fn (Booking $b): bool => $b->status->isSuccessful()
                 && $b->refund_status !== RefundStatus::Approved
         );
         $pendingQrBookings = $periodBookings->where('status', BookingStatus::PendingVerification);
@@ -212,7 +212,7 @@ class AdminReportService
         );
 
         $confirmedCount = $periodBookings->where('status', BookingStatus::Confirmed)->count();
-        $checkedInCount = $periodBookings->where('status', BookingStatus::CheckedIn)->count();
+        $checkedInCount = $periodBookings->filter(fn (Booking $b): bool => in_array($b->status, [BookingStatus::CheckedIn, BookingStatus::CheckedOut], true))->count();
         $pendingQrCount = $pendingQrBookings->count();
         $waitlistedCount = $periodBookings->where('status', BookingStatus::Waitlisted)->count();
         $walkInCount = $periodBookings->where('booking_type', BookingType::WalkIn)->count();
@@ -265,7 +265,7 @@ class AdminReportService
             $primaryOwner = $biz->owners->first();
 
             $bizVerified = $bizBookings->filter(
-                fn (Booking $b): bool => in_array($b->status, [BookingStatus::Confirmed, BookingStatus::CheckedIn], true)
+                fn (Booking $b): bool => $b->status->isSuccessful()
                     && $b->refund_status !== RefundStatus::Approved
             );
             $bizRefunded = $bizBookings->where('refund_status', RefundStatus::Approved);
@@ -535,7 +535,7 @@ class AdminReportService
             $dayBookings = $grouped->has($key) ? $grouped->get($key) : collect();
             $count = $dayBookings->count();
             $volume = (float) $dayBookings
-                ->filter(fn (Booking $b) => in_array($b->status, [BookingStatus::Confirmed, BookingStatus::CheckedIn], true) && $b->refund_status !== RefundStatus::Approved)
+                ->filter(fn (Booking $b) => $b->status->isSuccessful() && $b->refund_status !== RefundStatus::Approved)
                 ->sum('total_amount');
 
             if ($count > $max) {

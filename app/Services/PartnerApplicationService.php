@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\PartnerApplicationStatus;
+use App\Enums\PricingModel;
 use App\Models\Business;
 use App\Models\PartnerApplication;
 use App\Models\User;
@@ -57,11 +58,19 @@ class PartnerApplicationService
                 throw new DomainException("An application for \"{$businessName}\" is already pending review.");
             }
 
+            $preferredModes = isset($payload['preferred_booking_modes']) && is_array($payload['preferred_booking_modes'])
+                ? PricingModel::sanitizeValues($payload['preferred_booking_modes'])
+                : $category->defaultBookingModes();
+            if ($preferredModes === []) {
+                $preferredModes = $category->defaultBookingModes();
+            }
+
             $application = PartnerApplication::query()->create([
                 'reference_code' => $this->generateReferenceCode(),
                 'business_name' => $businessName,
                 'business_category_id' => $category->id,
                 'unit_label' => $unitLabel,
+                'preferred_booking_modes' => $preferredModes,
                 'units_count' => $unitsCount,
                 'starting_rate' => $startingRate,
                 'address' => trim((string) ($payload['address'] ?? '')),
@@ -129,6 +138,12 @@ class PartnerApplicationService
             }
 
             $category = $locked->businessCategory ?? $this->categoryService->fallbackCategory();
+            $enabledModes = is_array($locked->preferred_booking_modes) && $locked->preferred_booking_modes !== []
+                ? PricingModel::sanitizeValues($locked->preferred_booking_modes)
+                : $category->defaultBookingModes();
+            if ($enabledModes === []) {
+                $enabledModes = $category->defaultBookingModes();
+            }
 
             $business = $this->businessAdminService->onboardBusiness($actor, [
                 'name' => $locked->business_name,
@@ -137,6 +152,7 @@ class PartnerApplicationService
                 'address' => $locked->address,
                 'contact_phone' => $locked->contact_phone,
                 'group_sessions_enabled' => $category->default_group_sessions_enabled,
+                'enabled_booking_modes' => $enabledModes,
                 'unit_name' => "{$locked->unit_label} 1",
                 'unit_rate' => $locked->starting_rate,
                 'slot_duration_minutes' => 60,
