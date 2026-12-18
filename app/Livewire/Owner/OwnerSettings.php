@@ -5,12 +5,14 @@ namespace App\Livewire\Owner;
 use App\Enums\PaymentMethod;
 use App\Enums\PricingModel;
 use App\Enums\ThemePreset;
+use App\Exceptions\InvalidImageUploadException;
 use App\Http\Middleware\EnsureOwnerHasBusinessAccess;
 use App\Models\BookableUnit;
 use App\Models\Business;
 use App\Models\BusinessPromo;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Services\ImageUploadService;
 use App\Services\ShowroomMediaService;
 use App\Support\PhoneNormalizer;
 use Illuminate\Contracts\View\View;
@@ -126,8 +128,10 @@ class OwnerSettings extends Component
         $this->loadFromBusiness();
     }
 
-    public function saveSettings(AuditLogger $auditLogger): void
-    {
+    public function saveSettings(
+        AuditLogger $auditLogger,
+        ImageUploadService $imageUploadService,
+    ): void {
         $actor = $this->authorizeOwnerAction();
         $this->unitError = null;
 
@@ -152,7 +156,7 @@ class OwnerSettings extends Component
                 },
             ],
             'acceptedPaymentMethods' => ['required', 'array', 'min:1'],
-            'paymentQrUploads.*' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+            'paymentQrUploads.*' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'paymentAccounts.*.bank_name' => ['nullable', 'string', 'max:60'],
             'paymentAccounts.*.account_name' => ['nullable', 'string', 'max:120'],
             'paymentAccounts.*.account_number' => [
@@ -231,6 +235,9 @@ class OwnerSettings extends Component
         $mayaQrPath = $this->business->maya_qr_path;
 
         $cleanPaymentAccounts = [];
+        $newlyStoredQrPaths = [];
+        $replacedQrPaths = [];
+
         foreach (PaymentMethod::publicOnlineCases() as $methodCase) {
             if (! in_array($methodCase->value, $validMethods, true)) {
                 continue;
@@ -241,24 +248,38 @@ class OwnerSettings extends Component
             $storedQrPath = $existingQr !== '' ? $existingQr : null;
 
             if ($uploadedFile !== null) {
-                $newPath = $uploadedFile->store('payment-qrs');
-                if (is_string($newPath) && $newPath !== '') {
-                    if ($storedQrPath !== null && $storedQrPath !== $newPath) {
-                        Storage::disk()->delete($storedQrPath);
+                try {
+                    $newPath = $imageUploadService->store(
+                        file: $uploadedFile,
+                        directory: 'payment-qrs',
+                        preset: ImageUploadService::PRESET_QR,
+                    );
+                } catch (InvalidImageUploadException $e) {
+                    foreach ($newlyStoredQrPaths as $orphanPath) {
+                        Storage::disk()->delete($orphanPath);
                     }
-                    $storedQrPath = $newPath;
+                    $this->addError("paymentQrUploads.{$methodCase->value}", $e->getMessage());
 
-                    if ($methodCase === PaymentMethod::GCash) {
-                        if ($gcashQrPath !== null && $gcashQrPath !== $newPath) {
-                            Storage::disk()->delete($gcashQrPath);
-                        }
-                        $gcashQrPath = $newPath;
-                    } elseif ($methodCase === PaymentMethod::Maya) {
-                        if ($mayaQrPath !== null && $mayaQrPath !== $newPath) {
-                            Storage::disk()->delete($mayaQrPath);
-                        }
-                        $mayaQrPath = $newPath;
+                    return;
+                }
+
+                $newlyStoredQrPaths[] = $newPath;
+
+                if ($storedQrPath !== null && $storedQrPath !== $newPath) {
+                    $replacedQrPaths[] = $storedQrPath;
+                }
+                $storedQrPath = $newPath;
+
+                if ($methodCase === PaymentMethod::GCash) {
+                    if ($gcashQrPath !== null && $gcashQrPath !== $newPath) {
+                        $replacedQrPaths[] = $gcashQrPath;
                     }
+                    $gcashQrPath = $newPath;
+                } elseif ($methodCase === PaymentMethod::Maya) {
+                    if ($mayaQrPath !== null && $mayaQrPath !== $newPath) {
+                        $replacedQrPaths[] = $mayaQrPath;
+                    }
+                    $mayaQrPath = $newPath;
                 }
             }
 
@@ -284,24 +305,35 @@ class OwnerSettings extends Component
 
         $this->paymentQrUploads = [];
 
-        $this->business->update([
-            'operating_open_time' => $this->operatingOpenTime.':00',
-            'operating_close_time' => $this->operatingCloseTime.':00',
-            'max_daily_hours_per_customer' => $maxDailySlots,
-            'unit_label' => trim($this->unitLabel),
-            'session_label' => trim($this->sessionLabel),
-            'group_sessions_enabled' => $this->groupSessionsEnabled,
-            'rules' => trim($this->rules),
-            'theme_preset' => $this->themePreset,
-            'auto_confirm_bookings' => $this->autoConfirmBookings,
-            'payment_hold_minutes' => $this->paymentHoldMinutes,
-            'gcash_account_name' => trim($this->gcashAccountName) ?: null,
-            'gcash_account_number' => $cleanGcashNumber !== '' ? $cleanGcashNumber : null,
-            'gcash_qr_path' => $gcashQrPath,
-            'maya_qr_path' => $mayaQrPath,
-            'payment_accounts' => $cleanPaymentAccounts !== [] ? $cleanPaymentAccounts : null,
-            'accepted_payment_methods' => $validMethods,
-        ]);
+        try {
+            $this->business->update([
+                'operating_open_time' => $this->operatingOpenTime.':00',
+                'operating_close_time' => $this->operatingCloseTime.':00',
+                'max_daily_hours_per_customer' => $maxDailySlots,
+                'unit_label' => trim($this->unitLabel),
+                'session_label' => trim($this->sessionLabel),
+                'group_sessions_enabled' => $this->groupSessionsEnabled,
+                'rules' => trim($this->rules),
+                'theme_preset' => $this->themePreset,
+                'auto_confirm_bookings' => $this->autoConfirmBookings,
+                'payment_hold_minutes' => $this->paymentHoldMinutes,
+                'gcash_account_name' => trim($this->gcashAccountName) ?: null,
+                'gcash_account_number' => $cleanGcashNumber !== '' ? $cleanGcashNumber : null,
+                'gcash_qr_path' => $gcashQrPath,
+                'maya_qr_path' => $mayaQrPath,
+                'payment_accounts' => $cleanPaymentAccounts !== [] ? $cleanPaymentAccounts : null,
+                'accepted_payment_methods' => $validMethods,
+            ]);
+        } catch (\Throwable $e) {
+            foreach ($newlyStoredQrPaths as $orphanPath) {
+                Storage::disk()->delete($orphanPath);
+            }
+            throw $e;
+        }
+
+        foreach (array_unique($replacedQrPaths) as $oldQrPath) {
+            Storage::disk()->delete($oldQrPath);
+        }
 
         if ($actor->isBusinessOwner() && $actor->business_id === $this->business->id) {
             $actor->forceFill(['theme_preset' => $this->themePreset])->save();
@@ -621,13 +653,14 @@ class OwnerSettings extends Component
         $this->showroomError = null;
 
         $this->validate([
-            'showroomPhotoUpload' => ['required', 'image', 'max:5120'],
+            'showroomPhotoUpload' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'showroomCaption' => ['required', 'string', 'min:2', 'max:160'],
             'showroomCategory' => ['required', 'string', 'min:2', 'max:60'],
             'showroomUnitId' => ['nullable', 'integer'],
         ], [
             'showroomPhotoUpload.required' => 'Choose a facility photo to upload.',
             'showroomPhotoUpload.image' => 'Showroom file must be a valid image (JPG, PNG, or WebP).',
+            'showroomPhotoUpload.mimes' => 'Showroom photo must be JPG, PNG, or WebP.',
             'showroomPhotoUpload.max' => 'Showroom photo must be 5MB or smaller.',
             'showroomCaption.required' => 'Enter a short caption describing this space.',
         ]);

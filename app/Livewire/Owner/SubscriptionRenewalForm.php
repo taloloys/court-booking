@@ -2,9 +2,11 @@
 
 namespace App\Livewire\Owner;
 
+use App\Exceptions\InvalidImageUploadException;
 use App\Http\Middleware\EnsureOwnerHasBusinessAccess;
 use App\Models\Business;
 use App\Models\User;
+use App\Services\ImageUploadService;
 use App\Services\SubscriptionService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Storage;
@@ -44,8 +46,10 @@ class SubscriptionRenewalForm extends Component
         $this->compact = $compact;
     }
 
-    public function submitProof(SubscriptionService $subscriptionService): void
-    {
+    public function submitProof(
+        SubscriptionService $subscriptionService,
+        ImageUploadService $imageUploadService,
+    ): void {
         $this->submitError = null;
         $this->submitSuccess = null;
 
@@ -56,14 +60,29 @@ class SubscriptionRenewalForm extends Component
         $this->validate([
             'paymentChannel' => ['required', 'in:GCash,GoTyme,MariBank'],
             'months' => ['required', 'integer', 'in:1,2,3,6,12'],
-            'proofScreenshot' => ['required', 'image', 'max:4096'],
+            'proofScreenshot' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'notes' => ['nullable', 'string', 'max:250'],
         ], [
             'proofScreenshot.required' => 'Attach a screenshot of your GCash, GoTyme, or MariBank transfer.',
+            'proofScreenshot.image' => 'Receipt proof must be a valid image file (JPG, PNG, or WebP).',
+            'proofScreenshot.mimes' => 'Receipt proof must be JPG, PNG, or WebP.',
+            'proofScreenshot.max' => 'Receipt screenshot must be 5 MB or smaller.',
         ]);
 
-        $storedPath = $this->proofScreenshot->store('subscription-proofs');
-        if (! is_string($storedPath) || $storedPath === '') {
+        try {
+            $storedPath = $imageUploadService->store(
+                file: $this->proofScreenshot,
+                directory: 'subscription-proofs',
+                preset: ImageUploadService::PRESET_RECEIPT,
+            );
+        } catch (InvalidImageUploadException $e) {
+            $this->proofScreenshot = null;
+            $this->submitError = $e->getMessage();
+
+            return;
+        } catch (\Throwable $e) {
+            report($e);
+            $this->proofScreenshot = null;
             $this->submitError = 'Unable to save your receipt image right now. Please try again.';
 
             return;

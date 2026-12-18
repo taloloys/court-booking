@@ -52,13 +52,14 @@ class OwnerShowroom extends Component
         $this->errorMessage = null;
 
         $this->validate([
-            'photoUpload' => ['required', 'image', 'max:5120'],
+            'photoUpload' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'caption' => ['required', 'string', 'min:2', 'max:160'],
             'category' => ['required', 'string', 'min:2', 'max:60'],
             'unitId' => ['nullable', 'integer'],
         ], [
             'photoUpload.required' => 'Please choose a picture to upload.',
             'photoUpload.image' => 'Uploaded file must be a valid image (JPG, PNG, or WebP).',
+            'photoUpload.mimes' => 'Picture must be JPG, PNG, or WebP.',
             'photoUpload.max' => 'Picture must be 5MB or smaller.',
             'caption.required' => 'Enter a short caption for this facility picture.',
         ]);

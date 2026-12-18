@@ -24,6 +24,7 @@ class ShowroomMediaService
 
     public function __construct(
         private readonly AuditLogger $auditLogger,
+        private readonly ImageUploadService $imageUploadService,
     ) {}
 
     /**
@@ -137,7 +138,11 @@ class ShowroomMediaService
         $resolvedUnitId = $this->resolveBusinessUnitId($business, $bookableUnitId);
         $cleanCategory = trim($category) !== '' ? trim($category) : 'Main Lounge';
         $cleanCaption = trim($caption);
-        $storedPath = $file->store("showroom-photos/business-{$business->id}");
+        $storedPath = $this->imageUploadService->store(
+            file: $file,
+            directory: "showroom-photos/business-{$business->id}",
+            preset: ImageUploadService::PRESET_PHOTO,
+        );
 
         $entry = [
             'id' => (string) Str::uuid(),
@@ -150,7 +155,13 @@ class ShowroomMediaService
         ];
 
         $photos[] = $entry;
-        $this->persistPhotos($business, $photos);
+
+        try {
+            $this->persistPhotos($business, $photos);
+        } catch (\Throwable $e) {
+            Storage::disk()->delete($storedPath);
+            throw $e;
+        }
 
         $this->auditLogger->log(
             user: $actor,

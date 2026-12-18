@@ -7,11 +7,13 @@ use App\Enums\BookingType;
 use App\Enums\PaymentMethod;
 use App\Exceptions\DailyBookingLimitExceededException;
 use App\Exceptions\InvalidBookingStateException;
+use App\Exceptions\InvalidImageUploadException;
 use App\Exceptions\InvalidSlotRequestException;
 use App\Exceptions\SlotAlreadyTakenException;
 use App\Models\BookableUnit;
 use App\Models\Booking;
 use App\Models\UserNotification;
+use App\Services\ImageUploadService;
 use App\Services\NotificationService;
 use App\Services\QrCodeGenerator;
 use App\Services\SlotAvailabilityService;
@@ -94,8 +96,10 @@ class DigitalBookingPass extends Component
         $this->booking->refresh()->load(['business.activeUnits', 'slots.bookableUnit']);
     }
 
-    public function submitPaymentProof(SlotBookingService $bookingService): void
-    {
+    public function submitPaymentProof(
+        SlotBookingService $bookingService,
+        ImageUploadService $imageUploadService,
+    ): void {
         $this->actionError = null;
         $this->actionSuccess = null;
         $this->paymentSuccess = null;
@@ -134,9 +138,20 @@ class DigitalBookingPass extends Component
 
         $chosenMethod = PaymentMethod::from($this->selectedPaymentMethod);
         $previousProofPath = $this->booking->payment_proof_path;
-        $storedPath = $this->paymentProof->store('payment-proofs');
 
-        if (! is_string($storedPath) || $storedPath === '') {
+        try {
+            $storedPath = $imageUploadService->store(
+                file: $this->paymentProof,
+                directory: 'payment-proofs',
+                preset: ImageUploadService::PRESET_RECEIPT,
+            );
+        } catch (InvalidImageUploadException $e) {
+            $this->paymentProof = null;
+            $this->actionError = $e->getMessage();
+
+            return;
+        } catch (\Throwable $e) {
+            report($e);
             $this->paymentProof = null;
             $this->actionError = 'Unable to save your receipt image right now. Please try uploading again.';
 
