@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>myreservation.space — Admin &amp; Business Owner Guide</title>
+    <style>
+        @page {
+            size: A4;
+            margin: 12mm 14mm 12mm 14mm;
+        }
+        * {
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+            color: #1F2937;
+            background: #FFFFFF;
+            margin: 0;
+            padding: 0;
+            line-height: 1.48;
+            font-size: 9.8pt;
+        }
+        .cover {
+            background: linear-gradient(135deg, #170C1B 0%, #231428 58%, #3B1F43 100%);
+            color: #FAF4FC;
+            padding: 26px 28px;
+            border-radius: 16px;
+            margin-bottom: 18px;
+            page-break-inside: avoid;
+        }
+        .cover-eyebrow {
+            display: inline-block;
+            border: 1px solid rgba(226, 187, 230, 0.35);
+            background: rgba(255, 255, 255, 0.06);
+            border-radius: 999px;
+            padding: 3px 10px;
+            font-family: Consolas, 'Courier New', monospace;
+            font-size: 8pt;
+            font-weight: 700;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: #E2BBE6;
+            margin-bottom: 12px;
+        }
+        .cover h1 {
+            margin: 0 0 10px 0;
+            font-size: 24pt;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            line-height: 1.12;
+            color: #FFFFFF;
+        }
+        .cover h1 .accent {
+            color: #E2BBE6;
+        }
+        .cover p {
+            margin: 0;
+            color: #DECFE3;
+            font-size: 10pt;
+            max-width: 92%;
+        }
+        .cover-meta {
+            margin-top: 18px;
+            padding-top: 12px;
+            border-top: 1px solid rgba(255, 255, 255, 0.16);
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+        }
+        .cover-meta-label {
+            font-family: Consolas, 'Courier New', monospace;
+            font-size: 7.2pt;
+            font-weight: 700;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: #CBB6D1;
+        }
+        .cover-meta-value {
+            margin-top: 2px;
+            font-size: 9pt;
+            font-weight: 700;
+            color: #FFFFFF;
+        }
+        h2.section-lead {
+            font-size: 11.5pt;
+            font-weight: 800;
+            color: #1F2937;
+            margin: 16px 0 6px 0;
+        }
+        .lead-copy {
+            margin: 0 0 12px 0;
+            font-size: 9.4pt;
+            color: #374151;
+        }
+        .portal-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-bottom: 16px;
+            page-break-inside: avoid;
+        }
+        .portal-card {
+            border: 1px solid #E4D5E8;
+            background: #FAF6FB;
+            border-radius: 12px;
+            padding: 12px 13px;
+        }
+        .portal-card h3 {
+            margin: 0 0 3px 0;
+            font-size: 9.8pt;
+            font-weight: 800;
+            color: #231428;
+        }
+        .portal-route {
+            font-family: Consolas, 'Courier New', monospace;
+            font-size: 8pt;
+            font-weight: 700;
+            color: #7E3F7D;
+            margin-bottom: 6px;
+        }
+        .portal-card p {
+            margin: 0;
+            font-size: 8.6pt;
+            color: #4B5563;
+            line-height: 1.42;
+        }
+        .part-banner {
+            border: 1px solid #E4D5E8;
+            border-left: 5px solid #7E3F7D;
+            background: #F7F0F9;
+            border-radius: 10px;
+            padding: 12px 16px;
+            margin: 16px 0 12px 0;
+            page-break-after: avoid;
+        }
+        .part-eyebrow {
+            font-family: Consolas, 'Courier New', monospace;
+            font-size: 7.5pt;
+            font-weight: 700;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: #7E3F7D;
+            margin-bottom: 2px;
+        }
+        .part-banner h2 {
+            margin: 0;
+            font-size: 13pt;
+            font-weight: 800;
+            color: #231428;
+        }
+        .card {
+            border: 1px solid #E4D5E8;
+            background: #FFFFFF;
+            border-radius: 12px;
+            padding: 12px 15px;
+            margin-bottom: 10px;
+            page-break-inside: avoid;
+        }
+        .step-title {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin: 0 0 8px 0;
+            font-size: 10.6pt;
+            font-weight: 800;
+            color: #231428;
+        }
+        .step-num {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 20px;
+            height: 20px;
+            border-radius: 999px;
+            background: #231428;
+            color: #FFFFFF;
+            font-family: Consolas, 'Courier New', monospace;
+            font-size: 8pt;
+            font-weight: 700;
+            flex-shrink: 0;
+        }
+        ol, ul {
+            margin: 6px 0 0 0;
+            padding-left: 18px;
+        }
+        li {
+            margin-bottom: 5px;
+            font-size: 9.2pt;
+            color: #374151;
+        }
+        code {
+            font-family: Consolas, 'Courier New', monospace;
+            font-size: 8.3pt;
+            background: #F5ECF7;
+            color: #5C295B;
+            padding: 1px 5px;
+            border-radius: 4px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 8px 0 0 0;
+            font-size: 8.7pt;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        th {
+            background: #231428;
+            color: #FFFFFF;
+            text-align: left;
+            font-family: Consolas, 'Courier New', monospace;
+            font-size: 7.6pt;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            padding: 8px 10px;
+        }
+        td {
+            padding: 6.5px 10px;
+            border-bottom: 1px solid #ECE2EF;
+            vertical-align: top;
+            color: #374151;
+        }
+        tr:nth-child(even) td {
+            background: #FAF6FB;
+        }
+        .callout {
+            margin-top: 10px;
+            border: 1px solid #DFC4E3;
+            background: #FBF6FC;
+            border-radius: 8px;
+            padding: 10px 12px;
+            font-size: 8.9pt;
+            color: #36243B;
+        }
+        .callout-dark {
+            margin-top: 12px;
+            background: #231428;
+            color: #FAF4FC;
+            border-radius: 10px;
+            padding: 13px 16px;
+            font-size: 9pt;
+            line-height: 1.5;
+            page-break-inside: avoid;
+        }
+        .callout-dark code {
+            background: rgba(255, 255, 255, 0.14);
+            color: #E2BBE6;
+        }
+        .pill {
+            display: inline-block;
+            font-family: Consolas, 'Courier New', monospace;
+            font-size: 7.6pt;
+            font-weight: 700;
+            padding: 1px 7px;
+            border-radius: 999px;
+            margin-right: 4px;
+        }
+        .pill-green {
+            background: #ECFDF5;
+            color: #047857;
+            border: 1px solid #A7F3D0;
+        }
+        .pill-amber {
+            background: #FEF3C7;
+            color: #92400E;
+            border: 1px solid #FDE68A;
+        }
+        .footer {
+            margin-top: 10px;
+            padding-top: 8px;
+            border-top: 1px solid #E4D5E8;
+            text-align: center;
+            font-size: 7.8pt;
+            color: #6D5673;
+        }
+        .page-break {
+            page-break-before: always;
+        }
+    </style>
+</head>
+<body>
+    <div class="cover">
+        <div class="cover-eyebrow">Operations &amp; Onboarding Playbook</div>
+        <h1>myreservation<span class="accent">.space</span><br>Admin &amp; Business Owner Guide</h1>
+        <p>A complete step-by-step manual for Super Admins onboarding and managing partner businesses, and for Business Owners &amp; Front-Desk Staff running daily reservations, direct GCash/Maya verification, walk-in locks, QR check-ins, and financial reports.</p>
+        <div class="cover-meta">
+            <div>
+                <div class="cover-meta-label">Business Model</div>
+                <div class="cover-meta-value">30-Day Free Trial · ₱700/mo Flat</div>
+            </div>
+            <div>
+                <div class="cover-meta-label">Payment Settlement</div>
+                <div class="cover-meta-value">Direct-to-Owner · 0% Commission</div>
+            </div>
+            <div>
+                <div class="cover-meta-label">System Timezone</div>
+                <div class="cover-meta-value">Asia/Manila (GMT+8)</div>
+            </div>
+        </div>
+    </div>
+
+    <h2 class="section-lead">System Overview: How the Three Portals Work Together</h2>
+    <p class="lead-copy"><strong>myreservation.space</strong> is a multi-industry B2B2C reservation SaaS platform supporting <strong>Sports Courts, Salons &amp; Spas, Clinics &amp; Wellness, Studios, Rentals &amp; Bays, Event Spaces</strong>, and other slot-based businesses. Every business is strictly isolated to its own data, rates, hours, and payment QR details.</p>
+
+    <div class="portal-grid">
+        <div class="portal-card">
+            <h3>1. Public Storefront</h3>
+            <div class="portal-route">/ · /b/{slug}</div>
+            <p>Customers browse venues, pick open slots, pay directly to the owner (GCash/Maya/On-Site), join waitlists, and get a scannable Digital QR Booking Pass — no login required.</p>
+        </div>
+        <div class="portal-card">
+            <h3>2. Owner &amp; Staff Portal</h3>
+            <div class="portal-route">/owner/*</div>
+            <p>Mobile-first workspace for managing Today's Agenda, approving QR payment proofs, 1-tap walk-in blocking, QR check-in, staff permissions, Open Play, and income reports.</p>
+        </div>
+        <div class="portal-card">
+            <h3>3. Super Admin Console</h3>
+            <div class="portal-route">/admin/*</div>
+            <p>Platform-wide console for creating/approving businesses, configuring initial units &amp; owners, recording ₱700/mo SaaS renewals, suspending expired accounts, and auditing logs.</p>
+        </div>
+    </div>
+
+    <div class="part-banner">
+        <div class="part-eyebrow">Part 1 · Super Admin Console (/admin)</div>
+        <h2>How to Create, Onboard &amp; Manage a New Business</h2>
+    </div>
+
+    <div class="card">
+        <h3 class="step-title"><span class="step-num">1</span> Sign In to the Super Admin Console</h3>
+        <ol>
+            <li>Navigate to <code>/login</code> and enter your <strong>Super Admin</strong> email and password.</li>
+            <li>Complete the built-in <strong>ALTCHA Proof-of-Work</strong> anti-bot verification check and click <strong>Sign In</strong>.</li>
+            <li>You will land on <code>/admin</code> (Operations Monitor). From the left sidebar, click <strong>Businesses &amp; SaaS Cutoffs</strong> (<code>/admin/businesses</code>).</li>
+        </ol>
+    </div>
+
+    <div class="card page-break">
+        <h3 class="step-title"><span class="step-num">2</span> Method A — Create a New Business Directly ("Onboard New Business")</h3>
+        <p style="margin:0 0 8px 0; font-size:9.1pt;">Use this when onboarding a partner manually (e.g., via phone, walk-in, or direct sales). Click <strong>Onboard New Business</strong> on <code>/admin/businesses</code> and fill out the three sections:</p>
+        <table>
+            <thead>
+                <tr>
+                    <th style="width:22%;">Section</th>
+                    <th style="width:32%;">Fields to Fill</th>
+                    <th>What to Enter / Best Practice</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><strong>1. Business Profile</strong></td>
+                    <td>Name, Category, Unit Label, Address, Contact Phone, Operating Hours, Max Daily Hours, Group Sessions toggle</td>
+                    <td>Pick the industry category (e.g., <em>Sports &amp; Courts, Salon &amp; Spa, Clinic &amp; Wellness</em>). Set the custom <code>Unit Label</code> (e.g., Court, Chair, Room, Studio). Default hours are <code>06:00–22:00</code> and anti-hoarding cap is <code>2 hrs/day</code>.</td>
+                </tr>
+                <tr>
+                    <td><strong>2. First Bookable Unit</strong></td>
+                    <td>Unit Name, Rate (₱), Slot Duration (mins)</td>
+                    <td>Create the initial bookable resource (e.g., <code>Court 1</code> at <code>₱350</code> for <code>60 mins</code>). You or the owner can add more units anytime afterward.</td>
+                </tr>
+                <tr>
+                    <td><strong>3. Business Owner Account</strong></td>
+                    <td>Owner Name, Owner Email, Initial Password</td>
+                    <td>Creates the primary <code>business_owner</code> login strictly bound to this business. Share these credentials securely with the owner so they can sign in at <code>/login</code>.</td>
+                </tr>
+            </tbody>
+        </table>
+        <div class="callout">
+            <strong>What happens automatically on save:</strong> myreservation.space generates a unique public URL (<code>/b/{slug}</code>), starts a <strong>30-day free trial</strong>, activates the first bookable unit, creates the owner account, and records an immutable entry in <code>audit_logs</code>.
+        </div>
+    </div>
+
+    <div class="card">
+        <h3 class="step-title"><span class="step-num">3</span> Method B — Approve a Public Partner Application</h3>
+        <p style="margin:0 0 6px 0; font-size:9.1pt;">Business owners can also self-apply from the main landing page (<code>/</code> → <strong>Apply for 30-Day Free Trial</strong>):</p>
+        <ol>
+            <li>Open <code>/admin/businesses</code> and check the <strong>Pending Partner Applications</strong> queue at the top.</li>
+            <li>Review the applicant's business name, category, address, contact info, and proposed first unit.</li>
+            <li>Click <strong>Approve</strong>, set the owner's initial password, and confirm — this automatically creates the business, first unit, 30-day trial, and owner account in one transaction.</li>
+            <li>If the application is invalid or duplicate, click <strong>Decline</strong> and enter a clear reason.</li>
+        </ol>
+    </div>
+
+    <div class="card">
+        <h3 class="step-title"><span class="step-num">4</span> Post-Creation Admin Controls (Units, Team, Billing &amp; Cutoffs)</h3>
+        <p style="margin:0 0 6px 0; font-size:9.1pt;">On each business card inside <code>/admin/businesses</code>, Super Admins have 1-tap management actions:</p>
+        <ul>
+            <li><strong>Edit Business:</strong> Update business name, category, status (<code>active</code> / <code>inactive</code>), operating hours, labels, or group session settings.</li>
+            <li><strong>Manage Units:</strong> Add extra courts, chairs, rooms, or bays; adjust rates, capacities, slot durations, or toggle units active/inactive.</li>
+            <li><strong>Team Profiles (Owners &amp; Staff):</strong> Add multiple <code>Business Owner</code> or <code>Business Staff</code> accounts for the business, switch roles, toggle granular staff permissions, reset passwords, or deactivate accounts (which immediately revokes active sessions).</li>
+            <li><strong>Billing &amp; Renewal (₱700/mo):</strong> Record a manual renewal payment (<code>+30 Days</code> via GCash, Maya, GoTyme, MariBank, or Cash with reference number), extend a free trial, <strong>Manually Suspend Access</strong> (with reason), or <strong>Reactivate Access</strong>.</li>
+            <li><strong>Reports &amp; Payment Proof Approvals (<code>/admin/reports</code>):</strong> Review pending renewal screenshots uploaded by business owners, inspect payment channels, view the Client CRM table, and export CSV or print reports.</li>
+        </ul>
+    </div>
+
+    <div class="callout-dark">
+        <strong>Automated Daily Cutoff Gate:</strong> Every day at <code>00:05 Asia/Manila</code>, the scheduled command <code>php artisan subscriptions:check-expirations</code> checks for expired trials and unpaid subscriptions. Expired businesses are automatically moved to <strong>Suspended</strong>: their owners are redirected to <code>/owner/billing-locked</code> with renewal instructions, public bookings on <code>/b/{slug}</code> pause gracefully, and <strong>all historical booking &amp; financial records remain 100% preserved.</strong>
+    </div>
+
+    <div class="part-banner page-break">
+        <div class="part-eyebrow">Part 2 · Business Owner &amp; Staff Companion (/owner)</div>
+        <h2>How Business Owners Set Up &amp; Run Their Business</h2>
+    </div>
+
+    <p class="lead-copy">Once the Super Admin provides your email and password, sign in at <code>/login</code>. You will be taken straight to your dedicated, mobile-first <strong>Owner Companion</strong> portal (<code>/owner</code>), scoped strictly to your business.</p>
+
+    <div class="card">
+        <h3 class="step-title"><span class="step-num">1</span> First-Time Setup: Settings, Units, Payment QR &amp; Promos (<code>/owner/settings</code>)</h3>
+        <p style="margin:0 0 6px 0; font-size:9.1pt;">Before sharing your public link (<code>/b/{your-slug}</code>) with customers, configure your storefront rules in <strong>Settings &amp; Payments</strong>:</p>
+        <ol>
+            <li><strong>Hours &amp; Terminology:</strong> Confirm your opening/closing times, set your daily customer hour limit (anti-hoarding cap), customize your resource label (e.g., <em>Court, Chair, Room</em>), and write clear house rules.</li>
+            <li><strong>Direct-to-Owner Payment Setup:</strong>
+                <ul>
+                    <li>Select accepted payment methods: <strong>GCash, Maya</strong>, and/or <strong>On-Site Counter</strong>.</li>
+                    <li>Enter your <strong>GCash Account Name</strong> and <strong>GCash Account Number</strong> so customers pay straight to your wallet (0% commission).</li>
+                    <li>Choose your <strong>Confirmation Mode</strong>:<br>
+                        <span class="pill pill-green">Auto-Confirm ON</span> Bookings confirm immediately (best for on-site/cash or high-trust regulars).<br>
+                        <span class="pill pill-amber">Auto-Confirm OFF (Manual QR Approval)</span> Online GCash/Maya bookings hold the slot for your configured <strong>Hold Window</strong> (default <code>15 minutes</code>). Customers must upload their payment reference number and receipt screenshot before the timer expires, or the slot automatically unlocks.
+                    </li>
+                </ul>
+            </li>
+            <li><strong>Manage Bookable Units:</strong> Add new rooms/chairs/courts, adjust hourly rates or capacities, deactivate units under maintenance, or delete unused units.</li>
+            <li><strong>Publish Promos:</strong> Add promotional badges (e.g., <em>"3+1 Free Hour"</em> or <em>"Free Water"</em>) with optional start/end dates — these automatically appear on the public directory and your storefront!</li>
+        </ol>
+    </div>
+
+    <div class="card">
+        <h3 class="step-title"><span class="step-num">2</span> Daily Operations: Today's Agenda (<code>/owner</code>)</h3>
+        <p style="margin:0 0 6px 0; font-size:9.1pt;">Your live command center auto-refreshes every <strong>8 seconds</strong> so front-desk staff and online customers stay perfectly in sync.</p>
+        <table>
+            <thead>
+                <tr>
+                    <th style="width:28%;">Daily Action</th>
+                    <th>How It Works in <code>/owner</code></th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><strong>Approve / Reject QR Holds</strong></td>
+                    <td>Pending GCash/Maya holds appear in <em>Needs Attention</em>. View the customer's uploaded receipt &amp; reference number (duplicate reference numbers are automatically blocked and flagged by the system), then tap <strong>Approve</strong> (confirms booking) or <strong>Reject</strong> (releases the slot lock).</td>
+                </tr>
+                <tr>
+                    <td><strong>1-Tap Walk-In Block</strong></td>
+                    <td>When a customer walks in physically, tap <strong>Walk-In Block</strong> on any open slot. An atomic database lock immediately blocks that slot online so no double-booking can happen. Tap <strong>Unblock</strong> if they leave early.</td>
+                </tr>
+                <tr>
+                    <td><strong>Promote Next in Queue</strong></td>
+                    <td>When a booked slot opens up and guests are on the waitlist, tap <strong>Promote Next in Queue</strong> to offer/assign the slot to Queue #1. (Promotions are always owner-controlled, never accidental.)</td>
+                </tr>
+                <tr>
+                    <td><strong>Reschedule &amp; Rain Override</strong></td>
+                    <td>Move an existing booking to another open date, unit, or time slot with a reason (e.g., heavy rain). Slot locks move atomically inside a database transaction.</td>
+                </tr>
+                <tr>
+                    <td><strong>Refunds, No-Show &amp; Disapprove</strong></td>
+                    <td>Approve or decline customer-submitted refund requests (tracked automatically in financial reports), mark absent guests as <strong>No-Show</strong> to free the slot, or disapprove/cancel a confirmed booking with an audited reason.</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="card">
+        <h3 class="step-title"><span class="step-num">3</span> Front-Desk QR Check-In (<code>/owner/check-in</code>)</h3>
+        <p style="margin:0; font-size:9.1pt;">Every confirmed customer receives a scannable <strong>Digital QR Booking Pass</strong> (<code>/bookings/{booking_code}</code>). When they arrive at your counter, open <strong>QR Check-In</strong> on any phone or tablet, scan their QR code (or type their code like <code>MR-20261203-X8F2K9</code>; legacy <code>RL-</code> codes remain supported), verify their name/unit/time, and tap <strong>Check In</strong>.</p>
+    </div>
+
+    <div class="card">
+        <h3 class="step-title"><span class="step-num">4</span> Optional Group Sessions / Open Play (<code>/owner/sessions</code>)</h3>
+        <p style="margin:0; font-size:9.1pt;">If enabled in Settings, you can host capped batch queues or Pickleball Open Play sessions. Create a session with date, time, max participants, and per-person rate. Guests register via the public board (<code>/sessions/{slug}</code>), and you manage live check-ins, walk-ins, and 4-player rotations from <code>/owner/sessions/{session}</code>.</p>
+    </div>
+
+    <div class="card page-break">
+        <h3 class="step-title"><span class="step-num">5</span> Adding Staff with Granular Permissions (<code>/owner/staff</code>)</h3>
+        <p style="margin:0 0 6px 0; font-size:9.1pt;">Delegate front-desk tasks safely without exposing your financials or business settings:</p>
+        <ul>
+            <li>Create <code>business_staff</code> accounts using 1-click presets: <strong>Standard Operations</strong>, <strong>Front Desk Only</strong> (Check-In + Walk-Ins), <strong>View-Only Agenda</strong>, or <strong>Full Ops + QR Verify</strong>.</li>
+            <li>Customize individual permissions: <code>QR &amp; Code Check-In</code>, <code>Walk-In Block/Unblock</code>, <code>Promote Waitlists</code>, <code>Reschedule &amp; Rain Override</code>, <code>Mark No-Show</code>, <code>Host Open Play</code>, and opt-in <code>Verify Customer QR Payments</code>.</li>
+            <li><strong>Built-In Owner-Only Guardrails:</strong> Staff accounts are strictly blocked (<code>403 Forbidden</code>) from <code>/owner/reports</code>, <code>/owner/settings</code>, <code>/owner/staff</code>, refund approvals, subscription renewals, and cross-rate rescheduling. Deactivating a staff member immediately logs them out everywhere.</li>
+        </ul>
+    </div>
+
+    <div class="card">
+        <h3 class="step-title"><span class="step-num">6</span> Income Reports &amp; SaaS Renewal (<code>/owner/reports</code> &amp; <code>/owner/billing-locked</code>)</h3>
+        <ul>
+            <li><strong>Income &amp; Reports (<code>/owner/reports</code>):</strong> View daily/monthly cash-flow reconciliation, 7-day booking pulse, channel breakdown (GCash, Maya, On-Site), refund &amp; walk-in summaries, filterable booking ledger, and formula-safe <strong>CSV Export</strong> or <strong>Print View</strong>.</li>
+            <li><strong>Renewing Your ₱700/mo Subscription:</strong> When your 30-day free trial or monthly cycle approaches expiry, a countdown banner appears in <code>/owner</code>. Click <strong>Submit Renewal Proof</strong>, pay ₱700 directly via GCash/GoTyme/MariBank, and upload your reference number + receipt screenshot. Once the Super Admin approves it in <code>/admin/reports</code>, your account extends by +30 days.</li>
+        </ul>
+    </div>
+
+    <h2 class="section-lead" style="margin-top:12px;">Quick Reference — Key Routes &amp; Roles</h2>
+    <table>
+        <thead>
+            <tr>
+                <th style="width:24%;">Route</th>
+                <th style="width:26%;">Who Can Access</th>
+                <th>Purpose</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td><code>/</code> &amp; <code>/b/{slug}</code></td>
+                <td>Public (No Login)</td>
+                <td>Multi-industry directory, live slot booking, waitlists &amp; partner trial application</td>
+            </tr>
+            <tr>
+                <td><code>/bookings/{code}</code></td>
+                <td>Public (Guest Pass)</td>
+                <td>Digital QR pass, GCash/Maya payment proof upload, reschedule, refund request &amp; cancel</td>
+            </tr>
+            <tr>
+                <td><code>/owner</code></td>
+                <td>Owner, Staff, Super Admin</td>
+                <td>Live daily agenda, QR payment approvals, 1-tap walk-in block, waitlist promotion</td>
+            </tr>
+            <tr>
+                <td><code>/owner/check-in</code></td>
+                <td>Owner &amp; Permitted Staff</td>
+                <td>Camera QR scanner &amp; booking code verification check-in</td>
+            </tr>
+            <tr>
+                <td><code>/owner/settings</code></td>
+                <td>Owner Only (+ Admin)</td>
+                <td>Hours, custom unit labels, units/rates CRUD, promos, payment QR &amp; auto-confirm toggle</td>
+            </tr>
+            <tr>
+                <td><code>/owner/staff</code></td>
+                <td>Owner Only (+ Admin)</td>
+                <td>Create/edit/deactivate front-desk staff &amp; assign granular operational permissions</td>
+            </tr>
+            <tr>
+                <td><code>/owner/reports</code></td>
+                <td>Owner Only (+ Admin)</td>
+                <td>Cash-flow reconciliation, 7-day pulse, refund tracking, CSV export &amp; print view</td>
+            </tr>
+            <tr>
+                <td><code>/admin</code> &amp; <code>/admin/businesses</code></td>
+                <td>Super Admin Only</td>
+                <td>Global KPIs, audit logs, business onboarding, partner approvals, team CRUD &amp; SaaS cutoffs</td>
+            </tr>
+            <tr>
+                <td><code>/admin/reports</code></td>
+                <td>Super Admin Only</td>
+                <td>Approve owner ₱700/mo renewal proofs, Client CRM table, CSV &amp; print financial reports</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <div class="footer">
+        <strong>myreservation.space</strong> · Powered by KA-FE Electronics Software Systems · Flat ₱700/month · 0% Booking Commission · Asia/Manila
+    </div>
+</body>
+</html>
