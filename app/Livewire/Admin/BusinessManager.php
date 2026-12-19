@@ -4,6 +4,7 @@ namespace App\Livewire\Admin;
 
 use App\Enums\BusinessStatus;
 use App\Enums\PricingModel;
+use App\Enums\RoomType;
 use App\Enums\StaffPermission;
 use App\Enums\SubscriptionPaymentStatus;
 use App\Enums\SubscriptionStatus;
@@ -71,6 +72,8 @@ class BusinessManager extends Component
 
     public string $newUnitName = 'Court 1';
 
+    public string $createUnitRoomType = '';
+
     public string $newUnitPricingModel = 'per_hour';
 
     public float $newUnitRate = 350.0;
@@ -131,6 +134,8 @@ class BusinessManager extends Component
     public string $unitName = '';
 
     public string $unitDescription = '';
+
+    public string $unitRoomType = '';
 
     public string $unitPricingModel = 'per_hour';
 
@@ -301,6 +306,7 @@ class BusinessManager extends Component
             $this->newMaxAdvanceBookingDays = $defaultCat->primaryDefaultPricingModel()->defaultAdvanceBookingDays();
         }
 
+        $this->createUnitRoomType = '';
         $this->showOnboardModal = true;
     }
 
@@ -354,6 +360,7 @@ class BusinessManager extends Component
             'newCheckOutTime' => ['required', 'date_format:H:i'],
             'newMaxAdvanceBookingDays' => ['required', 'integer', 'min:1', 'max:365'],
             'newUnitName' => ['required', 'string', 'min:1', 'max:100'],
+            'createUnitRoomType' => ['nullable', 'string', Rule::in(array_merge([''], RoomType::values()))],
             'newUnitPricingModel' => ['required', 'string', Rule::in(PricingModel::values())],
             'newUnitRate' => ['required', 'numeric', 'min:0', 'max:100000'],
             'newSlotDuration' => ['required', 'integer', 'in:30,45,60,90,120'],
@@ -380,6 +387,7 @@ class BusinessManager extends Component
                 'check_out_time' => $this->newCheckOutTime,
                 'max_advance_booking_days' => $this->newMaxAdvanceBookingDays,
                 'unit_name' => $this->newUnitName,
+                'room_type' => $this->createUnitRoomType !== '' ? $this->createUnitRoomType : null,
                 'unit_pricing_model' => $this->newUnitPricingModel,
                 'unit_rate' => $this->newUnitRate,
                 'slot_duration_minutes' => $this->newSlotDuration,
@@ -394,7 +402,7 @@ class BusinessManager extends Component
         }
 
         $this->reset([
-            'newName', 'newAddress', 'newContactPhone', 'newOwnerName', 'newOwnerEmail', 'newOwnerPassword',
+            'newName', 'newAddress', 'newContactPhone', 'newOwnerName', 'newOwnerEmail', 'newOwnerPassword', 'createUnitRoomType',
         ]);
         $this->showOnboardModal = false;
         $this->dispatch('myres-toast', message: "Onboarded {$business->name} with 30-day free trial.");
@@ -528,6 +536,7 @@ class BusinessManager extends Component
             $this->editingUnitId = $unit->id;
             $this->unitName = $unit->name;
             $this->unitDescription = (string) ($unit->description ?? '');
+            $this->unitRoomType = $unit->room_type?->value ?? '';
             $this->unitPricingModel = ($unit->pricing_model ?? PricingModel::PerHour)->value;
             $this->unitRate = (float) $unit->rate;
             $this->unitSlotDuration = $unit->slot_duration_minutes;
@@ -538,6 +547,7 @@ class BusinessManager extends Component
             $this->editingUnitId = null;
             $this->unitName = "{$business->unit_label} {$nextNumber}";
             $this->unitDescription = '';
+            $this->unitRoomType = '';
             $this->unitPricingModel = $business->defaultPricingModel()->value;
             $this->unitRate = max(0.0, $business->startingRate() ?: 350.0);
             $this->unitSlotDuration = 60;
@@ -553,6 +563,7 @@ class BusinessManager extends Component
         $this->showUnitModal = false;
         $this->unitBusinessId = null;
         $this->editingUnitId = null;
+        $this->unitRoomType = '';
     }
 
     public function saveUnit(BusinessAdminService $adminService): void
@@ -568,6 +579,7 @@ class BusinessManager extends Component
         $this->validate([
             'unitName' => ['required', 'string', 'min:1', 'max:100'],
             'unitDescription' => ['nullable', 'string', 'max:255'],
+            'unitRoomType' => ['nullable', 'string', Rule::in(array_merge([''], RoomType::values()))],
             'unitPricingModel' => ['required', 'string', Rule::in(PricingModel::values())],
             'unitRate' => ['required', 'numeric', 'min:0', 'max:100000'],
             'unitSlotDuration' => ['required', 'integer', 'in:30,45,60,90,120'],
@@ -578,6 +590,7 @@ class BusinessManager extends Component
         $payload = [
             'name' => $this->unitName,
             'description' => $this->unitDescription,
+            'room_type' => $this->unitRoomType !== '' ? $this->unitRoomType : null,
             'pricing_model' => $this->unitPricingModel,
             'rate' => $this->unitRate,
             'slot_duration_minutes' => $this->unitSlotDuration,

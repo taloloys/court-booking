@@ -4,6 +4,7 @@ namespace App\Livewire\Owner;
 
 use App\Enums\PaymentMethod;
 use App\Enums\PricingModel;
+use App\Enums\RoomType;
 use App\Enums\ThemePreset;
 use App\Exceptions\InvalidImageUploadException;
 use App\Http\Middleware\EnsureOwnerHasBusinessAccess;
@@ -78,7 +79,7 @@ class OwnerSettings extends Component
     /** @var array<int, string> */
     public array $acceptedPaymentMethods = ['gcash'];
 
-    /** @var array<int, array{id: int, name: string, description: string, rate: float, pricing_model: string, allow_half_hour: bool, half_hour_rate: ?float, daily_rate: ?float, monthly_rate: ?float, capacity: int, is_active: bool}> */
+    /** @var array<int, array{id: int, name: string, description: string, room_type: string, rate: float, pricing_model: string, allow_half_hour: bool, half_hour_rate: ?float, daily_rate: ?float, monthly_rate: ?float, capacity: int, is_active: bool}> */
     public array $unitsState = [];
 
     // Short-Time Rate Packages Form (per-unit)
@@ -96,6 +97,8 @@ class OwnerSettings extends Component
     public string $newUnitName = '';
 
     public string $newUnitDescription = '';
+
+    public string $newUnitRoomType = '';
 
     public string $newUnitPricingModel = 'per_hour';
 
@@ -225,6 +228,7 @@ class OwnerSettings extends Component
             ],
             'unitsState.*.name' => ['required', 'string', 'min:2', 'max:80'],
             'unitsState.*.description' => ['nullable', 'string', 'max:160'],
+            'unitsState.*.room_type' => ['nullable', 'string', Rule::in(array_merge([''], RoomType::values()))],
             'unitsState.*.rate' => ['required', 'numeric', 'min:0', 'max:100000'],
             'unitsState.*.pricing_model' => ['required', 'string', Rule::in(PricingModel::values())],
             'unitsState.*.allow_half_hour' => ['boolean'],
@@ -374,6 +378,7 @@ class OwnerSettings extends Component
 
         foreach ($this->unitsState as $row) {
             $pricingModel = PricingModel::tryFrom((string) ($row['pricing_model'] ?? 'per_hour')) ?? PricingModel::PerHour;
+            $roomType = RoomType::tryFrom(trim((string) ($row['room_type'] ?? '')))?->value;
             $allowHalfHour = $pricingModel === PricingModel::PerHour ? (bool) ($row['allow_half_hour'] ?? false) : false;
 
             BookableUnit::query()
@@ -382,6 +387,7 @@ class OwnerSettings extends Component
                 ->update([
                     'name' => trim((string) $row['name']),
                     'description' => trim((string) ($row['description'] ?? '')) ?: null,
+                    'room_type' => $roomType,
                     'rate' => (float) $row['rate'],
                     'pricing_model' => $pricingModel->value,
                     'allow_half_hour' => $allowHalfHour,
@@ -428,6 +434,7 @@ class OwnerSettings extends Component
         $this->validate([
             'newUnitName' => ['required', 'string', 'min:2', 'max:80'],
             'newUnitDescription' => ['nullable', 'string', 'max:160'],
+            'newUnitRoomType' => ['nullable', 'string', Rule::in(array_merge([''], RoomType::values()))],
             'newUnitPricingModel' => ['required', 'string', Rule::in(PricingModel::values())],
             'newUnitRate' => ['required', 'numeric', 'min:0', 'max:100000'],
             'newUnitCapacity' => ['required', 'integer', 'min:1', 'max:500'],
@@ -436,10 +443,12 @@ class OwnerSettings extends Component
         ]);
 
         $pricingModel = PricingModel::tryFrom($this->newUnitPricingModel) ?? PricingModel::PerHour;
+        $roomType = RoomType::tryFrom(trim($this->newUnitRoomType))?->value;
 
         $unit = $this->business->bookableUnits()->create([
             'name' => trim($this->newUnitName),
             'description' => trim($this->newUnitDescription) ?: null,
+            'room_type' => $roomType,
             'rate' => (float) $this->newUnitRate,
             'pricing_model' => $pricingModel,
             'slot_duration_minutes' => 60,
@@ -455,6 +464,7 @@ class OwnerSettings extends Component
             newValues: [
                 'unit_id' => $unit->id,
                 'name' => $unit->name,
+                'room_type' => $unit->room_type?->value,
                 'rate' => $unit->rate,
                 'pricing_model' => $pricingModel->value,
             ],
@@ -462,10 +472,12 @@ class OwnerSettings extends Component
 
         $this->newUnitName = '';
         $this->newUnitDescription = '';
+        $this->newUnitRoomType = '';
         $this->unitsState[] = [
             'id' => $unit->id,
             'name' => $unit->name,
             'description' => (string) ($unit->description ?? ''),
+            'room_type' => $unit->room_type?->value ?? '',
             'rate' => (float) $unit->rate,
             'pricing_model' => ($unit->pricing_model ?? PricingModel::PerHour)->value,
             'allow_half_hour' => (bool) $unit->allow_half_hour,
@@ -966,6 +978,7 @@ class OwnerSettings extends Component
                 'id' => $unit->id,
                 'name' => $unit->name,
                 'description' => (string) ($unit->description ?? ''),
+                'room_type' => $unit->room_type?->value ?? '',
                 'rate' => (float) $unit->rate,
                 'pricing_model' => ($unit->pricing_model ?? PricingModel::PerHour)->value,
                 'allow_half_hour' => (bool) $unit->allow_half_hour,

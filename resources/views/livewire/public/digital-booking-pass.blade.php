@@ -448,11 +448,20 @@
                         <dd class="mt-2 space-y-2">
                             @if ($booking->isStayBooking())
                                 @php
-                                    $stayUnitName = $booking->slots->first()?->bookableUnit?->name ?? ($booking->business?->unit_label ?? 'Room');
+                                    $stayUnit = $booking->slots->first()?->bookableUnit;
+                                    $stayUnitName = $stayUnit?->name ?? ($booking->business?->unit_label ?? 'Room');
+                                    $stayUnitRoomType = $stayUnit?->roomTypeLabel();
                                 @endphp
                                 <div class="rounded-xl border border-myres-border bg-myres-subtle p-4 text-xs">
                                     <div class="flex flex-wrap items-center justify-between gap-2">
-                                        <span class="font-bold text-myres-ink">{{ $stayUnitName }}</span>
+                                        <div class="flex flex-wrap items-center gap-1.5">
+                                            <span class="font-bold text-myres-ink">{{ $stayUnitName }}</span>
+                                            @if ($stayUnitRoomType)
+                                                <span class="rounded-full border border-myres-border bg-myres-surface px-2 py-0.5 text-[10px] font-semibold text-myres-charcoal">
+                                                    {{ $stayUnitRoomType }}
+                                                </span>
+                                            @endif
+                                        </div>
                                         <span class="rounded-full bg-myres-accent-soft px-2.5 py-0.5 font-mono text-[11px] font-bold text-myres-accent">
                                             {{ ($booking->booking_mode ?? \App\Enums\PricingModel::PerDay)->shortLabel() }}
                                         </span>
@@ -473,17 +482,24 @@
                             @foreach ($booking->slots as $bookedSlot)
                                 <div wire:key="pass-slot-{{ $bookedSlot->id }}" class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-myres-border bg-myres-subtle px-3.5 py-2.5 text-xs">
                                     <div class="min-w-0">
-                                        <span class="font-bold text-myres-ink">{{ $bookedSlot->bookableUnit?->name ?? 'Unit' }}</span>
-                                        <span class="ml-1.5 font-mono text-[11px] text-myres-muted">
-                                            @php $slotUnitConsumable = $bookedSlot->bookableUnit?->isConsumable() ?? false; @endphp
-                                            @if ($slotUnitConsumable && $bookedSlot->unit_rate <= 0)
-                                                Included
-                                            @elseif ($slotUnitConsumable)
-                                                ₱{{ number_format($bookedSlot->unit_rate, 0) }} consumable
-                                            @else
-                                                ₱{{ number_format($bookedSlot->unit_rate, 0) }}
+                                        <div class="flex flex-wrap items-center gap-1.5">
+                                            <span class="font-bold text-myres-ink">{{ $bookedSlot->bookableUnit?->name ?? 'Unit' }}</span>
+                                            @if ($bookedSlot->bookableUnit?->roomTypeLabel())
+                                                <span class="rounded-full border border-myres-border bg-myres-surface px-2 py-0.5 text-[10px] font-semibold text-myres-charcoal">
+                                                    {{ $bookedSlot->bookableUnit->roomTypeLabel() }}
+                                                </span>
                                             @endif
-                                        </span>
+                                            <span class="font-mono text-[11px] text-myres-muted">
+                                                @php $slotUnitConsumable = $bookedSlot->bookableUnit?->isConsumable() ?? false; @endphp
+                                                @if ($slotUnitConsumable && $bookedSlot->unit_rate <= 0)
+                                                    Included
+                                                @elseif ($slotUnitConsumable)
+                                                    ₱{{ number_format($bookedSlot->unit_rate, 0) }} consumable
+                                                @else
+                                                    ₱{{ number_format($bookedSlot->unit_rate, 0) }}
+                                                @endif
+                                            </span>
+                                        </div>
                                     </div>
                                     <span class="shrink-0 font-mono font-semibold text-myres-charcoal tabular-nums">{{ $bookedSlot->formattedTimeRange() }}</span>
                                 </div>

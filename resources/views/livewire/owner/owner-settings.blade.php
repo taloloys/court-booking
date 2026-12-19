@@ -358,8 +358,16 @@
                     @foreach ($unitsState as $index => $unitRow)
                         @php
                             $rowIsConsumable = ($unitRow['pricing_model'] ?? 'per_hour') === 'per_table_consumable';
+                            $unitModelForBadge = $unitsById->get($unitRow['id']);
                         @endphp
                         <div wire:key="unit-setting-{{ $unitRow['id'] }}" class="flex flex-col gap-3 py-4">
+                            @if ($unitModelForBadge?->room_type)
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="inline-flex items-center rounded-full bg-myres-accent-soft px-2.5 py-0.5 text-[10px] font-bold text-myres-accent">
+                                        {{ $unitModelForBadge->roomTypeBadge() }}
+                                    </span>
+                                </div>
+                            @endif
                             <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-12">
                                 <div class="sm:col-span-3">
                                     <label class="block text-[11px] font-semibold text-myres-muted">Name</label>
@@ -423,6 +431,25 @@
                                         aria-label="Capacity for {{ $unitRow['name'] }}"
                                         class="mt-1 min-h-10 w-full rounded-xl border border-myres-border bg-myres-subtle px-2 font-mono text-xs font-bold text-myres-ink"
                                     >
+                                </div>
+                                <div class="sm:col-span-5">
+                                    <label for="unit-room-type-{{ $unitRow['id'] }}" class="block text-[11px] font-semibold text-myres-muted">Room / Space Type (Optional)</label>
+                                    <select
+                                        id="unit-room-type-{{ $unitRow['id'] }}"
+                                        wire:model="unitsState.{{ $index }}.room_type"
+                                        aria-label="Room or space type for {{ $unitRow['name'] }}"
+                                        class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-2.5 text-xs font-semibold text-myres-ink focus:border-myres-accent focus:outline-none"
+                                    >
+                                        <option value="">None / General</option>
+                                        @foreach (\App\Enums\RoomType::groupedOptions() as $groupLabel => $types)
+                                            <optgroup label="{{ $groupLabel }}">
+                                                @foreach ($types as $type)
+                                                    <option value="{{ $type->value }}">{{ $type->label() }}</option>
+                                                @endforeach
+                                            </optgroup>
+                                        @endforeach
+                                    </select>
+                                    @error("unitsState.{$index}.room_type") <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                                 </div>
                             </div>
                             <div class="flex flex-wrap items-center justify-between gap-3">
@@ -588,7 +615,21 @@
                     <input id="new-unit-cap" type="number" min="1" max="500" wire:model="newUnitCapacity" required class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-2 font-mono text-xs font-bold text-myres-ink">
                     @error('newUnitCapacity') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                 </div>
-                <div class="flex justify-end sm:col-span-12">
+                <div class="sm:col-span-5">
+                    <label for="new-unit-room-type" class="block text-xs font-semibold text-myres-charcoal">Room / Space Type (Optional)</label>
+                    <select id="new-unit-room-type" wire:model="newUnitRoomType" class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 text-xs font-semibold text-myres-ink focus:border-myres-accent focus:outline-none">
+                        <option value="">None / General</option>
+                        @foreach (\App\Enums\RoomType::groupedOptions() as $groupLabel => $types)
+                            <optgroup label="{{ $groupLabel }}">
+                                @foreach ($types as $type)
+                                    <option value="{{ $type->value }}">{{ $type->label() }}</option>
+                                @endforeach
+                            </optgroup>
+                        @endforeach
+                    </select>
+                    @error('newUnitRoomType') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
+                </div>
+                <div class="flex items-end justify-end sm:col-span-7">
                     <x-myres.button type="submit" variant="secondary">
                         + Add {{ $business->unit_label }}
                     </x-myres.button>

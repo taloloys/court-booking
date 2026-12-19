@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\BusinessStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\PricingModel;
+use App\Enums\RoomType;
 use App\Enums\SubscriptionStatus;
 use App\Enums\ThemePreset;
 use App\Enums\UserRole;
@@ -712,6 +713,38 @@ class Business extends Model
     public function defaultPricingModel(): PricingModel
     {
         return $this->enabledBookingModes()[0] ?? PricingModel::PerHour;
+    }
+
+    /**
+     * Ordered unique RoomType cases across this business's active units (reuses eager-loaded relation when available).
+     *
+     * @return array<int, RoomType>
+     */
+    public function distinctRoomTypes(): array
+    {
+        $units = $this->relationLoaded('activeUnits')
+            ? $this->activeUnits
+            : $this->activeUnits()->get();
+
+        $present = [];
+        foreach ($units as $unit) {
+            if ($unit->room_type instanceof RoomType) {
+                $present[$unit->room_type->value] = true;
+            }
+        }
+
+        if ($present === []) {
+            return [];
+        }
+
+        $ordered = [];
+        foreach (RoomType::cases() as $case) {
+            if (isset($present[$case->value])) {
+                $ordered[] = $case;
+            }
+        }
+
+        return $ordered;
     }
 
     public function subscriptionBadgeText(): string

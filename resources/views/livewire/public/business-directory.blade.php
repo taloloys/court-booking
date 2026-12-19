@@ -41,6 +41,7 @@
 
     $hasActiveFilters = trim($search) !== ''
         || $category !== 'all'
+        || $roomTypeFilter !== 'all'
         || $timeFilter !== 'all'
         || $durationHours > 0
         || $selectedDate !== $minDate;
@@ -309,9 +310,34 @@
 
             <div
                 wire:loading.class="opacity-65"
-                wire:target="search,category,date,timeFilter,durationHours,submitSearch,setCategory,setTimeFilter,setDurationHours,selectDate,clearSearch,resetFilters,showMore,showLess"
+                wire:target="search,category,roomTypeFilter,date,timeFilter,durationHours,submitSearch,setCategory,setRoomTypeFilter,setTimeFilter,setDurationHours,selectDate,clearSearch,resetFilters,showMore,showLess"
                 class="transition-opacity duration-200"
             >
+                @if ($totalActiveBusinesses > 0 && count($availableRoomTypes) > 0)
+                    <div class="mt-5 flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar" role="group" aria-label="Filter by room or space type">
+                        <span class="mr-1 shrink-0 font-mono text-[11px] font-bold tracking-[0.06em] text-myres-muted uppercase">Space Type</span>
+                        <button
+                            type="button"
+                            wire:click="setRoomTypeFilter('all')"
+                            aria-pressed="{{ $roomTypeFilter === 'all' ? 'true' : 'false' }}"
+                            class="inline-flex min-h-10 shrink-0 cursor-pointer items-center rounded-full px-3.5 text-xs font-bold transition {{ $roomTypeFilter === 'all' ? 'bg-myres-accent text-white shadow-xs' : 'border border-myres-border bg-myres-subtle text-myres-charcoal hover:border-myres-accent hover:text-myres-accent' }}"
+                        >
+                            All Types
+                        </button>
+                        @foreach ($availableRoomTypes as $rType)
+                            <button
+                                type="button"
+                                wire:key="dir-room-type-{{ $rType->value }}"
+                                wire:click="setRoomTypeFilter('{{ $rType->value }}')"
+                                aria-pressed="{{ $roomTypeFilter === $rType->value ? 'true' : 'false' }}"
+                                class="inline-flex min-h-10 shrink-0 cursor-pointer items-center rounded-full px-3.5 text-xs font-bold transition {{ $roomTypeFilter === $rType->value ? 'bg-myres-accent text-white shadow-xs' : 'border border-myres-border bg-myres-subtle text-myres-charcoal hover:border-myres-accent hover:text-myres-accent' }}"
+                            >
+                                {{ $rType->shortLabel() }}
+                            </button>
+                        @endforeach
+                    </div>
+                @endif
+
                 @if ($totalActiveBusinesses > 0 && trim($search) !== '')
                     <div class="mt-5 flex flex-wrap items-center gap-2 text-xs">
                         <span class="font-medium text-myres-muted">Showing results for</span>
@@ -338,6 +364,16 @@
                             <span class="inline-flex min-h-10 items-center rounded-full border border-myres-border bg-myres-subtle px-3.5 font-mono font-semibold text-myres-charcoal">
                                 Hours: {{ $parsedSearch['detected_duration_hours'] }} {{ $parsedSearch['detected_duration_hours'] === 1 ? 'hr' : 'hrs' }}
                             </span>
+                        @endif
+                        @if ($parsedSearch['detected_room_types'] !== [])
+                            @foreach ($parsedSearch['detected_room_types'] as $detectedTypeValue)
+                                @php $detectedTypeEnum = \App\Enums\RoomType::tryFrom($detectedTypeValue); @endphp
+                                @if ($detectedTypeEnum)
+                                    <span wire:key="dir-detected-rt-{{ $detectedTypeValue }}" class="inline-flex min-h-10 items-center rounded-full border border-myres-accent/25 bg-myres-accent-soft px-3.5 font-semibold text-myres-accent">
+                                        Type: {{ $detectedTypeEnum->shortLabel() }}
+                                    </span>
+                                @endif
+                            @endforeach
                         @endif
                         @if ($parsedSearch['date_notice'])
                             <span class="text-xs font-medium text-slot-waitlist-fg">{{ $parsedSearch['date_notice'] }}</span>
@@ -430,7 +466,24 @@
 
                                         @php
                                             $cardMatchReason = $matchReasons[$business->id] ?? null;
+                                            $cardRoomTypes = $business->distinctRoomTypes();
+                                            $visibleCardRoomTypes = array_slice($cardRoomTypes, 0, 3);
+                                            $extraRoomTypeCount = max(0, count($cardRoomTypes) - 3);
                                         @endphp
+                                        @if ($visibleCardRoomTypes !== [])
+                                            <div class="mt-3 flex flex-wrap items-center gap-1.5" aria-label="Available space types">
+                                                @foreach ($visibleCardRoomTypes as $cardRoomType)
+                                                    <span wire:key="dir-card-rt-{{ $business->id }}-{{ $cardRoomType->value }}" class="inline-flex items-center rounded-full border border-myres-border bg-myres-subtle px-2.5 py-0.5 text-[11px] font-semibold text-myres-charcoal">
+                                                        {{ $cardRoomType->shortLabel() }}
+                                                    </span>
+                                                @endforeach
+                                                @if ($extraRoomTypeCount > 0)
+                                                    <span class="inline-flex items-center rounded-full border border-myres-border bg-myres-subtle px-2.5 py-0.5 font-mono text-[10px] font-semibold text-myres-muted tabular-nums">
+                                                        +{{ $extraRoomTypeCount }} more
+                                                    </span>
+                                                @endif
+                                            </div>
+                                        @endif
                                         @if ($business->activePromos->isNotEmpty() || $cardMatchReason)
                                             <div class="mt-3.5 flex flex-wrap gap-1.5">
                                                 @foreach ($business->activePromos->take(2) as $promo)

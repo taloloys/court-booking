@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\BusinessStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\PricingModel;
+use App\Enums\RoomType;
 use App\Enums\SubscriptionStatus;
 use App\Enums\UserRole;
 use App\Models\BookableUnit;
@@ -118,10 +119,12 @@ class BusinessAdminService
 
             $defaultUnitPricing = PricingModel::tryFrom((string) ($payload['unit_pricing_model'] ?? ''))
                 ?? $business->defaultPricingModel();
+            $unitRoomType = RoomType::tryFrom(trim((string) ($payload['room_type'] ?? '')))?->value;
 
             BookableUnit::query()->create([
                 'business_id' => $business->id,
                 'name' => trim((string) ($payload['unit_name'] ?? "{$unitLabel} 1")),
+                'room_type' => $unitRoomType,
                 'rate' => (float) ($payload['unit_rate'] ?? 0),
                 'pricing_model' => $defaultUnitPricing,
                 'daily_rate' => isset($payload['unit_daily_rate']) && $payload['unit_daily_rate'] !== '' && $payload['unit_daily_rate'] !== null
@@ -283,11 +286,13 @@ class BusinessAdminService
         return DB::transaction(function () use ($actor, $business, $payload): BookableUnit {
             $pricingModel = PricingModel::tryFrom((string) ($payload['pricing_model'] ?? ''))
                 ?? $business->defaultPricingModel();
+            $roomType = RoomType::tryFrom(trim((string) ($payload['room_type'] ?? '')))?->value;
 
             $unit = BookableUnit::query()->create([
                 'business_id' => $business->id,
                 'name' => trim((string) ($payload['name'] ?? '')),
                 'description' => trim((string) ($payload['description'] ?? '')) ?: null,
+                'room_type' => $roomType,
                 'rate' => (float) ($payload['rate'] ?? 0),
                 'pricing_model' => $pricingModel,
                 'allow_half_hour' => $pricingModel === PricingModel::PerHour ? (bool) ($payload['allow_half_hour'] ?? false) : false,
@@ -309,6 +314,7 @@ class BusinessAdminService
                 subject: "{$business->name} · {$unit->name}",
                 newValues: [
                     'unit_id' => $unit->id,
+                    'room_type' => $unit->room_type?->value,
                     'rate' => $unit->rate,
                     'pricing_model' => $unit->pricing_model->value,
                     'slot_duration_minutes' => $unit->slot_duration_minutes,
@@ -335,6 +341,7 @@ class BusinessAdminService
 
             $oldValues = [
                 'name' => $locked->name,
+                'room_type' => $locked->room_type?->value,
                 'rate' => $locked->rate,
                 'pricing_model' => ($locked->pricing_model ?? PricingModel::PerHour)->value,
                 'slot_duration_minutes' => $locked->slot_duration_minutes,
@@ -344,12 +351,16 @@ class BusinessAdminService
 
             $nextPricing = PricingModel::tryFrom((string) ($payload['pricing_model'] ?? ''))
                 ?? ($locked->pricing_model ?? PricingModel::PerHour);
+            $nextRoomType = array_key_exists('room_type', $payload)
+                ? RoomType::tryFrom(trim((string) ($payload['room_type'] ?? '')))?->value
+                : $locked->room_type?->value;
 
             $locked->update([
                 'name' => trim((string) ($payload['name'] ?? $locked->name)),
                 'description' => array_key_exists('description', $payload)
                     ? (trim((string) $payload['description']) ?: null)
                     : $locked->description,
+                'room_type' => $nextRoomType,
                 'rate' => (float) ($payload['rate'] ?? $locked->rate),
                 'pricing_model' => $nextPricing,
                 'allow_half_hour' => $nextPricing === PricingModel::PerHour ? $locked->allow_half_hour : false,
@@ -372,6 +383,7 @@ class BusinessAdminService
                 oldValues: $oldValues,
                 newValues: [
                     'name' => $locked->name,
+                    'room_type' => $locked->room_type?->value,
                     'rate' => $locked->rate,
                     'pricing_model' => $locked->pricing_model->value,
                     'slot_duration_minutes' => $locked->slot_duration_minutes,

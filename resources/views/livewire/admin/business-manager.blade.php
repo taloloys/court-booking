@@ -268,6 +268,11 @@
                                             <li wire:key="admin-unit-{{ $unit->id }}" class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs">
                                                 <div class="min-w-0">
                                                     <span class="font-bold text-myres-charcoal">{{ $unit->name }}</span>
+                                                    @if ($unit->room_type)
+                                                        <span class="ml-1.5 inline-flex items-center rounded-full bg-myres-accent-soft px-2 py-0.5 text-[10px] font-bold text-myres-accent">
+                                                            {{ $unit->roomTypeBadge() }}
+                                                        </span>
+                                                    @endif
                                                     <span class="ml-2 font-mono text-myres-muted tabular-nums">{{ $unit->formattedRate() }} · {{ $unit->durationLabel() }}</span>
                                                 </div>
                                                 <div class="flex items-center gap-1.5">
@@ -472,6 +477,21 @@
                                 <input id="new-unit-name" type="text" wire:model="newUnitName" required class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 text-sm">
                                 @error('newUnitName') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                             </div>
+                        </div>
+
+                        <div>
+                            <label for="new-unit-room-type" class="block text-xs font-semibold text-myres-charcoal">Room / Space Type (Optional)</label>
+                            <select id="new-unit-room-type" wire:model="createUnitRoomType" class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 text-xs font-semibold text-myres-ink focus:border-myres-accent focus:outline-none">
+                                <option value="">None / General</option>
+                                @foreach (\App\Enums\RoomType::groupedOptions() as $groupLabel => $types)
+                                    <optgroup label="{{ $groupLabel }}">
+                                        @foreach ($types as $type)
+                                            <option value="{{ $type->value }}">{{ $type->label() }}</option>
+                                        @endforeach
+                                    </optgroup>
+                                @endforeach
+                            </select>
+                            @error('createUnitRoomType') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                         </div>
 
                         <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
@@ -701,6 +721,21 @@
                         <div>
                             <label for="unit-desc-input" class="block text-xs font-semibold text-myres-charcoal">Short Note (Optional)</label>
                             <input id="unit-desc-input" type="text" wire:model="unitDescription" placeholder="e.g. Covered tournament court with LED lighting" class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-3.5 text-sm">
+                        </div>
+
+                        <div>
+                            <label for="unit-room-type-input" class="block text-xs font-semibold text-myres-charcoal">Room / Space Type (Optional)</label>
+                            <select id="unit-room-type-input" wire:model="unitRoomType" class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 text-sm font-semibold text-myres-ink focus:border-myres-accent focus:outline-none">
+                                <option value="">None / General</option>
+                                @foreach (\App\Enums\RoomType::groupedOptions() as $groupLabel => $types)
+                                    <optgroup label="{{ $groupLabel }}">
+                                        @foreach ($types as $type)
+                                            <option value="{{ $type->value }}">{{ $type->label() }}</option>
+                                        @endforeach
+                                    </optgroup>
+                                @endforeach
+                            </select>
+                            @error('unitRoomType') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                         </div>
 
                         <div>

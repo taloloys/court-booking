@@ -2,6 +2,8 @@
 
 namespace App\Livewire\Public;
 
+use App\Enums\RoomType;
+use App\Models\BookableUnit;
 use App\Models\Business;
 use App\Services\BusinessCategoryService;
 use App\Services\DirectorySearchParser;
@@ -25,6 +27,9 @@ class BusinessDirectory extends Component
     #[Url(except: 'all')]
     public string $category = 'all';
 
+    #[Url(as: 'room_type', except: 'all')]
+    public string $roomTypeFilter = 'all';
+
     #[Url(except: '')]
     public string $date = '';
 
@@ -46,6 +51,9 @@ class BusinessDirectory extends Component
         }
         if ($this->durationHours < 0 || $this->durationHours > 4) {
             $this->durationHours = 0;
+        }
+        if ($this->roomTypeFilter !== 'all' && ! in_array($this->roomTypeFilter, RoomType::values(), true)) {
+            $this->roomTypeFilter = 'all';
         }
     }
 
@@ -77,6 +85,24 @@ class BusinessDirectory extends Component
 
     public function updatedCategory(): void
     {
+        $this->visibleLimit = self::PER_PAGE;
+    }
+
+    public function updatedRoomTypeFilter(string $value): void
+    {
+        if ($value !== 'all' && ! in_array($value, RoomType::values(), true)) {
+            $this->roomTypeFilter = 'all';
+        }
+        $this->visibleLimit = self::PER_PAGE;
+    }
+
+    public function setRoomTypeFilter(string $type): void
+    {
+        if ($type === 'all' || in_array($type, RoomType::values(), true)) {
+            $this->roomTypeFilter = $type;
+        } else {
+            $this->roomTypeFilter = 'all';
+        }
         $this->visibleLimit = self::PER_PAGE;
     }
 
@@ -144,6 +170,7 @@ class BusinessDirectory extends Component
     {
         $this->search = trim($term);
         $this->category = 'all';
+        $this->roomTypeFilter = 'all';
         $this->timeFilter = 'all';
         $this->durationHours = 0;
         $this->date = '';
@@ -156,6 +183,7 @@ class BusinessDirectory extends Component
     {
         $this->search = '';
         $this->category = 'all';
+        $this->roomTypeFilter = 'all';
         $this->timeFilter = 'all';
         $this->durationHours = 0;
         $this->date = '';
@@ -187,6 +215,20 @@ class BusinessDirectory extends Component
             ->all();
 
         $totalActiveBusinesses = array_sum($activeCountsByCategoryId);
+
+        $presentRoomTypeValues = BookableUnit::query()
+            ->active()
+            ->whereNotNull('room_type')
+            ->whereHas('business', fn ($q) => $q->active())
+            ->distinct()
+            ->pluck('room_type')
+            ->map(static fn ($val): string => $val instanceof RoomType ? $val->value : (string) $val)
+            ->all();
+
+        $availableRoomTypes = array_values(array_filter(
+            RoomType::cases(),
+            static fn (RoomType $case): bool => in_array($case->value, $presentRoomTypeValues, true),
+        ));
 
         $parsedSearch = $searchParser->parse($this->search, $today, 14);
         $effectiveDate = $this->dateManuallyOverridden
@@ -238,14 +280,24 @@ class BusinessDirectory extends Component
                 }
             }
 
+            if ($this->roomTypeFilter !== 'all') {
+                $businessesQuery->whereHas('activeUnits', fn ($q) => $q->where('room_type', $this->roomTypeFilter));
+            }
+
+            if ($parsedSearch['detected_room_types'] !== []) {
+                $detectedTypes = $parsedSearch['detected_room_types'];
+                $businessesQuery->whereHas('activeUnits', fn ($q) => $q->whereIn('room_type', $detectedTypes));
+            }
+
             foreach ($parsedSearch['keywords'] as $token) {
                 $likes = array_map(
                     static fn (string $variant): string => '%'.$variant.'%',
                     $searchParser->tokenVariants($token),
                 );
                 $matchingCategoryIds = $searchParser->matchingCategoryIds($token);
+                $matchingRoomTypes = $searchParser->matchingRoomTypeValues($token);
 
-                $businessesQuery->where(function ($query) use ($likes, $matchingCategoryIds): void {
+                $businessesQuery->where(function ($query) use ($likes, $matchingCategoryIds, $matchingRoomTypes): void {
                     foreach ($likes as $like) {
                         $query->orWhereRaw('LOWER(name) LIKE ?', [$like])
                             ->orWhereRaw('LOWER(address) LIKE ?', [$like])
@@ -263,6 +315,10 @@ class BusinessDirectory extends Component
 
                     if ($matchingCategoryIds !== []) {
                         $query->orWhereIn('business_category_id', $matchingCategoryIds);
+                    }
+
+                    if ($matchingRoomTypes !== []) {
+                        $query->orWhereHas('activeUnits', fn ($uq) => $uq->whereIn('room_type', $matchingRoomTypes));
                     }
                 });
             }
@@ -298,9 +354,9 @@ class BusinessDirectory extends Component
         $remainingBusinessesCount = max(0, $totalMatchedBusinesses - $visibleBusinesses->count());
         $canShowLess = $this->visibleLimit > self::PER_PAGE && $totalMatchedBusinesses > self::PER_PAGE;
 
-        if ($parsedSearch['keywords'] !== [] && $visibleBusinesses->isNotEmpty()) {
+        if (($parsedSearch['keywords'] !== [] || $parsedSearch['detected_room_types'] !== []) && $visibleBusinesses->isNotEmpty()) {
             foreach ($visibleBusinesses as $business) {
-                $reason = $searchParser->buildMatchReason($business, $parsedSearch['keywords']);
+                $reason = $searchParser->buildMatchReason($business, $parsedSearch['keywords'], $parsedSearch['detected_room_types']);
                 if ($reason !== null) {
                     $matchReasons[$business->id] = $reason;
                 }
@@ -315,6 +371,11 @@ class BusinessDirectory extends Component
             $bookingLinkParams['end'] = $effectiveEndTime;
         } elseif ($effectiveDurationHours !== null && $effectiveDurationHours > 1) {
             $bookingLinkParams['hours'] = $effectiveDurationHours;
+        }
+        if ($this->roomTypeFilter !== 'all') {
+            $bookingLinkParams['room_type'] = $this->roomTypeFilter;
+        } elseif (count($parsedSearch['detected_room_types']) === 1) {
+            $bookingLinkParams['room_type'] = $parsedSearch['detected_room_types'][0];
         }
 
         $effectiveTimeLabel = $this->formatEffectiveTimeLabel($effectiveTimeFilter, $effectiveEndTime, $effectiveDurationHours);
@@ -343,6 +404,7 @@ class BusinessDirectory extends Component
             'didYouMeanSuggestions' => $didYouMeanSuggestions,
             'quickSearches' => ['Court 2-5pm tomorrow', 'Salon', 'Clinic', 'Studio', '2pm tomorrow', 'Free Water'],
             'categories' => $activeCategories,
+            'availableRoomTypes' => $availableRoomTypes,
             'showcaseCategories' => $showcaseCategories,
             'selectedDateLabel' => CarbonImmutable::parse($effectiveDate, 'Asia/Manila')->format('D, M j, Y'),
         ]);

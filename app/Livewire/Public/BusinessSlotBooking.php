@@ -7,6 +7,7 @@ use App\Enums\GroupSessionStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\PricingModel;
 use App\Enums\RegistrationStatus;
+use App\Enums\RoomType;
 use App\Exceptions\AlreadyWaitlistedException;
 use App\Exceptions\DailyBookingLimitExceededException;
 use App\Exceptions\InvalidSlotRequestException;
@@ -52,6 +53,9 @@ class BusinessSlotBooking extends Component
     public ?string $preselectedNotice = null;
 
     public string $unitFilter = 'all';
+
+    #[Url(as: 'room_type', except: 'all')]
+    public string $roomTypeFilter = 'all';
 
     public string $showroomCategoryFilter = 'all';
 
@@ -125,6 +129,9 @@ class BusinessSlotBooking extends Component
 
         $this->business = $business->load(['businessCategory', 'activeUnits.activeRatePackages', 'activePromos']);
         $this->date = $this->resolveValidDate($this->date);
+        if ($this->roomTypeFilter !== 'all' && ! in_array($this->roomTypeFilter, RoomType::values(), true)) {
+            $this->roomTypeFilter = 'all';
+        }
         $this->viewerToken = $this->resolveViewerToken();
 
         $todayManila = CarbonImmutable::now('Asia/Manila')->startOfDay();
@@ -410,6 +417,40 @@ class BusinessSlotBooking extends Component
     public function setUnitFilter(string $filter): void
     {
         $this->unitFilter = $filter;
+    }
+
+    public function updatedRoomTypeFilter(string $value): void
+    {
+        $this->setRoomTypeFilter($value);
+    }
+
+    public function setRoomTypeFilter(string $type): void
+    {
+        $sanitized = ($type === 'all' || in_array($type, RoomType::values(), true))
+            ? $type
+            : 'all';
+
+        $this->roomTypeFilter = $sanitized;
+        $this->unitFilter = 'all';
+        $this->selectedStayUnitId = null;
+        $this->selectedPackageId = null;
+        $this->bookingError = null;
+
+        if ($this->roomTypeFilter !== 'all' && $this->selectedSlots !== []) {
+            $allowedUnitIds = $this->business->activeUnits
+                ->filter(fn (BookableUnit $u): bool => $u->room_type?->value === $this->roomTypeFilter)
+                ->pluck('id')
+                ->all();
+
+            $this->selectedSlots = array_values(array_filter(
+                $this->selectedSlots,
+                static function (string $key) use ($allowedUnitIds): bool {
+                    $parts = explode('|', $key);
+
+                    return count($parts) >= 3 && in_array((int) $parts[0], $allowedUnitIds, true);
+                },
+            ));
+        }
     }
 
     public function setShowroomCategory(string $category): void
@@ -804,7 +845,28 @@ class BusinessSlotBooking extends Component
         $presenceService->syncViewerSelection($this->business->id, $this->date, $token, $this->selectedSlots);
         $viewerCounts = $presenceService->otherViewerCounts($this->business->id, $this->date, $token);
 
-        $visibleUnits = collect($matrix['units'])
+        $matrixUnitsForFilter = $matrix['units'];
+        $availableRoomTypes = [];
+
+        if ($this->activeBookingMode === 'hourly') {
+            $availableRoomTypes = $this->buildAvailableRoomTypes($matrix['units']);
+            if ($this->roomTypeFilter !== 'all' && ! collect($availableRoomTypes)->contains('value', $this->roomTypeFilter)) {
+                $this->roomTypeFilter = 'all';
+            }
+
+            if ($this->roomTypeFilter !== 'all') {
+                $matrixUnitsForFilter = collect($matrix['units'])
+                    ->where('room_type', $this->roomTypeFilter)
+                    ->values()
+                    ->all();
+            }
+
+            if ($this->unitFilter !== 'all' && ! collect($matrixUnitsForFilter)->contains('id', (int) $this->unitFilter)) {
+                $this->unitFilter = 'all';
+            }
+        }
+
+        $visibleUnits = collect($matrixUnitsForFilter)
             ->when($this->unitFilter !== 'all', fn ($u) => $u->where('id', (int) $this->unitFilter))
             ->values()
             ->all();
@@ -1022,9 +1084,24 @@ class BusinessSlotBooking extends Component
                 $stayWindowLabel = $stayStart->format('M j, Y').' → '.$stayEnd->format('M j, Y')." · {$months} ".($months === 1 ? 'month' : 'months');
             }
 
+            $availableRoomTypes = $this->buildAvailableRoomTypes($stayUnits);
+            if ($this->roomTypeFilter !== 'all' && ! collect($availableRoomTypes)->contains('value', $this->roomTypeFilter)) {
+                $this->roomTypeFilter = 'all';
+            }
+
+            if ($this->roomTypeFilter !== 'all') {
+                $stayUnits = collect($stayUnits)
+                    ->where('room_type', $this->roomTypeFilter)
+                    ->values()
+                    ->all();
+            }
+
             if ($this->selectedStayUnitId !== null) {
                 $pickedUnit = collect($stayUnits)->firstWhere('id', $this->selectedStayUnitId);
-                if ($pickedUnit !== null) {
+                if ($pickedUnit === null) {
+                    $this->selectedStayUnitId = null;
+                    $this->selectedPackageId = null;
+                } else {
                     if ($this->activeBookingMode === 'short_time') {
                         $pickedPkg = collect($pickedUnit['packages'] ?? [])->firstWhere('id', $this->selectedPackageId);
                         if ($pickedPkg !== null && ! empty($pickedPkg['available'])) {
@@ -1065,6 +1142,8 @@ class BusinessSlotBooking extends Component
             'showroomTotalCount' => count($allShowroomPhotos),
             'showroomCategories' => $showroomCategories,
             'matrix' => $matrix,
+            'matrixUnitsForFilter' => $matrixUnitsForFilter,
+            'availableRoomTypes' => $availableRoomTypes,
             'visibleUnits' => $visibleUnits,
             'visibleTimes' => $visibleTimes,
             'selectedDetails' => $selectedDetails,
@@ -1125,6 +1204,40 @@ class BusinessSlotBooking extends Component
         }
 
         return $tabs !== [] ? $tabs : [['key' => 'hourly', 'label' => 'Hourly Slots']];
+    }
+
+    /**
+     * Build ordered room-type filter pills with unit counts for the active mode.
+     *
+     * @param  array<int, array<string, mixed>>  $units
+     * @return array<int, array{value: string, label: string, count: int}>
+     */
+    private function buildAvailableRoomTypes(array $units): array
+    {
+        $counts = [];
+        foreach ($units as $unit) {
+            $typeValue = $unit['room_type'] ?? null;
+            if (is_string($typeValue) && $typeValue !== '') {
+                $counts[$typeValue] = ($counts[$typeValue] ?? 0) + 1;
+            }
+        }
+
+        if ($counts === []) {
+            return [];
+        }
+
+        $options = [];
+        foreach (RoomType::cases() as $case) {
+            if (isset($counts[$case->value])) {
+                $options[] = [
+                    'value' => $case->value,
+                    'label' => $case->shortLabel(),
+                    'count' => $counts[$case->value],
+                ];
+            }
+        }
+
+        return $options;
     }
 
     private function resolveViewerToken(): string
@@ -1213,6 +1326,10 @@ class BusinessSlotBooking extends Component
         );
 
         if ($match['matched']) {
+            $matchedUnit = $this->business->activeUnits->firstWhere('id', $match['unit_id']);
+            if ($this->roomTypeFilter !== 'all' && $matchedUnit?->room_type?->value !== $this->roomTypeFilter) {
+                return;
+            }
             $this->selectedSlots = $match['slot_keys'];
             $this->preselectedNotice = $match['capped_by_daily_limit']
                 ? "Pre-selected {$match['unit_name']} ({$match['start_label']} – {$match['end_label']}). This venue allows up to {$match['daily_limit']} ".($match['daily_limit'] === 1 ? 'hr' : 'hrs').'/day per guest.'

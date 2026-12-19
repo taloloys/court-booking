@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\RoomType;
 use App\Models\Business;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -32,6 +33,7 @@ class DirectorySearchParser
      *     detected_end_time: ?string,
      *     detected_duration_hours: ?int,
      *     detected_time_label: ?string,
+     *     detected_room_types: array<int, string>,
      *     date_notice: ?string
      * }
      */
@@ -48,6 +50,7 @@ class DirectorySearchParser
                 'detected_end_time' => null,
                 'detected_duration_hours' => null,
                 'detected_time_label' => null,
+                'detected_room_types' => [],
                 'date_notice' => null,
             ];
         }
@@ -268,6 +271,13 @@ class DirectorySearchParser
             }
         }
 
+        // 5. Detect multi-word room/space type phrases BEFORE connector cleanup (so "good for 2" isn't split by removing "for")
+        $matchedRoomTypePhrases = RoomType::matchedPhrasesInQuery($working);
+        $detectedRoomTypes = array_values(array_unique(array_column($matchedRoomTypePhrases, 'value')));
+        if ($matchedRoomTypePhrases !== []) {
+            $working = RoomType::stripMatchedPhrases($working);
+        }
+
         // Remove dangling connector words only when a date, time, or duration was extracted
         if ($detectedDate !== null || $detectedTime !== null || $detectedDurationHours !== null) {
             $working = preg_replace('/\b(?:on|at|for|from)\b/i', ' ', $working) ?? $working;
@@ -321,6 +331,7 @@ class DirectorySearchParser
             'detected_end_time' => $detectedEndTime,
             'detected_duration_hours' => $detectedDurationHours,
             'detected_time_label' => $detectedTimeLabel,
+            'detected_room_types' => $detectedRoomTypes,
             'date_notice' => $dateNotice,
         ];
     }
@@ -368,6 +379,16 @@ class DirectorySearchParser
         }
 
         return array_values(array_unique($variants));
+    }
+
+    /**
+     * Match a single normalized search token against structured room-type keywords/synonyms.
+     *
+     * @return array<int, string>
+     */
+    public function matchingRoomTypeValues(string $token): array
+    {
+        return RoomType::matchingValuesForToken($token);
     }
 
     /**
@@ -421,7 +442,8 @@ class DirectorySearchParser
             $candidates[$business->name] = $this->tokenizeWords($business->name.' '.$business->categoryLabel().' '.$business->unit_label);
 
             foreach ($business->activeUnits as $unit) {
-                $unitWords = $this->tokenizeWords($unit->name);
+                $unitText = $unit->name.($unit->room_type !== null ? ' '.($unit->roomTypeLabel() ?? '') : '');
+                $unitWords = $this->tokenizeWords($unitText);
                 if ($unitWords !== []) {
                     $candidates[$business->name] = array_values(array_unique(array_merge($candidates[$business->name], $unitWords)));
                 }
@@ -475,17 +497,30 @@ class DirectorySearchParser
     }
 
     /**
-     * Explain why a business matched non-title search keywords (unit, promo, details, location, or category).
+     * Explain why a business matched non-title search keywords (unit, room type, promo, details, location, or category).
      *
      * @param  array<int, string>  $keywords
+     * @param  array<int, string>  $detectedRoomTypes
      */
-    public function buildMatchReason(Business $business, array $keywords): ?string
+    public function buildMatchReason(Business $business, array $keywords, array $detectedRoomTypes = []): ?string
     {
+        $nameLower = mb_strtolower($business->name);
+
+        if ($detectedRoomTypes !== []) {
+            foreach ($business->activeUnits as $unit) {
+                if ($unit->room_type !== null && in_array($unit->room_type->value, $detectedRoomTypes, true)) {
+                    $label = $unit->roomTypeLabel();
+                    if ($label !== null && ! str_contains($nameLower, mb_strtolower($label))) {
+                        return 'Room Type: '.$label;
+                    }
+                }
+            }
+        }
+
         if ($keywords === []) {
             return null;
         }
 
-        $nameLower = mb_strtolower($business->name);
         $unmatchedByName = [];
 
         foreach ($keywords as $token) {
@@ -515,6 +550,18 @@ class DirectorySearchParser
                 foreach ($variants as $variant) {
                     if (str_contains($promoHaystack, $variant)) {
                         return 'Promo: '.($promo->badge_text ?: $promo->title);
+                    }
+                }
+            }
+
+            $matchingRoomTypes = $this->matchingRoomTypeValues($token);
+            if ($matchingRoomTypes !== []) {
+                foreach ($business->activeUnits as $unit) {
+                    if ($unit->room_type !== null && in_array($unit->room_type->value, $matchingRoomTypes, true)) {
+                        $label = $unit->roomTypeLabel();
+                        if ($label !== null) {
+                            return 'Room Type: '.$label;
+                        }
                     }
                 }
             }

@@ -277,12 +277,19 @@
                         </div>
                     @else
                         <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+                            @php $unitRoomTypeBadges = collect($units)->pluck('room_type_badge', 'id'); @endphp
                             @foreach ($lodgingAgenda['occupied'] as $stay)
+                                @php $stayRoomBadge = $stay['room_type_badge'] ?? ($unitRoomTypeBadges[$stay['unit_id'] ?? null] ?? null); @endphp
                                 <div wire:key="stay-card-{{ $stay['id'] }}" class="rounded-2xl border p-4 {{ $stay['is_overdue_checkout'] ? 'border-slot-danger-fg/50 bg-slot-danger-bg/35' : 'border-myres-border bg-myres-surface' }}">
                                     <div class="flex flex-wrap items-start justify-between gap-2">
                                         <div>
                                             <div class="flex flex-wrap items-center gap-1.5">
                                                 <span class="text-sm font-bold text-myres-ink">{{ $stay['unit_name'] }}</span>
+                                                @if ($stayRoomBadge)
+                                                    <span class="inline-flex items-center rounded-full bg-myres-accent-soft px-2 py-0.5 text-[10px] font-bold text-myres-accent">
+                                                        {{ $stayRoomBadge }}
+                                                    </span>
+                                                @endif
                                                 <span class="rounded-full bg-myres-accent-soft px-2 py-0.5 font-mono text-[10px] font-bold text-myres-accent">{{ $stay['booking_mode_label'] }}</span>
                                                 <x-myres.status-pill :variant="$stay['status_variant']">{{ $stay['status_label'] }}</x-myres.status-pill>
                                                 @if ($stay['is_overdue_checkout'])
@@ -315,9 +322,17 @@
                             @endforeach
 
                             @foreach ($lodgingAgenda['checked_out'] as $doneStay)
+                                @php $doneStayRoomBadge = $doneStay['room_type_badge'] ?? ($unitRoomTypeBadges[$doneStay['unit_id'] ?? null] ?? null); @endphp
                                 <div wire:key="stay-done-{{ $doneStay['id'] }}" class="rounded-2xl border border-myres-border/70 bg-myres-subtle/60 p-4 opacity-85">
                                     <div class="flex flex-wrap items-center justify-between gap-2">
-                                        <span class="text-sm font-bold text-myres-ink">{{ $doneStay['unit_name'] }} · {{ $doneStay['customer_name'] }}</span>
+                                        <div class="flex flex-wrap items-center gap-1.5">
+                                            <span class="text-sm font-bold text-myres-ink">{{ $doneStay['unit_name'] }} · {{ $doneStay['customer_name'] }}</span>
+                                            @if ($doneStayRoomBadge)
+                                                <span class="inline-flex items-center rounded-full bg-myres-accent-soft px-2 py-0.5 text-[10px] font-bold text-myres-accent">
+                                                    {{ $doneStayRoomBadge }}
+                                                </span>
+                                            @endif
+                                        </div>
                                         <x-myres.status-pill variant="checked_out">Checked Out ✓</x-myres.status-pill>
                                     </div>
                                     <div class="mt-1 font-mono text-[11px] text-myres-muted">{{ $doneStay['booking_code'] }} · {{ $doneStay['stay_summary'] }} · {{ $doneStay['formatted_total'] }}</div>
@@ -393,6 +408,11 @@
                                     <div>
                                         <div class="flex flex-wrap items-center gap-2">
                                             <h2 class="font-display text-lg font-bold text-myres-ink">{{ $activeUnit['name'] }}</h2>
+                                            @if (! empty($activeUnit['room_type_badge']))
+                                                <span class="inline-flex items-center rounded-full bg-myres-accent-soft px-2.5 py-0.5 text-[10px] font-bold text-myres-accent">
+                                                    {{ $activeUnit['room_type_badge'] }}
+                                                </span>
+                                            @endif
                                             <span class="rounded-full bg-myres-surface px-2.5 py-0.5 font-mono text-[11px] font-bold text-myres-charcoal ring-1 ring-myres-border tabular-nums">
                                                 {{ $activeUnit['formatted_rate'] }}
                                             </span>
@@ -523,6 +543,12 @@
                                             <div class="flex flex-wrap items-start justify-between gap-3">
                                                 <div>
                                                     <div class="flex flex-wrap items-center gap-2">
+                                                        <span class="font-display text-xs font-bold text-myres-ink">{{ $activeUnit['name'] }}</span>
+                                                        @if (! empty($activeUnit['room_type_badge']))
+                                                            <span class="inline-flex items-center rounded-full bg-myres-accent-soft px-2 py-0.5 text-[10px] font-bold text-myres-accent">
+                                                                {{ $activeUnit['room_type_badge'] }}
+                                                            </span>
+                                                        @endif
                                                         <span class="font-mono text-xs font-bold text-myres-accent tabular-nums">
                                                             {{ $inspectedSlot['start_label'] }} – {{ $inspectedSlot['end_label'] }}
                                                         </span>
@@ -696,8 +722,15 @@
                                         @foreach ($units as $u)
                                             <th class="border-l border-myres-border px-3 py-3">
                                                 <div class="flex items-center justify-between gap-2">
-                                                    <span class="font-display font-bold text-myres-ink">{{ $u['name'] }}</span>
-                                                    <span class="rounded-full bg-slot-available-bg px-2 py-0.5 font-mono text-[10px] font-bold text-slot-available-fg tabular-nums">{{ $u['open_count'] }}</span>
+                                                    <div class="min-w-0">
+                                                        <span class="font-display font-bold text-myres-ink">{{ $u['name'] }}</span>
+                                                        @if (! empty($u['room_type_badge']))
+                                                            <span class="mt-0.5 inline-flex w-fit items-center rounded-full bg-myres-accent-soft px-2 py-0.5 text-[10px] font-bold text-myres-accent">
+                                                                {{ $u['room_type_badge'] }}
+                                                            </span>
+                                                        @endif
+                                                    </div>
+                                                    <span class="shrink-0 rounded-full bg-slot-available-bg px-2 py-0.5 font-mono text-[10px] font-bold text-slot-available-fg tabular-nums">{{ $u['open_count'] }}</span>
                                                 </div>
                                             </th>
                                         @endforeach
@@ -1214,7 +1247,7 @@
                             <label for="wi-unit" class="block text-xs font-semibold text-myres-charcoal">{{ $business->unit_label }}</label>
                             <select id="wi-unit" wire:model.live="walkInStayUnitId" class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 text-sm font-semibold">
                                 @foreach ($walkInStayUnits as $wUnit)
-                                    <option value="{{ $wUnit->id }}">{{ $wUnit->name }}</option>
+                                    <option value="{{ $wUnit->id }}">{{ $wUnit->name }}@if ($wUnit->roomTypeBadge()) · {{ $wUnit->roomTypeBadge() }}@endif</option>
                                 @endforeach
                             </select>
                         </div>

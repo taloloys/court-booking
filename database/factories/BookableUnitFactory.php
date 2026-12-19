@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Enums\PricingModel;
+use App\Enums\RoomType;
 use App\Models\BookableUnit;
 use App\Models\Business;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -18,6 +19,7 @@ class BookableUnitFactory extends Factory
             'business_id' => Business::factory(),
             'name' => 'Unit '.fake()->unique()->numberBetween(1, 999),
             'description' => 'Standard hourly slot resource',
+            'room_type' => null,
             'rate' => 350.00,
             'pricing_model' => PricingModel::PerHour,
             'slot_duration_minutes' => 60,
@@ -34,6 +36,11 @@ class BookableUnitFactory extends Factory
             'pricing_model' => PricingModel::PerTableConsumable,
             'allow_half_hour' => false,
         ]);
+    }
+
+    public function withRoomType(RoomType $type): static
+    {
+        return $this->state(fn () => ['room_type' => $type]);
     }
 
     public function inactive(): static

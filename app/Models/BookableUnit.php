@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\PricingModel;
+use App\Enums\RoomType;
 use Database\Factories\BookableUnitFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -15,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'business_id',
     'name',
     'description',
+    'room_type',
     'rate',
     'pricing_model',
     'allow_half_hour',
@@ -35,6 +37,7 @@ class BookableUnit extends Model
     {
         return [
             'rate' => 'float',
+            'room_type' => RoomType::class,
             'pricing_model' => PricingModel::class,
             'allow_half_hour' => 'boolean',
             'half_hour_rate' => 'float',
@@ -137,6 +140,27 @@ class BookableUnit extends Model
     public function pricingModelLabel(): string
     {
         return ($this->pricing_model ?? PricingModel::PerHour)->label();
+    }
+
+    public function roomTypeLabel(): ?string
+    {
+        return $this->room_type?->label();
+    }
+
+    public function roomTypeShortLabel(): ?string
+    {
+        return $this->room_type?->shortLabel();
+    }
+
+    public function roomTypeBadge(): ?string
+    {
+        if ($this->room_type === null) {
+            return null;
+        }
+
+        $pax = max(1, (int) $this->capacity);
+
+        return $this->room_type->shortLabel().' · '.$pax.' pax';
     }
 
     public function formattedRate(): string

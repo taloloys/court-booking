@@ -453,16 +453,21 @@
                             wire:click="setUnitFilter('all')"
                             class="min-h-11 shrink-0 cursor-pointer rounded-full px-3.5 text-xs transition {{ $unitFilter === 'all' ? 'bg-myres-ink font-bold text-white' : 'border border-myres-border bg-myres-subtle font-semibold text-myres-charcoal hover:border-myres-accent' }}"
                         >
-                            All {{ $business->unitLabelPlural() }} ({{ count($matrix['units']) }})
+                            All {{ $business->unitLabelPlural() }} ({{ count($matrixUnitsForFilter) }})
                         </button>
-                        @foreach ($matrix['units'] as $unit)
+                        @foreach ($matrixUnitsForFilter as $unit)
                             <button
                                 type="button"
                                 wire:key="unit-filter-{{ $unit['id'] }}"
                                 wire:click="setUnitFilter('{{ $unit['id'] }}')"
-                                class="min-h-11 shrink-0 cursor-pointer rounded-full px-3.5 text-xs transition {{ $unitFilter === (string) $unit['id'] ? 'bg-myres-ink font-bold text-white' : 'border border-myres-border bg-myres-subtle font-semibold text-myres-charcoal hover:border-myres-accent' }}"
+                                class="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs transition {{ $unitFilter === (string) $unit['id'] ? 'bg-myres-ink font-bold text-white' : 'border border-myres-border bg-myres-subtle font-semibold text-myres-charcoal hover:border-myres-accent' }}"
                             >
-                                {{ $unit['name'] }}
+                                <span>{{ $unit['name'] }}</span>
+                                @if (! empty($unit['room_type_short_label']))
+                                    <span class="rounded-full px-1.5 py-0.5 text-[10px] font-semibold {{ $unitFilter === (string) $unit['id'] ? 'bg-white/20 text-white' : 'bg-myres-accent-soft text-myres-accent' }}">
+                                        {{ $unit['room_type_short_label'] }}
+                                    </span>
+                                @endif
                             </button>
                         @endforeach
                     </div>
@@ -481,6 +486,33 @@
                     </div>
                 </div>
             </div>
+
+            @if (count($availableRoomTypes) >= 2)
+                <div class="no-scrollbar mt-3 flex items-center gap-1.5 overflow-x-auto border-t border-myres-border/70 pt-3 pb-0.5" role="group" aria-label="Filter by room or space type">
+                    <span class="mr-1 shrink-0 font-mono text-[11px] font-bold tracking-[0.06em] text-myres-muted uppercase">Type</span>
+                    <button
+                        type="button"
+                        wire:click="setRoomTypeFilter('all')"
+                        aria-pressed="{{ $roomTypeFilter === 'all' ? 'true' : 'false' }}"
+                        class="inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-bold transition {{ $roomTypeFilter === 'all' ? 'bg-myres-accent text-white shadow-xs' : 'border border-myres-border bg-myres-subtle text-myres-charcoal hover:border-myres-accent hover:text-myres-accent' }}"
+                    >
+                        <span>All Types</span>
+                        <span class="font-mono text-[10px] opacity-80 tabular-nums">{{ count($matrix['units']) }}</span>
+                    </button>
+                    @foreach ($availableRoomTypes as $rTypeOpt)
+                        <button
+                            type="button"
+                            wire:key="hourly-rt-filter-{{ $rTypeOpt['value'] }}"
+                            wire:click="setRoomTypeFilter('{{ $rTypeOpt['value'] }}')"
+                            aria-pressed="{{ $roomTypeFilter === $rTypeOpt['value'] ? 'true' : 'false' }}"
+                            class="inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-bold transition {{ $roomTypeFilter === $rTypeOpt['value'] ? 'bg-myres-accent text-white shadow-xs' : 'border border-myres-border bg-myres-subtle text-myres-charcoal hover:border-myres-accent hover:text-myres-accent' }}"
+                        >
+                            <span>{{ $rTypeOpt['label'] }}</span>
+                            <span class="font-mono text-[10px] opacity-80 tabular-nums">{{ $rTypeOpt['count'] }}</span>
+                        </button>
+                    @endforeach
+                </div>
+            @endif
 
             <x-myres.section-divider class="my-4" />
 
@@ -594,7 +626,12 @@
                                         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-myres-border pb-3">
                                             <div>
                                                 <h3 class="font-display text-base font-bold text-myres-ink">{{ $unit['name'] }}</h3>
-                                                <p class="text-xs text-myres-muted">
+                                                @if (! empty($unit['room_type_badge']))
+                                                    <span class="mt-1 inline-flex items-center rounded-full bg-myres-accent-soft px-2.5 py-0.5 text-[10px] font-bold text-myres-accent">
+                                                        {{ $unit['room_type_badge'] }}
+                                                    </span>
+                                                @endif
+                                                <p class="mt-0.5 text-xs text-myres-muted">
                                                     30 mins: <strong class="font-mono text-myres-ink">{{ $unit['formatted_half_hour_rate'] }}</strong> · Full 1 hr cap: <strong class="font-mono text-myres-accent">{{ $unit['formatted_rate'] }}</strong>
                                                 </p>
                                             </div>
@@ -653,7 +690,12 @@
                                                 <div class="flex items-center justify-between gap-2">
                                                     <div>
                                                         <div class="text-sm font-bold text-myres-ink">{{ $unit['name'] }}</div>
-                                                        <div class="text-[11px] font-medium text-myres-muted">
+                                                        @if (! empty($unit['room_type_badge']))
+                                                            <div class="mt-0.5 inline-flex items-center rounded-full bg-myres-accent-soft px-2 py-0.5 text-[10px] font-bold text-myres-accent">
+                                                                {{ $unit['room_type_badge'] }}
+                                                            </div>
+                                                        @endif
+                                                        <div class="mt-0.5 text-[11px] font-medium text-myres-muted">
                                                             @if (! empty($unit['is_consumable']))
                                                                 <span class="font-semibold text-slot-available-fg">{{ $unit['formatted_rate_with_basis'] }}</span>
                                                             @else
@@ -796,7 +838,12 @@
                                 <div class="flex items-center justify-between gap-2 pb-3.5">
                                     <div class="min-w-0">
                                         <h2 class="truncate text-lg font-bold tracking-tight text-myres-ink">{{ $unit['name'] }}</h2>
-                                        <p class="text-xs text-myres-muted">
+                                        @if (! empty($unit['room_type_badge']))
+                                            <span class="mt-0.5 inline-flex items-center rounded-full bg-myres-accent-soft px-2.5 py-0.5 text-[10px] font-bold text-myres-accent">
+                                                {{ $unit['room_type_badge'] }}
+                                            </span>
+                                        @endif
+                                        <p class="mt-0.5 text-xs text-myres-muted">
                                             @if (! empty($unit['is_consumable']))
                                                 <span class="font-semibold text-slot-available-fg">{{ $unit['formatted_rate_with_basis'] }}</span>
                                             @else
@@ -1178,6 +1225,34 @@
                         </div>
 
                         <p class="mt-3 font-mono text-xs font-semibold text-myres-muted">{{ $stayWindowLabel }}</p>
+
+                        @if (count($availableRoomTypes) >= 2)
+                            @php $totalStayTypeCount = array_sum(array_column($availableRoomTypes, 'count')); @endphp
+                            <div class="no-scrollbar mt-4 flex items-center gap-1.5 overflow-x-auto border-t border-myres-border/70 pt-3 pb-0.5" role="group" aria-label="Filter stays by room or space type">
+                                <span class="mr-1 shrink-0 font-mono text-[11px] font-bold tracking-[0.06em] text-myres-muted uppercase">Type</span>
+                                <button
+                                    type="button"
+                                    wire:click="setRoomTypeFilter('all')"
+                                    aria-pressed="{{ $roomTypeFilter === 'all' ? 'true' : 'false' }}"
+                                    class="inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-bold transition {{ $roomTypeFilter === 'all' ? 'bg-myres-accent text-white shadow-xs' : 'border border-myres-border bg-myres-subtle text-myres-charcoal hover:border-myres-accent hover:text-myres-accent' }}"
+                                >
+                                    <span>All Types</span>
+                                    <span class="font-mono text-[10px] opacity-80 tabular-nums">{{ $totalStayTypeCount }}</span>
+                                </button>
+                                @foreach ($availableRoomTypes as $rTypeOpt)
+                                    <button
+                                        type="button"
+                                        wire:key="stay-rt-filter-{{ $rTypeOpt['value'] }}"
+                                        wire:click="setRoomTypeFilter('{{ $rTypeOpt['value'] }}')"
+                                        aria-pressed="{{ $roomTypeFilter === $rTypeOpt['value'] ? 'true' : 'false' }}"
+                                        class="inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-bold transition {{ $roomTypeFilter === $rTypeOpt['value'] ? 'bg-myres-accent text-white shadow-xs' : 'border border-myres-border bg-myres-subtle text-myres-charcoal hover:border-myres-accent hover:text-myres-accent' }}"
+                                    >
+                                        <span>{{ $rTypeOpt['label'] }}</span>
+                                        <span class="font-mono text-[10px] opacity-80 tabular-nums">{{ $rTypeOpt['count'] }}</span>
+                                    </button>
+                                @endforeach
+                            </div>
+                        @endif
                     </div>
 
                     {{-- Available Rooms / Units List --}}
@@ -1189,7 +1264,11 @@
                                     <div>
                                         <div class="flex flex-wrap items-center gap-2">
                                             <h3 class="text-base font-bold text-myres-ink">{{ $sUnit['name'] }}</h3>
-                                            <span class="rounded-full bg-myres-subtle px-2.5 py-0.5 font-mono text-[11px] font-semibold text-myres-muted">Up to {{ $sUnit['capacity'] }} guests</span>
+                                            @if (! empty($sUnit['room_type_badge']))
+                                                <span class="rounded-full bg-myres-accent-soft px-2.5 py-0.5 text-[11px] font-bold text-myres-accent">{{ $sUnit['room_type_badge'] }}</span>
+                                            @else
+                                                <span class="rounded-full bg-myres-subtle px-2.5 py-0.5 font-mono text-[11px] font-semibold text-myres-muted">Up to {{ $sUnit['capacity'] }} guests</span>
+                                            @endif
                                             @if ($sUnit['available'])
                                                 <x-myres.status-pill variant="confirmed">Available</x-myres.status-pill>
                                             @else
