@@ -219,7 +219,7 @@ class UserProfileSettingsTest extends TestCase
     {
         $admin = User::factory()->superAdmin()->create([
             'name' => 'Platform Admin',
-            'email' => 'admin@rally.ph',
+            'email' => 'admin@myreservation.space',
             'password' => 'AdminSecret!2026',
         ]);
 

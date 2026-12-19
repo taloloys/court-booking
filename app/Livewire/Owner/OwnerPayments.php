@@ -146,9 +146,9 @@ class OwnerPayments extends Component
 
         try {
             $bookingService->approvePendingBooking($actor, $booking);
-            $this->dispatch('rally-toast', message: "Approved payment & confirmed {$booking->booking_code}.");
+            $this->dispatch('myres-toast', message: "Approved payment & confirmed {$booking->booking_code}.");
         } catch (\Throwable $e) {
-            $this->dispatch('rally-toast', message: $e->getMessage());
+            $this->dispatch('myres-toast', message: $e->getMessage());
         }
     }
 
@@ -215,15 +215,15 @@ class OwnerPayments extends Component
         try {
             if ($this->denialMode === 'disapprove') {
                 $bookingService->disapproveConfirmedBooking($actor, $booking, $reasonEnum, $this->denialCustomNote);
-                $this->dispatch('rally-toast', message: "Disapproved {$booking->booking_code} and released slot.");
+                $this->dispatch('myres-toast', message: "Disapproved {$booking->booking_code} and released slot.");
             } else {
                 $bookingService->rejectPendingBooking($actor, $booking, $reasonEnum, $this->denialCustomNote);
-                $this->dispatch('rally-toast', message: "Rejected hold {$booking->booking_code} and released slot.");
+                $this->dispatch('myres-toast', message: "Rejected hold {$booking->booking_code} and released slot.");
             }
 
             $this->closeDenialModal();
         } catch (\Throwable $e) {
-            $this->dispatch('rally-toast', message: $e->getMessage());
+            $this->dispatch('myres-toast', message: $e->getMessage());
         }
     }
 

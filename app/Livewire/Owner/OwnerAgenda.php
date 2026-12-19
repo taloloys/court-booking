@@ -248,9 +248,9 @@ class OwnerAgenda extends Component
         try {
             $checkedOut = $stayService->checkOut($actor, $booking, releaseRemainingSlots: true);
             $this->inspectedSlotKey = null;
-            $this->dispatch('rally-toast', message: "Checked out {$checkedOut->customer_name} ({$checkedOut->booking_code}). Room locks released.");
+            $this->dispatch('myres-toast', message: "Checked out {$checkedOut->customer_name} ({$checkedOut->booking_code}). Room locks released.");
         } catch (\Throwable $e) {
-            $this->dispatch('rally-toast', message: $e->getMessage());
+            $this->dispatch('myres-toast', message: $e->getMessage());
         }
     }
 
@@ -293,7 +293,7 @@ class OwnerAgenda extends Component
         try {
             $updated = $stayService->extendStay($actor, $booking, max(1, (int) $this->extendUnits));
             $this->closeExtendStayModal();
-            $this->dispatch('rally-toast', message: "Extended {$updated->customer_name}'s stay to ".$updated->check_out_at?->timezone('Asia/Manila')->format('M j, Y · h:i A').'.');
+            $this->dispatch('myres-toast', message: "Extended {$updated->customer_name}'s stay to ".$updated->check_out_at?->timezone('Asia/Manila')->format('M j, Y · h:i A').'.');
         } catch (\Throwable $e) {
             $this->extendStayError = $e->getMessage();
         }
@@ -366,7 +366,7 @@ class OwnerAgenda extends Component
                 guestLabel: $this->walkInStayGuestLabel,
             );
             $this->closeWalkInStayModal();
-            $this->dispatch('rally-toast', message: "Walk-in stay locked on {$unit->name} ({$booking->booking_code}).");
+            $this->dispatch('myres-toast', message: "Walk-in stay locked on {$unit->name} ({$booking->booking_code}).");
         } catch (\Throwable $e) {
             $this->walkInStayError = $e->getMessage();
         }
@@ -439,9 +439,9 @@ class OwnerAgenda extends Component
 
         try {
             $walkInService->blockSlot($actor, $unit, $this->date, $startTime);
-            $this->dispatch('rally-toast', message: "Walk-in locked for {$unit->name}.");
+            $this->dispatch('myres-toast', message: "Walk-in locked for {$unit->name}.");
         } catch (\Throwable $e) {
-            $this->dispatch('rally-toast', message: $e->getMessage());
+            $this->dispatch('myres-toast', message: $e->getMessage());
         }
     }
 
@@ -452,9 +452,9 @@ class OwnerAgenda extends Component
 
         try {
             $walkInService->unblockSlot($actor, $booking);
-            $this->dispatch('rally-toast', message: 'Walk-in block released.');
+            $this->dispatch('myres-toast', message: 'Walk-in block released.');
         } catch (\Throwable $e) {
-            $this->dispatch('rally-toast', message: $e->getMessage());
+            $this->dispatch('myres-toast', message: $e->getMessage());
         }
     }
 
@@ -469,7 +469,7 @@ class OwnerAgenda extends Component
             ? 'Auto-Confirm (unlocks QR upon proof)'
             : 'Manual Verification (owner/staff approval required)';
 
-        $this->dispatch('rally-toast', message: "Switched to {$modeLabel}.");
+        $this->dispatch('myres-toast', message: "Switched to {$modeLabel}.");
     }
 
     public function approvePayment(int $bookingId, SlotBookingService $bookingService): void
@@ -479,9 +479,9 @@ class OwnerAgenda extends Component
 
         try {
             $bookingService->approvePendingBooking($actor, $booking);
-            $this->dispatch('rally-toast', message: "Approved payment & confirmed {$booking->booking_code}.");
+            $this->dispatch('myres-toast', message: "Approved payment & confirmed {$booking->booking_code}.");
         } catch (\Throwable $e) {
-            $this->dispatch('rally-toast', message: $e->getMessage());
+            $this->dispatch('myres-toast', message: $e->getMessage());
         }
     }
 
@@ -511,9 +511,9 @@ class OwnerAgenda extends Component
 
         try {
             $bookingService->checkIn($actor, $booking);
-            $this->dispatch('rally-toast', message: "Checked in {$booking->customer_name}.");
+            $this->dispatch('myres-toast', message: "Checked in {$booking->customer_name}.");
         } catch (\Throwable $e) {
-            $this->dispatch('rally-toast', message: $e->getMessage());
+            $this->dispatch('myres-toast', message: $e->getMessage());
         }
     }
 
@@ -529,9 +529,9 @@ class OwnerAgenda extends Component
                 BookingStatus::NoShow,
                 "Marked No-Show by {$actor->role->label()}",
             );
-            $this->dispatch('rally-toast', message: 'Marked No-Show and released slot.');
+            $this->dispatch('myres-toast', message: 'Marked No-Show and released slot.');
         } catch (\Throwable $e) {
-            $this->dispatch('rally-toast', message: $e->getMessage());
+            $this->dispatch('myres-toast', message: $e->getMessage());
         }
     }
 
@@ -621,7 +621,7 @@ class OwnerAgenda extends Component
                 reason: $this->rescheduleReason,
             );
             $this->closeRescheduleModal();
-            $this->dispatch('rally-toast', message: "Moved {$booking->booking_code} to {$unit->name} on {$this->rescheduleDate}.");
+            $this->dispatch('myres-toast', message: "Moved {$booking->booking_code} to {$unit->name} on {$this->rescheduleDate}.");
         } catch (\Throwable $e) {
             $this->rescheduleError = $e->getMessage();
         }
@@ -683,15 +683,15 @@ class OwnerAgenda extends Component
         try {
             if ($this->denialMode === 'disapprove') {
                 $bookingService->disapproveConfirmedBooking($actor, $booking, $reasonEnum, $this->denialCustomNote);
-                $this->dispatch('rally-toast', message: "Disapproved {$booking->booking_code} and released slot.");
+                $this->dispatch('myres-toast', message: "Disapproved {$booking->booking_code} and released slot.");
             } else {
                 $bookingService->rejectPendingBooking($actor, $booking, $reasonEnum, $this->denialCustomNote);
-                $this->dispatch('rally-toast', message: "Rejected hold {$booking->booking_code} and released slot.");
+                $this->dispatch('myres-toast', message: "Rejected hold {$booking->booking_code} and released slot.");
             }
 
             $this->closeDenialModal();
         } catch (\Throwable $e) {
-            $this->dispatch('rally-toast', message: $e->getMessage());
+            $this->dispatch('myres-toast', message: $e->getMessage());
         }
     }
 
@@ -727,9 +727,9 @@ class OwnerAgenda extends Component
         try {
             $bookingService->resolveRefund($actor, $booking, RefundStatus::Approved, $this->refundNotes ?: 'Refund processed directly by business owner');
             $this->closeRefundModal();
-            $this->dispatch('rally-toast', message: "Marked {$booking->booking_code} as Refunded.");
+            $this->dispatch('myres-toast', message: "Marked {$booking->booking_code} as Refunded.");
         } catch (\Throwable $e) {
-            $this->dispatch('rally-toast', message: $e->getMessage());
+            $this->dispatch('myres-toast', message: $e->getMessage());
         }
     }
 
@@ -746,9 +746,9 @@ class OwnerAgenda extends Component
         try {
             $bookingService->resolveRefund($actor, $booking, RefundStatus::Rejected, $this->refundNotes ?: 'Refund request declined by business owner');
             $this->closeRefundModal();
-            $this->dispatch('rally-toast', message: "Declined refund request for {$booking->booking_code}.");
+            $this->dispatch('myres-toast', message: "Declined refund request for {$booking->booking_code}.");
         } catch (\Throwable $e) {
-            $this->dispatch('rally-toast', message: $e->getMessage());
+            $this->dispatch('myres-toast', message: $e->getMessage());
         }
     }
 
@@ -816,7 +816,7 @@ class OwnerAgenda extends Component
 
             $this->closeConsumableModal();
             $this->dispatch(
-                'rally-toast',
+                'myres-toast',
                 message: $markSettled
                     ? "Settled {$updated->customer_name}: {$spendFmt} − {$creditFmt} consumable = {$balanceFmt} paid."
                     : "Updated bill: {$spendFmt} − {$creditFmt} consumable = {$balanceFmt} remaining balance.",
@@ -833,9 +833,9 @@ class OwnerAgenda extends Component
 
         try {
             $promoted = $bookingService->promoteNextInQueue($actor, $unit, $this->date, $startTime);
-            $this->dispatch('rally-toast', message: "Promoted #1 {$promoted->customer_name} to payment hold!");
+            $this->dispatch('myres-toast', message: "Promoted #1 {$promoted->customer_name} to payment hold!");
         } catch (\Throwable $e) {
-            $this->dispatch('rally-toast', message: $e->getMessage());
+            $this->dispatch('myres-toast', message: $e->getMessage());
         }
     }
 

@@ -322,15 +322,15 @@ class PublicPlayerPortalTest extends TestCase
     {
         $business = Business::factory()->create();
         $booking = Booking::factory()->for($business)->create([
-            'booking_code' => 'RL-20261203-ABC123',
+            'booking_code' => 'MR-20261203-ABC123',
         ]);
 
         Livewire::test(BookingPassLookup::class)
-            ->set('bookingCode', 'RL-99999999-NOPE')
+            ->set('bookingCode', 'MR-99999999-NOPE')
             ->call('findPass')
             ->assertNoRedirect()
             ->assertSee('No booking pass found')
-            ->set('bookingCode', 'rl-20261203-abc123')
+            ->set('bookingCode', 'mr-20261203-abc123')
             ->call('findPass')
             ->assertRedirect(route('bookings.pass', ['booking' => $booking->booking_code]));
     }

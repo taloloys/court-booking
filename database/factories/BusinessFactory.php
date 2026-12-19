@@ -46,7 +46,7 @@ class BusinessFactory extends Factory
             'suspension_reason' => null,
             'gcash_qr_path' => null,
             'maya_qr_path' => null,
-            'gcash_account_name' => 'RALLY Partner Desk',
+            'gcash_account_name' => 'myreservation.space Partner Desk',
             'gcash_account_number' => '09178001122',
             'accepted_payment_methods' => [PaymentMethod::GCash->value, PaymentMethod::Maya->value],
             'auto_confirm_bookings' => true,

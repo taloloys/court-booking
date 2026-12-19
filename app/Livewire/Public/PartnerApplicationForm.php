@@ -169,7 +169,7 @@ class PartnerApplicationForm extends Component
         $this->unitsCount = '2';
         $this->startingRate = '350';
 
-        $this->dispatch('rally-toast', message: "Application {$application->reference_code} received for review.");
+        $this->dispatch('myres-toast', message: "Application {$application->reference_code} received for review.");
     }
 
     public function startAnother(): void

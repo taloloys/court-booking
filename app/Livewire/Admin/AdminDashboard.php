@@ -93,7 +93,7 @@ class AdminDashboard extends Component
             ? "Auto-suspended {$count} expired ".($count === 1 ? 'business subscription.' : 'business subscriptions.')
             : 'All partner trials and subscriptions are up to date.';
 
-        $this->dispatch('rally-toast', message: $message);
+        $this->dispatch('myres-toast', message: $message);
     }
 
     public function render(BusinessCategoryService $categoryService): View

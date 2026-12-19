@@ -56,7 +56,7 @@ class OwnerSessionConsole extends Component
 
         try {
             $this->session = $sessionService->rotateNextBatch($actor, $this->session);
-            $this->dispatch('rally-toast', message: "Rotated! Next {$this->session->batch_size} players are now on court.");
+            $this->dispatch('myres-toast', message: "Rotated! Next {$this->session->batch_size} players are now on court.");
         } catch (InvalidBookingStateException $e) {
             $this->actionError = $e->getMessage();
         }
@@ -73,7 +73,7 @@ class OwnerSessionConsole extends Component
 
         try {
             $sessionService->checkInParticipant($actor, $registration);
-            $this->dispatch('rally-toast', message: "Checked in #{$registration->queue_number} {$registration->participant_name}.");
+            $this->dispatch('myres-toast', message: "Checked in #{$registration->queue_number} {$registration->participant_name}.");
         } catch (InvalidBookingStateException $e) {
             $this->actionError = $e->getMessage();
         }
@@ -90,7 +90,7 @@ class OwnerSessionConsole extends Component
 
         $sessionService->cancelRegistration($registration, $actor, 'Removed by host');
         $this->session->refresh();
-        $this->dispatch('rally-toast', message: "Removed {$registration->participant_name} from session.");
+        $this->dispatch('myres-toast', message: "Removed {$registration->participant_name} from session.");
     }
 
     public function promoteWaitlist(GroupSessionService $sessionService): void
@@ -101,7 +101,7 @@ class OwnerSessionConsole extends Component
         try {
             $promoted = $sessionService->promoteNextWaitlisted($actor, $this->session);
             $this->session->refresh();
-            $this->dispatch('rally-toast', message: "Promoted #{$promoted->queue_number} {$promoted->participant_name} from waitlist!");
+            $this->dispatch('myres-toast', message: "Promoted #{$promoted->queue_number} {$promoted->participant_name} from waitlist!");
         } catch (InvalidBookingStateException $e) {
             $this->actionError = $e->getMessage();
         }
@@ -142,7 +142,7 @@ class OwnerSessionConsole extends Component
             $this->walkInSkill = 'all_levels';
             $this->session->refresh();
 
-            $this->dispatch('rally-toast', message: "Added #{$registration->queue_number} {$registration->participant_name} ({$registration->status->label()}).");
+            $this->dispatch('myres-toast', message: "Added #{$registration->queue_number} {$registration->participant_name} ({$registration->status->label()}).");
         } catch (InvalidBookingStateException $e) {
             $this->actionError = $e->getMessage();
         }
@@ -155,7 +155,7 @@ class OwnerSessionConsole extends Component
 
         try {
             $this->session = $sessionService->completeSession($actor, $this->session);
-            $this->dispatch('rally-toast', message: 'Session marked as Completed.');
+            $this->dispatch('myres-toast', message: 'Session marked as Completed.');
         } catch (InvalidBookingStateException $e) {
             $this->actionError = $e->getMessage();
         }
@@ -167,7 +167,7 @@ class OwnerSessionConsole extends Component
         $this->actionError = null;
 
         $this->session = $sessionService->cancelSession($actor, $this->session, 'Cancelled by owner via host console');
-        $this->dispatch('rally-toast', message: 'Session cancelled and court hours released back to open availability.');
+        $this->dispatch('myres-toast', message: 'Session cancelled and court hours released back to open availability.');
     }
 
     public function render(GroupSessionService $sessionService): View

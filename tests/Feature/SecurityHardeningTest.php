@@ -132,7 +132,7 @@ class SecurityHardeningTest extends TestCase
             'start_time' => '10:00:00',
         ]]);
 
-        $this->assertMatchesRegularExpression('/^RL-\d{8}-[A-Z2-9]{8}$/', $validBooking->booking_code);
+        $this->assertMatchesRegularExpression('/^MR-\d{8}-[A-Z2-9]{8}$/', $validBooking->booking_code);
     }
 
     public function test_payment_proof_uses_private_disk_cleans_up_failed_uploads_and_enforces_tenant_download_auth(): void
@@ -205,10 +205,10 @@ class SecurityHardeningTest extends TestCase
 
         $component = Livewire::test(BookingPassLookup::class);
         for ($i = 0; $i < 15; $i++) {
-            $component->set('bookingCode', "RL-20261205-TEST{$i}")->call('findPass');
+            $component->set('bookingCode', "MR-20261205-TEST{$i}")->call('findPass');
         }
 
-        $component->set('bookingCode', 'RL-20261205-OVER')
+        $component->set('bookingCode', 'MR-20261205-OVER')
             ->call('findPass')
             ->assertSee('Too many lookup attempts');
 

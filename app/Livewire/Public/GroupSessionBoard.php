@@ -103,7 +103,7 @@ class GroupSessionBoard extends Component
                 : "You're registered as #{$registration->queue_number}! Check in with the host on court.";
 
             $this->statusNotice = $message;
-            $this->dispatch('rally-toast', message: $message);
+            $this->dispatch('myres-toast', message: $message);
         } catch (InvalidBookingStateException $e) {
             $this->formError = $e->getMessage();
         }
@@ -135,7 +135,7 @@ class GroupSessionBoard extends Component
         session()->forget($this->sessionKey());
         $this->session->refresh();
         $this->statusNotice = 'You have left this session and released your spot.';
-        $this->dispatch('rally-toast', message: 'Left Open Play session.');
+        $this->dispatch('myres-toast', message: 'Left Open Play session.');
     }
 
     public function render(GroupSessionService $sessionService): View
@@ -171,6 +171,6 @@ class GroupSessionBoard extends Component
 
     private function sessionKey(): string
     {
-        return "rally.open_play_registration.{$this->session->id}";
+        return "myres.open_play_registration.{$this->session->id}";
     }
 }

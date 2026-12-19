@@ -18,8 +18,8 @@ class FrontendRoutesTest extends TestCase
     {
         parent::setUp();
 
-        config()->set('rally.seed.super_admin_password', 'TestAdminPass!2026');
-        config()->set('rally.seed.pilot_owner_password', 'TestOwnerPass!2026');
+        config()->set('myres.seed.super_admin_password', 'TestAdminPass!2026');
+        config()->set('myres.seed.pilot_owner_password', 'TestOwnerPass!2026');
         $this->seed(PilotSeeder::class);
     }
 
@@ -31,7 +31,7 @@ class FrontendRoutesTest extends TestCase
         $date = now()->addDay()->toDateString();
 
         $confirmed = Booking::factory()->for($ormocHub)->create([
-            'booking_code' => 'RL-20261203-X8F2',
+            'booking_code' => 'MR-20261203-X8F2',
             'customer_name' => 'Camille Mendoza',
             'phone' => '09175550194',
             'total_amount' => 600,
@@ -98,10 +98,10 @@ class FrontendRoutesTest extends TestCase
             ->assertStatus(301)
             ->assertRedirect('/#booking-pass');
 
-        $this->get('/bookings/RL-20261203-X8F2')
+        $this->get('/bookings/MR-20261203-X8F2')
             ->assertOk()
             ->assertSee('Confirmed — Ready for Your Slot')
-            ->assertSee('RL-20261203-X8F2')
+            ->assertSee('MR-20261203-X8F2')
             ->assertSee('Court 1')
             ->assertSee('04:00 PM – 05:00 PM');
 
@@ -119,7 +119,7 @@ class FrontendRoutesTest extends TestCase
     public function test_staff_owner_and_admin_routes_render_cleanly_when_authenticated(): void
     {
         $owner = User::query()->where('email', 'owner@atelierglow.ph')->firstOrFail();
-        $admin = User::query()->where('email', 'admin@rally.ph')->firstOrFail();
+        $admin = User::query()->where('email', 'admin@myreservation.space')->firstOrFail();
 
         $this->get('/login')
             ->assertOk()
@@ -168,6 +168,32 @@ class FrontendRoutesTest extends TestCase
     public function test_unknown_business_slug_and_booking_code_return_not_found(): void
     {
         $this->get('/b/non-existent-business')->assertNotFound();
-        $this->get('/bookings/RL-00000000-NONE')->assertNotFound();
+        $this->get('/bookings/MR-00000000-NONE')->assertNotFound();
+    }
+
+    public function test_legacy_rl_booking_code_still_resolves_on_pass_route(): void
+    {
+        $ormocHub = Business::query()->where('slug', 'ormoc-pickleball-hub')->firstOrFail();
+        $court1 = $ormocHub->bookableUnits()->where('name', 'Court 1')->firstOrFail();
+        $date = now()->addDay()->toDateString();
+
+        $legacy = Booking::factory()->for($ormocHub)->create([
+            'booking_code' => 'RL-20261203-LEGACY',
+            'customer_name' => 'Legacy Guest',
+            'phone' => '09175550199',
+            'total_amount' => 300,
+        ]);
+        BookingSlot::factory()->for($legacy)->for($court1)->create([
+            'date' => $date,
+            'start_time' => '17:00:00',
+            'end_time' => '18:00:00',
+            'unit_rate' => 300,
+            'active_lock_key' => BookingSlot::makeActiveLockKey($court1->id, $date, '17:00:00'),
+        ]);
+
+        $this->get('/bookings/RL-20261203-LEGACY')
+            ->assertOk()
+            ->assertSee('RL-20261203-LEGACY')
+            ->assertSee('Legacy Guest');
     }
 }

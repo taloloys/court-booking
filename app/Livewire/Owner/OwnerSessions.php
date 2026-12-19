@@ -101,7 +101,7 @@ class OwnerSessions extends Component
                 $this->business->update(['group_sessions_enabled' => true]);
             }
 
-            $this->dispatch('rally-toast', message: "Created {$session->title} and locked {$unit->name}.");
+            $this->dispatch('myres-toast', message: "Created {$session->title} and locked {$unit->name}.");
 
             return $this->redirectRoute('owner.sessions.show', ['session' => $session->id]);
         } catch (InvalidSlotRequestException|SlotAlreadyTakenException $e) {

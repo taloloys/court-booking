@@ -846,7 +846,7 @@ class StayBookingService
                 $resolvedPaymentMethod = $isFreeReservation ? PaymentMethod::OnSite : $paymentMethod;
 
                 $booking = Booking::query()->create([
-                    'booking_code' => $this->generateUniqueCode('RL', $startAt->toDateString()),
+                    'booking_code' => $this->generateUniqueCode('MR', $startAt->toDateString()),
                     'business_id' => $business->id,
                     'customer_name' => $cleanName,
                     'phone' => $normalizedPhone,

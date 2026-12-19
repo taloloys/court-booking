@@ -100,7 +100,7 @@ class OwnerCheckIn extends Component
             $this->populateVerifiedDetails($checkedOut);
             $this->resultStatus = 'success';
             $this->resultMessage = "Checked out {$checkedOut->customer_name} ({$checkedOut->booking_code}). Remaining room locks released.";
-            $this->dispatch('rally-toast', message: $this->resultMessage);
+            $this->dispatch('myres-toast', message: $this->resultMessage);
         } catch (InvalidBookingStateException $e) {
             $this->resultStatus = 'error';
             $this->resultMessage = $e->getMessage();
@@ -148,15 +148,15 @@ class OwnerCheckIn extends Component
             $this->consumableMessage = $markSettled
                 ? "Settled! {$spendFmt} orders − {$creditFmt} consumable credit = {$balanceFmt} paid."
                 : "Computed! {$spendFmt} orders − {$creditFmt} consumable credit = {$balanceFmt} remaining balance.";
-            $this->dispatch('rally-toast', message: $this->consumableMessage);
+            $this->dispatch('myres-toast', message: $this->consumableMessage);
         } catch (\Throwable $e) {
             $this->consumableError = $e->getMessage();
         }
     }
 
     /**
-     * Extract a strictly validated booking code from either a direct RL-... code
-     * or a Digital Booking Pass HTTP(S) URL (/bookings/{code}).
+     * Extract a strictly validated booking code from either a direct MR-... code
+     * (or legacy RL-... code) or a Digital Booking Pass HTTP(S) URL (/bookings/{code}).
      */
     public static function extractBookingCode(string $raw): ?string
     {
@@ -245,7 +245,7 @@ class OwnerCheckIn extends Component
         $code = self::extractBookingCode($rawInput);
         if ($code === null) {
             $this->resultStatus = 'error';
-            $this->resultMessage = 'Unrecognized QR code or booking code format. Scan a Digital Booking Pass or enter an RL-... code.';
+            $this->resultMessage = 'Unrecognized QR code or booking code format. Scan a Digital Booking Pass or enter an MR-... code.';
 
             return;
         }
@@ -283,7 +283,7 @@ class OwnerCheckIn extends Component
                 ? "{$checked->customer_name} was already checked in."
                 : "Verified & checked in {$checked->customer_name}!";
 
-            $this->dispatch('rally-toast', message: $this->resultMessage);
+            $this->dispatch('myres-toast', message: $this->resultMessage);
         } catch (InvalidBookingStateException $e) {
             $this->resultStatus = 'error';
             $this->resultMessage = $e->getMessage();

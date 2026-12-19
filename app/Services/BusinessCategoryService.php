@@ -16,9 +16,13 @@ use Illuminate\Support\Str;
 
 class BusinessCategoryService
 {
-    public const CACHE_KEY = 'rally.business_categories.v2.rows';
+    public const CACHE_KEY = 'myres.business_categories.v2.rows';
 
-    private const LEGACY_CACHE_KEY = 'rally.business_categories.all';
+    /** @var list<string> Legacy cache keys evicted during deploys from the former brand prefix. */
+    private const LEGACY_CACHE_KEYS = [
+        'rally.business_categories.v2.rows',
+        'rally.business_categories.all',
+    ];
 
     public const RESERVED_SLUGS = ['all'];
 
@@ -185,7 +189,9 @@ class BusinessCategoryService
     {
         $this->memoizedAll = null;
         Cache::forget(self::CACHE_KEY);
-        Cache::forget(self::LEGACY_CACHE_KEY);
+        foreach (self::LEGACY_CACHE_KEYS as $legacyKey) {
+            Cache::forget($legacyKey);
+        }
     }
 
     /**

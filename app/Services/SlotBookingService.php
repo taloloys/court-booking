@@ -261,7 +261,7 @@ class SlotBookingService
                 $firstDate = $normalizedRequests[0]['date'];
                 $resolvedPaymentMethod = $isFreeReservation ? PaymentMethod::OnSite : $paymentMethod;
                 $booking = Booking::query()->create([
-                    'booking_code' => $this->generateUniqueBookingCode('RL', $firstDate),
+                    'booking_code' => $this->generateUniqueBookingCode('MR', $firstDate),
                     'business_id' => $business->id,
                     'customer_name' => $cleanName,
                     'phone' => $normalizedPhone,
@@ -783,7 +783,7 @@ class SlotBookingService
             $isConsumableUnit = $lockedUnit->isConsumable() && $unitRate > 0.0;
 
             $booking = Booking::query()->create([
-                'booking_code' => $this->generateUniqueBookingCode('RL', $normalizedSlot['date']),
+                'booking_code' => $this->generateUniqueBookingCode('MR', $normalizedSlot['date']),
                 'business_id' => $business->id,
                 'customer_name' => $cleanName,
                 'phone' => $normalizedPhone,

@@ -103,11 +103,11 @@ class AdminReports extends Component
         try {
             $approved = $subscriptionService->approveSubscriptionPayment($actor, $payment);
             $this->dispatch(
-                'rally-toast',
+                'myres-toast',
                 message: "Approved {$approved->formattedAmount()} from {$approved->business?->name} (+{$approved->days_extended} days).",
             );
         } catch (\InvalidArgumentException $e) {
-            $this->dispatch('rally-toast', message: $e->getMessage());
+            $this->dispatch('myres-toast', message: $e->getMessage());
         }
     }
 
@@ -149,10 +149,10 @@ class AdminReports extends Component
         try {
             $rejected = $subscriptionService->rejectSubscriptionPayment($actor, $payment, $this->rejectionReason);
             $this->closeRejectModal();
-            $this->dispatch('rally-toast', message: "Rejected subscription payment for {$rejected->business?->name}.");
+            $this->dispatch('myres-toast', message: "Rejected subscription payment for {$rejected->business?->name}.");
         } catch (\InvalidArgumentException $e) {
             $this->closeRejectModal();
-            $this->dispatch('rally-toast', message: $e->getMessage());
+            $this->dispatch('myres-toast', message: $e->getMessage());
         }
     }
 

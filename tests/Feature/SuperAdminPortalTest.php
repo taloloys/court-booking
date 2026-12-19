@@ -257,12 +257,12 @@ class SuperAdminPortalTest extends TestCase
         $bizB = Business::factory()->create(['name' => 'Beta Salon']);
 
         Booking::factory()->for($bizA)->create([
-            'booking_code' => 'RL-20261204-ALPH',
+            'booking_code' => 'MR-20261204-ALPH',
             'customer_name' => 'Rafael Dizon',
             'phone' => '09179990001',
         ]);
         Booking::factory()->for($bizB)->create([
-            'booking_code' => 'RL-20261204-BETA',
+            'booking_code' => 'MR-20261204-BETA',
             'customer_name' => 'Liza Soberano',
             'phone' => '09179990002',
         ]);
@@ -282,8 +282,8 @@ class SuperAdminPortalTest extends TestCase
 
         Livewire::test(AdminDashboard::class)
             ->set('search', 'Rafael Dizon')
-            ->assertSee('RL-20261204-ALPH')
-            ->assertDontSee('RL-20261204-BETA')
+            ->assertSee('MR-20261204-ALPH')
+            ->assertDontSee('MR-20261204-BETA')
             ->set('auditSearch', 'Beta renewal')
             ->assertSee('Beta renewal paid')
             ->assertDontSee('Alpha booking confirmed');
@@ -565,7 +565,7 @@ class SuperAdminPortalTest extends TestCase
         foreach ([
             fn () => $userService->setBusinessUserActive($admin, $business, $admin, false),
             fn () => $userService->updateBusinessUser($admin, $otherBiz, $staff1, 'Wrong Biz', $staff1->email, UserRole::BusinessStaff),
-            fn () => $userService->createBusinessUser($admin, $business, UserRole::SuperAdmin, 'Escalated', 'esc@rally.ph', 'EscPass!2026'),
+            fn () => $userService->createBusinessUser($admin, $business, UserRole::SuperAdmin, 'Escalated', 'esc@myreservation.space', 'EscPass!2026'),
         ] as $call) {
             try {
                 $call();

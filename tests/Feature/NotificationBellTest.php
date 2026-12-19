@@ -366,7 +366,7 @@ class NotificationBellTest extends TestCase
         $this->travelTo(CarbonImmutable::parse('2026-12-10 08:00:00', 'Asia/Manila'));
 
         $business = Business::factory()->activeSubscription(30)->create([
-            'name' => 'Rally Badminton Center',
+            'name' => 'Metro Badminton Center',
             'group_sessions_enabled' => true,
             'operating_open_time' => '06:00:00',
             'operating_close_time' => '22:00:00',
@@ -383,7 +383,7 @@ class NotificationBellTest extends TestCase
             actor: $owner,
             business: $business,
             name: 'Carlo Frontdesk',
-            email: 'carlo@rallybadminton.ph',
+            email: 'carlo@metrobadminton.ph',
             password: 'StrongPassword!123',
             permissions: [
                 StaffPermission::ManageWalkIns->value,
@@ -551,7 +551,7 @@ class NotificationBellTest extends TestCase
         auth()->logout();
 
         $guestNotifOwn = $notificationService->notifyGuestBooking(
-            bookingCode: 'RL-20261210-AAA111',
+            bookingCode: 'MR-20261210-AAA111',
             business: $businessA,
             type: 'payment.approved',
             title: 'Your Payment Was Approved',
@@ -559,7 +559,7 @@ class NotificationBellTest extends TestCase
             severity: UserNotification::SEVERITY_SUCCESS,
         );
         $guestNotifOther = $notificationService->notifyGuestBooking(
-            bookingCode: 'RL-20261210-BBB222',
+            bookingCode: 'MR-20261210-BBB222',
             business: $businessA,
             type: 'payment.approved',
             title: 'Other Guest Private Alert',
@@ -567,7 +567,7 @@ class NotificationBellTest extends TestCase
             severity: UserNotification::SEVERITY_SUCCESS,
         );
 
-        NotificationService::trackGuestBookingCode('RL-20261210-AAA111');
+        NotificationService::trackGuestBookingCode('MR-20261210-AAA111');
 
         Livewire::test(NotificationBell::class)
             ->assertSee('Your Payment Was Approved')
@@ -578,7 +578,7 @@ class NotificationBellTest extends TestCase
             ->call('markAsRead', $notifB1->id)
             // Opening own guest notification marks it read and redirects to booking pass
             ->call('openNotification', $guestNotifOwn->id)
-            ->assertRedirect('/bookings/RL-20261210-AAA111');
+            ->assertRedirect('/bookings/MR-20261210-AAA111');
 
         $this->assertNotNull($guestNotifOwn->fresh()->read_at);
         $this->assertNull($guestNotifOther->fresh()->read_at);

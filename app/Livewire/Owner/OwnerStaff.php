@@ -161,7 +161,7 @@ class OwnerStaff extends Component
 
             $this->newPassword = '';
             $this->showCreateModal = false;
-            $this->dispatch('rally-toast', message: "Created staff account for {$staff->name}.");
+            $this->dispatch('myres-toast', message: "Created staff account for {$staff->name}.");
         } catch (DomainException $e) {
             $this->addError('newEmail', $e->getMessage());
         }
@@ -206,7 +206,7 @@ class OwnerStaff extends Component
             );
 
             $this->closeAllModals();
-            $this->dispatch('rally-toast', message: "Updated profile for {$updated->name}.");
+            $this->dispatch('myres-toast', message: "Updated profile for {$updated->name}.");
         } catch (DomainException $e) {
             $this->addError('editEmail', $e->getMessage());
         }
@@ -258,7 +258,7 @@ class OwnerStaff extends Component
         );
 
         $this->closeAllModals();
-        $this->dispatch('rally-toast', message: "Saved permissions for {$updated->name}.");
+        $this->dispatch('myres-toast', message: "Saved permissions for {$updated->name}.");
     }
 
     public function openResetPasswordModal(int $staffId): void
@@ -307,7 +307,7 @@ class OwnerStaff extends Component
 
         $this->resetPasswordValue = '';
         $this->closeAllModals();
-        $this->dispatch('rally-toast', message: "Password updated and active sessions revoked for {$staff->name}.");
+        $this->dispatch('myres-toast', message: "Password updated and active sessions revoked for {$staff->name}.");
     }
 
     public function toggleStaffActive(int $staffId, BusinessUserService $userService): void
@@ -324,7 +324,7 @@ class OwnerStaff extends Component
         );
 
         $this->dispatch(
-            'rally-toast',
+            'myres-toast',
             message: $nextActive
                 ? "Reactivated {$updated->name}'s staff access."
                 : "Deactivated {$updated->name} and revoked active sessions.",

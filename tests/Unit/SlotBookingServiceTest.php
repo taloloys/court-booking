@@ -52,7 +52,7 @@ class SlotBookingServiceTest extends TestCase
         $this->assertSame(BookingType::Standard, $booking->booking_type);
         $this->assertSame('09175550194', $booking->phone);
         $this->assertSame(600.0, $booking->total_amount);
-        $this->assertStringStartsWith('RL-', $booking->booking_code);
+        $this->assertStringStartsWith('MR-', $booking->booking_code);
         $this->assertCount(2, $booking->slots);
         $this->assertNotNull($booking->slots[0]->active_lock_key);
         $this->assertNotNull($booking->slots[1]->active_lock_key);

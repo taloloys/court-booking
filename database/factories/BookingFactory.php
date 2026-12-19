@@ -18,7 +18,7 @@ class BookingFactory extends Factory
     public function definition(): array
     {
         return [
-            'booking_code' => 'RL-'.now()->format('Ymd').'-'.Str::upper(Str::random(6)),
+            'booking_code' => 'MR-'.now()->format('Ymd').'-'.Str::upper(Str::random(6)),
             'business_id' => Business::factory(),
             'customer_name' => fake()->name(),
             'phone' => '0917'.fake()->numerify('#######'),

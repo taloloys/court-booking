@@ -12,7 +12,7 @@ use Illuminate\Support\Str;
 
 class NotificationService
 {
-    public const SESSION_RECENT_CODES_KEY = 'rally.recent_booking_codes';
+    public const SESSION_RECENT_CODES_KEY = 'myres.recent_booking_codes';
 
     public const MAX_TRACKED_GUEST_CODES = 10;
 
@@ -27,7 +27,7 @@ class NotificationService
             return;
         }
 
-        session()->put('rally.last_booking_code', $clean);
+        session()->put('myres.last_booking_code', $clean);
 
         $existing = session(self::SESSION_RECENT_CODES_KEY, []);
         $codes = is_array($existing) ? $existing : [];
@@ -58,7 +58,7 @@ class NotificationService
             }
         }
 
-        $last = strtoupper(trim((string) session('rally.last_booking_code', '')));
+        $last = strtoupper(trim((string) session('myres.last_booking_code', '')));
         if ($last !== '' && ! in_array($last, $codes, true)) {
             array_unshift($codes, $last);
         }

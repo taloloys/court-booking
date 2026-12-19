@@ -180,6 +180,6 @@ class LoginCaptchaService
             return $configured;
         }
 
-        return hash_hmac('sha256', 'rally-altcha-v1', (string) config('app.key', 'rally-fallback-key'));
+        return hash_hmac('sha256', 'myres-altcha-v1', (string) config('app.key', 'myres-fallback-key'));
     }
 }

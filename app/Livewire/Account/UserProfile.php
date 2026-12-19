@@ -113,7 +113,7 @@ class UserProfile extends Component
                 $this->profileStatus = $result['email_changed']
                     ? 'Profile and login email updated.'
                     : 'Display name updated.';
-                $this->dispatch('rally-toast', message: $this->profileStatus);
+                $this->dispatch('myres-toast', message: $this->profileStatus);
             } else {
                 $this->profileStatus = 'No changes to save.';
             }
@@ -180,7 +180,7 @@ class UserProfile extends Component
                 ? "Password updated and {$revoked} other active ".($revoked === 1 ? 'session' : 'sessions').' signed out.'
                 : 'Password updated. All other remembered devices have been invalidated.';
 
-            $this->dispatch('rally-toast', message: 'Password updated securely.');
+            $this->dispatch('myres-toast', message: 'Password updated securely.');
         } catch (InvalidArgumentException $e) {
             RateLimiter::hit($rateKey, self::REAUTH_DECAY_SECONDS);
             $this->currentPassword = '';

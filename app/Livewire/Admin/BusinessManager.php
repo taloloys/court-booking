@@ -277,7 +277,7 @@ class BusinessManager extends Component
             ? "Auto-suspended {$count} expired ".($count === 1 ? 'business subscription.' : 'business subscriptions.')
             : 'All partner trials and subscriptions are up to date.';
 
-        $this->dispatch('rally-toast', message: $message);
+        $this->dispatch('myres-toast', message: $message);
     }
 
     /* =====================================================================
@@ -397,7 +397,7 @@ class BusinessManager extends Component
             'newName', 'newAddress', 'newContactPhone', 'newOwnerName', 'newOwnerEmail', 'newOwnerPassword',
         ]);
         $this->showOnboardModal = false;
-        $this->dispatch('rally-toast', message: "Onboarded {$business->name} with 30-day free trial.");
+        $this->dispatch('myres-toast', message: "Onboarded {$business->name} with 30-day free trial.");
     }
 
     /* =====================================================================
@@ -505,7 +505,7 @@ class BusinessManager extends Component
         }
 
         $this->closeEditModal();
-        $this->dispatch('rally-toast', message: "Updated {$updated->name}.");
+        $this->dispatch('myres-toast', message: "Updated {$updated->name}.");
     }
 
     /* =====================================================================
@@ -595,7 +595,7 @@ class BusinessManager extends Component
         }
 
         $this->closeUnitModal();
-        $this->dispatch('rally-toast', message: $message);
+        $this->dispatch('myres-toast', message: $message);
     }
 
     public function toggleUnitActive(int $unitId, BusinessAdminService $adminService): void
@@ -608,7 +608,7 @@ class BusinessManager extends Component
         $toggled = $adminService->toggleUnitActive($actor, $unit);
 
         $stateLabel = $toggled->is_active ? 'activated' : 'paused';
-        $this->dispatch('rally-toast', message: "{$toggled->name} {$stateLabel}.");
+        $this->dispatch('myres-toast', message: "{$toggled->name} {$stateLabel}.");
     }
 
     /* =====================================================================
@@ -683,7 +683,7 @@ class BusinessManager extends Component
             $this->reset(['assignOwnerName', 'assignOwnerEmail', 'assignOwnerPassword']);
             $this->assignStaffPermissions = StaffPermission::defaultValues();
             $roleLabel = $role === UserRole::BusinessStaff ? 'staff' : 'owner';
-            $this->dispatch('rally-toast', message: "Assigned {$user->email} as {$roleLabel} of {$business->name}.");
+            $this->dispatch('myres-toast', message: "Assigned {$user->email} as {$roleLabel} of {$business->name}.");
         } catch (DomainException $e) {
             $this->addError('assignOwnerEmail', $e->getMessage());
         }
@@ -759,7 +759,7 @@ class BusinessManager extends Component
             );
 
             $this->cancelEditBusinessUser();
-            $this->dispatch('rally-toast', message: "Updated profile for {$updated->name} ({$updated->role?->label()}).");
+            $this->dispatch('myres-toast', message: "Updated profile for {$updated->name} ({$updated->role?->label()}).");
         } catch (DomainException $e) {
             $this->addError('editUserEmail', $e->getMessage());
         }
@@ -785,7 +785,7 @@ class BusinessManager extends Component
         $updated = $userService->setBusinessUserActive($actor, $business, $target, $nextActive);
 
         $this->dispatch(
-            'rally-toast',
+            'myres-toast',
             message: $nextActive
                 ? "Reactivated {$updated->email}."
                 : "Deactivated {$updated->email} and revoked active sessions.",
@@ -831,7 +831,7 @@ class BusinessManager extends Component
 
         $this->resetOwnerId = null;
         $this->resetOwnerPassword = '';
-        $this->dispatch('rally-toast', message: "Updated password for {$target->email}.");
+        $this->dispatch('myres-toast', message: "Updated password for {$target->email}.");
     }
 
     /* =====================================================================
@@ -846,7 +846,7 @@ class BusinessManager extends Component
         $business = Business::query()->findOrFail($businessId);
         $subscriptionService->recordPaymentAndExtend($actor, $business, 30);
 
-        $this->dispatch('rally-toast', message: "Recorded ₱700 payment for {$business->name} (+30 days).");
+        $this->dispatch('myres-toast', message: "Recorded ₱700 payment for {$business->name} (+30 days).");
     }
 
     public function openBillingModal(int $businessId): void
@@ -893,7 +893,7 @@ class BusinessManager extends Component
         );
 
         $this->closeBillingModal();
-        $this->dispatch('rally-toast', message: "Recorded {$this->billingChannel} renewal for {$business->name} (+{$this->billingDays} days).");
+        $this->dispatch('myres-toast', message: "Recorded {$this->billingChannel} renewal for {$business->name} (+{$this->billingDays} days).");
     }
 
     public function extendBusinessTrial(SubscriptionService $subscriptionService): void
@@ -914,7 +914,7 @@ class BusinessManager extends Component
         $subscriptionService->extendTrial($actor, $business, $this->trialExtendDays);
 
         $this->closeBillingModal();
-        $this->dispatch('rally-toast', message: "Extended {$business->name} trial by +{$this->trialExtendDays} days.");
+        $this->dispatch('myres-toast', message: "Extended {$business->name} trial by +{$this->trialExtendDays} days.");
     }
 
     public function openSuspendModal(int $businessId): void
@@ -949,7 +949,7 @@ class BusinessManager extends Component
         $subscriptionService->manuallySuspend($actor, $business, $this->suspensionReason);
 
         $this->closeSuspendModal();
-        $this->dispatch('rally-toast', message: "Suspended {$business->name}.");
+        $this->dispatch('myres-toast', message: "Suspended {$business->name}.");
     }
 
     public function reactivateBusiness(int $businessId, SubscriptionService $subscriptionService): void
@@ -961,7 +961,7 @@ class BusinessManager extends Component
         $business = Business::query()->findOrFail($businessId);
         $subscriptionService->reactivate($actor, $business);
 
-        $this->dispatch('rally-toast', message: "Reactivated {$business->name}.");
+        $this->dispatch('myres-toast', message: "Reactivated {$business->name}.");
     }
 
     /* =====================================================================
@@ -1022,7 +1022,7 @@ class BusinessManager extends Component
         } catch (DomainException $e) {
             $this->approveAppError = $e->getMessage();
             $this->reviewingAppHasDuplicateName = BusinessAdminService::businessNameExists($application->business_name);
-            $this->dispatch('rally-toast', message: $e->getMessage());
+            $this->dispatch('myres-toast', message: $e->getMessage());
 
             return;
         }
@@ -1031,7 +1031,7 @@ class BusinessManager extends Component
 
         $this->closeApproveApplicationModal();
         $this->dispatch(
-            'rally-toast',
+            'myres-toast',
             message: $ownerSkippedDueToExistingEmail
                 ? "Approved {$business->name} on a 30-day free trial. Note: {$application->contact_email} already has an account — assign an owner manually under Team."
                 : "Approved {$business->name} on a 30-day free trial."
@@ -1077,13 +1077,13 @@ class BusinessManager extends Component
             $declined = $applicationService->rejectApplication($actor, $application, $this->rejectAppReason);
         } catch (DomainException $e) {
             $this->closeRejectApplicationModal();
-            $this->dispatch('rally-toast', message: $e->getMessage());
+            $this->dispatch('myres-toast', message: $e->getMessage());
 
             return;
         }
 
         $this->closeRejectApplicationModal();
-        $this->dispatch('rally-toast', message: "Declined application for {$declined->business_name}.");
+        $this->dispatch('myres-toast', message: "Declined application for {$declined->business_name}.");
     }
 
     public function render(BusinessCategoryService $categoryService): View

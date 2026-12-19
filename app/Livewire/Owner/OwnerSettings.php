@@ -417,7 +417,7 @@ class OwnerSettings extends Component
 
         $this->loadUnitsState();
         $this->saveMessage = 'Business settings & payment rules saved.';
-        $this->dispatch('rally-toast', message: 'Business settings saved.');
+        $this->dispatch('myres-toast', message: 'Business settings saved.');
     }
 
     public function addUnit(AuditLogger $auditLogger): void
@@ -475,7 +475,7 @@ class OwnerSettings extends Component
             'capacity' => (int) $unit->capacity,
             'is_active' => (bool) $unit->is_active,
         ];
-        $this->dispatch('rally-toast', message: "Added {$unit->name}.");
+        $this->dispatch('myres-toast', message: "Added {$unit->name}.");
     }
 
     public function addRatePackage(int $unitId, StayBookingService $stayService): void
@@ -503,7 +503,7 @@ class OwnerSettings extends Component
             $this->newPackageLabel = '';
             $this->newPackageDurationMinutes = 180;
             $this->newPackagePrice = 450;
-            $this->dispatch('rally-toast', message: "Added package \"{$pkg->label}\" to {$unit->name}.");
+            $this->dispatch('myres-toast', message: "Added package \"{$pkg->label}\" to {$unit->name}.");
         } catch (\Throwable $e) {
             $this->packageError = $e->getMessage();
         }
@@ -520,7 +520,7 @@ class OwnerSettings extends Component
 
         $created = $stayService->seedDefaultShortTimePackages($actor, $unit);
         $count = $created->count();
-        $this->dispatch('rally-toast', message: $count > 0
+        $this->dispatch('myres-toast', message: $count > 0
             ? "Added {$count} standard short-time packages (3h/6h/12h/24h) to {$unit->name}."
             : "{$unit->name} already has all standard duration packages.");
     }
@@ -548,7 +548,7 @@ class OwnerSettings extends Component
             ->findOrFail($packageId);
 
         $stayService->deleteRatePackage($actor, $package);
-        $this->dispatch('rally-toast', message: 'Short-time rate package removed.');
+        $this->dispatch('myres-toast', message: 'Short-time rate package removed.');
     }
 
     public function removePaymentQr(string $methodValue, AuditLogger $auditLogger): void
@@ -590,7 +590,7 @@ class OwnerSettings extends Component
             subject: "{$this->business->name} ({$method->shortLabel()})",
         );
 
-        $this->dispatch('rally-toast', message: "Removed {$method->shortLabel()} QR image.");
+        $this->dispatch('myres-toast', message: "Removed {$method->shortLabel()} QR image.");
     }
 
     public function promptDeleteUnit(int $unitId): void
@@ -655,7 +655,7 @@ class OwnerSettings extends Component
             $this->unitsState,
             static fn (array $row): bool => (int) ($row['id'] ?? 0) !== $unitId,
         ));
-        $this->dispatch('rally-toast', message: "Removed {$unitName}.");
+        $this->dispatch('myres-toast', message: "Removed {$unitName}.");
     }
 
     public function applyPromoPreset(string $preset): void
@@ -716,7 +716,7 @@ class OwnerSettings extends Component
         $this->promoDescription = '';
         $this->promoStartsOn = '';
         $this->promoEndsOn = '';
-        $this->dispatch('rally-toast', message: "Published promo: {$promo->title}.");
+        $this->dispatch('myres-toast', message: "Published promo: {$promo->title}.");
     }
 
     public function togglePromo(int $promoId, AuditLogger $auditLogger): void
@@ -737,7 +737,7 @@ class OwnerSettings extends Component
             newValues: ['is_active' => $promo->is_active],
         );
 
-        $this->dispatch('rally-toast', message: $promo->is_active ? 'Promo activated.' : 'Promo paused.');
+        $this->dispatch('myres-toast', message: $promo->is_active ? 'Promo activated.' : 'Promo paused.');
     }
 
     public function deletePromo(int $promoId, AuditLogger $auditLogger): void
@@ -758,7 +758,7 @@ class OwnerSettings extends Component
             subject: "{$this->business->name} · {$title}",
         );
 
-        $this->dispatch('rally-toast', message: "Deleted promo: {$title}.");
+        $this->dispatch('myres-toast', message: "Deleted promo: {$title}.");
     }
 
     public function addShowroomPhoto(ShowroomMediaService $showroomService): void
@@ -795,7 +795,7 @@ class OwnerSettings extends Component
             $this->showroomCaption = '';
             $this->showroomUnitId = null;
             $this->showroomVisible = true;
-            $this->dispatch('rally-toast', message: 'Showroom photo uploaded.');
+            $this->dispatch('myres-toast', message: 'Showroom photo uploaded.');
         } catch (\Throwable $e) {
             $this->showroomError = $e->getMessage();
         }
@@ -848,7 +848,7 @@ class OwnerSettings extends Component
 
             $this->business->refresh();
             $this->editingShowroomPhotoId = null;
-            $this->dispatch('rally-toast', message: 'Showroom photo updated.');
+            $this->dispatch('myres-toast', message: 'Showroom photo updated.');
         } catch (\Throwable $e) {
             $this->showroomError = $e->getMessage();
         }
@@ -861,7 +861,7 @@ class OwnerSettings extends Component
         try {
             $visible = $showroomService->toggleVisibility($actor, $this->business, $photoId);
             $this->business->refresh();
-            $this->dispatch('rally-toast', message: $visible ? 'Photo is now visible on your public page.' : 'Photo hidden from public showroom.');
+            $this->dispatch('myres-toast', message: $visible ? 'Photo is now visible on your public page.' : 'Photo hidden from public showroom.');
         } catch (\Throwable $e) {
             $this->showroomError = $e->getMessage();
         }
@@ -884,7 +884,7 @@ class OwnerSettings extends Component
             $this->editingShowroomPhotoId = null;
         }
 
-        $this->dispatch('rally-toast', message: 'Showroom photo deleted.');
+        $this->dispatch('myres-toast', message: 'Showroom photo deleted.');
     }
 
     public function render(ShowroomMediaService $showroomService): View

@@ -73,7 +73,7 @@ class OwnerCheckInQrScannerTest extends TestCase
         $ownerA = User::factory()->businessOwner($businessA)->create();
 
         $foreignBooking = Booking::factory()->for($businessB)->create([
-            'booking_code' => 'RL-20261210-FORGN123',
+            'booking_code' => 'MR-20261210-FORGN123',
             'booking_type' => BookingType::Standard,
             'status' => BookingStatus::Confirmed,
         ]);
@@ -85,7 +85,7 @@ class OwnerCheckInQrScannerTest extends TestCase
         ]);
 
         $pendingBooking = Booking::factory()->for($businessA)->create([
-            'booking_code' => 'RL-20261210-PEND1234',
+            'booking_code' => 'MR-20261210-PEND1234',
             'booking_type' => BookingType::Standard,
             'status' => BookingStatus::PendingVerification,
         ]);
@@ -94,7 +94,7 @@ class OwnerCheckInQrScannerTest extends TestCase
 
         $component = Livewire::test(OwnerCheckIn::class);
 
-        // Malicious / non-RALLY QR payloads must be rejected without echoing raw script text
+        // Malicious / non-myreservation.space QR payloads must be rejected without echoing raw script text
         $badPayloads = [
             'javascript:alert(1)',
             '<script>alert(1)</script>',
@@ -136,7 +136,7 @@ class OwnerCheckInQrScannerTest extends TestCase
         ]);
         $owner = User::factory()->businessOwner($business)->create();
         $booking = Booking::factory()->for($business)->create([
-            'booking_code' => 'RL-20261210-SUSP1234',
+            'booking_code' => 'MR-20261210-SUSP1234',
             'booking_type' => BookingType::Standard,
             'status' => BookingStatus::Confirmed,
         ]);
@@ -154,5 +154,41 @@ class OwnerCheckInQrScannerTest extends TestCase
             ->assertForbidden();
 
         $this->assertSame(BookingStatus::Confirmed, $booking->fresh()->status);
+    }
+
+    public function test_legacy_rl_booking_code_is_accepted_by_check_in_extractor_and_flow(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-10 08:00:00', 'Asia/Manila'));
+
+        $this->assertSame('RL-20261203-LEGACY', OwnerCheckIn::extractBookingCode('RL-20261203-LEGACY'));
+
+        $business = Business::factory()->activeSubscription(30)->create();
+        $unit = BookableUnit::factory()->for($business)->create(['name' => 'Court 1', 'rate' => 300]);
+        $owner = User::factory()->businessOwner($business)->create();
+
+        $legacyBooking = Booking::factory()->for($business)->create([
+            'booking_code' => 'RL-20261203-LEGACY',
+            'customer_name' => 'Legacy Player',
+            'booking_type' => BookingType::Standard,
+            'status' => BookingStatus::Confirmed,
+        ]);
+        $legacyBooking->slots()->create([
+            'bookable_unit_id' => $unit->id,
+            'date' => '2026-12-10',
+            'start_time' => '15:00:00',
+            'end_time' => '16:00:00',
+            'unit_rate' => 300,
+            'active_lock_key' => $unit->id.'|2026-12-10|15:00:00',
+        ]);
+
+        $this->actingAs($owner);
+
+        Livewire::test(OwnerCheckIn::class)
+            ->call('scanQrPayload', 'RL-20261203-LEGACY')
+            ->assertSet('resultStatus', 'success')
+            ->assertSet('bookingCode', 'RL-20261203-LEGACY')
+            ->assertSee('Verified & checked in Legacy Player!');
+
+        $this->assertSame(BookingStatus::CheckedIn, $legacyBooking->fresh()->status);
     }
 }

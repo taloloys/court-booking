@@ -80,7 +80,7 @@ class OwnerShowroom extends Component
             $this->caption = '';
             $this->unitId = null;
             $this->isVisible = true;
-            $this->dispatch('rally-toast', message: 'Showroom picture uploaded.');
+            $this->dispatch('myres-toast', message: 'Showroom picture uploaded.');
         } catch (\Throwable $e) {
             $this->errorMessage = $e->getMessage();
         }
@@ -133,7 +133,7 @@ class OwnerShowroom extends Component
 
             $this->business->refresh();
             $this->editingPhotoId = null;
-            $this->dispatch('rally-toast', message: 'Showroom picture updated.');
+            $this->dispatch('myres-toast', message: 'Showroom picture updated.');
         } catch (\Throwable $e) {
             $this->errorMessage = $e->getMessage();
         }
@@ -146,7 +146,7 @@ class OwnerShowroom extends Component
         try {
             $visible = $showroomService->toggleVisibility($actor, $this->business, $photoId);
             $this->business->refresh();
-            $this->dispatch('rally-toast', message: $visible ? 'Picture is now visible in public Showroom.' : 'Picture hidden from public Showroom.');
+            $this->dispatch('myres-toast', message: $visible ? 'Picture is now visible in public Showroom.' : 'Picture hidden from public Showroom.');
         } catch (\Throwable $e) {
             $this->errorMessage = $e->getMessage();
         }
@@ -169,7 +169,7 @@ class OwnerShowroom extends Component
             $this->editingPhotoId = null;
         }
 
-        $this->dispatch('rally-toast', message: 'Showroom picture deleted.');
+        $this->dispatch('myres-toast', message: 'Showroom picture deleted.');
     }
 
     public function render(ShowroomMediaService $showroomService): View

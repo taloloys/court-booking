@@ -30,12 +30,12 @@ class StaffAuthAndAuthorizationTest extends TestCase
     {
         Business::factory()->create();
         $admin = User::factory()->superAdmin()->create([
-            'email' => 'admin@rally.ph',
+            'email' => 'admin@myreservation.space',
             'password' => 'SecretAdmin!2026',
         ]);
 
         $this->post('/login', [
-            'email' => 'admin@rally.ph',
+            'email' => 'admin@myreservation.space',
             'password' => 'SecretAdmin!2026',
         ])->assertRedirect(route('admin.dashboard'));
 
@@ -110,19 +110,19 @@ class StaffAuthAndAuthorizationTest extends TestCase
     public function test_login_is_rate_limited_after_five_failed_attempts(): void
     {
         User::factory()->superAdmin()->create([
-            'email' => 'rate-test@rally.ph',
+            'email' => 'rate-test@myreservation.space',
             'password' => 'CorrectPass!2026',
         ]);
 
         for ($i = 0; $i < 5; $i++) {
             $this->post('/login', [
-                'email' => 'rate-test@rally.ph',
+                'email' => 'rate-test@myreservation.space',
                 'password' => 'wrong-password',
             ])->assertSessionHasErrors('email');
         }
 
         $response = $this->post('/login', [
-            'email' => 'rate-test@rally.ph',
+            'email' => 'rate-test@myreservation.space',
             'password' => 'CorrectPass!2026',
         ]);
 

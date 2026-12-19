@@ -201,12 +201,12 @@ class CategoryManager extends Component
             if ($this->editingCategoryId === null) {
                 $created = $categoryService->createCategory($actor, $payload);
                 $this->closeFormModal();
-                $this->dispatch('rally-toast', message: "Created category \"{$created->name}\".");
+                $this->dispatch('myres-toast', message: "Created category \"{$created->name}\".");
             } else {
                 $category = BusinessCategory::query()->findOrFail($this->editingCategoryId);
                 $updated = $categoryService->updateCategory($actor, $category, $payload);
                 $this->closeFormModal();
-                $this->dispatch('rally-toast', message: "Updated category \"{$updated->name}\".");
+                $this->dispatch('myres-toast', message: "Updated category \"{$updated->name}\".");
             }
         } catch (DomainException $e) {
             if (str_contains(mb_strtolower($e->getMessage()), 'slug')) {
@@ -229,7 +229,7 @@ class CategoryManager extends Component
         try {
             $updated = $categoryService->toggleActive($actor, $category);
             $status = $updated->is_active ? 'activated' : 'archived';
-            $this->dispatch('rally-toast', message: "\"{$updated->name}\" {$status}.");
+            $this->dispatch('myres-toast', message: "\"{$updated->name}\" {$status}.");
         } catch (DomainException $e) {
             $this->actionError = $e->getMessage();
         }
@@ -317,7 +317,7 @@ class CategoryManager extends Component
             $name = $category->name;
             $categoryService->deleteCategory($actor, $category, $reassignId);
             $this->closeDeleteModal();
-            $this->dispatch('rally-toast', message: $requiresReassignment
+            $this->dispatch('myres-toast', message: $requiresReassignment
                 ? "Reassigned records and deleted \"{$name}\"."
                 : "Deleted category \"{$name}\".");
         } catch (DomainException $e) {

@@ -38,7 +38,7 @@ class SlotPresenceIndicatorTest extends TestCase
         $this->assertSame([$slotKey => 1], $presence->otherViewerCounts($business->id, $date, 'visitor-b-token'));
 
         // Livewire storefront renders the legend & "Viewing now" badge for Visitor B
-        session()->put('rally.viewer_token', 'visitor-b-token');
+        session()->put('myres.viewer_token', 'visitor-b-token');
 
         Livewire::test(BusinessSlotBooking::class, ['business' => $business])
             ->set('date', $date)

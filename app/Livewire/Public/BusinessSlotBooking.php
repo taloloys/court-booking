@@ -492,7 +492,7 @@ class BusinessSlotBooking extends Component
 
         if ($slotData === null || $slotData['is_past'] || $slotData['status'] !== 'available') {
             $this->bookingError = 'That slot is no longer available for booking.';
-            $this->dispatch('rally-toast', message: $this->bookingError);
+            $this->dispatch('myres-toast', message: $this->bookingError);
 
             return;
         }
@@ -506,7 +506,7 @@ class BusinessSlotBooking extends Component
 
         if ($nextMinutes > $this->business->max_daily_hours_per_customer * 60) {
             $this->bookingError = "Daily limit reached: you can select up to {$this->business->max_daily_hours_per_customer} hrs per day at {$this->business->name}.";
-            $this->dispatch('rally-toast', message: "Max {$this->business->max_daily_hours_per_customer} hrs/day at this business.");
+            $this->dispatch('myres-toast', message: "Max {$this->business->max_daily_hours_per_customer} hrs/day at this business.");
 
             return;
         }
@@ -682,7 +682,7 @@ class BusinessSlotBooking extends Component
     public function openWaitlistSheet(int $unitId, string $startTime, SlotAvailabilityService $availabilityService): void
     {
         if (! $this->business->isAcceptingPublicBookings()) {
-            $this->dispatch('rally-toast', message: 'Online reservations are temporarily paused for this business.');
+            $this->dispatch('myres-toast', message: 'Online reservations are temporarily paused for this business.');
 
             return;
         }
@@ -692,7 +692,7 @@ class BusinessSlotBooking extends Component
         $slot = $this->findSlotInMatrix($matrix, $unitId, $normalizedStart);
 
         if ($slot === null || $slot['is_past'] || ! in_array($slot['status'], ['booked', 'pending_verification'], true)) {
-            $this->dispatch('rally-toast', message: 'This slot is no longer accepting waitlist entries.');
+            $this->dispatch('myres-toast', message: 'This slot is no longer accepting waitlist entries.');
 
             return;
         }
@@ -1133,10 +1133,10 @@ class BusinessSlotBooking extends Component
             return $this->viewerToken;
         }
 
-        $token = session('rally.viewer_token');
+        $token = session('myres.viewer_token');
         if (! is_string($token) || $token === '') {
             $token = (string) Str::uuid();
-            session()->put('rally.viewer_token', $token);
+            session()->put('myres.viewer_token', $token);
         }
 
         $this->viewerToken = $token;

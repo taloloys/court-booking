@@ -172,10 +172,10 @@ class DigitalBookingPass extends Component
             $this->paymentProof = null;
             if ($this->booking->status === BookingStatus::Confirmed) {
                 $this->paymentSuccess = 'Receipt uploaded! Your reservation is auto-accepted and your Check-In QR is now unlocked (verified on-site).';
-                $this->dispatch('rally-toast', message: 'Booking confirmed! Check-In QR unlocked.');
+                $this->dispatch('myres-toast', message: 'Booking confirmed! Check-In QR unlocked.');
             } else {
                 $this->paymentSuccess = 'Payment proof submitted! Staff or the owner will review your uploaded receipt to approve your pass.';
-                $this->dispatch('rally-toast', message: 'Payment receipt submitted for review.');
+                $this->dispatch('myres-toast', message: 'Payment receipt submitted for review.');
             }
         } catch (InvalidBookingStateException $e) {
             Storage::disk()->delete($storedPath);
@@ -289,7 +289,7 @@ class DigitalBookingPass extends Component
             $this->rescheduleStartTimes = [];
             $this->rescheduleReason = '';
             $this->actionSuccess = 'Schedule updated! Your QR Booking Pass now reflects your new slot.';
-            $this->dispatch('rally-toast', message: 'Reservation schedule updated.');
+            $this->dispatch('myres-toast', message: 'Reservation schedule updated.');
         } catch (InvalidBookingStateException|InvalidSlotRequestException|SlotAlreadyTakenException|DailyBookingLimitExceededException $e) {
             $this->actionError = $e->getMessage();
         }
@@ -336,7 +336,7 @@ class DigitalBookingPass extends Component
             $this->showRefundPanel = false;
             $this->refundReason = '';
             $this->actionSuccess = 'Refund request sent to the business owner. Refunds are reviewed and processed directly by the venue.';
-            $this->dispatch('rally-toast', message: 'Refund request submitted to business owner.');
+            $this->dispatch('myres-toast', message: 'Refund request submitted to business owner.');
         } catch (InvalidBookingStateException $e) {
             $this->actionError = $e->getMessage();
         }
@@ -369,7 +369,7 @@ class DigitalBookingPass extends Component
                 reason: 'Customer self-cancelled via Digital Booking Pass',
             );
             $this->confirmingCancel = false;
-            $this->dispatch('rally-toast', message: 'Booking cancelled and slot released.');
+            $this->dispatch('myres-toast', message: 'Booking cancelled and slot released.');
         } catch (InvalidBookingStateException $e) {
             $this->actionError = $e->getMessage();
             $this->confirmingCancel = false;

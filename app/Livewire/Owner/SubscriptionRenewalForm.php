@@ -102,7 +102,7 @@ class SubscriptionRenewalForm extends Component
             $this->proofScreenshot = null;
             $this->submitSuccess = "Submitted {$payment->formattedAmount()} ({$payment->payment_channel} receipt screenshot) for Super Admin verification.";
             $this->dispatch('subscription-renewal-submitted');
-            $this->dispatch('rally-toast', message: 'Subscription renewal proof submitted for approval.');
+            $this->dispatch('myres-toast', message: 'Subscription renewal proof submitted for approval.');
         } catch (InvalidArgumentException $e) {
             Storage::disk()->delete($storedPath);
             $this->submitError = $e->getMessage();

@@ -28,8 +28,8 @@ class PilotSeeder extends Seeder
 {
     public function run(): void
     {
-        $superAdminPassword = config('rally.seed.super_admin_password');
-        $pilotOwnerPassword = config('rally.seed.pilot_owner_password');
+        $superAdminPassword = config('myres.seed.super_admin_password');
+        $pilotOwnerPassword = config('myres.seed.pilot_owner_password');
 
         if (! is_string($superAdminPassword) || trim($superAdminPassword) === '') {
             throw new RuntimeException('SUPER_ADMIN_INITIAL_PASSWORD must be configured before running PilotSeeder.');
@@ -320,9 +320,9 @@ class PilotSeeder extends Seeder
 
         // Staff Accounts
         $superAdmin = User::query()->updateOrCreate(
-            ['email' => (string) config('rally.seed.super_admin_email', 'admin@rally.ph')],
+            ['email' => (string) config('myres.seed.super_admin_email', 'admin@myreservation.space')],
             [
-                'name' => 'RALLY Super Admin',
+                'name' => 'myreservation.space Super Admin',
                 'password' => $superAdminPassword,
                 'role' => UserRole::SuperAdmin,
                 'business_id' => null,

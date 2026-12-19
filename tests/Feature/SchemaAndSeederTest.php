@@ -80,8 +80,8 @@ class SchemaAndSeederTest extends TestCase
 
     public function test_pilot_seeder_creates_multi_industry_businesses_units_and_role_accounts_idempotently(): void
     {
-        config()->set('rally.seed.super_admin_password', 'TestAdminPass!2026');
-        config()->set('rally.seed.pilot_owner_password', 'TestOwnerPass!2026');
+        config()->set('myres.seed.super_admin_password', 'TestAdminPass!2026');
+        config()->set('myres.seed.pilot_owner_password', 'TestOwnerPass!2026');
 
         $this->seed(PilotSeeder::class);
         $this->seed(PilotSeeder::class);
@@ -111,8 +111,8 @@ class SchemaAndSeederTest extends TestCase
 
     public function test_pilot_seeder_fails_when_initial_passwords_are_missing(): void
     {
-        config()->set('rally.seed.super_admin_password', '');
-        config()->set('rally.seed.pilot_owner_password', 'TestOwnerPass!2026');
+        config()->set('myres.seed.super_admin_password', '');
+        config()->set('myres.seed.pilot_owner_password', 'TestOwnerPass!2026');
 
         $this->expectException(RuntimeException::class);
 

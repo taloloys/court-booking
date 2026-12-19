@@ -35,7 +35,7 @@ class BookingPassLookup extends Component
         $code = strtoupper(trim($this->bookingCode));
 
         if ($code === '') {
-            $this->lookupError = 'Enter your booking code (e.g. RL-20261203-X8F2K9).';
+            $this->lookupError = 'Enter your booking code (e.g. MR-20261203-X8F2K9).';
 
             return null;
         }
@@ -63,7 +63,7 @@ class BookingPassLookup extends Component
             $trackedCodes = [];
         }
 
-        $lastCode = session('rally.last_booking_code');
+        $lastCode = session('myres.last_booking_code');
         if (is_string($lastCode) && trim($lastCode) !== '') {
             array_unshift($trackedCodes, strtoupper(trim($lastCode)));
         }
