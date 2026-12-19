@@ -1,4 +1,4 @@
-# RALLY / CourtPass System Plan
+# myreservation.space / CourtPass System Plan
 ### *Pure Multi-Venue Pickleball Court Reservation, Per-Slot Waitlist Queue, Open Play Paddle Stack & Tournament Platform*
 
 ---

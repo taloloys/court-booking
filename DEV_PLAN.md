@@ -1,15 +1,15 @@
-# RALLY — Multi-Industry B2B2C Reservation SaaS Development Plan
+# myreservation.space — Multi-Industry B2B2C Reservation SaaS Development Plan
 
 > **Source of Truth:** Always follow [AGENTS.md](./AGENTS.md) for business rules, SaaS subscription gating, direct-to-owner payment verification, concurrency invariants, and architectural constraints.  
-> **UI/UX & Color Theme Specification:** Evolved from Midnight Slate & Royal Indigo ([docs/rally_color_theme_rationale.md](./docs/rally_color_theme_rationale.md)) to the softened **Velvet Slate Navy, Warm Linen, Ocean Sapphire & Mist Aqua** palette (`Host Grotesk` display + `Manrope` UI + `JetBrains Mono`) with Light/Dark mode and reduced-motion-safe interactive landing animations.  
+> **UI/UX & Color Theme Specification:** Evolved from Midnight Slate & Royal Indigo ([docs/myres_color_theme_rationale.md](./docs/myres_color_theme_rationale.md)) to the softened **Velvet Slate Navy, Warm Linen, Ocean Sapphire & Mist Aqua** palette (`Host Grotesk` display + `Manrope` UI + `JetBrains Mono`) with Light/Dark mode and reduced-motion-safe interactive landing animations.  
 > **Completion Gate:** Run `php artisan test`, `vendor/bin/pint`, and `npm run build` before marking any milestone complete.
 
 ---
 
-## UI/UX Architecture (Onda Grammar × RALLY Palette)
+## UI/UX Architecture (Onda Grammar × myres Palette)
 
 1. **Two-Layer Cohesion:** Public discovery and business storefronts (`/`, `/b/{slug}`) pair Midnight Slate (`#111827`) editorial headers with Cool Porcelain (`#F6F7F9`) canvases and Pure White (`#FFFFFF`) cards; staff workspaces (`/owner`, `/admin`) use a crisp `#F9FAFB` sidebar/drawer framing `#FFFFFF` workspace panels.
-2. **Hairline Borders & Architectural Dividers:** Crisp `1px` borders (`border-rally-border`), `.rally-divider`, and `tabular-nums` for times, rates (`₱`), countdowns, and queue ranks.
+2. **Hairline Borders & Architectural Dividers:** Crisp `1px` borders (`border-myres-border`), `.myres-divider`, and `tabular-nums` for times, rates (`₱`), countdowns, and queue ranks.
 3. **Accessibility & Mobile Ergonomics:**
    - Minimum `44×44px` touch targets across all slot cells, date chips, modals, and drawers.
    - Explicit text labels alongside semantic colors (`Available` Emerald, `Your Pick` Royal Indigo, `Pending Hold` / `Booked · Join Queue (#N)` Amber, `Walk-In Blocked` Slate).
@@ -183,7 +183,7 @@ npm run build
   - [x] **Dynamic Public Discovery, Showcase & Search:** Wired `/`, the `"What else we have?"` showcase grid, `DirectorySearchParser` keyword synonyms, `PartnerApplicationForm`, `BusinessManager`, `AdminDashboard`, and `AdminReportService` to read dynamically from `BusinessCategoryService` with eager-loaded `businessCategory` relations (`BusinessCategoryManagementTest`).
 - [x] **Payment-First Check-In QR Gating, Owner Dashboard Controls & Dedicated Payment History (`/owner/payments`):**
   - [x] **Pay-First Public Checkout & Check-In QR Gating (`SlotBookingService` + `BusinessSlotBooking` + `DigitalBookingPass`):** Removed `Pay On-Site` from public online checkout (`/b/{slug}`) and `/owner/settings` (retaining `on_site` strictly internally for 1-Tap Walk-In Blocks & reporting); required both GCash/Maya reference # and receipt screenshot before confirmation or manual review; locked new online bookings under `pending_verification` in both modes and gated the Check-In QR until `confirmed`/`checked_in`; stopped hold expiry once proof is submitted in Manual mode; updated waitlist promotions to enter a `pending_verification` payment hold with e-wallet selection on the pass; added `payment_verified_by_user_id`, `payment_denied_at`, and `payment_denied_by_user_id` migration + `PaymentDenialReason` enum.
-  - [x] **Owner Dashboard Quick Mode Toggle, Anytime Spot-Check & Unified Denial Modal (`/owner`):** Added owner-only `Auto-Confirm` ↔ `Manual Verify` quick toggle (`BusinessPaymentSettingsService`), exposed verification badge, ref #, and `View Receipt ↗` spot-check in the Slot Inspection Drawer for confirmed & checked-in bookings, and replaced Reject Hold / Disapprove Booking with a shared `<x-rally.payment-denial-modal />` (common reasons dropdown + custom reason textbox).
+  - [x] **Owner Dashboard Quick Mode Toggle, Anytime Spot-Check & Unified Denial Modal (`/owner`):** Added owner-only `Auto-Confirm` ↔ `Manual Verify` quick toggle (`BusinessPaymentSettingsService`), exposed verification badge, ref #, and `View Receipt ↗` spot-check in the Slot Inspection Drawer for confirmed & checked-in bookings, and replaced Reject Hold / Disapprove Booking with a shared `<x-myres.payment-denial-modal />` (common reasons dropdown + custom reason textbox).
   - [x] **Updated Business Settings Notes (`/owner/settings`) & Dedicated Owner Payment History (`/owner/payments`):** Rewrote Auto-Confirm vs. Manual Verification helper notes and limited public checkout toggles to GCash/Maya; built owner-only 2-tab `OwnerPayments` + `OwnerPaymentHistoryService` + owner-scoped `SubscriptionPaymentProofController`, linked in sidebar/mobile drawer and cross-linked from `/owner/reports`.
   - [x] **Automated Tests (`PaymentVerificationAndHistoryTest` + Full Suite):** Verified all payment-first flows, QR gating, mode toggle, spot-check, unified denial modal, `/owner/payments` 2-tab filtering, tenant isolation, and `403` lockout for `business_staff` (119/119 passing).
 - [x] **Business Self-Registration + Admin Approval Queue (REQ-12):** Public partner onboarding form (`PartnerApplicationForm` + `PartnerApplicationService`) with honeypot/rate limiting and Super Admin Approve / Decline modals in `/admin/businesses` (`PartnerApplicationFlowTest`).

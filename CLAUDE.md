@@ -3,7 +3,7 @@
 @AGENTS.md
 @DEV_PLAN.md
 
-`AGENTS.md` is the single source of truth for **RALLY** (Multi-Industry B2B2C Reservation SaaS): scope, business rules, B2B subscription cutoff rules, direct-to-owner payment verification, data model, waitlist & group-session queuing rules, and architecture. `DEV_PLAN.md` tracks the phase-by-phase implementation checklist. Everything below adds working guardrails. If the files ever disagree, `AGENTS.md` wins.
+`AGENTS.md` is the single source of truth for **myreservation.space** (Multi-Industry B2B2C Reservation SaaS, internal prefix: `myres`): scope, business rules, B2B subscription cutoff rules, direct-to-owner payment verification, data model, waitlist & group-session queuing rules, and architecture. `DEV_PLAN.md` tracks the phase-by-phase implementation checklist. Everything below adds working guardrails. If the files ever disagree, `AGENTS.md` wins.
 
 ---
 

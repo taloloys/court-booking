@@ -1,8 +1,8 @@
-# RALLY — Multi-Industry Color Theme Rationale (Midnight Slate & Royal Indigo)
+# myreservation.space — Multi-Industry Color Theme Rationale (Midnight Slate & Royal Indigo)
 
 ## 1. Brand Direction
 
-**Brand concept:** RALLY — Multi-Industry B2B2C Reservation, Queue & Direct-QR Platform  
+**Brand concept:** myreservation.space (internal prefix: `myres`) — Multi-Industry B2B2C Reservation, Queue & Direct-QR Platform  
 **Brand personality:** Modern, trustworthy, crisp, and industry-agnostic  
 **Design direction:** Universal SaaS elegance that feels equally native for **clinics & wellness centers**, **salons & spas**, **creative studios**, **event spaces**, **rentals**, and **sports courts**.
 
@@ -14,13 +14,13 @@ The palette pairs **Midnight Slate** (`#111827`) as the dark structural foundati
 
 | Color | Hex Code | Tailwind Token | Role & Contrast |
 | :--- | :--- | :--- | :--- |
-| **Midnight Slate** | `#111827` (Deep `#0B0F19`) | `rally-ink` / `rally-ink-deep` | Navbar, dark hero, footer, headings, QR foreground |
-| **Royal Indigo** | `#4338CA` (Hover `#3730A3`) | `rally-accent` / `rally-accent-hover` | Primary CTAs & selected slots — **always pair with `#FFFFFF` text (8.6:1 AAA)** |
-| **Soft Indigo Tint** | `#EEF2FF` | `rally-accent-soft` | Subtle active highlights, badges, selected summary chips |
-| **Periwinkle Highlight** | `#A5B4FC` | `rally-accent-light` | High-contrast accent text & icons on dark `rally-ink` surfaces (9.3:1 AAA) |
-| **Cool Porcelain** | `#F6F7F9` | `rally-canvas` | Main page background behind cards |
-| **Pure White** | `#FFFFFF` | `rally-surface` | Cards, booking matrices, drawers, modals, dashboard panels |
-| **Graphite** | `#1F2937` (Muted `#5B6472`) | `rally-charcoal` / `rally-muted` | Body copy, form labels, secondary metadata |
+| **Midnight Slate** | `#111827` (Deep `#0B0F19`) | `myres-ink` / `myres-ink-deep` | Navbar, dark hero, footer, headings, QR foreground |
+| **Royal Indigo** | `#4338CA` (Hover `#3730A3`) | `myres-accent` / `myres-accent-hover` | Primary CTAs & selected slots — **always pair with `#FFFFFF` text (8.6:1 AAA)** |
+| **Soft Indigo Tint** | `#EEF2FF` | `myres-accent-soft` | Subtle active highlights, badges, selected summary chips |
+| **Periwinkle Highlight** | `#A5B4FC` | `myres-accent-light` | High-contrast accent text & icons on dark `myres-ink` surfaces (9.3:1 AAA) |
+| **Cool Porcelain** | `#F6F7F9` | `myres-canvas` | Main page background behind cards |
+| **Pure White** | `#FFFFFF` | `myres-surface` | Cards, booking matrices, drawers, modals, dashboard panels |
+| **Graphite** | `#1F2937` (Muted `#5B6472`) | `myres-charcoal` / `myres-muted` | Body copy, form labels, secondary metadata |
 
 ---
 
@@ -31,7 +31,7 @@ Because the primary brand accent is **Royal Indigo (`#4338CA`)**, every booking 
 | Slot / Booking Status | Background | Text / Border | Token Pair |
 | :--- | :--- | :--- | :--- |
 | **Available** | `#ECFDF5` | `#047857` / `#059669` | `slot-available-bg`, `slot-available-fg`, `slot-available-border` |
-| **Your Pick (Selected)** | `#4338CA` | `#FFFFFF` / `#3730A3` | `rally-accent`, `white`, `rally-accent-hover` |
+| **Your Pick (Selected)** | `#4338CA` | `#FFFFFF` / `#3730A3` | `myres-accent`, `white`, `myres-accent-hover` |
 | **Booked · Join Queue / Pending QR Hold** | `#FEF3C7` | `#92400E` / `#D97706` | `slot-waitlist-bg`, `slot-waitlist-fg`, `slot-waitlist-border` |
 | **Checked In (Verified)** | `#EFF6FF` | `#1D4ED8` | `slot-checked-bg`, `slot-checked-fg` |
 | **Walk-In Blocked** | `#F1F5F9` | `#475569` | `slot-blocked-bg`, `slot-blocked-fg` |

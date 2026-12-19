@@ -1,4 +1,4 @@
-# System Requirements Reference — `myreservation.space` (RALLY Platform)
+# System Requirements Reference — `myreservation.space` (internal prefix: `myres`)
 
 > **Purpose:** Authoritative product & stakeholder reference document derived from the **December 3, 2026 Software Team Online Meeting** and follow-up directives. Use this document alongside [AGENTS.md](../AGENTS.md) and [DEV_PLAN.md](../DEV_PLAN.md) when planning, prioritizing, and implementing the full system.
 
@@ -157,7 +157,7 @@
 
 ---
 
-## 4. Alignment With Current Codebase (`court-booking` / RALLY)
+## 4. Alignment With Current Codebase (`court-booking` / `myreservation.space`)
 
 > Snapshot verified against `AGENTS.md`, `DEV_PLAN.md`, `PRODUCT.md`, `app/`, `routes/web.php`, and `database/migrations/` as of **December 4, 2026** (commit `e1a22ad`, 50/50 automated tests passing).
 

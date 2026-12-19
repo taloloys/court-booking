@@ -213,7 +213,7 @@ Once a Business Owner logs in, they should configure `/owner/settings` before sh
 
 ### B. Managing a Booking Pass (`/bookings/{booking_code}`)
 
-Customers can reopen their pass anytime via the pass URL or by entering their booking code (`RL-YYYYMMDD-XXXXXX`) at `/#booking-pass` (`/pass` redirects there):
+Customers can reopen their pass anytime via the pass URL or by entering their booking code (`MR-YYYYMMDD-XXXXXX`; legacy `RL-` codes remain valid) at `/#booking-pass` (`/pass` redirects there):
 
 - **If `pending_verification` (Manual QR Hold):**
   - Displays a live countdown until `hold_expires_at` and the owner's GCash/Maya payment details.

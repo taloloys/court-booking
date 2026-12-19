@@ -1,12 +1,12 @@
 # AGENTS.md
 
-Guidance for AI coding agents working on the **RALLY** repository. Read this fully before making changes.
+Guidance for AI coding agents working on the **myreservation.space** (internal prefix: `myres`) repository. Read this fully before making changes.
 
 ---
 
 ## Project Overview
 
-**RALLY** is a generalized, multi-industry **B2B2C reservation, waitlist queuing, optional group-session, and direct-to-owner payment verification SaaS platform** built with Laravel 13, Livewire 4, and Tailwind CSS v4.
+**myreservation.space** is a generalized, multi-industry **B2B2C reservation, waitlist queuing, optional group-session, and direct-to-owner payment verification SaaS platform** built with Laravel 13, Livewire 4, and Tailwind CSS v4.
 
 It supports any slot- or resource-based business across categories including **Sports Courts (`sports_court`)**, **Salons & Spas (`salon_spa`)**, **Clinics & Wellness (`clinic`)**, **Studios & Creative (`studio`)**, **Rentals & Bays (`rental`)**, **Event Spaces (`events`)**, and **Other (`other`)**.
 
@@ -23,7 +23,7 @@ It supports any slot- or resource-based business across categories including **S
    - Businesses track `subscription_status` (`trial`, `active`, `past_due`, `suspended`), `trial_ends_at`, `subscription_ends_at`, `is_manually_suspended`, and `suspension_reason`.
    - When a business's trial or paid subscription expires (automatically flipped via daily `subscriptions:check-expirations` command) or is manually suspended by a `super_admin`, `EnsureBusinessSubscriptionActive` redirects `/owner/*` routes to `/owner/billing-locked` with renewal instructions while preserving all historical data, and public bookings on `/b/{slug}` pause gracefully.
 2. **Direct-to-Owner Payment Verification (Zero Gateway Splitting — Payment-First Check-In QR Gating):**
-   - RALLY does not process, hold, or split customer funds. All public online reservations require direct e-wallet payment to the business owner's **GCash** or **Maya** account (`PaymentMethod::OnSite` is retained strictly internally for 1-Tap Walk-In Blocks and historical cash reporting).
+   - myreservation.space does not process, hold, or split customer funds. All public online reservations require direct e-wallet payment to the business owner's **GCash** or **Maya** account (`PaymentMethod::OnSite` is retained strictly internally for 1-Tap Walk-In Blocks and historical cash reporting).
    - Every new online reservation locks the slot under a temporary hold (`pending_verification` with `hold_expires_at = now() + payment_hold_minutes`, default 15 minutes) in **both** modes, keeping the Check-In QR hidden until status is `confirmed` (or `checked_in`).
    - Customers must submit **both** a payment reference number and a receipt screenshot on their booking pass; duplicate reference numbers within the same business are blocked and logged.
    - **Auto-Confirm Mode (`auto_confirm_bookings = true`):** valid ref # + screenshot immediately transitions to `confirmed` and unlocks the Check-In QR while keeping the proof inspectable and disapprovable anytime by the owner.
@@ -97,7 +97,7 @@ Roles live in a `role` column on `users` (`business_owner`, `super_admin`), plus
 1. **`business_categories`**: `id`, `name`, `slug` (unique), `summary` (nullable), `default_unit_label`, `default_session_label`, `default_group_sessions_enabled` (bool), `search_keywords` (nullable), `sort_order` (unsigned small int), `is_active` (bool), `show_in_showcase` (bool). Managed dynamically by `super_admin` via `/admin/categories` (`BusinessCategoryService`).
 2. **`businesses`**: `id`, `name`, `slug` (unique), `business_category_id` (FK to `business_categories`, restrict on delete), `unit_label` (e.g. `Court`, `Chair`, `Room`, `Studio`), `session_label` (e.g. `Open Play`, `Walk-In Queue`, `Group Session`), `group_sessions_enabled` (bool), `address`, `lat` (nullable), `lng` (nullable), `contact_phone`, `description` (nullable), `rules` (nullable), `cover_photo_path` (nullable), `gallery_photos` (JSON nullable), `operating_open_time` (default `06:00:00`), `operating_close_time` (default `22:00:00`), `max_daily_hours_per_customer` (unsigned tiny int, default `2`), `status` (`active` | `inactive`), `subscription_status` (`trial` | `active` | `past_due` | `suspended`), `trial_ends_at` (nullable), `subscription_ends_at` (nullable), `is_manually_suspended` (bool), `suspension_reason` (nullable), `gcash_qr_path` (nullable), `maya_qr_path` (nullable), `gcash_account_name` (nullable), `gcash_account_number` (nullable), `accepted_payment_methods` (JSON nullable), `auto_confirm_bookings` (bool, default `true`), `payment_hold_minutes` (unsigned small int, default `15`).
 3. **`bookable_units`**: `id`, `business_id` (FK), `name` (e.g. `Court 1`, `Styling Chair 1`, `Room A`), `description` (nullable), `rate` (decimal 10,2, default `0`), `slot_duration_minutes` (unsigned small int, default `60`), `capacity` (unsigned small int, default `1`), `metadata` (JSON nullable), `is_active` (bool).
-4. **`bookings`**: `id`, `booking_code` (unique, e.g. `RL-20261203-X8F2K9`), `business_id` (FK), `customer_name`, `phone`, `booking_type` (`standard` | `group_session` | `event_block` | `walk_in`), `status` (`pending_verification` | `confirmed` | `waitlisted` | `checked_in` | `cancelled` | `no_show` | `expired`), `queue_position` (unsigned small int, nullable), `payment_method` (`gcash` | `maya` | `on_site`), `total_amount` (decimal 10,2), `payment_reference_number` (nullable, unique per `business_id`), `payment_proof_path` (nullable), `payment_submitted_at` (nullable), `payment_verified_at` (nullable), `payment_verified_by_user_id` (nullable FK), `payment_denied_at` (nullable), `payment_denied_by_user_id` (nullable FK), `hold_expires_at` (nullable), `is_duplicate_reference_flagged` (bool), `external_bridge_url` (nullable), `cancelled_reason` (nullable).
+4. **`bookings`**: `id`, `booking_code` (unique, e.g. `MR-20261203-X8F2K9`; legacy `RL-` codes remain valid in lookup and QR check-in), `business_id` (FK), `customer_name`, `phone`, `booking_type` (`standard` | `group_session` | `event_block` | `walk_in`), `status` (`pending_verification` | `confirmed` | `waitlisted` | `checked_in` | `cancelled` | `no_show` | `expired`), `queue_position` (unsigned small int, nullable), `payment_method` (`gcash` | `maya` | `on_site`), `total_amount` (decimal 10,2), `payment_reference_number` (nullable, unique per `business_id`), `payment_proof_path` (nullable), `payment_submitted_at` (nullable), `payment_verified_at` (nullable), `payment_verified_by_user_id` (nullable FK), `payment_denied_at` (nullable), `payment_denied_by_user_id` (nullable FK), `hold_expires_at` (nullable), `is_duplicate_reference_flagged` (bool), `external_bridge_url` (nullable), `cancelled_reason` (nullable).
 5. **`booking_slots`**: `id`, `booking_id` (FK), `bookable_unit_id` (FK), `date`, `start_time`, `end_time`, `unit_rate` (decimal 10,2), `active_lock_key` (nullable unique string set only when parent booking holds a slot lock: `pending_verification`, `confirmed`, or `checked_in`).
 6. **`group_sessions`**: `id`, `business_id` (FK), `bookable_unit_id` (FK), `title`, `slug` (unique), `session_date`, `start_time`, `end_time`, `max_participants`, `rate_per_participant`, `status` (`open` | `full` | `in_progress` | `completed` | `cancelled`).
 7. **`group_session_registrations`**: `id`, `group_session_id` (FK), `booking_id` (nullable FK), `participant_name`, `contact`, `queue_number`, `status` (`registered` | `waitlist` | `checked_in` | `active` | `cancelled`).
@@ -131,18 +131,18 @@ Roles live in a `role` column on `users` (`business_owner`, `super_admin`), plus
 
 ---
 
-## Frontend and UX (RALLY Brand & Color Theme)
+## Frontend and UX (myreservation.space Brand & Color Theme)
 
-> **Design Source of Truth:** Follow [docs/rally_color_theme_rationale.md](./docs/rally_color_theme_rationale.md) for the **RALLY** color palette (Midnight Slate & Royal Indigo) and contrast rules.
+> **Design Source of Truth:** Follow [docs/myres_color_theme_rationale.md](./docs/myres_color_theme_rationale.md) for the **myreservation.space** color palette (Midnight Slate & Royal Indigo) and contrast rules.
 
-* **RALLY Multi-Industry Color Palette:**
-  * **Midnight Slate (`#111827` / `rally-ink`, Deep `#0B0F19` / `rally-ink-deep`):** Primary brand foundation — navbar, footer, hero headers, major headings, and QR foreground.
-  * **Royal Indigo (`#4338CA` / `rally-accent`, Hover `#3730A3` / `rally-accent-hover`):** Primary CTAs and selected slots. **Always pair with `#FFFFFF` white text (8.6:1 AAA); never dark text on indigo.**
-  * **Periwinkle Highlight (`#A5B4FC` / `rally-accent-light`):** High-contrast accent text, icons, and live dots on dark `rally-ink` surfaces (9.3:1 AAA).
-  * **Soft Indigo Tint (`#EEF2FF` / `rally-accent-soft`):** Subtle active badges and selected summary chips on light surfaces.
-  * **Cool Porcelain (`#F6F7F9` / `rally-canvas`):** Main page canvas behind cards.
-  * **Pure White (`#FFFFFF` / `rally-surface`):** Card surfaces, booking rails, modals, and dashboard panels.
-  * **Graphite (`#1F2937` / `rally-charcoal`):** Body copy and labels.
+* **myreservation.space Multi-Industry Color Palette:**
+  * **Midnight Slate (`#111827` / `myres-ink`, Deep `#0B0F19` / `myres-ink-deep`):** Primary brand foundation — navbar, footer, hero headers, major headings, and QR foreground.
+  * **Royal Indigo (`#4338CA` / `myres-accent`, Hover `#3730A3` / `myres-accent-hover`):** Primary CTAs and selected slots. **Always pair with `#FFFFFF` white text (8.6:1 AAA); never dark text on indigo.**
+  * **Periwinkle Highlight (`#A5B4FC` / `myres-accent-light`):** High-contrast accent text, icons, and live dots on dark `myres-ink` surfaces (9.3:1 AAA).
+  * **Soft Indigo Tint (`#EEF2FF` / `myres-accent-soft`):** Subtle active badges and selected summary chips on light surfaces.
+  * **Cool Porcelain (`#F6F7F9` / `myres-canvas`):** Main page canvas behind cards.
+  * **Pure White (`#FFFFFF` / `myres-surface`):** Card surfaces, booking rails, modals, and dashboard panels.
+  * **Graphite (`#1F2937` / `myres-charcoal`):** Body copy and labels.
   * **Semantic Slot States:** Emerald (`#ECFDF5` / `#047857`) for Available, Royal Indigo (`#4338CA` / `#FFFFFF`) for Your Pick, Warm Amber (`#FEF3C7` / `#92400E`) for Booked/Waitlist/Pending QR Hold, Slate (`#F1F5F9` / `#475569`) for Walk-In Blocked, Blue (`#EFF6FF` / `#1D4ED8`) for Checked In, Crimson (`#FEE2E2` / `#B91C1C`) for Cancelled/Expired/Suspended.
 * **Accessibility & Live Updates:**
   * Minimum `44x44px` touch targets on all interactive buttons/slots; never convey slot status by color alone.
