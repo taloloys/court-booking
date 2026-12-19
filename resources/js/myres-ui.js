@@ -8,17 +8,34 @@ const OVERLAY_CLOSE_MS = 220;
 ===================================================================== */
 let audioCtx = null;
 
-function isSoundMuted() {
+function readMigratedStorage(newKey, oldKey) {
     try {
-        return localStorage.getItem('rally-sound-muted') === '1';
+        const current = localStorage.getItem(newKey);
+        if (current !== null) return current;
+        const legacy = localStorage.getItem(oldKey);
+        if (legacy !== null) {
+            localStorage.setItem(newKey, legacy);
+            localStorage.removeItem(oldKey);
+        }
+        return legacy;
     } catch {
-        return false;
+        return null;
     }
+}
+
+function migrateLegacyStorageKeys() {
+    readMigratedStorage('myres-sound-muted', 'rally-sound-muted');
+    readMigratedStorage('myres-theme-preset', 'rally-theme-preset');
+    readMigratedStorage('myres-theme', 'rally-theme');
+}
+
+function isSoundMuted() {
+    return readMigratedStorage('myres-sound-muted', 'rally-sound-muted') === '1';
 }
 
 function setSoundMuted(muted) {
     try {
-        localStorage.setItem('rally-sound-muted', muted ? '1' : '0');
+        localStorage.setItem('myres-sound-muted', muted ? '1' : '0');
     } catch {
         // Ignore restricted storage
     }
@@ -156,12 +173,12 @@ function buildSwalIconMarkup(type) {
             type === 'welcome'
                 ? 'bg-gradient-to-r from-[#7E3F7D] via-[#B872B7] to-[#E8C7EC]'
                 : 'bg-gradient-to-r from-[#10B981] to-[#6EE7B7]',
-        svg: '<svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path class="rally-swal-check" d="M5 13l4.5 4.5L19 7.5"/></svg>',
+        svg: '<svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path class="myres-swal-check" d="M5 13l4.5 4.5L19 7.5"/></svg>',
     };
 }
 
 function showToast(payload, options = {}) {
-    const stack = document.getElementById('rally-toast-stack');
+    const stack = document.getElementById('myres-toast-stack');
     if (!stack) return;
 
     const raw = typeof payload === 'string' ? { message: payload, ...options } : { ...(payload || {}), ...options };
@@ -177,14 +194,14 @@ function showToast(payload, options = {}) {
     }
 
     const card = document.createElement('div');
-    card.className = 'rally-swal-toast px-4 py-3.5';
+    card.className = 'myres-swal-toast px-4 py-3.5';
     card.style.setProperty('--toast-duration', `${duration}ms`);
     card.setAttribute('role', type === 'error' ? 'alert' : 'status');
 
     const mutedNow = isSoundMuted();
     card.innerHTML = `
         <div class="flex items-start gap-3">
-            <span class="rally-swal-icon-ring ${visual.ringClass}" aria-hidden="true">${visual.svg}</span>
+            <span class="myres-swal-icon-ring ${visual.ringClass}" aria-hidden="true">${visual.svg}</span>
             <div class="min-w-0 flex-1 pt-0.5">
                 <div class="flex items-center justify-between gap-2">
                     <p class="font-display text-xs font-bold tracking-wide text-[#FAF4FC] uppercase"></p>
@@ -202,7 +219,7 @@ function showToast(payload, options = {}) {
                 <p data-toast-body class="mt-0.5 text-xs leading-relaxed text-[#E7D8EC]"></p>
             </div>
         </div>
-        <div class="rally-swal-progress ${visual.barClass}" aria-hidden="true"></div>
+        <div class="myres-swal-progress ${visual.barClass}" aria-hidden="true"></div>
     `;
 
     card.querySelector('p.font-display').textContent = title;
@@ -262,7 +279,7 @@ function showToast(payload, options = {}) {
 
 function openOverlay(el) {
     if (!el) return;
-    clearTimeout(el._rallyCloseTimer);
+    clearTimeout(el._myresCloseTimer);
     el.classList.remove('hidden');
     el.classList.add('flex');
     el.setAttribute('aria-hidden', 'false');
@@ -280,8 +297,8 @@ function closeOverlay(el) {
     document.body.classList.remove('overflow-hidden');
 
     const delay = prefersReducedMotion() ? 40 : OVERLAY_CLOSE_MS;
-    clearTimeout(el._rallyCloseTimer);
-    el._rallyCloseTimer = setTimeout(() => {
+    clearTimeout(el._myresCloseTimer);
+    el._myresCloseTimer = setTimeout(() => {
         if (el.dataset.open !== 'true') {
             el.classList.add('hidden');
             el.classList.remove('flex');
@@ -331,7 +348,7 @@ function initModalDismiss() {
         if (staffNav && !staffNav.classList.contains('hidden')) {
             closeStaffNav();
         }
-        const themeDrawer = document.getElementById('rally-theme-drawer');
+        const themeDrawer = document.getElementById('myres-theme-drawer');
         if (themeDrawer && !themeDrawer.classList.contains('hidden')) {
             closeThemeDrawer();
         }
@@ -391,7 +408,7 @@ function initLivewireToastBridge() {
     window.addEventListener('keydown', unlockAudio, { passive: true });
 
     // Show any session-flashed SweetAlert (e.g., "Successfully Logged In — Welcome back!")
-    const stack = document.getElementById('rally-toast-stack');
+    const stack = document.getElementById('myres-toast-stack');
     if (stack?.dataset.initialAlert) {
         try {
             const parsed = JSON.parse(stack.dataset.initialAlert);
@@ -404,7 +421,7 @@ function initLivewireToastBridge() {
         delete stack.dataset.initialAlert;
     }
 
-    window.addEventListener('rally-toast', (event) => {
+    window.addEventListener('myres-toast', (event) => {
         const detail = Array.isArray(event?.detail) ? event.detail[0] : event?.detail;
         if (detail && typeof detail.message === 'string' && detail.message.trim() !== '') {
             showToast(detail);
@@ -432,9 +449,9 @@ function scrollToTargetElement(target, { pulse = false } = {}) {
 
     if (pulse && !prefersReducedMotion()) {
         const pulseSurface = target.querySelector('[data-anchor-surface]') || target;
-        pulseSurface.classList.remove('rally-anchor-arrived');
+        pulseSurface.classList.remove('myres-anchor-arrived');
         void pulseSurface.offsetWidth;
-        pulseSurface.classList.add('rally-anchor-arrived');
+        pulseSurface.classList.add('myres-anchor-arrived');
     }
 }
 
@@ -471,8 +488,8 @@ function initTopbarNavigation() {
             link.setAttribute('aria-current', active ? 'location' : 'false');
             link.classList.toggle('text-white', active);
             link.classList.toggle('font-bold', active);
-            link.classList.toggle('text-rally-on-dark-muted', !active);
-            link.classList.toggle('hover:text-rally-on-dark', !active);
+            link.classList.toggle('text-myres-on-dark-muted', !active);
+            link.classList.toggle('hover:text-myres-on-dark', !active);
             if (active) {
                 moveIndicatorTo(link);
             }
@@ -480,8 +497,8 @@ function initTopbarNavigation() {
 
         mobileLinks.forEach((link) => {
             const active = link.dataset.mobileNavSection === sectionId;
-            link.classList.toggle('text-rally-accent-light', active);
-            link.classList.toggle('text-rally-on-dark', !active);
+            link.classList.toggle('text-myres-accent-light', active);
+            link.classList.toggle('text-myres-on-dark', !active);
         });
     }
 
@@ -729,7 +746,7 @@ function registerLivewireRevealHooks() {
 
 function initScrollReveals() {
     if (!prefersReducedMotion()) {
-        document.documentElement.classList.add('rally-js');
+        document.documentElement.classList.add('myres-js');
     }
     observeRevealElements(document);
 
@@ -767,7 +784,7 @@ function animateCurrencyValue(el, targetValue, prefix = '₱', suffix = '') {
         return;
     }
 
-    cancelAnimationFrame(el._rallyTween);
+    cancelAnimationFrame(el._myresTween);
     const start = performance.now();
     const duration = 260;
 
@@ -778,14 +795,14 @@ function animateCurrencyValue(el, targetValue, prefix = '₱', suffix = '') {
         el.textContent = `${prefix}${current.toLocaleString()}${suffix}`;
 
         if (progress < 1) {
-            el._rallyTween = requestAnimationFrame(tick);
+            el._myresTween = requestAnimationFrame(tick);
         } else {
             el.dataset.numValue = String(targetValue);
             el.textContent = `${prefix}${targetValue.toLocaleString()}${suffix}`;
         }
     };
 
-    el._rallyTween = requestAnimationFrame(tick);
+    el._myresTween = requestAnimationFrame(tick);
 }
 
 function updateRevenueCalculator(calc, activePresetId = null, { animate = false } = {}) {
@@ -839,13 +856,13 @@ function updateRevenueCalculator(calc, activePresetId = null, { animate = false 
         keepPctOut.textContent = `${keepPct}% kept`;
     }
 
-    const activeClasses = ['bg-rally-accent', 'text-white', 'border-rally-accent', 'shadow-xs'];
+    const activeClasses = ['bg-myres-accent', 'text-white', 'border-myres-accent', 'shadow-xs'];
     const inactiveClasses = [
-        'border-rally-border',
-        'bg-rally-surface',
-        'text-rally-charcoal',
-        'hover:border-rally-accent/40',
-        'hover:bg-rally-accent-soft/50',
+        'border-myres-border',
+        'bg-myres-surface',
+        'text-myres-charcoal',
+        'hover:border-myres-accent/40',
+        'hover:bg-myres-accent-soft/50',
     ];
 
     calc.querySelectorAll('[data-calc-preset]').forEach((btn) => {
@@ -946,7 +963,7 @@ function initRevenueCalculators() {
 }
 
 function closeThemeDrawer() {
-    const drawer = document.getElementById('rally-theme-drawer');
+    const drawer = document.getElementById('myres-theme-drawer');
     const trigger = document.querySelector('[data-theme-drawer-open]');
     if (!drawer) return;
     closeOverlay(drawer);
@@ -954,7 +971,7 @@ function closeThemeDrawer() {
 }
 
 async function persistThemePreference(payload) {
-    const drawer = document.getElementById('rally-theme-drawer');
+    const drawer = document.getElementById('myres-theme-drawer');
     if (!drawer || drawer.dataset.authenticated !== 'true') return false;
     const url = drawer.dataset.saveUrl;
     const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
@@ -984,19 +1001,19 @@ function syncThemeCustomizerUi() {
     document.querySelectorAll('[data-theme-mode-choice]').forEach((btn) => {
         const active = (btn.dataset.themeModeChoice === 'dark') === isDark;
         btn.setAttribute('aria-pressed', active ? 'true' : 'false');
-        btn.classList.toggle('border-rally-accent', active);
-        btn.classList.toggle('bg-rally-accent-soft', active);
-        btn.classList.toggle('text-rally-accent', active);
-        btn.classList.toggle('border-rally-border', !active);
-        btn.classList.toggle('bg-rally-subtle', !active);
+        btn.classList.toggle('border-myres-accent', active);
+        btn.classList.toggle('bg-myres-accent-soft', active);
+        btn.classList.toggle('text-myres-accent', active);
+        btn.classList.toggle('border-myres-border', !active);
+        btn.classList.toggle('bg-myres-subtle', !active);
     });
 
     document.querySelectorAll('[data-theme-preset-choice]').forEach((btn) => {
         const active = btn.dataset.themePresetChoice === currentPreset;
         btn.setAttribute('aria-pressed', active ? 'true' : 'false');
-        btn.classList.toggle('border-rally-accent', active);
-        btn.classList.toggle('bg-rally-accent-soft', active);
-        btn.classList.toggle('border-rally-border', !active);
+        btn.classList.toggle('border-myres-accent', active);
+        btn.classList.toggle('bg-myres-accent-soft', active);
+        btn.classList.toggle('border-myres-border', !active);
         const check = btn.querySelector('[data-preset-check]');
         if (check) {
             check.classList.toggle('hidden', !active);
@@ -1004,7 +1021,7 @@ function syncThemeCustomizerUi() {
         }
     });
 
-    const drawer = document.getElementById('rally-theme-drawer');
+    const drawer = document.getElementById('myres-theme-drawer');
     const applyPublicBtn = drawer?.querySelector('[data-apply-public-landing-theme]');
     if (drawer && applyPublicBtn) {
         const liveLandingPreset = drawer.dataset.publicLandingPreset || 'plum';
@@ -1025,7 +1042,7 @@ function syncThemeCustomizerUi() {
 }
 
 async function applyThemeToPublicLanding() {
-    const drawer = document.getElementById('rally-theme-drawer');
+    const drawer = document.getElementById('myres-theme-drawer');
     const url = drawer?.dataset.publicLandingUrl;
     const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
     const applyBtn = drawer?.querySelector('[data-apply-public-landing-theme]');
@@ -1100,7 +1117,7 @@ async function applyThemePreset(preset, { persist = true, notify = false, label 
     let savedToAccount = false;
     if (persist) {
         try {
-            localStorage.setItem('rally-theme-preset', preset);
+            localStorage.setItem('myres-theme-preset', preset);
         } catch {
             // Ignore restricted storage
         }
@@ -1137,7 +1154,7 @@ async function applyTheme(theme, { persist = true, notify = false } = {}) {
     let savedToAccount = false;
     if (persist) {
         try {
-            localStorage.setItem('rally-theme', isDark ? 'dark' : 'light');
+            localStorage.setItem('myres-theme', isDark ? 'dark' : 'light');
         } catch {
             // Ignore storage errors in restricted browsing modes
         }
@@ -1170,7 +1187,7 @@ function initThemeToggle() {
 
         const openDrawerBtn = e.target.closest('[data-theme-drawer-open]');
         if (openDrawerBtn) {
-            const drawer = document.getElementById('rally-theme-drawer');
+            const drawer = document.getElementById('myres-theme-drawer');
             if (drawer) {
                 syncThemeCustomizerUi();
                 openOverlay(drawer);
@@ -1211,11 +1228,7 @@ function initThemeToggle() {
     const mediaQuery = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
     if (mediaQuery && typeof mediaQuery.addEventListener === 'function') {
         mediaQuery.addEventListener('change', (e) => {
-            try {
-                if (localStorage.getItem('rally-theme')) return;
-            } catch {
-                return;
-            }
+            if (readMigratedStorage('myres-theme', 'rally-theme')) return;
             applyTheme(e.matches ? 'dark' : 'light', { persist: false });
         });
     }
@@ -1304,10 +1317,10 @@ function initDigitsOnlyInputs() {
 }
 
 function initScrollProgress() {
-    if (prefersReducedMotion() || document.querySelector('.rally-scroll-progress')) return;
+    if (prefersReducedMotion() || document.querySelector('.myres-scroll-progress')) return;
 
     const bar = document.createElement('div');
-    bar.className = 'rally-scroll-progress';
+    bar.className = 'myres-scroll-progress';
     bar.setAttribute('aria-hidden', 'true');
     document.body.prepend(bar);
 
@@ -1382,7 +1395,7 @@ function initCardTiltSheen() {
         'pointermove',
         (e) => {
             if (e.pointerType === 'touch') return;
-            const card = e.target?.closest?.('.rally-card-interactive');
+            const card = e.target?.closest?.('.myres-card-interactive');
             if (card !== activeCard) {
                 if (activeCard) {
                     activeCard.style.setProperty('--tilt-x', '0deg');
@@ -1415,7 +1428,7 @@ function initPageExitTransition() {
     if (prefersReducedMotion()) return;
 
     window.addEventListener('pageshow', () => {
-        document.documentElement.classList.remove('rally-page-leaving');
+        document.documentElement.classList.remove('myres-page-leaving');
     });
 
     document.addEventListener('click', (e) => {
@@ -1442,23 +1455,24 @@ function initPageExitTransition() {
         if (url.pathname === window.location.pathname && url.search === window.location.search && url.hash) return;
 
         e.preventDefault();
-        document.documentElement.classList.add('rally-page-leaving');
+        document.documentElement.classList.add('myres-page-leaving');
         window.setTimeout(() => {
             window.location.href = url.href;
         }, 165);
         window.setTimeout(() => {
-            document.documentElement.classList.remove('rally-page-leaving');
+            document.documentElement.classList.remove('myres-page-leaving');
         }, 1600);
     });
 }
 
 function initPageEntranceLock() {
     window.setTimeout(() => {
-        document.documentElement.classList.add('rally-entered');
+        document.documentElement.classList.add('myres-entered');
     }, 900);
 }
 
-export function initRallyUi() {
+export function initMyresUi() {
+    migrateLegacyStorageKeys();
     initThemeToggle();
     initPageEntranceLock();
     initScrollProgress();

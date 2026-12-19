@@ -26,21 +26,32 @@
             const serverPreset = @js($userPreset);
             const serverMode = @js($userMode);
 
+            const readMigratedStorage = (newKey, oldKey) => {
+                const current = localStorage.getItem(newKey);
+                if (current !== null) return current;
+                const legacy = localStorage.getItem(oldKey);
+                if (legacy !== null) {
+                    localStorage.setItem(newKey, legacy);
+                    localStorage.removeItem(oldKey);
+                }
+                return legacy;
+            };
+
             const preset = isLandingPage
                 ? (publicLandingPreset || 'plum')
-                : (businessPreset || serverPreset || localStorage.getItem('rally-theme-preset') || 'plum');
+                : (businessPreset || serverPreset || readMigratedStorage('myres-theme-preset', 'rally-theme-preset') || 'plum');
             document.documentElement.dataset.themePreset = preset;
             if (!isLandingPage && !businessPreset && serverPreset) {
-                localStorage.setItem('rally-theme-preset', serverPreset);
+                localStorage.setItem('myres-theme-preset', serverPreset);
             }
 
-            const savedMode = serverMode || localStorage.getItem('rally-theme');
+            const savedMode = serverMode || readMigratedStorage('myres-theme', 'rally-theme');
             const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
             const useDark = savedMode === 'dark' || (!savedMode && prefersDark);
 
             document.documentElement.classList.toggle('dark', useDark);
             if (serverMode) {
-                localStorage.setItem('rally-theme', serverMode);
+                localStorage.setItem('myres-theme', serverMode);
             }
         } catch (_) {}
     })();

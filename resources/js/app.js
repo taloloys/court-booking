@@ -1,7 +1,7 @@
-import { initRallyUi } from './rally-ui';
+import { initMyresUi } from './myres-ui';
 
 document.addEventListener('DOMContentLoaded', () => {
-    initRallyUi();
+    initMyresUi();
 
     if (document.querySelector('[data-qr-scanner]')) {
         import('./qr-scanner').then(({ initQrScanners }) => {

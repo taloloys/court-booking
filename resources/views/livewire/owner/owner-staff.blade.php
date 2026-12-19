@@ -22,16 +22,16 @@
         {{-- Header --}}
         <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
-                <span class="font-mono text-xs font-bold tracking-wider text-rally-accent uppercase">Owner-Only Team &amp; Access Control</span>
-                <h1 class="font-display mt-1 text-2xl font-bold tracking-[-0.025em] text-rally-ink sm:text-3xl">
+                <span class="font-mono text-xs font-bold tracking-wider text-myres-accent uppercase">Owner-Only Team &amp; Access Control</span>
+                <h1 class="font-display mt-1 text-2xl font-bold tracking-[-0.025em] text-myres-ink sm:text-3xl">
                     Staff &amp; Permissions
                 </h1>
-                <p class="mt-1 text-sm text-rally-muted">
-                    Create staff logins for <strong class="font-semibold text-rally-ink">{{ $business->name }}</strong> and control exactly which floor operations each staff member can perform.
+                <p class="mt-1 text-sm text-myres-muted">
+                    Create staff logins for <strong class="font-semibold text-myres-ink">{{ $business->name }}</strong> and control exactly which floor operations each staff member can perform.
                 </p>
             </div>
 
-            <x-rally.button
+            <x-myres.button
                 type="button"
                 wire:click="openCreateModal"
                 variant="primary"
@@ -39,23 +39,23 @@
                 class="shrink-0"
             >
                 + Add Staff Account
-            </x-rally.button>
+            </x-myres.button>
         </div>
 
         {{-- Summary & Hard Security Guardrail Strip --}}
         <div class="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-12">
-            <div class="rally-kpi-card rounded-[22px] border border-white/10 bg-rally-ink-deep p-5 text-white shadow-[var(--shadow-rally-card)] lg:col-span-5">
+            <div class="myres-kpi-card rounded-[22px] border border-white/10 bg-myres-ink-deep p-5 text-white shadow-[var(--shadow-myres-card)] lg:col-span-5">
                 <div class="flex items-center justify-between gap-4">
                     <div>
-                        <div class="text-xs font-medium text-rally-on-dark-muted">Active Staff Accounts</div>
-                        <div class="font-display mt-1 text-3xl font-bold text-rally-accent-light tabular-nums">
-                            {{ $activeStaffCount }} <span class="font-mono text-sm font-semibold text-rally-on-dark-muted">/ {{ $maxStaffLimit }} max</span>
+                        <div class="text-xs font-medium text-myres-on-dark-muted">Active Staff Accounts</div>
+                        <div class="font-display mt-1 text-3xl font-bold text-myres-accent-light tabular-nums">
+                            {{ $activeStaffCount }} <span class="font-mono text-sm font-semibold text-myres-on-dark-muted">/ {{ $maxStaffLimit }} max</span>
                         </div>
-                        <p class="mt-1 text-[11px] text-rally-on-dark-muted tabular-nums">
+                        <p class="mt-1 text-[11px] text-myres-on-dark-muted tabular-nums">
                             {{ $totalStaffCount }} total profiles ({{ $totalStaffCount - $activeStaffCount }} deactivated)
                         </p>
                     </div>
-                    <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/10 text-rally-accent-light" aria-hidden="true">
+                    <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/10 text-myres-accent-light" aria-hidden="true">
                         <svg class="h-6 w-6" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                             <circle cx="8" cy="7" r="3"/><path d="M2.5 17a5.5 5.5 0 0 1 11 0M14 8.5a2.5 2.5 0 1 0 0-5M15.5 12.5a4 4 0 0 1 2.5 3.7"/>
                         </svg>
@@ -63,17 +63,17 @@
                 </div>
             </div>
 
-            <div class="rounded-[22px] border border-rally-border bg-rally-cream p-5 lg:col-span-7">
+            <div class="rounded-[22px] border border-myres-border bg-myres-cream p-5 lg:col-span-7">
                 <div class="flex items-start gap-3">
-                    <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-rally-accent-soft text-rally-accent" aria-hidden="true">
+                    <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-myres-accent-soft text-myres-accent" aria-hidden="true">
                         <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M10 2l7 3v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V5l7-3z"/>
                         </svg>
                     </span>
                     <div>
-                        <h2 class="font-display text-sm font-bold text-rally-ink">Always Owner-Only (Protected)</h2>
-                        <p class="mt-1 text-xs leading-relaxed text-rally-muted">
-                            Staff accounts can <strong class="text-rally-ink">never</strong> access Income &amp; Reports, Unit Pricing &amp; Payment QR Settings, SaaS Billing Renewals, Customer Refunds, Disapproving Confirmed Bookings, or Staff Management. Deactivating a staff account or resetting their password logs them out immediately.
+                        <h2 class="font-display text-sm font-bold text-myres-ink">Always Owner-Only (Protected)</h2>
+                        <p class="mt-1 text-xs leading-relaxed text-myres-muted">
+                            Staff accounts can <strong class="text-myres-ink">never</strong> access Income &amp; Reports, Unit Pricing &amp; Payment QR Settings, SaaS Billing Renewals, Customer Refunds, Disapproving Confirmed Bookings, or Staff Management. Deactivating a staff account or resetting their password logs them out immediately.
                         </p>
                     </div>
                 </div>
@@ -81,9 +81,9 @@
         </div>
 
         {{-- Search & Status Filter Toolbar --}}
-        <div class="mt-5 flex flex-col gap-3 rounded-[20px] border border-rally-border bg-rally-surface p-3.5 shadow-[var(--shadow-rally-card)] sm:flex-row sm:items-center">
+        <div class="mt-5 flex flex-col gap-3 rounded-[20px] border border-myres-border bg-myres-surface p-3.5 shadow-[var(--shadow-myres-card)] sm:flex-row sm:items-center">
             <div class="relative flex-1">
-                <svg class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-rally-muted" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <svg class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-myres-muted" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <circle cx="9" cy="9" r="6"/><path d="M17 17l-3.5-3.5"/>
                 </svg>
                 <input
@@ -91,11 +91,11 @@
                     wire:model.live.debounce.250ms="search"
                     placeholder="Search staff name or email…"
                     aria-label="Search staff accounts"
-                    class="min-h-11 w-full rounded-[12px] border border-rally-border bg-rally-subtle pl-9 pr-3 text-xs text-rally-charcoal placeholder:font-normal placeholder:text-rally-muted/45 focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                    class="min-h-11 w-full rounded-[12px] border border-myres-border bg-myres-subtle pl-9 pr-3 text-xs text-myres-charcoal placeholder:font-normal placeholder:text-myres-muted/45 focus:border-myres-accent focus:bg-myres-surface focus:outline-none"
                 >
             </div>
 
-            <select wire:model.live="statusFilter" aria-label="Filter staff status" class="min-h-11 rounded-[12px] border border-rally-border bg-rally-subtle px-3 text-xs font-semibold text-rally-charcoal focus:border-rally-accent focus:outline-none">
+            <select wire:model.live="statusFilter" aria-label="Filter staff status" class="min-h-11 rounded-[12px] border border-myres-border bg-myres-subtle px-3 text-xs font-semibold text-myres-charcoal focus:border-myres-accent focus:outline-none">
                 <option value="all">All Staff</option>
                 <option value="active">Active Only</option>
                 <option value="deactivated">Deactivated Only</option>
@@ -109,15 +109,15 @@
                     $effectivePerms = $staff->effectiveStaffPermissions();
                     $hasSensitiveQr = in_array(StaffPermission::VerifyQrPayments->value, $effectivePerms, true);
                 @endphp
-                <article wire:key="owner-staff-{{ $staff->id }}" class="rounded-[24px] border border-rally-border bg-rally-surface p-5 shadow-[var(--shadow-rally-card)] {{ $staff->isActive() ? '' : 'opacity-75' }}">
+                <article wire:key="owner-staff-{{ $staff->id }}" class="rounded-[24px] border border-myres-border bg-myres-surface p-5 shadow-[var(--shadow-myres-card)] {{ $staff->isActive() ? '' : 'opacity-75' }}">
                     <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                         <div class="min-w-0 flex-1">
                             <div class="flex flex-wrap items-center gap-2">
-                                <h3 class="font-display text-base font-bold text-rally-ink">{{ $staff->name }}</h3>
-                                <x-rally.status-pill :variant="$staff->isActive() ? 'confirmed' : 'cancelled'">
+                                <h3 class="font-display text-base font-bold text-myres-ink">{{ $staff->name }}</h3>
+                                <x-myres.status-pill :variant="$staff->isActive() ? 'confirmed' : 'cancelled'">
                                     {{ $staff->isActive() ? 'Active' : 'Deactivated' }}
-                                </x-rally.status-pill>
-                                <span class="rounded-full bg-rally-accent-soft px-2.5 py-0.5 font-mono text-[10px] font-bold text-rally-accent tabular-nums">
+                                </x-myres.status-pill>
+                                <span class="rounded-full bg-myres-accent-soft px-2.5 py-0.5 font-mono text-[10px] font-bold text-myres-accent tabular-nums">
                                     {{ count($effectivePerms) }}/{{ count($allPermissions) }} permissions
                                 </span>
                                 @if ($hasSensitiveQr)
@@ -127,18 +127,18 @@
                                 @endif
                             </div>
 
-                            <div class="mt-1 font-mono text-xs text-rally-muted">{{ $staff->email }}</div>
+                            <div class="mt-1 font-mono text-xs text-myres-muted">{{ $staff->email }}</div>
 
                             {{-- Permission Chips --}}
                             <div class="mt-3 flex flex-wrap gap-1.5">
                                 @if ($effectivePerms === [])
-                                    <span class="rounded-full border border-rally-border bg-rally-subtle px-2.5 py-1 text-[11px] font-semibold text-rally-muted">
+                                    <span class="rounded-full border border-myres-border bg-myres-subtle px-2.5 py-1 text-[11px] font-semibold text-myres-muted">
                                         View-Only Agenda (no write actions enabled)
                                     </span>
                                 @else
                                     @foreach ($allPermissions as $perm)
                                         @if (in_array($perm->value, $effectivePerms, true))
-                                            <span class="rounded-full px-2.5 py-1 text-[11px] font-semibold {{ $perm->isSensitiveOptIn() ? 'border border-slot-waitlist-border bg-slot-waitlist-bg/60 text-slot-waitlist-fg' : 'border border-rally-border bg-rally-subtle text-rally-charcoal' }}">
+                                            <span class="rounded-full px-2.5 py-1 text-[11px] font-semibold {{ $perm->isSensitiveOptIn() ? 'border border-slot-waitlist-border bg-slot-waitlist-bg/60 text-slot-waitlist-fg' : 'border border-myres-border bg-myres-subtle text-myres-charcoal' }}">
                                                 {{ $perm->label() }}
                                             </span>
                                         @endif
@@ -152,21 +152,21 @@
                             <button
                                 type="button"
                                 wire:click="openPermissionsModal({{ $staff->id }})"
-                                class="min-h-11 cursor-pointer rounded-[12px] bg-rally-accent px-4 text-xs font-bold text-white transition hover:bg-rally-accent-hover"
+                                class="min-h-11 cursor-pointer rounded-[12px] bg-myres-accent px-4 text-xs font-bold text-white transition hover:bg-myres-accent-hover"
                             >
                                 Permissions
                             </button>
                             <button
                                 type="button"
                                 wire:click="openEditModal({{ $staff->id }})"
-                                class="min-h-11 cursor-pointer rounded-[12px] border border-rally-border bg-rally-subtle px-3.5 text-xs font-bold text-rally-charcoal transition hover:border-rally-accent hover:text-rally-accent"
+                                class="min-h-11 cursor-pointer rounded-[12px] border border-myres-border bg-myres-subtle px-3.5 text-xs font-bold text-myres-charcoal transition hover:border-myres-accent hover:text-myres-accent"
                             >
                                 Edit
                             </button>
                             <button
                                 type="button"
                                 wire:click="openResetPasswordModal({{ $staff->id }})"
-                                class="min-h-11 cursor-pointer rounded-[12px] border border-rally-border bg-rally-subtle px-3.5 text-xs font-bold text-rally-charcoal transition hover:border-rally-accent hover:text-rally-accent"
+                                class="min-h-11 cursor-pointer rounded-[12px] border border-myres-border bg-myres-subtle px-3.5 text-xs font-bold text-myres-charcoal transition hover:border-myres-accent hover:text-myres-accent"
                             >
                                 Reset Password
                             </button>
@@ -184,15 +184,15 @@
                     </div>
                 </article>
             @empty
-                <div class="rounded-[24px] border border-dashed border-rally-border bg-rally-surface p-10 text-center">
-                    <p class="font-display text-base font-bold text-rally-ink">No staff accounts yet</p>
-                    <p class="mt-1 text-xs text-rally-muted">
+                <div class="rounded-[24px] border border-dashed border-myres-border bg-myres-surface p-10 text-center">
+                    <p class="font-display text-base font-bold text-myres-ink">No staff accounts yet</p>
+                    <p class="mt-1 text-xs text-myres-muted">
                         Add front-desk or court staff accounts so your team can scan QR passes, block walk-ins, and host Open Play without seeing your income reports or settings.
                     </p>
                     <div class="mt-4">
-                        <x-rally.button type="button" wire:click="openCreateModal" variant="primary" :arrow="true">
+                        <x-myres.button type="button" wire:click="openCreateModal" variant="primary" :arrow="true">
                             Add Your First Staff Member
-                        </x-rally.button>
+                        </x-myres.button>
                     </div>
                 </div>
             @endforelse
@@ -207,7 +207,7 @@
         {{-- MODAL 1: CREATE STAFF ACCOUNT + PERMISSIONS --}}
         @if ($showCreateModal)
             <div
-                class="rally-modal-backdrop fixed inset-0 z-50 flex items-end justify-center bg-rally-ink-deep/75 p-0 backdrop-blur-[3px] sm:items-center sm:p-5"
+                class="myres-modal-backdrop fixed inset-0 z-50 flex items-end justify-center bg-myres-ink-deep/75 p-0 backdrop-blur-[3px] sm:items-center sm:p-5"
                 wire:click.self="closeAllModals"
             >
                 <div
@@ -239,29 +239,29 @@
                             this.showPass = true;
                         },
                     }"
-                    class="rally-sheet-enter flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-[28px] border border-rally-border bg-rally-surface shadow-[var(--shadow-rally-float)] sm:max-h-[88dvh] sm:rounded-[28px]"
+                    class="myres-sheet-enter flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-[28px] border border-myres-border bg-myres-surface shadow-[var(--shadow-myres-float)] sm:max-h-[88dvh] sm:rounded-[28px]"
                     role="dialog"
                     aria-modal="true"
                     aria-labelledby="create-staff-title"
                 >
                     {{-- Sticky Modal Header --}}
-                    <div class="flex shrink-0 items-start justify-between gap-4 border-b border-rally-border bg-rally-surface px-5 py-4 sm:px-7 sm:py-5">
+                    <div class="flex shrink-0 items-start justify-between gap-4 border-b border-myres-border bg-myres-surface px-5 py-4 sm:px-7 sm:py-5">
                         <div class="flex min-w-0 items-start gap-3.5">
-                            <span class="mt-0.5 hidden h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-rally-accent-soft text-rally-accent sm:flex" aria-hidden="true">
+                            <span class="mt-0.5 hidden h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-myres-accent-soft text-myres-accent sm:flex" aria-hidden="true">
                                 <svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
                                     <circle cx="8" cy="6.5" r="3"/><path d="M2.5 16.5a5.5 5.5 0 0 1 11 0M15.5 7v5M13 9.5h5"/>
                                 </svg>
                             </span>
                             <div class="min-w-0">
                                 <div class="flex flex-wrap items-center gap-2">
-                                    <h3 id="create-staff-title" class="font-display text-lg font-bold tracking-[-0.02em] text-rally-ink sm:text-xl">
+                                    <h3 id="create-staff-title" class="font-display text-lg font-bold tracking-[-0.02em] text-myres-ink sm:text-xl">
                                         Add Business Staff Account
                                     </h3>
-                                    <span class="rounded-full bg-rally-accent-soft px-2.5 py-0.5 font-mono text-[10px] font-bold text-rally-accent">
+                                    <span class="rounded-full bg-myres-accent-soft px-2.5 py-0.5 font-mono text-[10px] font-bold text-myres-accent">
                                         {{ $business->name }}
                                     </span>
                                 </div>
-                                <p class="mt-0.5 text-xs text-rally-muted">
+                                <p class="mt-0.5 text-xs text-myres-muted">
                                     Create a floor-operations login with granular access. Financial reports, settings, and billing stay locked.
                                 </p>
                             </div>
@@ -270,7 +270,7 @@
                         <button
                             type="button"
                             wire:click="closeAllModals"
-                            class="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-rally-border bg-rally-subtle/70 text-rally-charcoal transition hover:border-rally-accent/40 hover:bg-rally-subtle hover:text-rally-ink focus-visible:ring-2 focus-visible:ring-rally-accent"
+                            class="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-myres-border bg-myres-subtle/70 text-myres-charcoal transition hover:border-myres-accent/40 hover:bg-myres-subtle hover:text-myres-ink focus-visible:ring-2 focus-visible:ring-myres-accent"
                             aria-label="Close modal"
                         >
                             <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15"/></svg>
@@ -289,17 +289,17 @@
                             {{-- Section 01: Account Credentials --}}
                             <section aria-labelledby="staff-step-1-heading">
                                 <div class="flex items-center gap-2.5">
-                                    <span class="flex h-6 w-6 items-center justify-center rounded-lg bg-rally-ink font-mono text-[10px] font-bold text-rally-accent-light dark:bg-rally-accent dark:text-white">01</span>
-                                    <h4 id="staff-step-1-heading" class="font-display text-sm font-bold text-rally-ink">Account Credentials</h4>
+                                    <span class="flex h-6 w-6 items-center justify-center rounded-lg bg-myres-ink font-mono text-[10px] font-bold text-myres-accent-light dark:bg-myres-accent dark:text-white">01</span>
+                                    <h4 id="staff-step-1-heading" class="font-display text-sm font-bold text-myres-ink">Account Credentials</h4>
                                 </div>
 
                                 <div class="mt-3.5 grid grid-cols-1 gap-4 sm:grid-cols-2">
                                     <div>
-                                        <label for="staff-new-name" class="block text-xs font-bold text-rally-charcoal">
+                                        <label for="staff-new-name" class="block text-xs font-bold text-myres-charcoal">
                                             Full Name <span class="text-slot-danger-fg">*</span>
                                         </label>
                                         <div class="relative mt-1.5">
-                                            <svg class="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-rally-muted" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <svg class="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-myres-muted" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                                 <circle cx="10" cy="6.5" r="3"/><path d="M4 16.5a6 6 0 0 1 12 0"/>
                                             </svg>
                                             <input
@@ -309,18 +309,18 @@
                                                 required
                                                 autocomplete="name"
                                                 placeholder="e.g. Marco Cruz"
-                                                class="min-h-11 w-full rounded-[12px] border border-rally-border bg-rally-subtle pl-10 pr-3.5 text-sm text-rally-ink placeholder:font-normal placeholder:text-rally-muted/45 transition focus:border-rally-accent focus:bg-rally-surface focus:ring-2 focus:ring-rally-accent/20 focus:outline-none"
+                                                class="min-h-11 w-full rounded-[12px] border border-myres-border bg-myres-subtle pl-10 pr-3.5 text-sm text-myres-ink placeholder:font-normal placeholder:text-myres-muted/45 transition focus:border-myres-accent focus:bg-myres-surface focus:ring-2 focus:ring-myres-accent/20 focus:outline-none"
                                             >
                                         </div>
                                         @error('newName') <p class="mt-1.5 text-xs font-medium text-slot-danger-fg">{{ $message }}</p> @enderror
                                     </div>
 
                                     <div>
-                                        <label for="staff-new-email" class="block text-xs font-bold text-rally-charcoal">
+                                        <label for="staff-new-email" class="block text-xs font-bold text-myres-charcoal">
                                             Login Email <span class="text-slot-danger-fg">*</span>
                                         </label>
                                         <div class="relative mt-1.5">
-                                            <svg class="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-rally-muted" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <svg class="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-myres-muted" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                                 <rect x="2.5" y="4.5" width="15" height="11" rx="2"/><path d="M3.5 6l6.5 4.5L16.5 6"/>
                                             </svg>
                                             <input
@@ -330,7 +330,7 @@
                                                 required
                                                 autocomplete="email"
                                                 placeholder="staff@venue.ph"
-                                                class="min-h-11 w-full rounded-[12px] border border-rally-border bg-rally-subtle pl-10 pr-3.5 text-sm text-rally-ink placeholder:font-normal placeholder:text-rally-muted/45 transition focus:border-rally-accent focus:bg-rally-surface focus:ring-2 focus:ring-rally-accent/20 focus:outline-none"
+                                                class="min-h-11 w-full rounded-[12px] border border-myres-border bg-myres-subtle pl-10 pr-3.5 text-sm text-myres-ink placeholder:font-normal placeholder:text-myres-muted/45 transition focus:border-myres-accent focus:bg-myres-surface focus:ring-2 focus:ring-myres-accent/20 focus:outline-none"
                                             >
                                         </div>
                                         @error('newEmail') <p class="mt-1.5 text-xs font-medium text-slot-danger-fg">{{ $message }}</p> @enderror
@@ -339,13 +339,13 @@
 
                                 <div class="mt-4">
                                     <div class="flex items-center justify-between gap-2">
-                                        <label for="staff-new-pass" class="block text-xs font-bold text-rally-charcoal">
+                                        <label for="staff-new-pass" class="block text-xs font-bold text-myres-charcoal">
                                             Temporary Password <span class="text-slot-danger-fg">*</span>
                                         </label>
                                         <button
                                             type="button"
                                             x-on:click="generatePassword()"
-                                            class="inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-lg px-2 text-[11px] font-bold text-rally-accent transition hover:bg-rally-accent-soft"
+                                            class="inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-lg px-2 text-[11px] font-bold text-myres-accent transition hover:bg-myres-accent-soft"
                                         >
                                             <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                                 <path d="M16.5 10a6.5 6.5 0 1 1-1.9-4.6L16.5 7M16.5 3.5V7H13"/>
@@ -354,7 +354,7 @@
                                         </button>
                                     </div>
                                     <div class="relative mt-1.5">
-                                        <svg class="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-rally-muted" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <svg class="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-myres-muted" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                             <rect x="4" y="9" width="12" height="8" rx="2"/><path d="M7 9V6.5a3 3 0 0 1 6 0V9"/>
                                         </svg>
                                         <input
@@ -364,12 +364,12 @@
                                             required
                                             autocomplete="new-password"
                                             placeholder="Minimum 8 characters"
-                                            class="min-h-11 w-full rounded-[12px] border border-rally-border bg-rally-subtle pl-10 pr-12 font-mono text-sm text-rally-ink placeholder:font-sans placeholder:font-normal placeholder:text-rally-muted/45 transition focus:border-rally-accent focus:bg-rally-surface focus:ring-2 focus:ring-rally-accent/20 focus:outline-none"
+                                            class="min-h-11 w-full rounded-[12px] border border-myres-border bg-myres-subtle pl-10 pr-12 font-mono text-sm text-myres-ink placeholder:font-sans placeholder:font-normal placeholder:text-myres-muted/45 transition focus:border-myres-accent focus:bg-myres-surface focus:ring-2 focus:ring-myres-accent/20 focus:outline-none"
                                         >
                                         <button
                                             type="button"
                                             x-on:click="showPass = !showPass"
-                                            class="absolute top-1/2 right-1 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-rally-muted transition hover:bg-rally-surface hover:text-rally-ink"
+                                            class="absolute top-1/2 right-1 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-myres-muted transition hover:bg-myres-surface hover:text-myres-ink"
                                             x-bind:aria-label="showPass ? 'Hide password' : 'Show password'"
                                         >
                                             <svg x-show="!showPass" class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -380,24 +380,24 @@
                                             </svg>
                                         </button>
                                     </div>
-                                    <p class="mt-1 text-[11px] text-rally-muted">Minimum 8 characters. Share directly with your staff member for sign-in at <span class="font-mono">/login</span>.</p>
+                                    <p class="mt-1 text-[11px] text-myres-muted">Minimum 8 characters. Share directly with your staff member for sign-in at <span class="font-mono">/login</span>.</p>
                                     @error('newPassword') <p class="mt-1 text-xs font-medium text-slot-danger-fg">{{ $message }}</p> @enderror
                                 </div>
                             </section>
 
-                            <div class="border-t border-rally-border"></div>
+                            <div class="border-t border-myres-border"></div>
 
                             {{-- Section 02: Operational Permissions --}}
                             <section aria-labelledby="staff-step-2-heading">
                                 <div class="flex flex-wrap items-center justify-between gap-2">
                                     <div class="flex items-center gap-2.5">
-                                        <span class="flex h-6 w-6 items-center justify-center rounded-lg bg-rally-ink font-mono text-[10px] font-bold text-rally-accent-light dark:bg-rally-accent dark:text-white">02</span>
+                                        <span class="flex h-6 w-6 items-center justify-center rounded-lg bg-myres-ink font-mono text-[10px] font-bold text-myres-accent-light dark:bg-myres-accent dark:text-white">02</span>
                                         <div>
-                                            <h4 id="staff-step-2-heading" class="font-display text-sm font-bold text-rally-ink">Operational Permissions</h4>
+                                            <h4 id="staff-step-2-heading" class="font-display text-sm font-bold text-myres-ink">Operational Permissions</h4>
                                         </div>
                                     </div>
                                     <span
-                                        class="inline-flex items-center gap-1.5 rounded-full border border-rally-border bg-rally-subtle px-2.5 py-1 font-mono text-[11px] font-bold text-rally-ink tabular-nums"
+                                        class="inline-flex items-center gap-1.5 rounded-full border border-myres-border bg-myres-subtle px-2.5 py-1 font-mono text-[11px] font-bold text-myres-ink tabular-nums"
                                         x-text="(selected?.length ?? 0) + ' / {{ count($allPermissions) }} enabled'"
                                     ></span>
                                 </div>
@@ -409,15 +409,15 @@
                                             type="button"
                                             wire:click="applyNewPermissionPreset('{{ $key }}')"
                                             x-bind:class="matchesPreset('{{ $key }}')
-                                                ? 'border-rally-accent bg-rally-accent-soft text-rally-accent ring-1 ring-rally-accent/30 shadow-xs'
-                                                : 'border-rally-border bg-rally-subtle/60 text-rally-charcoal hover:border-rally-accent/45 hover:bg-rally-surface'"
+                                                ? 'border-myres-accent bg-myres-accent-soft text-myres-accent ring-1 ring-myres-accent/30 shadow-xs'
+                                                : 'border-myres-border bg-myres-subtle/60 text-myres-charcoal hover:border-myres-accent/45 hover:bg-myres-surface'"
                                             class="flex min-h-12 cursor-pointer flex-col items-start justify-center rounded-xl border px-3 py-2 text-left transition"
                                         >
                                             <span class="flex w-full items-center justify-between gap-1 text-[11px] font-bold leading-tight">
                                                 <span class="truncate">{{ $preset['label'] }}</span>
                                                 <span
                                                     x-show="matchesPreset('{{ $key }}')"
-                                                    class="h-2 w-2 shrink-0 rounded-full bg-rally-accent"
+                                                    class="h-2 w-2 shrink-0 rounded-full bg-myres-accent"
                                                     aria-hidden="true"
                                                 ></span>
                                             </span>
@@ -433,8 +433,8 @@
                                     @foreach ($standardPermissions as $perm)
                                         <label
                                             x-bind:class="has('{{ $perm->value }}')
-                                                ? 'border-rally-accent/45 bg-rally-accent-soft/45 dark:bg-rally-accent-soft'
-                                                : 'border-rally-border bg-rally-surface hover:border-rally-accent/30'"
+                                                ? 'border-myres-accent/45 bg-myres-accent-soft/45 dark:bg-myres-accent-soft'
+                                                : 'border-myres-border bg-myres-surface hover:border-myres-accent/30'"
                                             class="group relative flex cursor-pointer items-start justify-between gap-3 rounded-2xl border p-3.5 transition duration-150"
                                         >
                                             <input
@@ -445,7 +445,7 @@
                                             >
                                             <span class="flex min-w-0 items-start gap-2.5">
                                                 <span
-                                                    x-bind:class="has('{{ $perm->value }}') ? 'bg-rally-accent text-white' : 'bg-rally-subtle text-rally-muted'"
+                                                    x-bind:class="has('{{ $perm->value }}') ? 'bg-myres-accent text-white' : 'bg-myres-subtle text-myres-muted'"
                                                     class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl transition"
                                                     aria-hidden="true"
                                                 >
@@ -464,14 +464,14 @@
                                                     @endif
                                                 </span>
                                                 <span class="min-w-0">
-                                                    <span class="block text-xs font-bold text-rally-ink leading-snug">{{ $perm->label() }}</span>
-                                                    <span class="mt-0.5 block text-[11px] leading-relaxed text-rally-muted">{{ $perm->description() }}</span>
+                                                    <span class="block text-xs font-bold text-myres-ink leading-snug">{{ $perm->label() }}</span>
+                                                    <span class="mt-0.5 block text-[11px] leading-relaxed text-myres-muted">{{ $perm->description() }}</span>
                                                 </span>
                                             </span>
 
                                             <span
-                                                x-bind:class="has('{{ $perm->value }}') ? 'bg-rally-accent' : 'bg-rally-border dark:bg-white/15'"
-                                                class="relative mt-1 inline-flex h-6 w-10 shrink-0 items-center rounded-full transition-colors duration-200 peer-focus-visible:ring-2 peer-focus-visible:ring-rally-accent peer-focus-visible:ring-offset-2"
+                                                x-bind:class="has('{{ $perm->value }}') ? 'bg-myres-accent' : 'bg-myres-border dark:bg-white/15'"
+                                                class="relative mt-1 inline-flex h-6 w-10 shrink-0 items-center rounded-full transition-colors duration-200 peer-focus-visible:ring-2 peer-focus-visible:ring-myres-accent peer-focus-visible:ring-offset-2"
                                                 aria-hidden="true"
                                             >
                                                 <span
@@ -504,18 +504,18 @@
                                                 </svg>
                                             </span>
                                             <span class="min-w-0">
-                                                <span class="flex flex-wrap items-center gap-2 text-xs font-bold text-rally-ink">
+                                                <span class="flex flex-wrap items-center gap-2 text-xs font-bold text-myres-ink">
                                                     <span>{{ $perm->label() }}</span>
                                                     <span class="rounded-full bg-slot-waitlist-bg px-2 py-0.5 font-mono text-[10px] font-bold text-slot-waitlist-fg ring-1 ring-slot-waitlist-border/35">
                                                         Sensitive Opt-In · Off by Default
                                                     </span>
                                                 </span>
-                                                <span class="mt-1 block text-[11px] leading-relaxed text-rally-muted">{{ $perm->description() }}</span>
+                                                <span class="mt-1 block text-[11px] leading-relaxed text-myres-muted">{{ $perm->description() }}</span>
                                             </span>
                                         </span>
 
                                         <span
-                                            x-bind:class="has('{{ $perm->value }}') ? 'bg-slot-waitlist-border' : 'bg-rally-border dark:bg-white/15'"
+                                            x-bind:class="has('{{ $perm->value }}') ? 'bg-slot-waitlist-border' : 'bg-myres-border dark:bg-white/15'"
                                             class="relative mt-1 inline-flex h-6 w-10 shrink-0 items-center rounded-full transition-colors duration-200 peer-focus-visible:ring-2 peer-focus-visible:ring-slot-waitlist-border peer-focus-visible:ring-offset-2"
                                             aria-hidden="true"
                                         >
@@ -529,29 +529,29 @@
 
                                 @error('newPermissions.*') <p class="mt-2 text-xs font-medium text-slot-danger-fg">{{ $message }}</p> @enderror
 
-                                <div class="mt-3 flex items-center gap-2 rounded-xl border border-rally-border bg-rally-cream/80 px-3.5 py-2.5 text-[11px] text-rally-muted">
-                                    <svg class="h-4 w-4 shrink-0 text-rally-accent" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <div class="mt-3 flex items-center gap-2 rounded-xl border border-myres-border bg-myres-cream/80 px-3.5 py-2.5 text-[11px] text-myres-muted">
+                                    <svg class="h-4 w-4 shrink-0 text-myres-accent" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                         <path d="M10 2l7 3v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V5l7-3z"/>
                                     </svg>
-                                    <span>Income Reports, Pricing &amp; Payment QR Settings, SaaS Billing, Refunds, and Staff Management always remain <strong class="text-rally-ink">Owner-only</strong>.</span>
+                                    <span>Income Reports, Pricing &amp; Payment QR Settings, SaaS Billing, Refunds, and Staff Management always remain <strong class="text-myres-ink">Owner-only</strong>.</span>
                                 </div>
                             </section>
                         </div>
 
                         {{-- Sticky Modal Footer --}}
-                        <div class="flex shrink-0 flex-col gap-3 border-t border-rally-border bg-rally-subtle/75 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-7">
-                            <div class="hidden items-center gap-2 text-xs text-rally-muted sm:flex">
-                                <span class="h-2 w-2 rounded-full bg-rally-accent" aria-hidden="true"></span>
-                                <span class="font-semibold text-rally-ink" x-text="activePresetLabel()"></span>
+                        <div class="flex shrink-0 flex-col gap-3 border-t border-myres-border bg-myres-subtle/75 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-7">
+                            <div class="hidden items-center gap-2 text-xs text-myres-muted sm:flex">
+                                <span class="h-2 w-2 rounded-full bg-myres-accent" aria-hidden="true"></span>
+                                <span class="font-semibold text-myres-ink" x-text="activePresetLabel()"></span>
                                 <span>·</span>
                                 <span class="font-mono tabular-nums" x-text="(selected?.length ?? 0) + ' permissions'"></span>
                             </div>
 
                             <div class="flex w-full items-center gap-2.5 sm:w-auto">
-                                <x-rally.button type="button" variant="ghost" wire:click="closeAllModals" class="flex-1 sm:flex-none">
+                                <x-myres.button type="button" variant="ghost" wire:click="closeAllModals" class="flex-1 sm:flex-none">
                                     Cancel
-                                </x-rally.button>
-                                <x-rally.button
+                                </x-myres.button>
+                                <x-myres.button
                                     type="submit"
                                     variant="primary"
                                     :arrow="true"
@@ -561,7 +561,7 @@
                                 >
                                     <span wire:loading.remove wire:target="createStaff">Create Staff Account</span>
                                     <span wire:loading wire:target="createStaff">Creating…</span>
-                                </x-rally.button>
+                                </x-myres.button>
                             </div>
                         </div>
                     </form>
@@ -572,7 +572,7 @@
         {{-- MODAL 2: MANAGE GRANULAR STAFF PERMISSIONS --}}
         @if ($showPermissionsModal)
             <div
-                class="rally-modal-backdrop fixed inset-0 z-50 flex items-end justify-center bg-rally-ink-deep/75 p-0 backdrop-blur-[3px] sm:items-center sm:p-5"
+                class="myres-modal-backdrop fixed inset-0 z-50 flex items-end justify-center bg-myres-ink-deep/75 p-0 backdrop-blur-[3px] sm:items-center sm:p-5"
                 wire:click.self="closeAllModals"
             >
                 <div
@@ -595,26 +595,26 @@
                             return 'Custom Permissions';
                         },
                     }"
-                    class="rally-sheet-enter flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-[28px] border border-rally-border bg-rally-surface shadow-[var(--shadow-rally-float)] sm:max-h-[88dvh] sm:rounded-[28px]"
+                    class="myres-sheet-enter flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-[28px] border border-myres-border bg-myres-surface shadow-[var(--shadow-myres-float)] sm:max-h-[88dvh] sm:rounded-[28px]"
                     role="dialog"
                     aria-modal="true"
                     aria-labelledby="edit-perms-title"
                 >
-                    <div class="flex shrink-0 items-start justify-between gap-4 border-b border-rally-border bg-rally-surface px-5 py-4 sm:px-7 sm:py-5">
+                    <div class="flex shrink-0 items-start justify-between gap-4 border-b border-myres-border bg-myres-surface px-5 py-4 sm:px-7 sm:py-5">
                         <div class="min-w-0">
                             <div class="flex flex-wrap items-center gap-2">
-                                <h3 id="edit-perms-title" class="font-display text-lg font-bold tracking-[-0.02em] text-rally-ink sm:text-xl">Staff Permissions</h3>
+                                <h3 id="edit-perms-title" class="font-display text-lg font-bold tracking-[-0.02em] text-myres-ink sm:text-xl">Staff Permissions</h3>
                                 <span
-                                    class="rounded-full bg-rally-accent-soft px-2.5 py-0.5 font-mono text-[10px] font-bold text-rally-accent tabular-nums"
+                                    class="rounded-full bg-myres-accent-soft px-2.5 py-0.5 font-mono text-[10px] font-bold text-myres-accent tabular-nums"
                                     x-text="(selected?.length ?? 0) + ' / {{ count($allPermissions) }} enabled'"
                                 ></span>
                             </div>
-                            <p class="mt-0.5 truncate font-mono text-xs text-rally-muted">{{ $permissionsStaffLabel }}</p>
+                            <p class="mt-0.5 truncate font-mono text-xs text-myres-muted">{{ $permissionsStaffLabel }}</p>
                         </div>
                         <button
                             type="button"
                             wire:click="closeAllModals"
-                            class="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-rally-border bg-rally-subtle/70 text-rally-charcoal transition hover:border-rally-accent/40 hover:bg-rally-subtle"
+                            class="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-myres-border bg-myres-subtle/70 text-myres-charcoal transition hover:border-myres-accent/40 hover:bg-myres-subtle"
                             aria-label="Close permissions modal"
                         >
                             <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15"/></svg>
@@ -629,13 +629,13 @@
                                         type="button"
                                         wire:click="applyEditPermissionPreset('{{ $key }}')"
                                         x-bind:class="matchesPreset('{{ $key }}')
-                                            ? 'border-rally-accent bg-rally-accent-soft text-rally-accent ring-1 ring-rally-accent/30 shadow-xs'
-                                            : 'border-rally-border bg-rally-subtle/60 text-rally-charcoal hover:border-rally-accent/45 hover:bg-rally-surface'"
+                                            ? 'border-myres-accent bg-myres-accent-soft text-myres-accent ring-1 ring-myres-accent/30 shadow-xs'
+                                            : 'border-myres-border bg-myres-subtle/60 text-myres-charcoal hover:border-myres-accent/45 hover:bg-myres-surface'"
                                         class="flex min-h-12 cursor-pointer flex-col items-start justify-center rounded-xl border px-3 py-2 text-left transition"
                                     >
                                         <span class="flex w-full items-center justify-between gap-1 text-[11px] font-bold leading-tight">
                                             <span class="truncate">{{ $preset['label'] }}</span>
-                                            <span x-show="matchesPreset('{{ $key }}')" class="h-2 w-2 shrink-0 rounded-full bg-rally-accent" aria-hidden="true"></span>
+                                            <span x-show="matchesPreset('{{ $key }}')" class="h-2 w-2 shrink-0 rounded-full bg-myres-accent" aria-hidden="true"></span>
                                         </span>
                                         <span class="mt-0.5 font-mono text-[10px] opacity-75 tabular-nums">
                                             {{ count($preset['permissions']) === 0 ? 'Read-only' : count($preset['permissions']).' enabled' }}
@@ -648,8 +648,8 @@
                                 @foreach ($standardPermissions as $perm)
                                     <label
                                         x-bind:class="has('{{ $perm->value }}')
-                                            ? 'border-rally-accent/45 bg-rally-accent-soft/45 dark:bg-rally-accent-soft'
-                                            : 'border-rally-border bg-rally-surface hover:border-rally-accent/30'"
+                                            ? 'border-myres-accent/45 bg-myres-accent-soft/45 dark:bg-myres-accent-soft'
+                                            : 'border-myres-border bg-myres-surface hover:border-myres-accent/30'"
                                         class="flex cursor-pointer items-start justify-between gap-3 rounded-2xl border p-3.5 transition duration-150"
                                     >
                                         <input
@@ -659,12 +659,12 @@
                                             class="peer sr-only"
                                         >
                                         <span class="min-w-0">
-                                            <span class="block text-xs font-bold text-rally-ink leading-snug">{{ $perm->label() }}</span>
-                                            <span class="mt-0.5 block text-[11px] leading-relaxed text-rally-muted">{{ $perm->description() }}</span>
+                                            <span class="block text-xs font-bold text-myres-ink leading-snug">{{ $perm->label() }}</span>
+                                            <span class="mt-0.5 block text-[11px] leading-relaxed text-myres-muted">{{ $perm->description() }}</span>
                                         </span>
                                         <span
-                                            x-bind:class="has('{{ $perm->value }}') ? 'bg-rally-accent' : 'bg-rally-border dark:bg-white/15'"
-                                            class="relative mt-1 inline-flex h-6 w-10 shrink-0 items-center rounded-full transition-colors duration-200 peer-focus-visible:ring-2 peer-focus-visible:ring-rally-accent peer-focus-visible:ring-offset-2"
+                                            x-bind:class="has('{{ $perm->value }}') ? 'bg-myres-accent' : 'bg-myres-border dark:bg-white/15'"
+                                            class="relative mt-1 inline-flex h-6 w-10 shrink-0 items-center rounded-full transition-colors duration-200 peer-focus-visible:ring-2 peer-focus-visible:ring-myres-accent peer-focus-visible:ring-offset-2"
                                             aria-hidden="true"
                                         >
                                             <span
@@ -690,14 +690,14 @@
                                         class="peer sr-only"
                                     >
                                     <span class="min-w-0">
-                                        <span class="flex flex-wrap items-center gap-2 text-xs font-bold text-rally-ink">
+                                        <span class="flex flex-wrap items-center gap-2 text-xs font-bold text-myres-ink">
                                             <span>{{ $perm->label() }}</span>
                                             <span class="rounded-full bg-slot-waitlist-bg px-2 py-0.5 font-mono text-[10px] font-bold text-slot-waitlist-fg">Sensitive Opt-In</span>
                                         </span>
-                                        <span class="mt-1 block text-[11px] leading-relaxed text-rally-muted">{{ $perm->description() }}</span>
+                                        <span class="mt-1 block text-[11px] leading-relaxed text-myres-muted">{{ $perm->description() }}</span>
                                     </span>
                                     <span
-                                        x-bind:class="has('{{ $perm->value }}') ? 'bg-slot-waitlist-border' : 'bg-rally-border dark:bg-white/15'"
+                                        x-bind:class="has('{{ $perm->value }}') ? 'bg-slot-waitlist-border' : 'bg-myres-border dark:bg-white/15'"
                                         class="relative mt-1 inline-flex h-6 w-10 shrink-0 items-center rounded-full transition-colors duration-200 peer-focus-visible:ring-2 peer-focus-visible:ring-slot-waitlist-border peer-focus-visible:ring-offset-2"
                                         aria-hidden="true"
                                     >
@@ -712,14 +712,14 @@
                             @error('editPermissions.*') <p class="text-xs font-medium text-slot-danger-fg">{{ $message }}</p> @enderror
                         </div>
 
-                        <div class="flex shrink-0 flex-col gap-3 border-t border-rally-border bg-rally-subtle/75 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-7">
-                            <div class="hidden items-center gap-2 text-xs text-rally-muted sm:flex">
-                                <span class="h-2 w-2 rounded-full bg-rally-accent" aria-hidden="true"></span>
-                                <span class="font-semibold text-rally-ink" x-text="activePresetLabel()"></span>
+                        <div class="flex shrink-0 flex-col gap-3 border-t border-myres-border bg-myres-subtle/75 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-7">
+                            <div class="hidden items-center gap-2 text-xs text-myres-muted sm:flex">
+                                <span class="h-2 w-2 rounded-full bg-myres-accent" aria-hidden="true"></span>
+                                <span class="font-semibold text-myres-ink" x-text="activePresetLabel()"></span>
                             </div>
                             <div class="flex w-full items-center gap-2.5 sm:w-auto">
-                                <x-rally.button type="button" variant="ghost" wire:click="closeAllModals" class="flex-1 sm:flex-none">Cancel</x-rally.button>
-                                <x-rally.button
+                                <x-myres.button type="button" variant="ghost" wire:click="closeAllModals" class="flex-1 sm:flex-none">Cancel</x-myres.button>
+                                <x-myres.button
                                     type="submit"
                                     variant="primary"
                                     :arrow="true"
@@ -729,7 +729,7 @@
                                 >
                                     <span wire:loading.remove wire:target="saveStaffPermissions">Save Permissions</span>
                                     <span wire:loading wire:target="saveStaffPermissions">Saving…</span>
-                                </x-rally.button>
+                                </x-myres.button>
                             </div>
                         </div>
                     </form>
@@ -739,32 +739,32 @@
 
         {{-- MODAL 3: EDIT STAFF PROFILE --}}
         @if ($showEditModal)
-            <div class="rally-modal-backdrop fixed inset-0 z-50 flex items-end justify-center bg-rally-ink-deep/75 p-0 backdrop-blur-[3px] sm:items-center sm:p-4" wire:click.self="closeAllModals">
-                <div class="rally-sheet-enter max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-[28px] border border-rally-border bg-rally-surface shadow-[var(--shadow-rally-float)] sm:rounded-[28px]" role="dialog" aria-modal="true" aria-labelledby="edit-staff-title">
-                    <div class="flex items-start justify-between gap-3 border-b border-rally-border px-6 py-4">
+            <div class="myres-modal-backdrop fixed inset-0 z-50 flex items-end justify-center bg-myres-ink-deep/75 p-0 backdrop-blur-[3px] sm:items-center sm:p-4" wire:click.self="closeAllModals">
+                <div class="myres-sheet-enter max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-[28px] border border-myres-border bg-myres-surface shadow-[var(--shadow-myres-float)] sm:rounded-[28px]" role="dialog" aria-modal="true" aria-labelledby="edit-staff-title">
+                    <div class="flex items-start justify-between gap-3 border-b border-myres-border px-6 py-4">
                         <div>
-                            <h3 id="edit-staff-title" class="font-display text-lg font-bold tracking-tight text-rally-ink">Edit Staff Profile</h3>
-                            <p class="mt-0.5 text-xs text-rally-muted">Update display name or sign-in email.</p>
+                            <h3 id="edit-staff-title" class="font-display text-lg font-bold tracking-tight text-myres-ink">Edit Staff Profile</h3>
+                            <p class="mt-0.5 text-xs text-myres-muted">Update display name or sign-in email.</p>
                         </div>
-                        <button type="button" wire:click="closeAllModals" class="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-rally-border bg-rally-subtle/70 text-rally-charcoal hover:bg-rally-subtle" aria-label="Close edit modal">
+                        <button type="button" wire:click="closeAllModals" class="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-myres-border bg-myres-subtle/70 text-myres-charcoal hover:bg-myres-subtle" aria-label="Close edit modal">
                             <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15"/></svg>
                         </button>
                     </div>
 
                     <form wire:submit="saveStaff" class="space-y-4 p-6">
                         <div>
-                            <label for="staff-edit-name" class="block text-xs font-bold text-rally-charcoal">Full Name</label>
-                            <input id="staff-edit-name" type="text" wire:model="editName" required class="mt-1.5 min-h-11 w-full rounded-[12px] border border-rally-border bg-rally-subtle px-3.5 text-sm text-rally-ink focus:border-rally-accent focus:bg-rally-surface focus:ring-2 focus:ring-rally-accent/20 focus:outline-none">
+                            <label for="staff-edit-name" class="block text-xs font-bold text-myres-charcoal">Full Name</label>
+                            <input id="staff-edit-name" type="text" wire:model="editName" required class="mt-1.5 min-h-11 w-full rounded-[12px] border border-myres-border bg-myres-subtle px-3.5 text-sm text-myres-ink focus:border-myres-accent focus:bg-myres-surface focus:ring-2 focus:ring-myres-accent/20 focus:outline-none">
                             @error('editName') <p class="mt-1 text-xs font-medium text-slot-danger-fg">{{ $message }}</p> @enderror
                         </div>
                         <div>
-                            <label for="staff-edit-email" class="block text-xs font-bold text-rally-charcoal">Login Email</label>
-                            <input id="staff-edit-email" type="email" wire:model="editEmail" required class="mt-1.5 min-h-11 w-full rounded-[12px] border border-rally-border bg-rally-subtle px-3.5 text-sm text-rally-ink focus:border-rally-accent focus:bg-rally-surface focus:ring-2 focus:ring-rally-accent/20 focus:outline-none">
+                            <label for="staff-edit-email" class="block text-xs font-bold text-myres-charcoal">Login Email</label>
+                            <input id="staff-edit-email" type="email" wire:model="editEmail" required class="mt-1.5 min-h-11 w-full rounded-[12px] border border-myres-border bg-myres-subtle px-3.5 text-sm text-myres-ink focus:border-myres-accent focus:bg-myres-surface focus:ring-2 focus:ring-myres-accent/20 focus:outline-none">
                             @error('editEmail') <p class="mt-1 text-xs font-medium text-slot-danger-fg">{{ $message }}</p> @enderror
                         </div>
                         <div class="flex gap-2.5 pt-2">
-                            <x-rally.button type="button" variant="ghost" wire:click="closeAllModals" class="flex-1">Cancel</x-rally.button>
-                            <x-rally.button type="submit" variant="primary" wire:loading.attr="disabled" wire:target="saveStaff" class="flex-1">Save Changes</x-rally.button>
+                            <x-myres.button type="button" variant="ghost" wire:click="closeAllModals" class="flex-1">Cancel</x-myres.button>
+                            <x-myres.button type="submit" variant="primary" wire:loading.attr="disabled" wire:target="saveStaff" class="flex-1">Save Changes</x-myres.button>
                         </div>
                     </form>
                 </div>
@@ -773,7 +773,7 @@
 
         {{-- MODAL 4: RESET STAFF PASSWORD --}}
         @if ($showResetPasswordModal)
-            <div class="rally-modal-backdrop fixed inset-0 z-50 flex items-end justify-center bg-rally-ink-deep/75 p-0 backdrop-blur-[3px] sm:items-center sm:p-4" wire:click.self="closeAllModals">
+            <div class="myres-modal-backdrop fixed inset-0 z-50 flex items-end justify-center bg-myres-ink-deep/75 p-0 backdrop-blur-[3px] sm:items-center sm:p-4" wire:click.self="closeAllModals">
                 <div
                     x-data="{
                         showResetPass: false,
@@ -786,23 +786,23 @@
                             this.showResetPass = true;
                         },
                     }"
-                    class="rally-sheet-enter max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-[28px] border border-rally-border bg-rally-surface shadow-[var(--shadow-rally-float)] sm:rounded-[28px]"
+                    class="myres-sheet-enter max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-[28px] border border-myres-border bg-myres-surface shadow-[var(--shadow-myres-float)] sm:rounded-[28px]"
                     role="dialog"
                     aria-modal="true"
                     aria-labelledby="reset-staff-pass-title"
                 >
-                    <div class="flex items-start justify-between gap-3 border-b border-rally-border px-6 py-4">
+                    <div class="flex items-start justify-between gap-3 border-b border-myres-border px-6 py-4">
                         <div class="min-w-0">
-                            <h3 id="reset-staff-pass-title" class="font-display text-lg font-bold tracking-tight text-rally-ink">Reset Staff Password</h3>
-                            <p class="mt-0.5 truncate font-mono text-xs text-rally-muted">{{ $resetPasswordStaffLabel }}</p>
+                            <h3 id="reset-staff-pass-title" class="font-display text-lg font-bold tracking-tight text-myres-ink">Reset Staff Password</h3>
+                            <p class="mt-0.5 truncate font-mono text-xs text-myres-muted">{{ $resetPasswordStaffLabel }}</p>
                         </div>
-                        <button type="button" wire:click="closeAllModals" class="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-rally-border bg-rally-subtle/70 text-rally-charcoal hover:bg-rally-subtle" aria-label="Close password modal">
+                        <button type="button" wire:click="closeAllModals" class="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-myres-border bg-myres-subtle/70 text-myres-charcoal hover:bg-myres-subtle" aria-label="Close password modal">
                             <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15"/></svg>
                         </button>
                     </div>
 
                     <form wire:submit="confirmResetPassword" class="space-y-4 p-6">
-                        <p class="rounded-xl border border-rally-border bg-rally-cream px-3.5 py-2.5 text-xs text-rally-muted">
+                        <p class="rounded-xl border border-myres-border bg-myres-cream px-3.5 py-2.5 text-xs text-myres-muted">
                             Saving a new password immediately signs this staff account out of all active devices.
                         </p>
 
@@ -814,11 +814,11 @@
 
                         <div>
                             <div class="flex items-center justify-between gap-2">
-                                <label for="staff-reset-pass" class="block text-xs font-bold text-rally-charcoal">New Password</label>
+                                <label for="staff-reset-pass" class="block text-xs font-bold text-myres-charcoal">New Password</label>
                                 <button
                                     type="button"
                                     x-on:click="generateResetPassword()"
-                                    class="inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-lg px-2 text-[11px] font-bold text-rally-accent hover:bg-rally-accent-soft"
+                                    class="inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-lg px-2 text-[11px] font-bold text-myres-accent hover:bg-myres-accent-soft"
                                 >
                                     <span>Generate strong password</span>
                                 </button>
@@ -831,12 +831,12 @@
                                     required
                                     autocomplete="new-password"
                                     placeholder="Minimum 8 characters"
-                                    class="min-h-11 w-full rounded-[12px] border border-rally-border bg-rally-subtle px-3.5 pr-12 font-mono text-sm text-rally-ink placeholder:font-sans focus:border-rally-accent focus:bg-rally-surface focus:ring-2 focus:ring-rally-accent/20 focus:outline-none"
+                                    class="min-h-11 w-full rounded-[12px] border border-myres-border bg-myres-subtle px-3.5 pr-12 font-mono text-sm text-myres-ink placeholder:font-sans focus:border-myres-accent focus:bg-myres-surface focus:ring-2 focus:ring-myres-accent/20 focus:outline-none"
                                 >
                                 <button
                                     type="button"
                                     x-on:click="showResetPass = !showResetPass"
-                                    class="absolute top-1/2 right-1 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-rally-muted hover:bg-rally-surface hover:text-rally-ink"
+                                    class="absolute top-1/2 right-1 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-myres-muted hover:bg-myres-surface hover:text-myres-ink"
                                     x-bind:aria-label="showResetPass ? 'Hide password' : 'Show password'"
                                 >
                                     <svg x-show="!showResetPass" class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -850,8 +850,8 @@
                             @error('resetPasswordValue') <p class="mt-1 text-xs font-medium text-slot-danger-fg">{{ $message }}</p> @enderror
                         </div>
                         <div class="flex gap-2.5 pt-1">
-                            <x-rally.button type="button" variant="ghost" wire:click="closeAllModals" class="flex-1">Cancel</x-rally.button>
-                            <x-rally.button type="submit" variant="primary" wire:loading.attr="disabled" wire:target="confirmResetPassword" class="flex-1">Update Password</x-rally.button>
+                            <x-myres.button type="button" variant="ghost" wire:click="closeAllModals" class="flex-1">Cancel</x-myres.button>
+                            <x-myres.button type="submit" variant="primary" wire:loading.attr="disabled" wire:target="confirmResetPassword" class="flex-1">Update Password</x-myres.button>
                         </div>
                     </form>
                 </div>

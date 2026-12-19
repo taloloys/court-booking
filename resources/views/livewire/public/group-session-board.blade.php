@@ -16,7 +16,7 @@
             @if ($business)
                 <a
                     href="{{ route('businesses.show', ['business' => $business->slug]) }}"
-                    class="inline-flex min-h-11 items-center gap-1.5 text-xs font-semibold text-rally-on-dark-muted transition hover:text-rally-accent-light"
+                    class="inline-flex min-h-11 items-center gap-1.5 text-xs font-semibold text-myres-on-dark-muted transition hover:text-myres-accent-light"
                 >
                     <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M16 10H4M9 5l-5 5 5 5"/>
@@ -25,7 +25,7 @@
                 </a>
             @endif
 
-            <span class="inline-flex items-center gap-2 rounded-full border border-white/15 bg-rally-ink/80 px-3.5 py-1.5 font-mono text-[11px] font-semibold text-rally-on-dark">
+            <span class="inline-flex items-center gap-2 rounded-full border border-white/15 bg-myres-ink/80 px-3.5 py-1.5 font-mono text-[11px] font-semibold text-myres-on-dark">
                 <span class="h-2 w-2 animate-pulse rounded-full bg-slot-available-border"></span>
                 Live Board · Syncs every 8s
             </span>
@@ -35,10 +35,10 @@
         <div class="flex flex-col gap-5 pb-6 lg:flex-row lg:items-end lg:justify-between">
             <div class="max-w-2xl">
                 <div class="flex flex-wrap items-center gap-2.5">
-                    <span class="rounded-full border border-white/15 bg-rally-ink px-3 py-1 font-mono text-[11px] font-bold text-rally-accent-light uppercase">
+                    <span class="rounded-full border border-white/15 bg-myres-ink px-3 py-1 font-mono text-[11px] font-bold text-myres-accent-light uppercase">
                         {{ $sessionLabel }}
                     </span>
-                    <x-rally.status-pill
+                    <x-myres.status-pill
                         :variant="match ($session->status) {
                             GroupSessionStatus::Open => 'confirmed',
                             GroupSessionStatus::InProgress => 'accent',
@@ -53,27 +53,27 @@
                         @if ($board['waitlistCount'] > 0)
                             · {{ $board['waitlistCount'] }} WAITLIST
                         @endif
-                    </x-rally.status-pill>
+                    </x-myres.status-pill>
                 </div>
 
                 <h1 class="font-display mt-3 text-3xl font-semibold tracking-[-0.025em] text-white uppercase sm:text-5xl">
                     {{ $session->title }}
                 </h1>
 
-                <p class="mt-2 text-sm text-rally-on-dark-muted">
-                    {{ $business?->name }} · {{ $session->bookableUnit?->name }} · {{ $session->formattedDate() }} · <span class="font-mono">{{ $session->formattedTimeWindow() }}</span> · <strong class="text-rally-on-dark">{{ $session->formattedRate() }}</strong>
+                <p class="mt-2 text-sm text-myres-on-dark-muted">
+                    {{ $business?->name }} · {{ $session->bookableUnit?->name }} · {{ $session->formattedDate() }} · <span class="font-mono">{{ $session->formattedTimeWindow() }}</span> · <strong class="text-myres-on-dark">{{ $session->formattedRate() }}</strong>
                 </p>
 
                 <div class="mt-4 max-w-md">
                     <div class="h-2 w-full overflow-hidden rounded-full bg-white/12">
                         <div
-                            class="h-full rounded-full bg-gradient-to-r from-rally-accent to-rally-accent-light transition-all duration-300"
+                            class="h-full rounded-full bg-gradient-to-r from-myres-accent to-myres-accent-light transition-all duration-300"
                             style="width: {{ $board['capacityPercent'] }}%"
                         ></div>
                     </div>
-                    <div class="mt-1.5 flex items-center justify-between font-mono text-[11px] text-rally-on-dark-muted tabular-nums">
+                    <div class="mt-1.5 flex items-center justify-between font-mono text-[11px] text-myres-on-dark-muted tabular-nums">
                         <span>{{ $board['activeRosterCount'] }} / {{ $session->max_participants }} active spots taken</span>
-                        <span class="text-rally-accent-light">
+                        <span class="text-myres-accent-light">
                             @if ($board['spotsLeft'] > 0)
                                 {{ $board['spotsLeft'] }} {{ $board['spotsLeft'] === 1 ? 'spot' : 'spots' }} open
                             @else
@@ -86,16 +86,16 @@
 
             <div class="flex flex-wrap items-center gap-3">
                 @if ($canJoin)
-                    <x-rally.button
+                    <x-myres.button
                         type="button"
                         wire:click="openJoinModal"
                         variant="primary"
                         :arrow="true"
                     >
                         {{ $board['isFull'] ? 'Join Waitlist' : "Join {$sessionLabel}" }}
-                    </x-rally.button>
+                    </x-myres.button>
                 @else
-                    <span class="inline-flex min-h-12 items-center rounded-xl border border-white/15 bg-rally-ink px-4 text-xs font-semibold text-rally-on-dark-muted">
+                    <span class="inline-flex min-h-12 items-center rounded-xl border border-white/15 bg-myres-ink px-4 text-xs font-semibold text-myres-on-dark-muted">
                         {{ $isPaused ? 'Registrations Paused' : "Session {$session->status->label()}" }}
                     </span>
                 @endif
@@ -109,15 +109,15 @@
         @endif
 
         @if ($myRegistration)
-            <div class="mb-6 flex flex-col justify-between gap-3 rounded-2xl border border-rally-accent-light/40 bg-rally-ink px-5 py-4 sm:flex-row sm:items-center">
+            <div class="mb-6 flex flex-col justify-between gap-3 rounded-2xl border border-myres-accent-light/40 bg-myres-ink px-5 py-4 sm:flex-row sm:items-center">
                 <div class="flex items-center gap-3.5">
-                    <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-rally-accent font-mono text-sm font-bold text-white tabular-nums">
+                    <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-myres-accent font-mono text-sm font-bold text-white tabular-nums">
                         #{{ $myRegistration->queue_number }}
                     </span>
                     <div>
                         <div class="flex flex-wrap items-center gap-2">
-                            <span class="text-sm font-bold text-rally-on-dark">Your Spot: {{ $myRegistration->participant_name }}</span>
-                            <x-rally.status-pill
+                            <span class="text-sm font-bold text-myres-on-dark">Your Spot: {{ $myRegistration->participant_name }}</span>
+                            <x-myres.status-pill
                                 :variant="match ($myRegistration->status) {
                                     RegistrationStatus::Active => 'accent',
                                     RegistrationStatus::CheckedIn => 'confirmed',
@@ -126,9 +126,9 @@
                                 }"
                             >
                                 {{ $myRegistration->status === RegistrationStatus::Active ? 'Active Now' : $myRegistration->status->label() }}
-                            </x-rally.status-pill>
+                            </x-myres.status-pill>
                         </div>
-                        <p class="mt-0.5 text-xs text-rally-on-dark-muted">
+                        <p class="mt-0.5 text-xs text-myres-on-dark-muted">
                             @if ($myRegistration->status === RegistrationStatus::Registered)
                                 Show your name &amp; #{{ $myRegistration->queue_number }} at the front desk to check in and pay {{ $session->formattedRate() }}.
                             @elseif ($myRegistration->status === RegistrationStatus::Waitlist)
@@ -147,7 +147,7 @@
                         type="button"
                         wire:click="leaveSession"
                         wire:confirm="Leave this {{ strtolower($sessionLabel) }} session and release your spot?"
-                        class="min-h-11 shrink-0 cursor-pointer rounded-xl border border-white/18 bg-rally-ink-deep px-4 text-xs font-bold text-rally-on-dark-muted transition hover:border-slot-danger-fg hover:text-white"
+                        class="min-h-11 shrink-0 cursor-pointer rounded-xl border border-white/18 bg-myres-ink-deep px-4 text-xs font-bold text-myres-on-dark-muted transition hover:border-slot-danger-fg hover:text-white"
                     >
                         Leave Session
                     </button>
@@ -155,12 +155,12 @@
             </div>
         @endif
 
-        <x-rally.section-divider theme="dark" />
+        <x-myres.section-divider theme="dark" />
 
         {{-- Live Paddle Stack Board --}}
         <div class="mt-7 grid grid-cols-1 gap-6 lg:grid-cols-12">
             <div class="flex flex-col gap-6 lg:col-span-8">
-                <x-rally.court-net-diagram
+                <x-myres.court-net-diagram
                     :side-a="$board['sideA']"
                     :side-b="$board['sideB']"
                     :round-started-at="$session->current_round_started_at"
@@ -168,13 +168,13 @@
                 />
 
                 {{-- On Deck (Next 4 Up) --}}
-                <div class="rounded-2xl border border-rally-accent-light/40 bg-rally-ink/80 p-5 sm:p-6">
+                <div class="rounded-2xl border border-myres-accent-light/40 bg-myres-ink/80 p-5 sm:p-6">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div class="flex items-center gap-2.5">
-                            <span class="rounded-md bg-rally-accent px-2.5 py-0.5 font-mono text-xs font-bold text-white">ON DECK</span>
-                            <h2 class="text-lg font-bold text-rally-on-dark">Next {{ $session->batch_size }} Up</h2>
+                            <span class="rounded-md bg-myres-accent px-2.5 py-0.5 font-mono text-xs font-bold text-white">ON DECK</span>
+                            <h2 class="text-lg font-bold text-myres-on-dark">Next {{ $session->batch_size }} Up</h2>
                         </div>
-                        <span class="font-mono text-xs font-semibold text-rally-accent-light tabular-nums">
+                        <span class="font-mono text-xs font-semibold text-myres-accent-light tabular-nums">
                             {{ $board['onDeck']->count() }} READY
                         </span>
                     </div>
@@ -182,24 +182,24 @@
                     @if ($board['onDeck']->isNotEmpty())
                         <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
                             @foreach ($board['onDeck'] as $player)
-                                <div wire:key="on-deck-{{ $player->id }}" class="flex items-center justify-between rounded-xl border border-rally-accent-light/30 bg-rally-ink-deep/85 px-4 py-3.5">
+                                <div wire:key="on-deck-{{ $player->id }}" class="flex items-center justify-between rounded-xl border border-myres-accent-light/30 bg-myres-ink-deep/85 px-4 py-3.5">
                                     <div class="flex items-center gap-3">
-                                        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-rally-accent font-mono text-xs font-bold text-white tabular-nums">
+                                        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-myres-accent font-mono text-xs font-bold text-white tabular-nums">
                                             #{{ $player->queue_number }}
                                         </span>
                                         <div>
-                                            <div class="text-sm font-bold text-rally-on-dark">{{ $player->participant_name }}</div>
-                                            <div class="text-xs text-rally-on-dark-muted">
+                                            <div class="text-sm font-bold text-myres-on-dark">{{ $player->participant_name }}</div>
+                                            <div class="text-xs text-myres-on-dark-muted">
                                                 {{ $player->skillLabel() }} · {{ $player->games_played }} {{ $player->games_played === 1 ? 'game' : 'games' }}
                                             </div>
                                         </div>
                                     </div>
-                                    <span class="font-mono text-xs font-bold text-rally-accent-light">Next Up</span>
+                                    <span class="font-mono text-xs font-bold text-myres-accent-light">Next Up</span>
                                 </div>
                             @endforeach
                         </div>
                     @else
-                        <p class="mt-4 rounded-xl border border-dashed border-white/15 bg-rally-ink-deep/60 p-4 text-xs text-rally-on-dark-muted">
+                        <p class="mt-4 rounded-xl border border-dashed border-white/15 bg-myres-ink-deep/60 p-4 text-xs text-myres-on-dark-muted">
                             Waiting for players to check in at the court desk. Checked-in players line up here automatically.
                         </p>
                     @endif
@@ -209,66 +209,66 @@
             {{-- Right Column: Waiting Queue, Registered (Pre-Check-In), Waitlist --}}
             <aside class="flex flex-col gap-5 lg:col-span-4">
                 {{-- Checked-In Waiting Queue --}}
-                <div class="rounded-2xl border border-white/12 bg-rally-ink/75 p-5">
+                <div class="rounded-2xl border border-white/12 bg-myres-ink/75 p-5">
                     <div class="flex items-center justify-between pb-3">
-                        <h2 class="text-base font-bold text-rally-on-dark">Paddle Queue</h2>
-                        <span class="font-mono text-xs font-bold text-rally-on-dark-muted tabular-nums">
+                        <h2 class="text-base font-bold text-myres-on-dark">Paddle Queue</h2>
+                        <span class="font-mono text-xs font-bold text-myres-on-dark-muted tabular-nums">
                             {{ $board['waitingQueue']->count() }} WAITING
                         </span>
                     </div>
-                    <x-rally.section-divider theme="dark" />
+                    <x-myres.section-divider theme="dark" />
                     @if ($board['waitingQueue']->isNotEmpty())
                         <ol class="mt-3 divide-y divide-white/10">
                             @foreach ($board['waitingQueue'] as $idx => $player)
                                 <li wire:key="waiting-{{ $player->id }}" class="flex items-center justify-between py-2.5 text-sm">
                                     <div class="flex items-center gap-3">
-                                        <span class="font-mono text-xs font-bold text-rally-on-dark-muted tabular-nums">#{{ $player->queue_number }}</span>
+                                        <span class="font-mono text-xs font-bold text-myres-on-dark-muted tabular-nums">#{{ $player->queue_number }}</span>
                                         <div>
-                                            <div class="font-medium text-rally-on-dark">{{ $player->participant_name }}</div>
-                                            <div class="text-[11px] text-rally-on-dark-muted">{{ $player->skillLabel() }} · {{ $player->games_played }} played</div>
+                                            <div class="font-medium text-myres-on-dark">{{ $player->participant_name }}</div>
+                                            <div class="text-[11px] text-myres-on-dark-muted">{{ $player->skillLabel() }} · {{ $player->games_played }} played</div>
                                         </div>
                                     </div>
-                                    <span class="font-mono text-xs text-rally-on-dark-muted tabular-nums">Queue +{{ $idx + 1 }}</span>
+                                    <span class="font-mono text-xs text-myres-on-dark-muted tabular-nums">Queue +{{ $idx + 1 }}</span>
                                 </li>
                             @endforeach
                         </ol>
                     @else
-                        <p class="mt-3 text-xs text-rally-on-dark-muted">No extra checked-in players waiting behind On Deck yet.</p>
+                        <p class="mt-3 text-xs text-myres-on-dark-muted">No extra checked-in players waiting behind On Deck yet.</p>
                     @endif
                 </div>
 
                 {{-- Registered (Awaiting Court Check-In) --}}
-                <div class="rounded-2xl border border-white/12 bg-rally-ink/75 p-5">
+                <div class="rounded-2xl border border-white/12 bg-myres-ink/75 p-5">
                     <div class="flex items-center justify-between pb-3">
-                        <h3 class="text-sm font-bold text-rally-on-dark">Registered Roster</h3>
-                        <span class="font-mono text-xs font-bold text-rally-accent-light tabular-nums">
+                        <h3 class="text-sm font-bold text-myres-on-dark">Registered Roster</h3>
+                        <span class="font-mono text-xs font-bold text-myres-accent-light tabular-nums">
                             {{ $board['registered']->count() }} PRE-CHECK-IN
                         </span>
                     </div>
-                    <x-rally.section-divider theme="dark" />
+                    <x-myres.section-divider theme="dark" />
                     @if ($board['registered']->isNotEmpty())
                         <ul class="mt-3 flex flex-col gap-2 text-xs">
                             @foreach ($board['registered'] as $player)
                                 <li wire:key="registered-{{ $player->id }}" class="flex items-center justify-between rounded-xl border border-white/8 bg-white/5 px-3 py-2.5">
-                                    <span class="font-medium text-rally-on-dark">#{{ $player->queue_number }} · {{ $player->participant_name }}</span>
-                                    <span class="font-mono text-[11px] text-rally-on-dark-muted">{{ $player->skillLabel() }}</span>
+                                    <span class="font-medium text-myres-on-dark">#{{ $player->queue_number }} · {{ $player->participant_name }}</span>
+                                    <span class="font-mono text-[11px] text-myres-on-dark-muted">{{ $player->skillLabel() }}</span>
                                 </li>
                             @endforeach
                         </ul>
                     @else
-                        <p class="mt-3 text-xs text-rally-on-dark-muted">All registered players are checked in (or no signups yet).</p>
+                        <p class="mt-3 text-xs text-myres-on-dark-muted">All registered players are checked in (or no signups yet).</p>
                     @endif
                 </div>
 
                 {{-- Overflow Waitlist --}}
-                <div class="rounded-2xl border border-slot-waitlist-border/45 bg-rally-ink/70 p-5">
+                <div class="rounded-2xl border border-slot-waitlist-border/45 bg-myres-ink/70 p-5">
                     <div class="flex items-center justify-between gap-2">
-                        <h3 class="text-sm font-bold text-rally-on-dark">Session Waitlist</h3>
-                        <x-rally.status-pill variant="waitlisted" class="font-mono tabular-nums">
+                        <h3 class="text-sm font-bold text-myres-on-dark">Session Waitlist</h3>
+                        <x-myres.status-pill variant="waitlisted" class="font-mono tabular-nums">
                             {{ $board['waitlistCount'] }} IN LINE
-                        </x-rally.status-pill>
+                        </x-myres.status-pill>
                     </div>
-                    <p class="mt-1.5 text-xs leading-relaxed text-rally-on-dark-muted">
+                    <p class="mt-1.5 text-xs leading-relaxed text-myres-on-dark-muted">
                         Capped at {{ $session->max_participants }} active players. If a spot opens, the court host promotes the next person in order.
                     </p>
 
@@ -276,13 +276,13 @@
                         <ul class="mt-3 flex flex-col gap-2 text-xs">
                             @foreach ($board['waitlist'] as $idx => $player)
                                 <li wire:key="waitlist-{{ $player->id }}" class="flex items-center justify-between rounded-xl border border-white/8 bg-white/5 px-3 py-2.5">
-                                    <span class="font-medium text-rally-on-dark">#{{ $player->queue_number }} · {{ $player->participant_name }}</span>
-                                    <span class="font-mono text-rally-on-dark-muted">Waitlist #{{ $idx + 1 }}</span>
+                                    <span class="font-medium text-myres-on-dark">#{{ $player->queue_number }} · {{ $player->participant_name }}</span>
+                                    <span class="font-mono text-myres-on-dark-muted">Waitlist #{{ $idx + 1 }}</span>
                                 </li>
                             @endforeach
                         </ul>
                     @else
-                        <p class="mt-3 text-xs text-rally-on-dark-muted">No players on the waitlist right now.</p>
+                        <p class="mt-3 text-xs text-myres-on-dark-muted">No players on the waitlist right now.</p>
                     @endif
                 </div>
             </aside>
@@ -297,24 +297,24 @@
                 aria-modal="true"
                 aria-labelledby="openplay-modal-heading"
             >
-                <div class="rally-sheet-enter max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-rally-border bg-rally-surface p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-rally-charcoal shadow-[var(--shadow-rally-float)] sm:rounded-3xl sm:p-6">
-                    <div class="mx-auto mb-4 h-1.5 w-12 rounded-full bg-rally-border sm:hidden" aria-hidden="true"></div>
+                <div class="myres-sheet-enter max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-myres-border bg-myres-surface p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-myres-charcoal shadow-[var(--shadow-myres-float)] sm:rounded-3xl sm:p-6">
+                    <div class="mx-auto mb-4 h-1.5 w-12 rounded-full bg-myres-border sm:hidden" aria-hidden="true"></div>
                     <div class="flex items-start justify-between gap-3">
                         <div>
-                            <x-rally.status-pill :variant="$board['isFull'] ? 'waitlisted' : 'confirmed'">
+                            <x-myres.status-pill :variant="$board['isFull'] ? 'waitlisted' : 'confirmed'">
                                 {{ $board['isFull'] ? "Session Full ({$board['activeRosterCount']}/{$session->max_participants})" : "{$board['spotsLeft']} Spots Left · {$session->formattedRate()}" }}
-                            </x-rally.status-pill>
-                            <h3 id="openplay-modal-heading" class="mt-2 text-xl font-bold tracking-tight text-rally-ink">
+                            </x-myres.status-pill>
+                            <h3 id="openplay-modal-heading" class="mt-2 text-xl font-bold tracking-tight text-myres-ink">
                                 {{ $board['isFull'] ? 'Join Session Waitlist' : "Join {$sessionLabel}" }}
                             </h3>
-                            <p class="mt-1 text-xs text-rally-muted">
+                            <p class="mt-1 text-xs text-myres-muted">
                                 No signup needed. Pay {{ $session->formattedRate() }} at court check-in.
                             </p>
                         </div>
                         <button
                             type="button"
                             wire:click="closeJoinModal"
-                            class="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-rally-border text-rally-charcoal hover:bg-rally-subtle"
+                            class="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-myres-border text-myres-charcoal hover:bg-myres-subtle"
                             aria-label="Close registration modal"
                         >
                             <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
@@ -331,14 +331,14 @@
 
                     <form wire:submit="submitRegistration" class="mt-4 flex flex-col gap-3.5">
                         <div>
-                            <label for="op-player-name" class="block text-xs font-semibold text-rally-charcoal">Your Name</label>
+                            <label for="op-player-name" class="block text-xs font-semibold text-myres-charcoal">Your Name</label>
                             <input
                                 id="op-player-name"
                                 type="text"
                                 wire:model="participantName"
                                 required
                                 placeholder="e.g. Jordan Reyes"
-                                class="mt-1 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 text-sm focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                                class="mt-1 min-h-12 w-full rounded-xl border border-myres-border bg-myres-subtle px-3.5 text-sm focus:border-myres-accent focus:bg-myres-surface focus:outline-none"
                             >
                             @error('participantName')
                                 <p class="mt-1 text-xs font-medium text-slot-danger-fg">{{ $message }}</p>
@@ -346,7 +346,7 @@
                         </div>
 
                         <div>
-                            <label for="op-player-phone" class="block text-xs font-semibold text-rally-charcoal">Mobile Number</label>
+                            <label for="op-player-phone" class="block text-xs font-semibold text-myres-charcoal">Mobile Number</label>
                             <input
                                 id="op-player-phone"
                                 type="tel"
@@ -359,7 +359,7 @@
                                 title="Enter 10 to 13 digits only (e.g. 09178882210)"
                                 placeholder="09178882210"
                                 oninput="const d = this.value.replace(/\D/g, ''); this.value = (d.length > 13 ? d.slice(-11) : d).slice(0, 13);"
-                                class="mt-1 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 font-mono text-sm placeholder:font-normal placeholder:text-rally-muted/45 focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                                class="mt-1 min-h-12 w-full rounded-xl border border-myres-border bg-myres-subtle px-3.5 font-mono text-sm placeholder:font-normal placeholder:text-myres-muted/45 focus:border-myres-accent focus:bg-myres-surface focus:outline-none"
                             >
                             @error('contact')
                                 <p class="mt-1 text-xs font-medium text-slot-danger-fg">{{ $message }}</p>
@@ -367,11 +367,11 @@
                         </div>
 
                         <div>
-                            <label for="op-skill-level" class="block text-xs font-semibold text-rally-charcoal">Skill Level <span class="font-normal text-rally-muted">(Optional)</span></label>
+                            <label for="op-skill-level" class="block text-xs font-semibold text-myres-charcoal">Skill Level <span class="font-normal text-myres-muted">(Optional)</span></label>
                             <select
                                 id="op-skill-level"
                                 wire:model="skillLevel"
-                                class="mt-1 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 text-sm text-rally-charcoal focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                                class="mt-1 min-h-12 w-full rounded-xl border border-myres-border bg-myres-subtle px-3.5 text-sm text-myres-charcoal focus:border-myres-accent focus:bg-myres-surface focus:outline-none"
                             >
                                 @foreach ($skillLevels as $value => $label)
                                     <option value="{{ $value }}">{{ $label }}</option>
@@ -380,13 +380,13 @@
                         </div>
 
                         <div class="flex gap-3 pt-1">
-                            <x-rally.button type="button" variant="ghost" wire:click="closeJoinModal" class="flex-1">
+                            <x-myres.button type="button" variant="ghost" wire:click="closeJoinModal" class="flex-1">
                                 Cancel
-                            </x-rally.button>
-                            <x-rally.button type="submit" variant="primary" :arrow="true" class="flex-1" wire:loading.attr="disabled" wire:target="submitRegistration">
+                            </x-myres.button>
+                            <x-myres.button type="submit" variant="primary" :arrow="true" class="flex-1" wire:loading.attr="disabled" wire:target="submitRegistration">
                                 <span wire:loading.remove wire:target="submitRegistration">{{ $board['isFull'] ? 'Join Waitlist' : 'Confirm Spot' }}</span>
                                 <span wire:loading wire:target="submitRegistration">Submitting...</span>
-                            </x-rally.button>
+                            </x-myres.button>
                         </div>
                     </form>
                 </div>

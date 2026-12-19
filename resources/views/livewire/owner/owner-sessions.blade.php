@@ -6,11 +6,11 @@
     <section class="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
         <div class="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
             <div>
-                <span class="font-mono text-xs font-bold tracking-wider text-rally-accent uppercase">Drop-In Community Sessions</span>
-                <h1 class="mt-1 text-2xl font-bold tracking-tight text-rally-ink sm:text-3xl">
+                <span class="font-mono text-xs font-bold tracking-wider text-myres-accent uppercase">Drop-In Community Sessions</span>
+                <h1 class="mt-1 text-2xl font-bold tracking-tight text-myres-ink sm:text-3xl">
                     {{ $sessionLabel }} Manager
                 </h1>
-                <p class="mt-1 text-sm text-rally-muted">
+                <p class="mt-1 text-sm text-myres-muted">
                     Schedule capped drop-in sessions on any {{ strtolower($business->unit_label) }}. Hourly slots lock automatically to prevent double-booking.
                 </p>
             </div>
@@ -20,9 +20,9 @@
             {{-- Create New Open Play Session (Owner Only) --}}
             @if ($canManageBusiness)
                 <div class="lg:col-span-5">
-                <div class="rounded-3xl border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-card)]">
-                    <h2 class="text-base font-bold text-rally-ink">Schedule New {{ $sessionLabel }}</h2>
-                    <p class="mt-1 text-xs text-rally-muted">
+                <div class="rounded-3xl border border-myres-border bg-myres-surface p-6 shadow-[var(--shadow-myres-card)]">
+                    <h2 class="text-base font-bold text-myres-ink">Schedule New {{ $sessionLabel }}</h2>
+                    <p class="mt-1 text-xs text-myres-muted">
                         Locks the selected {{ strtolower($business->unit_label) }} across these hours and publishes a live join link for players.
                     </p>
 
@@ -34,14 +34,14 @@
 
                     <form wire:submit="createSession" class="mt-5 flex flex-col gap-4">
                         <div>
-                            <label for="session-title" class="block text-xs font-semibold text-rally-charcoal">Session Title</label>
+                            <label for="session-title" class="block text-xs font-semibold text-myres-charcoal">Session Title</label>
                             <input
                                 id="session-title"
                                 type="text"
                                 wire:model="title"
                                 required
                                 placeholder="e.g. Friday Night Open Play"
-                                class="mt-1 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3.5 text-sm focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                                class="mt-1 min-h-12 w-full rounded-xl border border-myres-border bg-myres-subtle px-3.5 text-sm focus:border-myres-accent focus:bg-myres-surface focus:outline-none"
                             >
                             @error('title')
                                 <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p>
@@ -50,11 +50,11 @@
 
                         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <div>
-                                <label for="session-unit" class="block text-xs font-semibold text-rally-charcoal">{{ $business->unit_label }}</label>
+                                <label for="session-unit" class="block text-xs font-semibold text-myres-charcoal">{{ $business->unit_label }}</label>
                                 <select
                                     id="session-unit"
                                     wire:model="bookableUnitId"
-                                    class="mt-1 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 text-sm text-rally-charcoal focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                                    class="mt-1 min-h-12 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 text-sm text-myres-charcoal focus:border-myres-accent focus:bg-myres-surface focus:outline-none"
                                 >
                                     @foreach ($units as $unit)
                                         <option value="{{ $unit->id }}">{{ $unit->name }}</option>
@@ -63,13 +63,13 @@
                                 @error('bookableUnitId') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                             </div>
                             <div>
-                                <label for="session-date" class="block text-xs font-semibold text-rally-charcoal">Date</label>
+                                <label for="session-date" class="block text-xs font-semibold text-myres-charcoal">Date</label>
                                 <input
                                     id="session-date"
                                     type="date"
                                     wire:model="sessionDate"
                                     required
-                                    class="mt-1 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-sm focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                                    class="mt-1 min-h-12 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 font-mono text-sm focus:border-myres-accent focus:bg-myres-surface focus:outline-none"
                                 >
                                 @error('sessionDate') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                             </div>
@@ -77,11 +77,11 @@
 
                         <div class="grid grid-cols-2 gap-3">
                             <div>
-                                <label for="session-start" class="block text-xs font-semibold text-rally-charcoal">Start Time</label>
+                                <label for="session-start" class="block text-xs font-semibold text-myres-charcoal">Start Time</label>
                                 <select
                                     id="session-start"
                                     wire:model="startTime"
-                                    class="mt-1 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-xs focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                                    class="mt-1 min-h-12 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 font-mono text-xs focus:border-myres-accent focus:bg-myres-surface focus:outline-none"
                                 >
                                     @foreach ($startOptions as $opt)
                                         <option value="{{ $opt['value'] }}">{{ $opt['label'] }}</option>
@@ -90,11 +90,11 @@
                                 @error('startTime') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                             </div>
                             <div>
-                                <label for="session-end" class="block text-xs font-semibold text-rally-charcoal">End Time</label>
+                                <label for="session-end" class="block text-xs font-semibold text-myres-charcoal">End Time</label>
                                 <select
                                     id="session-end"
                                     wire:model="endTime"
-                                    class="mt-1 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-xs focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                                    class="mt-1 min-h-12 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 font-mono text-xs focus:border-myres-accent focus:bg-myres-surface focus:outline-none"
                                 >
                                     @foreach ($endOptions as $opt)
                                         <option value="{{ $opt['value'] }}">{{ $opt['label'] }}</option>
@@ -106,46 +106,46 @@
 
                         <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3">
                             <div>
-                                <label for="session-max" class="block text-xs font-semibold text-rally-charcoal">Max Players</label>
+                                <label for="session-max" class="block text-xs font-semibold text-myres-charcoal">Max Players</label>
                                 <input
                                     id="session-max"
                                     type="number"
                                     min="4"
                                     max="128"
                                     wire:model="maxParticipants"
-                                    class="mt-1 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-sm tabular-nums focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                                    class="mt-1 min-h-12 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 font-mono text-sm tabular-nums focus:border-myres-accent focus:bg-myres-surface focus:outline-none"
                                 >
                                 @error('maxParticipants') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                             </div>
                             <div>
-                                <label for="session-rate" class="block text-xs font-semibold text-rally-charcoal">Fee (₱)</label>
+                                <label for="session-rate" class="block text-xs font-semibold text-myres-charcoal">Fee (₱)</label>
                                 <input
                                     id="session-rate"
                                     type="number"
                                     min="0"
                                     step="1"
                                     wire:model="ratePerParticipant"
-                                    class="mt-1 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-sm tabular-nums focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                                    class="mt-1 min-h-12 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 font-mono text-sm tabular-nums focus:border-myres-accent focus:bg-myres-surface focus:outline-none"
                                 >
                                 @error('ratePerParticipant') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                             </div>
                             <div class="col-span-2 sm:col-span-1">
-                                <label for="session-batch" class="block text-xs font-semibold text-rally-charcoal">Per Round</label>
+                                <label for="session-batch" class="block text-xs font-semibold text-myres-charcoal">Per Round</label>
                                 <input
                                     id="session-batch"
                                     type="number"
                                     min="2"
                                     max="12"
                                     wire:model="batchSize"
-                                    class="mt-1 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-3 font-mono text-sm tabular-nums focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                                    class="mt-1 min-h-12 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 font-mono text-sm tabular-nums focus:border-myres-accent focus:bg-myres-surface focus:outline-none"
                                 >
                                 @error('batchSize') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                             </div>
                         </div>
 
-                        <x-rally.button type="submit" variant="primary" :arrow="true" class="w-full justify-between">
+                        <x-myres.button type="submit" variant="primary" :arrow="true" class="w-full justify-between">
                             Create {{ $sessionLabel }} &amp; Lock {{ $business->unit_label }}
-                        </x-rally.button>
+                        </x-myres.button>
                     </form>
                 </div>
             </div>
@@ -154,11 +154,11 @@
             {{-- Sessions Roster List --}}
             <div class="flex flex-col gap-4 {{ $canManageBusiness ? 'lg:col-span-7' : 'lg:col-span-12' }}">
                 @forelse ($sessions as $session)
-                    <article wire:key="owner-session-{{ $session->id }}" class="rounded-3xl border border-rally-border bg-rally-surface p-5 shadow-[var(--shadow-rally-card)]">
+                    <article wire:key="owner-session-{{ $session->id }}" class="rounded-3xl border border-myres-border bg-myres-surface p-5 shadow-[var(--shadow-myres-card)]">
                         <div class="flex flex-wrap items-start justify-between gap-3">
                             <div>
                                 <div class="flex flex-wrap items-center gap-2">
-                                    <x-rally.status-pill
+                                    <x-myres.status-pill
                                         :variant="match ($session->status) {
                                             GroupSessionStatus::Open => 'confirmed',
                                             GroupSessionStatus::InProgress => 'accent',
@@ -168,17 +168,17 @@
                                         }"
                                     >
                                         {{ $session->status->label() }}
-                                    </x-rally.status-pill>
-                                    <span class="font-mono text-xs font-bold text-rally-muted tabular-nums">
+                                    </x-myres.status-pill>
+                                    <span class="font-mono text-xs font-bold text-myres-muted tabular-nums">
                                         {{ $session->active_roster_count }} / {{ $session->max_participants }} players
                                         @if ($session->waitlist_count > 0)
                                             · {{ $session->waitlist_count }} waitlist
                                         @endif
                                     </span>
                                 </div>
-                                <h3 class="mt-2 text-lg font-bold text-rally-ink">{{ $session->title }}</h3>
-                                <p class="mt-1 text-xs text-rally-muted">
-                                    {{ $session->bookableUnit?->name }} · {{ $session->formattedDate() }} · <span class="font-mono">{{ $session->formattedTimeWindow() }}</span> · <strong class="text-rally-ink">{{ $session->formattedRate() }}</strong>
+                                <h3 class="mt-2 text-lg font-bold text-myres-ink">{{ $session->title }}</h3>
+                                <p class="mt-1 text-xs text-myres-muted">
+                                    {{ $session->bookableUnit?->name }} · {{ $session->formattedDate() }} · <span class="font-mono">{{ $session->formattedTimeWindow() }}</span> · <strong class="text-myres-ink">{{ $session->formattedRate() }}</strong>
                                 </p>
                             </div>
 
@@ -186,24 +186,24 @@
                                 <a
                                     href="{{ route('sessions.show', ['session' => $session->slug]) }}"
                                     target="_blank"
-                                    class="inline-flex min-h-11 items-center rounded-xl border border-rally-border bg-rally-subtle px-3.5 text-xs font-bold text-rally-charcoal transition hover:border-rally-accent hover:text-rally-accent"
+                                    class="inline-flex min-h-11 items-center rounded-xl border border-myres-border bg-myres-subtle px-3.5 text-xs font-bold text-myres-charcoal transition hover:border-myres-accent hover:text-myres-accent"
                                 >
                                     Public Board ↗
                                 </a>
-                                <x-rally.button
+                                <x-myres.button
                                     :href="route('owner.sessions.show', ['session' => $session->id])"
                                     variant="primary"
                                     :arrow="true"
                                 >
                                     Host Console
-                                </x-rally.button>
+                                </x-myres.button>
                             </div>
                         </div>
                     </article>
                 @empty
-                    <div class="rounded-3xl border border-dashed border-rally-border bg-rally-surface p-10 text-center">
-                        <p class="text-base font-bold text-rally-ink">No {{ strtolower($sessionLabel) }} sessions yet</p>
-                        <p class="mt-1 text-sm text-rally-muted">
+                    <div class="rounded-3xl border border-dashed border-myres-border bg-myres-surface p-10 text-center">
+                        <p class="text-base font-bold text-myres-ink">No {{ strtolower($sessionLabel) }} sessions yet</p>
+                        <p class="mt-1 text-sm text-myres-muted">
                             @if ($canManageBusiness)
                                 Create your first drop-in session on the left to automatically lock the {{ strtolower($business->unit_label) }} and share a live signup link.
                             @else

@@ -5,27 +5,27 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Choose New Password — myreservation.space</title>
-    <x-rally.favicon-links />
-    <x-rally.theme-boot />
+    <x-myres.favicon-links />
+    <x-myres.theme-boot />
     @fonts
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="min-h-screen bg-rally-cream text-rally-charcoal flex flex-col">
-    <x-rally.toast />
+<body class="min-h-screen bg-myres-cream text-myres-charcoal flex flex-col">
+    <x-myres.toast />
     <div class="relative flex flex-1 items-center justify-center px-4 py-12 sm:px-6">
         <div class="absolute top-4 right-4 sm:top-6 sm:right-6">
-            <x-rally.theme-toggle tone="surface" />
+            <x-myres.theme-toggle tone="surface" />
         </div>
 
-        <div class="w-full max-w-md rounded-[28px] border border-rally-border bg-rally-surface p-6 shadow-[var(--shadow-rally-card)] sm:p-8">
+        <div class="w-full max-w-md rounded-[28px] border border-myres-border bg-myres-surface p-6 shadow-[var(--shadow-myres-card)] sm:p-8">
             <a href="{{ route('businesses.index') }}" class="inline-block">
-                <x-rally.brand-logo />
+                <x-myres.brand-logo />
             </a>
 
-            <h1 class="font-display mt-5 text-2xl font-bold tracking-[-0.02em] text-rally-ink">
+            <h1 class="font-display mt-5 text-2xl font-bold tracking-[-0.02em] text-myres-ink">
                 Choose a New Password
             </h1>
-            <p class="mt-1.5 text-sm leading-relaxed text-rally-muted">
+            <p class="mt-1.5 text-sm leading-relaxed text-myres-muted">
                 Enter your work email and choose a strong password (at least 8 characters).
             </p>
 
@@ -40,7 +40,7 @@
                 <input type="hidden" name="token" value="{{ $token }}">
 
                 <div>
-                    <label for="reset-email" class="block text-xs font-semibold text-rally-charcoal">Work Email</label>
+                    <label for="reset-email" class="block text-xs font-semibold text-myres-charcoal">Work Email</label>
                     <input
                         id="reset-email"
                         name="email"
@@ -48,12 +48,12 @@
                         value="{{ old('email', $email) }}"
                         required
                         autocomplete="email"
-                        class="mt-1.5 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-4 text-sm text-rally-charcoal focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                        class="mt-1.5 min-h-12 w-full rounded-xl border border-myres-border bg-myres-subtle px-4 text-sm text-myres-charcoal focus:border-myres-accent focus:bg-myres-surface focus:outline-none"
                     >
                 </div>
 
                 <div>
-                    <label for="reset-password" class="block text-xs font-semibold text-rally-charcoal">New Password</label>
+                    <label for="reset-password" class="block text-xs font-semibold text-myres-charcoal">New Password</label>
                     <input
                         id="reset-password"
                         name="password"
@@ -62,12 +62,12 @@
                         autofocus
                         autocomplete="new-password"
                         placeholder="Minimum 8 characters"
-                        class="mt-1.5 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-4 text-sm text-rally-charcoal placeholder:text-rally-muted/45 focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                        class="mt-1.5 min-h-12 w-full rounded-xl border border-myres-border bg-myres-subtle px-4 text-sm text-myres-charcoal placeholder:text-myres-muted/45 focus:border-myres-accent focus:bg-myres-surface focus:outline-none"
                     >
                 </div>
 
                 <div>
-                    <label for="reset-password-confirm" class="block text-xs font-semibold text-rally-charcoal">Confirm New Password</label>
+                    <label for="reset-password-confirm" class="block text-xs font-semibold text-myres-charcoal">Confirm New Password</label>
                     <input
                         id="reset-password-confirm"
                         name="password_confirmation"
@@ -75,17 +75,17 @@
                         required
                         autocomplete="new-password"
                         placeholder="Re-enter new password"
-                        class="mt-1.5 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-4 text-sm text-rally-charcoal placeholder:text-rally-muted/45 focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                        class="mt-1.5 min-h-12 w-full rounded-xl border border-myres-border bg-myres-subtle px-4 text-sm text-myres-charcoal placeholder:text-myres-muted/45 focus:border-myres-accent focus:bg-myres-surface focus:outline-none"
                     >
                 </div>
 
-                <x-rally.button type="submit" variant="primary" :arrow="true" class="w-full justify-between">
+                <x-myres.button type="submit" variant="primary" :arrow="true" class="w-full justify-between">
                     Save New Password
-                </x-rally.button>
+                </x-myres.button>
             </form>
 
-            <div class="mt-6 border-t border-rally-border pt-4 text-xs">
-                <a href="{{ route('login') }}" class="inline-flex min-h-11 items-center font-semibold text-rally-accent hover:underline">
+            <div class="mt-6 border-t border-myres-border pt-4 text-xs">
+                <a href="{{ route('login') }}" class="inline-flex min-h-11 items-center font-semibold text-myres-accent hover:underline">
                     ← Back to Sign In
                 </a>
             </div>

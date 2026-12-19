@@ -1,9 +1,9 @@
 {{-- Top-Left SweetAlert-Style Stacked Notification Container with Web Audio Chimes --}}
 @php
-    $flashedAlert = session('rally_alert');
+    $flashedAlert = session('myres_alert');
 @endphp
 <div
-    id="rally-toast-stack"
+    id="myres-toast-stack"
     data-initial-alert='@json($flashedAlert)'
     role="region"
     aria-label="Notifications"

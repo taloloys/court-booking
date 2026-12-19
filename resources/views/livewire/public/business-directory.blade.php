@@ -53,29 +53,29 @@
     {{-- =====================================================================
          BAND 1: EDITORIAL HERO & UNIFIED LIVE BOOKING BAR
     ====================================================================== --}}
-    <section id="book-a-slot" data-hero-spotlight class="rally-hero-band relative z-30 bg-rally-ink-deep text-white">
+    <section id="book-a-slot" data-hero-spotlight class="myres-hero-band relative z-30 bg-myres-ink-deep text-white">
         <div wire:ignore class="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-            <x-rally.court-backdrop variant="hero" data-parallax="0.16" class="h-full w-full opacity-75" />
+            <x-myres.court-backdrop variant="hero" data-parallax="0.16" class="h-full w-full opacity-75" />
             <div data-hero-spotlight-layer class="hero-spotlight absolute inset-0"></div>
-            <div data-parallax="-0.22" class="absolute -top-24 right-1/4 h-72 w-72 rounded-full bg-rally-accent/22 blur-3xl"></div>
-            <div data-parallax="0.20" class="absolute -bottom-24 left-1/5 h-64 w-64 rounded-full bg-rally-accent-light/14 blur-3xl"></div>
+            <div data-parallax="-0.22" class="absolute -top-24 right-1/4 h-72 w-72 rounded-full bg-myres-accent/22 blur-3xl"></div>
+            <div data-parallax="0.20" class="absolute -bottom-24 left-1/5 h-64 w-64 rounded-full bg-myres-accent-light/14 blur-3xl"></div>
         </div>
 
         <div class="relative mx-auto max-w-7xl px-4 pt-9 pb-10 sm:px-6 sm:pt-12 sm:pb-12 lg:px-8">
             <div class="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
                 <div class="max-w-3xl">
-                    <h1 class="rally-hero-beat-1 font-display text-[1.95rem] font-semibold tracking-[-0.025em] text-white uppercase leading-[0.94] sm:text-5xl lg:text-[3.75rem]">
+                    <h1 class="myres-hero-beat-1 font-display text-[1.95rem] font-semibold tracking-[-0.025em] text-white uppercase leading-[0.94] sm:text-5xl lg:text-[3.75rem]">
                         Find a vacant slot.
-                        <span class="block text-white/70">Reserve in <em class="font-semibold italic text-rally-accent-light">seconds.</em></span>
+                        <span class="block text-white/70">Reserve in <em class="font-semibold italic text-myres-accent-light">seconds.</em></span>
                     </h1>
-                    <p class="rally-hero-beat-2 mt-4 max-w-xl text-sm leading-relaxed text-rally-on-dark-muted sm:text-base">
+                    <p class="myres-hero-beat-2 mt-4 max-w-xl text-sm leading-relaxed text-myres-on-dark-muted sm:text-base">
                         Real-time availability across local salons, clinics, studios, rooms, study hubs, event spaces, and sports venues. <strong class="font-semibold text-white">No signup needed.</strong>
                     </p>
                 </div>
 
-                <div class="rally-hero-beat-2 hidden shrink-0 items-center gap-2.5 lg:flex">
+                <div class="myres-hero-beat-2 hidden shrink-0 items-center gap-2.5 lg:flex">
                     <div class="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-2 text-xs font-semibold text-white/90">
-                        <span class="h-2 w-2 rounded-full bg-rally-accent-light"></span>
+                        <span class="h-2 w-2 rounded-full bg-myres-accent-light"></span>
                         @if ($totalActiveBusinesses > 0)
                             <span class="font-mono tabular-nums">{{ $totalMatchedBusinesses }} {{ $totalMatchedBusinesses === 1 ? 'venue' : 'venues' }} live</span>
                         @else
@@ -84,7 +84,7 @@
                     </div>
                     <a
                         href="#booking-pass"
-                        class="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.04] px-4 text-xs font-bold text-rally-accent-light transition duration-200 hover:border-rally-accent-light/50 hover:bg-white/10"
+                        class="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.04] px-4 text-xs font-bold text-myres-accent-light transition duration-200 hover:border-myres-accent-light/50 hover:bg-white/10"
                     >
                         <span>Already booked? Find Pass</span>
                         <span aria-hidden="true">↓</span>
@@ -95,12 +95,12 @@
             {{-- Clean Two-Row Booking Search Card --}}
             <form
                 wire:submit="submitSearch"
-                class="rally-hero-beat-3 onda-dark-card mt-7 rounded-[20px] p-4 sm:p-5"
+                class="myres-hero-beat-3 onda-dark-card mt-7 rounded-[20px] p-4 sm:p-5"
             >
                 {{-- Row 1: Natural Search Input + Dedicated Search Button --}}
                 <div class="flex flex-col gap-2.5 sm:flex-row sm:items-center">
                     <div class="relative flex-1">
-                        <svg class="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-rally-accent-light" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <svg class="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-myres-accent-light" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <circle cx="9" cy="9" r="6"/>
                             <path d="M17 17l-3.5-3.5"/>
                         </svg>
@@ -111,7 +111,7 @@
                             autocomplete="off"
                             placeholder="Try 'court 2-5pm on Dec. 15, 2026' or 'salon 2pm on 12-15-2026'…"
                             aria-label="Search what, when, and what time to reserve"
-                            class="h-12 w-full rounded-[12px] border-[1.5px] border-white/25 bg-rally-ink-deep/90 pl-10 {{ trim($search) !== '' ? 'pr-11' : 'pr-4' }} text-sm font-medium text-white caret-rally-accent-light placeholder:font-normal placeholder:text-rally-on-dark-muted/80 [color-scheme:dark] transition duration-200 hover:border-white/40 focus:border-rally-accent-light focus:outline-none"
+                            class="h-12 w-full rounded-[12px] border-[1.5px] border-white/25 bg-myres-ink-deep/90 pl-10 {{ trim($search) !== '' ? 'pr-11' : 'pr-4' }} text-sm font-medium text-white caret-myres-accent-light placeholder:font-normal placeholder:text-myres-on-dark-muted/80 [color-scheme:dark] transition duration-200 hover:border-white/40 focus:border-myres-accent-light focus:outline-none"
                         >
 
                         @if (trim($search) !== '')
@@ -119,7 +119,7 @@
                                 type="button"
                                 wire:click="clearSearch"
                                 aria-label="Clear search"
-                                class="absolute top-1/2 right-1 inline-flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-rally-on-dark-muted transition hover:bg-white/10 hover:text-white"
+                                class="absolute top-1/2 right-1 inline-flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-myres-on-dark-muted transition hover:bg-white/10 hover:text-white"
                             >
                                 <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
                                     <path d="M6 6l8 8M14 6l-8 8"/>
@@ -128,7 +128,7 @@
                         @endif
                     </div>
 
-                    <x-rally.button
+                    <x-myres.button
                         type="submit"
                         variant="primary"
                         :arrow="true"
@@ -136,17 +136,17 @@
                     >
                         <span wire:loading.remove wire:target="submitSearch">Search</span>
                         <span wire:loading wire:target="submitSearch">Searching…</span>
-                    </x-rally.button>
+                    </x-myres.button>
                 </div>
 
                 {{-- Row 2: Guided Pickers — When? What Time / How Long? What to Reserve? --}}
                 <div class="mt-4 grid grid-cols-2 gap-3 border-t border-white/15 pt-4 lg:grid-cols-12">
                     <div class="min-w-0 lg:col-span-3">
-                        <label for="directory-date-filter" class="mb-1.5 block font-mono text-[11px] font-bold tracking-[0.08em] text-rally-on-dark uppercase">
+                        <label for="directory-date-filter" class="mb-1.5 block font-mono text-[11px] font-bold tracking-[0.08em] text-myres-on-dark uppercase">
                             When
                         </label>
                         <div class="relative">
-                            <svg class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-rally-accent-light" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <svg class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-myres-accent-light" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <rect x="3" y="4" width="14" height="13" rx="2"/>
                                 <path d="M7 2v4M13 2v4M3 9h14"/>
                             </svg>
@@ -161,20 +161,20 @@
                                 onclick="try { this.showPicker?.(); } catch {}"
                                 aria-label="Choose booking date"
                                 title="Choose booking date"
-                                class="h-11 w-full min-w-0 cursor-pointer rounded-[12px] border-[1.5px] border-white/25 bg-rally-ink-deep/90 pl-9 pr-2.5 font-mono text-[13px] font-semibold text-white tabular-nums [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:hidden transition duration-200 hover:border-white/40 focus:border-rally-accent-light focus:outline-none"
+                                class="h-11 w-full min-w-0 cursor-pointer rounded-[12px] border-[1.5px] border-white/25 bg-myres-ink-deep/90 pl-9 pr-2.5 font-mono text-[13px] font-semibold text-white tabular-nums [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:hidden transition duration-200 hover:border-white/40 focus:border-myres-accent-light focus:outline-none"
                             >
                         </div>
                     </div>
 
                     <div class="min-w-0 lg:col-span-3">
-                        <label for="directory-time-filter" class="mb-1.5 block font-mono text-[11px] font-bold tracking-[0.08em] text-rally-on-dark uppercase">
+                        <label for="directory-time-filter" class="mb-1.5 block font-mono text-[11px] font-bold tracking-[0.08em] text-myres-on-dark uppercase">
                             Time
                         </label>
                         <select
                             id="directory-time-filter"
                             wire:model.live="timeFilter"
                             aria-label="Filter by time availability"
-                            class="h-11 w-full min-w-0 cursor-pointer rounded-[12px] border-[1.5px] border-white/25 bg-rally-ink-deep/90 pl-3 pr-7 text-[13px] font-semibold text-white transition duration-200 hover:border-white/40 focus:border-rally-accent-light focus:outline-none"
+                            class="h-11 w-full min-w-0 cursor-pointer rounded-[12px] border-[1.5px] border-white/25 bg-myres-ink-deep/90 pl-3 pr-7 text-[13px] font-semibold text-white transition duration-200 hover:border-white/40 focus:border-myres-accent-light focus:outline-none"
                         >
                             @foreach ($timeOptions as $value => $label)
                                 <option value="{{ $value }}">{{ $label }}</option>
@@ -183,14 +183,14 @@
                     </div>
 
                     <div class="min-w-0 lg:col-span-2">
-                        <label for="directory-duration-filter" class="mb-1.5 block font-mono text-[11px] font-bold tracking-[0.08em] text-rally-on-dark uppercase">
+                        <label for="directory-duration-filter" class="mb-1.5 block font-mono text-[11px] font-bold tracking-[0.08em] text-myres-on-dark uppercase">
                             How Long
                         </label>
                         <select
                             id="directory-duration-filter"
                             wire:model.live="durationHours"
                             aria-label="Filter by number of hours"
-                            class="h-11 w-full min-w-0 cursor-pointer rounded-[12px] border-[1.5px] border-white/25 bg-rally-ink-deep/90 pl-3 pr-7 text-[13px] font-semibold text-white transition duration-200 hover:border-white/40 focus:border-rally-accent-light focus:outline-none"
+                            class="h-11 w-full min-w-0 cursor-pointer rounded-[12px] border-[1.5px] border-white/25 bg-myres-ink-deep/90 pl-3 pr-7 text-[13px] font-semibold text-white transition duration-200 hover:border-white/40 focus:border-myres-accent-light focus:outline-none"
                         >
                             <option value="0">Any</option>
                             <option value="1">1 hr</option>
@@ -201,14 +201,14 @@
                     </div>
 
                     <div class="min-w-0 lg:col-span-4">
-                        <label for="directory-category-filter" class="mb-1.5 block font-mono text-[11px] font-bold tracking-[0.08em] text-rally-on-dark uppercase">
+                        <label for="directory-category-filter" class="mb-1.5 block font-mono text-[11px] font-bold tracking-[0.08em] text-myres-on-dark uppercase">
                             What to Reserve
                         </label>
                         <select
                             id="directory-category-filter"
                             wire:model.live="category"
                             aria-label="Filter by industry category"
-                            class="h-11 w-full min-w-0 cursor-pointer rounded-[12px] border-[1.5px] border-white/25 bg-rally-ink-deep/90 pl-3 pr-7 text-[13px] font-semibold text-white transition duration-200 hover:border-white/40 focus:border-rally-accent-light focus:outline-none"
+                            class="h-11 w-full min-w-0 cursor-pointer rounded-[12px] border-[1.5px] border-white/25 bg-myres-ink-deep/90 pl-3 pr-7 text-[13px] font-semibold text-white transition duration-200 hover:border-white/40 focus:border-myres-accent-light focus:outline-none"
                         >
                             <option value="all">All Categories (Court, Room, Chair, Salon…)</option>
                             @foreach ($categories as $cat)
@@ -222,7 +222,7 @@
                     <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
                         <div class="flex flex-wrap items-center gap-2">
                             @if ($parsedSearch['detected_date_label'] || $parsedSearch['detected_time_label'] || $parsedSearch['detected_duration_hours'])
-                                <span class="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-rally-accent-light/30 bg-rally-accent/15 px-3 font-mono text-[11px] font-semibold text-rally-accent-light">
+                                <span class="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-myres-accent-light/30 bg-myres-accent/15 px-3 font-mono text-[11px] font-semibold text-myres-accent-light">
                                     <span aria-hidden="true">✓</span>
                                     <span>
                                         {{ $selectedDateLabel }}@if ($effectiveTimeLabel) · {{ $effectiveTimeLabel }}@endif
@@ -235,7 +235,7 @@
                             <button
                                 type="button"
                                 wire:click="resetFilters"
-                                class="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/15 px-3.5 text-xs font-bold text-rally-accent-light transition duration-200 hover:border-rally-accent-light/50 hover:text-white"
+                                class="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/15 px-3.5 text-xs font-bold text-myres-accent-light transition duration-200 hover:border-myres-accent-light/50 hover:text-white"
                             >
                                 Clear filters
                             </button>
@@ -245,15 +245,15 @@
 
                 @if ($totalActiveBusinesses === 0)
                     <div class="mt-3 flex flex-col gap-3 border-t border-white/10 pt-3 sm:flex-row sm:items-center sm:justify-between">
-                        <div class="flex items-start gap-2.5 text-xs leading-relaxed text-rally-on-dark-muted sm:items-center">
-                            <span class="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-rally-accent-light sm:mt-0" aria-hidden="true"></span>
+                        <div class="flex items-start gap-2.5 text-xs leading-relaxed text-myres-on-dark-muted sm:items-center">
+                            <span class="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-myres-accent-light sm:mt-0" aria-hidden="true"></span>
                             <span>
                                 <strong class="font-semibold text-white">New venues are onboarding soon.</strong>
                                 Own a salon, clinic, studio, room, or court? Launch your live booking page with a 30-day free trial.
                             </span>
                         </div>
                         <div class="flex flex-wrap items-center gap-2 sm:shrink-0">
-                            <x-rally.button
+                            <x-myres.button
                                 type="button"
                                 variant="primary"
                                 :arrow="true"
@@ -261,14 +261,14 @@
                                 class="w-full justify-between sm:w-auto"
                             >
                                 Apply for 30-Day Free Trial
-                            </x-rally.button>
-                            <x-rally.button
+                            </x-myres.button>
+                            <x-myres.button
                                 href="#for-business-owners"
                                 variant="dark"
                                 class="w-full sm:w-auto"
                             >
                                 How It Works
-                            </x-rally.button>
+                            </x-myres.button>
                         </div>
                     </div>
                 @endif
@@ -279,22 +279,22 @@
     {{-- =====================================================================
          BAND 2: CRISP WHITE LIVE PARTNER BUSINESSES DIRECTORY
     ====================================================================== --}}
-    <section id="partner-businesses" class="scroll-mt-24 bg-rally-surface py-12 sm:py-16">
+    <section id="partner-businesses" class="scroll-mt-24 bg-myres-surface py-12 sm:py-16">
         <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div class="flex flex-wrap items-end justify-between gap-3" data-reveal data-reveal-variant="curtain">
                 <div>
-                    <h2 class="font-display text-2xl font-semibold tracking-[-0.025em] text-rally-ink uppercase sm:text-4xl">
+                    <h2 class="font-display text-2xl font-semibold tracking-[-0.025em] text-myres-ink uppercase sm:text-4xl">
                         Partner Businesses
                     </h2>
-                    <p class="mt-1.5 text-sm text-rally-muted">
+                    <p class="mt-1.5 text-sm text-myres-muted">
                         @if ($totalActiveBusinesses > 0)
-                            Live open slots for <strong class="font-bold text-rally-ink">{{ $selectedDateLabel }}</strong>@if ($effectiveTimeLabel) · <strong class="font-bold text-rally-ink">{{ $effectiveTimeLabel }}</strong>@endif — pick a venue to reserve immediately.
+                            Live open slots for <strong class="font-bold text-myres-ink">{{ $selectedDateLabel }}</strong>@if ($effectiveTimeLabel) · <strong class="font-bold text-myres-ink">{{ $effectiveTimeLabel }}</strong>@endif — pick a venue to reserve immediately.
                         @else
                             First local partner venues are onboarding now — live booking slots will appear here as soon as they go live.
                         @endif
                     </p>
                 </div>
-                <span class="rounded-full border border-rally-border bg-rally-subtle px-3.5 py-1.5 font-mono text-xs font-bold text-rally-ink tabular-nums">
+                <span class="rounded-full border border-myres-border bg-myres-subtle px-3.5 py-1.5 font-mono text-xs font-bold text-myres-ink tabular-nums">
                     @if ($totalActiveBusinesses > 0)
                         {{ $totalMatchedBusinesses }} {{ $totalMatchedBusinesses === 1 ? 'venue' : 'venues' }}
                     @else
@@ -304,7 +304,7 @@
             </div>
 
             @if ($totalActiveBusinesses > 0)
-                <x-rally.section-divider class="mt-5" />
+                <x-myres.section-divider class="mt-5" />
             @endif
 
             <div
@@ -314,28 +314,28 @@
             >
                 @if ($totalActiveBusinesses > 0 && trim($search) !== '')
                     <div class="mt-5 flex flex-wrap items-center gap-2 text-xs">
-                        <span class="font-medium text-rally-muted">Showing results for</span>
+                        <span class="font-medium text-myres-muted">Showing results for</span>
                         <button
                             type="button"
                             wire:click="clearSearch"
-                            class="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full border border-rally-accent/30 bg-rally-accent-soft px-3.5 font-bold text-rally-accent transition hover:bg-rally-accent hover:text-white"
+                            class="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full border border-myres-accent/30 bg-myres-accent-soft px-3.5 font-bold text-myres-accent transition hover:bg-myres-accent hover:text-white"
                             title="Clear search query"
                         >
                             <span>“{{ trim($search) }}”</span>
                             <span aria-hidden="true">×</span>
                         </button>
                         @if ($parsedSearch['detected_date_label'])
-                            <span class="inline-flex min-h-10 items-center rounded-full border border-rally-border bg-rally-subtle px-3.5 font-mono font-semibold text-rally-charcoal">
+                            <span class="inline-flex min-h-10 items-center rounded-full border border-myres-border bg-myres-subtle px-3.5 font-mono font-semibold text-myres-charcoal">
                                 Date: {{ $parsedSearch['detected_date_label'] }}
                             </span>
                         @endif
                         @if ($parsedSearch['detected_time_label'])
-                            <span class="inline-flex min-h-10 items-center rounded-full border border-rally-border bg-rally-subtle px-3.5 font-mono font-semibold text-rally-charcoal">
+                            <span class="inline-flex min-h-10 items-center rounded-full border border-myres-border bg-myres-subtle px-3.5 font-mono font-semibold text-myres-charcoal">
                                 Time: {{ $parsedSearch['detected_time_label'] }}
                             </span>
                         @endif
                         @if ($parsedSearch['detected_duration_hours'] && ! $parsedSearch['detected_end_time'])
-                            <span class="inline-flex min-h-10 items-center rounded-full border border-rally-border bg-rally-subtle px-3.5 font-mono font-semibold text-rally-charcoal">
+                            <span class="inline-flex min-h-10 items-center rounded-full border border-myres-border bg-myres-subtle px-3.5 font-mono font-semibold text-myres-charcoal">
                                 Hours: {{ $parsedSearch['detected_duration_hours'] }} {{ $parsedSearch['detected_duration_hours'] === 1 ? 'hr' : 'hrs' }}
                             </span>
                         @endif
@@ -371,13 +371,13 @@
                                 data-reveal
                                 data-reveal-variant="scale"
                                 style="--reveal-delay: {{ ($loop->index % 3) * 70 }}ms"
-                                class="rally-card-interactive group flex flex-col justify-between overflow-hidden rounded-[24px] border border-rally-border bg-rally-surface shadow-[var(--shadow-rally-card)] hover:border-rally-accent/45"
+                                class="myres-card-interactive group flex flex-col justify-between overflow-hidden rounded-[24px] border border-myres-border bg-myres-surface shadow-[var(--shadow-myres-card)] hover:border-myres-accent/45"
                             >
                                 <div>
                                     {{-- Photo-Ready Editorial Venue Header --}}
                                     <div
                                         data-has-cover="{{ $coverUrl ? 'true' : 'false' }}"
-                                        class="rally-card-header-band relative overflow-hidden bg-rally-ink-deep px-6 {{ $coverUrl ? 'pt-24 pb-5' : 'py-5' }} text-white"
+                                        class="myres-card-header-band relative overflow-hidden bg-myres-ink-deep px-6 {{ $coverUrl ? 'pt-24 pb-5' : 'py-5' }} text-white"
                                     >
                                         @if ($coverUrl)
                                             <img
@@ -386,14 +386,14 @@
                                                 loading="lazy"
                                                 class="absolute inset-0 h-full w-full object-cover"
                                             >
-                                            <div class="absolute inset-0 bg-gradient-to-t from-rally-ink-deep/95 via-rally-ink-deep/55 to-rally-ink-deep/20" aria-hidden="true"></div>
+                                            <div class="absolute inset-0 bg-gradient-to-t from-myres-ink-deep/95 via-myres-ink-deep/55 to-myres-ink-deep/20" aria-hidden="true"></div>
                                         @else
-                                            <x-rally.court-backdrop variant="dark" class="absolute inset-0 h-full w-full opacity-70" />
+                                            <x-myres.court-backdrop variant="dark" class="absolute inset-0 h-full w-full opacity-70" />
                                         @endif
 
                                         <div class="relative flex items-start justify-between gap-3">
                                             <div class="min-w-0">
-                                                <div class="font-mono text-[11px] font-semibold tracking-wider text-rally-accent-light uppercase">
+                                                <div class="font-mono text-[11px] font-semibold tracking-wider text-myres-accent-light uppercase">
                                                     {{ $business->categoryLabel() }} · {{ $units->count() }} {{ $units->count() === 1 ? $business->unit_label : $business->unitLabelPlural() }}
                                                 </div>
                                                 <h3 class="font-display mt-1.5 text-xl font-bold tracking-[-0.02em] text-white sm:text-[1.4rem]">
@@ -404,22 +404,22 @@
                                                 $isSetupPending = ! $isPaused && ! $business->hasOnlinePaymentConfigured() && $startingRate > 0;
                                             @endphp
                                             @if ($isPaused)
-                                                <x-rally.status-pill variant="suspended" class="shrink-0">Paused</x-rally.status-pill>
+                                                <x-myres.status-pill variant="suspended" class="shrink-0">Paused</x-myres.status-pill>
                                             @elseif ($isSetupPending)
-                                                <x-rally.status-pill variant="waitlisted" class="shrink-0">Setup In Progress</x-rally.status-pill>
+                                                <x-myres.status-pill variant="waitlisted" class="shrink-0">Setup In Progress</x-myres.status-pill>
                                             @else
-                                                <x-rally.status-pill :variant="$openSlots > 0 ? 'confirmed' : 'waitlisted'" class="shrink-0 font-mono tabular-nums">
+                                                <x-myres.status-pill :variant="$openSlots > 0 ? 'confirmed' : 'waitlisted'" class="shrink-0 font-mono tabular-nums">
                                                     {{ $slotStatusLabel }}
-                                                </x-rally.status-pill>
+                                                </x-myres.status-pill>
                                             @endif
                                         </div>
                                     </div>
 
                                     {{-- Scannable Core Details --}}
                                     <div class="px-6 pt-5 pb-4">
-                                        <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-rally-muted">
-                                            <span class="inline-flex items-center gap-1.5 font-semibold text-rally-charcoal">
-                                                <svg class="h-3.5 w-3.5 shrink-0 text-rally-accent" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-myres-muted">
+                                            <span class="inline-flex items-center gap-1.5 font-semibold text-myres-charcoal">
+                                                <svg class="h-3.5 w-3.5 shrink-0 text-myres-accent" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                                     <path d="M10 17s6-4.35 6-9a6 6 0 1 0-12 0c0 4.65 6 9 6 9Z"/>
                                                     <circle cx="10" cy="8" r="2"/>
                                                 </svg>
@@ -434,12 +434,12 @@
                                         @if ($business->activePromos->isNotEmpty() || $cardMatchReason)
                                             <div class="mt-3.5 flex flex-wrap gap-1.5">
                                                 @foreach ($business->activePromos->take(2) as $promo)
-                                                    <span wire:key="dir-promo-{{ $promo->id }}" class="inline-flex items-center gap-1 rounded-full bg-rally-accent-soft px-3 py-1 text-[11px] font-bold text-rally-accent">
+                                                    <span wire:key="dir-promo-{{ $promo->id }}" class="inline-flex items-center gap-1 rounded-full bg-myres-accent-soft px-3 py-1 text-[11px] font-bold text-myres-accent">
                                                         <span>{{ $promo->badge_text ?: $promo->title }}</span>
                                                     </span>
                                                 @endforeach
                                                 @if ($cardMatchReason)
-                                                    <span class="inline-flex items-center rounded-full border border-rally-border bg-rally-subtle px-3 py-1 text-[11px] font-semibold text-rally-charcoal">
+                                                    <span class="inline-flex items-center rounded-full border border-myres-border bg-myres-subtle px-3 py-1 text-[11px] font-semibold text-myres-charcoal">
                                                         Matched · {{ $cardMatchReason }}
                                                     </span>
                                                 @endif
@@ -449,14 +449,14 @@
                                 </div>
 
                                 {{-- Rate, Payment Summary & Onda Signature Arrow-Box Action --}}
-                                <div class="flex flex-wrap items-center justify-between gap-3 border-t border-rally-border/75 bg-rally-subtle/45 px-6 py-4">
+                                <div class="flex flex-wrap items-center justify-between gap-3 border-t border-myres-border/75 bg-myres-subtle/45 px-6 py-4">
                                     <div class="min-w-0">
                                         @php
                                             $unitWordLower = strtolower($business->unit_label ?: 'slot');
                                             $isConsumableBusiness = $business->allActiveUnitsConsumable();
                                             $hasConsumableOption = $business->hasConsumableUnits();
                                         @endphp
-                                        <div class="font-display text-base font-bold tracking-tight text-rally-ink tabular-nums">
+                                        <div class="font-display text-base font-bold tracking-tight text-myres-ink tabular-nums">
                                             @if ($startingRate <= 0)
                                                 Free reservation
                                             @elseif ($isConsumableBusiness)
@@ -467,7 +467,7 @@
                                                 From ₱{{ number_format($startingRate, 0) }}/slot
                                             @endif
                                         </div>
-                                        <div class="mt-0.5 text-xs text-rally-muted">
+                                        <div class="mt-0.5 text-xs text-myres-muted">
                                             @if ($isSetupPending)
                                                 Payment setup in progress
                                             @else
@@ -475,13 +475,13 @@
                                             @endif
                                         </div>
                                     </div>
-                                    <x-rally.button
+                                    <x-myres.button
                                         variant="{{ $hasDirectSchedule && ! $isSetupPending && $openSlots > 0 ? 'primary' : 'secondary' }}"
                                         :href="route('businesses.show', array_merge(['business' => $business->slug], $bookingLinkParams))"
                                         :arrow="true"
                                     >
                                         {{ $isSetupPending ? 'View Venue' : ($hasDirectSchedule && $openSlots > 0 ? 'Reserve Now' : 'View Slots') }}
-                                    </x-rally.button>
+                                    </x-myres.button>
                                 </div>
                             </article>
                         @endforeach
@@ -489,12 +489,12 @@
 
                     @if ($remainingBusinessesCount > 0 || $canShowLess)
                         <div class="mt-8 flex flex-col items-center justify-center gap-3">
-                            <p class="font-mono text-xs font-semibold text-rally-muted tabular-nums">
+                            <p class="font-mono text-xs font-semibold text-myres-muted tabular-nums">
                                 Showing {{ $businesses->count() }} of {{ $totalMatchedBusinesses }} {{ $totalMatchedBusinesses === 1 ? 'venue' : 'venues' }}
                             </p>
                             <div class="flex flex-wrap items-center justify-center gap-2.5">
                                 @if ($remainingBusinessesCount > 0)
-                                    <x-rally.button
+                                    <x-myres.button
                                         type="button"
                                         variant="outline"
                                         wire:click="showMore"
@@ -504,13 +504,13 @@
                                     >
                                         <span wire:loading.remove wire:target="showMore">Show More ({{ $remainingBusinessesCount }} more)</span>
                                         <span wire:loading wire:target="showMore">Loading…</span>
-                                    </x-rally.button>
+                                    </x-myres.button>
                                 @endif
                                 @if ($canShowLess)
                                     <button
                                         type="button"
                                         wire:click="showLess"
-                                        class="inline-flex min-h-12 cursor-pointer items-center justify-center rounded-[12px] border border-rally-border bg-rally-subtle px-4 text-xs font-bold text-rally-charcoal transition hover:border-rally-accent hover:text-rally-accent"
+                                        class="inline-flex min-h-12 cursor-pointer items-center justify-center rounded-[12px] border border-myres-border bg-myres-subtle px-4 text-xs font-bold text-myres-charcoal transition hover:border-myres-accent hover:text-myres-accent"
                                     >
                                         Show Less
                                     </button>
@@ -519,19 +519,19 @@
                         </div>
                     @endif
                 @elseif ($totalActiveBusinesses === 0)
-                    <div class="mt-6 rounded-[24px] border border-rally-border bg-rally-cream p-8 text-center sm:p-10">
-                        <span class="inline-flex items-center gap-2 rounded-full border border-rally-accent/25 bg-rally-accent-soft px-3.5 py-1 font-mono text-[11px] font-bold tracking-[0.08em] text-rally-accent uppercase">
-                            <span class="h-1.5 w-1.5 rounded-full bg-rally-accent" aria-hidden="true"></span>
+                    <div class="mt-6 rounded-[24px] border border-myres-border bg-myres-cream p-8 text-center sm:p-10">
+                        <span class="inline-flex items-center gap-2 rounded-full border border-myres-accent/25 bg-myres-accent-soft px-3.5 py-1 font-mono text-[11px] font-bold tracking-[0.08em] text-myres-accent uppercase">
+                            <span class="h-1.5 w-1.5 rounded-full bg-myres-accent" aria-hidden="true"></span>
                             <span>Now Onboarding Partners</span>
                         </span>
-                        <h3 class="font-display mt-4 text-xl font-bold tracking-tight text-rally-ink sm:text-2xl">
+                        <h3 class="font-display mt-4 text-xl font-bold tracking-tight text-myres-ink sm:text-2xl">
                             No partner businesses listed yet
                         </h3>
-                        <p class="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-rally-muted">
+                        <p class="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-myres-muted">
                             We’re currently onboarding local salons, clinics, studios, rooms, study hubs, and sports courts. Run a bookable space? Launch your live schedule with a 30-day free trial and 0% booking commission.
                         </p>
                         <div class="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
-                            <x-rally.button
+                            <x-myres.button
                                 type="button"
                                 variant="primary"
                                 :arrow="true"
@@ -539,22 +539,22 @@
                                 class="w-full justify-between sm:w-auto"
                             >
                                 Apply for 30-Day Free Trial
-                            </x-rally.button>
-                            <x-rally.button
+                            </x-myres.button>
+                            <x-myres.button
                                 href="#for-business-owners"
                                 variant="outline"
                                 class="w-full sm:w-auto"
                             >
                                 See How It Works
-                            </x-rally.button>
+                            </x-myres.button>
                         </div>
                     </div>
                 @else
-                    <div class="mt-6 rounded-[24px] border border-dashed border-rally-border bg-rally-cream p-8 text-center">
-                        <p class="font-display text-lg font-bold text-rally-ink">No matching businesses found</p>
-                        <p class="mt-1 text-sm text-rally-muted">
+                    <div class="mt-6 rounded-[24px] border border-dashed border-myres-border bg-myres-cream p-8 text-center">
+                        <p class="font-display text-lg font-bold text-myres-ink">No matching businesses found</p>
+                        <p class="mt-1 text-sm text-myres-muted">
                             @if (trim($search) !== '')
-                                No venues matched <strong class="font-semibold text-rally-ink">“{{ trim($search) }}”</strong> for {{ $selectedDateLabel }}.
+                                No venues matched <strong class="font-semibold text-myres-ink">“{{ trim($search) }}”</strong> for {{ $selectedDateLabel }}.
                             @else
                                 Try clearing your search or picking another date or category.
                             @endif
@@ -562,12 +562,12 @@
 
                         @if ($didYouMeanSuggestions !== [])
                             <div class="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs">
-                                <span class="font-semibold text-rally-muted">Did you mean:</span>
+                                <span class="font-semibold text-myres-muted">Did you mean:</span>
                                 @foreach ($didYouMeanSuggestions as $suggestion)
                                     <button
                                         type="button"
                                         wire:click="applySuggestedSearch('{{ addslashes($suggestion) }}')"
-                                        class="min-h-11 cursor-pointer rounded-full border border-rally-accent/35 bg-rally-accent-soft px-4 font-bold text-rally-accent transition hover:bg-rally-accent hover:text-white"
+                                        class="min-h-11 cursor-pointer rounded-full border border-myres-accent/35 bg-myres-accent-soft px-4 font-bold text-myres-accent transition hover:bg-myres-accent hover:text-white"
                                     >
                                         {{ $suggestion }}
                                     </button>
@@ -575,12 +575,12 @@
                             </div>
                         @elseif (trim($search) !== '')
                             <div class="mt-4 flex flex-wrap items-center justify-center gap-1.5 text-xs">
-                                <span class="font-semibold text-rally-muted">Try:</span>
+                                <span class="font-semibold text-myres-muted">Try:</span>
                                 @foreach ($quickSearches as $term)
                                     <button
                                         type="button"
                                         wire:click="applySuggestedSearch('{{ $term }}')"
-                                        class="min-h-11 cursor-pointer rounded-full border border-rally-border bg-rally-surface px-3.5 font-semibold text-rally-charcoal transition hover:border-rally-accent hover:text-rally-accent"
+                                        class="min-h-11 cursor-pointer rounded-full border border-myres-border bg-myres-surface px-3.5 font-semibold text-myres-charcoal transition hover:border-myres-accent hover:text-myres-accent"
                                     >
                                         {{ $term }}
                                     </button>
@@ -589,9 +589,9 @@
                         @endif
 
                         <div class="mt-5">
-                            <x-rally.button type="button" variant="outline" wire:click="resetFilters">
+                            <x-myres.button type="button" variant="outline" wire:click="resetFilters">
                                 Reset Filters
-                            </x-rally.button>
+                            </x-myres.button>
                         </div>
                     </div>
                 @endif
@@ -604,7 +604,7 @@
     ====================================================================== --}}
     <section
         id="booking-pass"
-        class="scroll-mt-24 border-y border-rally-border bg-rally-cream py-12 sm:py-16"
+        class="scroll-mt-24 border-y border-myres-border bg-myres-cream py-12 sm:py-16"
     >
         <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8" data-reveal data-reveal-variant="scale">
             <livewire:public.booking-pass-lookup wire:key="directory-booking-pass-lookup" />
@@ -614,50 +614,50 @@
     {{-- =====================================================================
          BAND 4 & 5: ONDA EDITORIAL B2B SHOWCASE, ₱700/MO PRICING & CALCULATOR
     ====================================================================== --}}
-    <x-rally.for-business-section id-prefix="home-calc" />
+    <x-myres.for-business-section id-prefix="home-calc" />
 
     {{-- =====================================================================
          BAND 6: WARM LINEN SUPPORTED VERTICALS — WHAT ELSE WE HAVE
     ====================================================================== --}}
-    <section class="border-y border-rally-border bg-rally-cream py-14 sm:py-20">
+    <section class="border-y border-myres-border bg-myres-cream py-14 sm:py-20">
         <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div class="flex flex-wrap items-end justify-between gap-4" data-reveal data-reveal-variant="curtain">
                 <div class="max-w-2xl">
-                    <h2 class="font-display text-2xl font-semibold tracking-[-0.025em] text-rally-ink uppercase sm:text-4xl">
+                    <h2 class="font-display text-2xl font-semibold tracking-[-0.025em] text-myres-ink uppercase sm:text-4xl">
                         What else we have
                     </h2>
-                    <p class="mt-2 text-sm leading-relaxed text-rally-muted sm:text-base">
+                    <p class="mt-2 text-sm leading-relaxed text-myres-muted sm:text-base">
                         Any business that tracks reservations by hour, chair, room, desk, studio, bay, hall, or court can run here.
                     </p>
                 </div>
                 <button
                     type="button"
                     data-trial-modal-open="home-calc-trial-modal"
-                    class="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full border border-rally-ink/20 bg-rally-surface px-4 text-xs font-bold text-rally-ink transition duration-200 hover:border-rally-accent hover:text-rally-accent"
+                    class="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full border border-myres-ink/20 bg-myres-surface px-4 text-xs font-bold text-myres-ink transition duration-200 hover:border-myres-accent hover:text-myres-accent"
                 >
                     <span>Apply as a partner</span>
                     <span aria-hidden="true">→</span>
                 </button>
             </div>
 
-            <div class="mt-7 overflow-hidden rounded-[24px] border border-rally-border bg-rally-surface shadow-[var(--shadow-rally-card)]" data-reveal data-reveal-variant="scale" style="--reveal-delay: 80ms">
-                <div class="grid grid-cols-1 divide-y divide-rally-border sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-3">
+            <div class="mt-7 overflow-hidden rounded-[24px] border border-myres-border bg-myres-surface shadow-[var(--shadow-myres-card)]" data-reveal data-reveal-variant="scale" style="--reveal-delay: 80ms">
+                <div class="grid grid-cols-1 divide-y divide-myres-border sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-3">
                     @foreach ($whatElseItems as $index => $item)
                         @php
                             $cellBorders = [];
                             if ($index >= 2) {
-                                $cellBorders[] = 'sm:border-t sm:border-rally-border';
+                                $cellBorders[] = 'sm:border-t sm:border-myres-border';
                             }
                             if ($index >= 3) {
-                                $cellBorders[] = 'lg:border-t lg:border-rally-border';
+                                $cellBorders[] = 'lg:border-t lg:border-myres-border';
                             } elseif ($index === 2) {
                                 $cellBorders[] = 'lg:border-t-0';
                             }
                             if ($index % 2 === 1) {
-                                $cellBorders[] = 'sm:border-l sm:border-rally-border';
+                                $cellBorders[] = 'sm:border-l sm:border-myres-border';
                             }
                             if ($index % 3 !== 0) {
-                                $cellBorders[] = 'lg:border-l lg:border-rally-border';
+                                $cellBorders[] = 'lg:border-l lg:border-myres-border';
                             } else {
                                 $cellBorders[] = 'lg:border-l-0';
                             }
@@ -668,13 +668,13 @@
                                 type="button"
                                 wire:click="setCategory('{{ $item['filter'] }}')"
                                 onclick="document.getElementById('partner-businesses')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })"
-                                class="group flex min-h-20 w-full cursor-pointer items-center justify-between gap-3 px-6 py-5 text-left transition-colors duration-150 hover:bg-rally-subtle/80 {{ implode(' ', $cellBorders) }}"
+                                class="group flex min-h-20 w-full cursor-pointer items-center justify-between gap-3 px-6 py-5 text-left transition-colors duration-150 hover:bg-myres-subtle/80 {{ implode(' ', $cellBorders) }}"
                             >
                                 <div class="min-w-0">
-                                    <div class="font-display text-base font-bold text-rally-ink group-hover:text-rally-accent">
+                                    <div class="font-display text-base font-bold text-myres-ink group-hover:text-myres-accent">
                                         {{ $item['title'] }}
                                     </div>
-                                    <div class="mt-1 text-xs text-rally-muted">{{ $item['summary'] }}</div>
+                                    <div class="mt-1 text-xs text-myres-muted">{{ $item['summary'] }}</div>
                                 </div>
                                 <span class="shrink-0 rounded-full bg-slot-available-bg px-3 py-1 text-[11px] font-bold text-slot-available-fg">
                                     {{ $item['status'] }}
@@ -684,15 +684,15 @@
                             <button
                                 type="button"
                                 data-trial-modal-open="home-calc-trial-modal"
-                                class="group flex min-h-20 w-full cursor-pointer items-center justify-between gap-3 px-6 py-5 text-left transition-colors duration-150 hover:bg-rally-subtle/80 {{ implode(' ', $cellBorders) }}"
+                                class="group flex min-h-20 w-full cursor-pointer items-center justify-between gap-3 px-6 py-5 text-left transition-colors duration-150 hover:bg-myres-subtle/80 {{ implode(' ', $cellBorders) }}"
                             >
                                 <div class="min-w-0">
-                                    <div class="font-display text-base font-bold text-rally-ink group-hover:text-rally-accent">
+                                    <div class="font-display text-base font-bold text-myres-ink group-hover:text-myres-accent">
                                         {{ $item['title'] }}
                                     </div>
-                                    <div class="mt-1 text-xs text-rally-muted">{{ $item['summary'] }}</div>
+                                    <div class="mt-1 text-xs text-myres-muted">{{ $item['summary'] }}</div>
                                 </div>
-                                <span class="shrink-0 rounded-full bg-rally-accent-soft px-3 py-1 text-[11px] font-bold text-rally-accent">
+                                <span class="shrink-0 rounded-full bg-myres-accent-soft px-3 py-1 text-[11px] font-bold text-myres-accent">
                                     {{ $item['status'] }}
                                 </span>
                             </button>
@@ -706,37 +706,37 @@
     {{-- =====================================================================
          BAND 7: PURE WHITE FAQ ACCORDION ("COMMON QUESTIONS.")
     ====================================================================== --}}
-    <section class="bg-rally-surface py-16 sm:py-24">
+    <section class="bg-myres-surface py-16 sm:py-24">
         <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div class="max-w-2xl" data-reveal data-reveal-variant="curtain">
-                <h2 class="font-display text-3xl font-semibold tracking-[-0.025em] text-rally-ink uppercase leading-[0.95] sm:text-5xl">
+                <h2 class="font-display text-3xl font-semibold tracking-[-0.025em] text-myres-ink uppercase leading-[0.95] sm:text-5xl">
                     Common questions.
                 </h2>
-                <p class="mt-3 text-sm leading-relaxed text-rally-muted sm:text-base">
+                <p class="mt-3 text-sm leading-relaxed text-myres-muted sm:text-base">
                     How multi-industry reservation tracking, direct payments, walk-ins, and the flat ₱700/month plan work.
                 </p>
             </div>
 
-            <div data-stagger="70" data-stagger-variant="curtain" class="mt-10 divide-y divide-rally-border border-y border-rally-border">
+            <div data-stagger="70" data-stagger-variant="curtain" class="mt-10 divide-y divide-myres-border border-y border-myres-border">
                 @foreach ($faqs as $idx => $faq)
                     <details class="onda-faq-item group" @if ($idx === 0) open @endif>
                         <summary class="flex cursor-pointer items-start justify-between gap-3 py-5 sm:items-center sm:gap-6 sm:py-6">
                             <div class="flex min-w-0 flex-1 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-6">
-                                <span class="shrink-0 font-mono text-xs font-semibold tracking-[0.12em] text-rally-muted uppercase transition-colors duration-200 group-open:text-rally-accent sm:w-44">
+                                <span class="shrink-0 font-mono text-xs font-semibold tracking-[0.12em] text-myres-muted uppercase transition-colors duration-200 group-open:text-myres-accent sm:w-44">
                                     {{ $faq['category'] }}
                                 </span>
-                                <span class="onda-faq-q font-display flex-1 text-lg font-semibold tracking-[-0.015em] text-rally-ink sm:text-2xl">
+                                <span class="onda-faq-q font-display flex-1 text-lg font-semibold tracking-[-0.015em] text-myres-ink sm:text-2xl">
                                     {{ $faq['question'] }}
                                 </span>
                             </div>
-                            <span class="onda-faq-plus inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-rally-border bg-rally-subtle text-rally-ink group-open:border-rally-accent group-open:bg-rally-accent group-open:text-white" aria-hidden="true">
+                            <span class="onda-faq-plus inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-myres-border bg-myres-subtle text-myres-ink group-open:border-myres-accent group-open:bg-myres-accent group-open:text-white" aria-hidden="true">
                                 <svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
                                     <path d="M8 3v10M3 8h10"/>
                                 </svg>
                             </span>
                         </summary>
                         <div class="pb-6 sm:pl-50 sm:pr-16">
-                            <p class="max-w-2xl text-sm leading-relaxed text-rally-muted sm:text-base">
+                            <p class="max-w-2xl text-sm leading-relaxed text-myres-muted sm:text-base">
                                 {{ $faq['answer'] }}
                             </p>
                         </div>
@@ -749,10 +749,10 @@
     {{-- =====================================================================
          BAND 8: VELVET SLATE NAVY PARTNER CLOSING CTA BAND
     ====================================================================== --}}
-    <section class="rally-cta-band relative overflow-hidden bg-rally-ink-deep py-16 text-white sm:py-24">
+    <section class="myres-cta-band relative overflow-hidden bg-myres-ink-deep py-16 text-white sm:py-24">
         <div class="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-            <x-rally.court-backdrop variant="hero" class="h-full w-full opacity-55" />
-            <div class="absolute right-0 bottom-0 h-80 w-80 rounded-full bg-rally-accent-vivid/12 blur-3xl"></div>
+            <x-myres.court-backdrop variant="hero" class="h-full w-full opacity-55" />
+            <div class="absolute right-0 bottom-0 h-80 w-80 rounded-full bg-myres-accent-vivid/12 blur-3xl"></div>
         </div>
 
         <div class="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -760,32 +760,32 @@
                 <div class="lg:col-span-6" data-reveal data-reveal-variant="left">
                     <h2 class="font-display text-3xl font-semibold tracking-[-0.025em] text-white uppercase leading-[0.94] sm:text-5xl">
                         Track every booking
-                        <span class="block text-rally-accent-light italic">without the chaos.</span>
+                        <span class="block text-myres-accent-light italic">without the chaos.</span>
                     </h2>
-                    <p class="mt-4 max-w-lg text-sm leading-relaxed text-rally-on-dark-muted sm:text-base">
+                    <p class="mt-4 max-w-lg text-sm leading-relaxed text-myres-on-dark-muted sm:text-base">
                         Try myreservation.space free for 30 days with your actual rooms, chairs, studios, desks, halls, or courts. Pay ₱700/month flat only when you decide to continue.
                     </p>
 
                     <ol class="mt-8 space-y-4 text-sm">
                         <li class="flex items-start gap-3.5">
-                            <span class="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-rally-accent-light/40 bg-rally-accent-light/12 font-mono text-xs font-bold text-rally-accent-light">1</span>
+                            <span class="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-myres-accent-light/40 bg-myres-accent-light/12 font-mono text-xs font-bold text-myres-accent-light">1</span>
                             <div>
                                 <div class="font-bold text-white">Configure your bookable resources</div>
-                                <div class="mt-0.5 text-xs text-rally-on-dark-muted">Set up your rooms, chairs, desks, studios, bays, halls, or courts with your own rates and hours.</div>
+                                <div class="mt-0.5 text-xs text-myres-on-dark-muted">Set up your rooms, chairs, desks, studios, bays, halls, or courts with your own rates and hours.</div>
                             </div>
                         </li>
                         <li class="flex items-start gap-3.5">
-                            <span class="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-rally-accent-light/40 bg-rally-accent-light/12 font-mono text-xs font-bold text-rally-accent-light">2</span>
+                            <span class="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-myres-accent-light/40 bg-myres-accent-light/12 font-mono text-xs font-bold text-myres-accent-light">2</span>
                             <div>
                                 <div class="font-bold text-white">Go live on your 30-day free trial</div>
-                                <div class="mt-0.5 text-xs text-rally-on-dark-muted">Receive your public booking page and dedicated Owner Companion portal.</div>
+                                <div class="mt-0.5 text-xs text-myres-on-dark-muted">Receive your public booking page and dedicated Owner Companion portal.</div>
                             </div>
                         </li>
                         <li class="flex items-start gap-3.5">
-                            <span class="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-rally-accent-light/40 bg-rally-accent-light/12 font-mono text-xs font-bold text-rally-accent-light">3</span>
+                            <span class="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-myres-accent-light/40 bg-myres-accent-light/12 font-mono text-xs font-bold text-myres-accent-light">3</span>
                             <div>
                                 <div class="font-bold text-white">Collect 100% directly to your wallet</div>
-                                <div class="mt-0.5 text-xs text-rally-on-dark-muted">Direct GCash, Maya, GoTyme, MariBank, or Bank payments with zero booking commissions.</div>
+                                <div class="mt-0.5 text-xs text-myres-on-dark-muted">Direct GCash, Maya, GoTyme, MariBank, or Bank payments with zero booking commissions.</div>
                             </div>
                         </li>
                     </ol>
@@ -794,7 +794,7 @@
                 <div class="lg:col-span-6" data-reveal data-reveal-variant="right" style="--reveal-delay: 90ms">
                     <div class="onda-dark-card rounded-[28px] p-6 sm:p-9">
                         <div class="flex flex-wrap items-center justify-between gap-2">
-                            <span class="font-mono text-xs font-bold tracking-[0.12em] text-rally-accent-light uppercase">
+                            <span class="font-mono text-xs font-bold tracking-[0.12em] text-myres-accent-light uppercase">
                                 Direct Partner Onboarding
                             </span>
                             <span class="rounded-full bg-white/10 px-3 py-1 font-mono text-[11px] font-bold text-white">
@@ -805,12 +805,12 @@
                         <h3 class="font-display mt-3 text-2xl font-semibold tracking-tight text-white sm:text-3xl">
                             Apply online or talk directly with onboarding.
                         </h3>
-                        <p class="mt-2 text-sm leading-relaxed text-rally-on-dark-muted">
+                        <p class="mt-2 text-sm leading-relaxed text-myres-on-dark-muted">
                             No automated sales maze. Submit your venue details directly to our Super Admin queue or reach out via SMS, call, GCash, GoTyme, or MariBank.
                         </p>
 
                         <div class="mt-6 flex flex-col gap-3 sm:flex-row">
-                            <x-rally.button
+                            <x-myres.button
                                 type="button"
                                 variant="primary"
                                 :arrow="true"
@@ -818,39 +818,39 @@
                                 class="flex-1 justify-between"
                             >
                                 Apply for 30-Day Free Trial
-                            </x-rally.button>
-                            <x-rally.button
+                            </x-myres.button>
+                            <x-myres.button
                                 :href="route('login')"
                                 variant="dark"
                                 :arrow="true"
                                 class="justify-between"
                             >
                                 Owner Sign In
-                            </x-rally.button>
+                            </x-myres.button>
                         </div>
 
-                        <x-rally.section-divider theme="dark" class="my-6" />
+                        <x-myres.section-divider theme="dark" class="my-6" />
 
                         <div class="flex flex-wrap items-center justify-between gap-4">
                             <div>
-                                <div class="font-mono text-[11px] font-semibold tracking-wider text-rally-on-dark-muted uppercase">Direct Contact</div>
+                                <div class="font-mono text-[11px] font-semibold tracking-wider text-myres-on-dark-muted uppercase">Direct Contact</div>
                                 <div class="mt-1 flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
                                     <span class="text-base font-bold text-white">{{ config('billing.account_name') }}</span>
-                                    <span class="font-mono text-sm font-bold text-rally-accent-light tabular-nums">{{ config('billing.account_number') }}</span>
+                                    <span class="font-mono text-sm font-bold text-myres-accent-light tabular-nums">{{ config('billing.account_number') }}</span>
                                 </div>
-                                <div class="mt-0.5 text-xs text-rally-on-dark-muted">SMS / Call · GCash · GoTyme · MariBank</div>
+                                <div class="mt-0.5 text-xs text-myres-on-dark-muted">SMS / Call · GCash · GoTyme · MariBank</div>
                             </div>
                             <div class="flex items-center gap-2">
                                 <button
                                     type="button"
                                     data-copy-text="{{ config('billing.account_number') }}"
-                                    class="min-h-11 cursor-pointer rounded-[12px] border border-white/18 bg-white/8 px-3.5 text-xs font-bold text-white transition duration-200 hover:border-rally-accent-light/60 hover:text-rally-accent-light"
+                                    class="min-h-11 cursor-pointer rounded-[12px] border border-white/18 bg-white/8 px-3.5 text-xs font-bold text-white transition duration-200 hover:border-myres-accent-light/60 hover:text-myres-accent-light"
                                 >
                                     Copy Number
                                 </button>
                                 <a
                                     href="tel:{{ config('billing.account_number') }}"
-                                    class="inline-flex min-h-11 items-center rounded-[12px] bg-white px-4 text-xs font-bold text-rally-ink-deep transition duration-200 hover:bg-rally-accent-soft"
+                                    class="inline-flex min-h-11 items-center rounded-[12px] bg-white px-4 text-xs font-bold text-myres-ink-deep transition duration-200 hover:bg-myres-accent-soft"
                                 >
                                     Call / Text
                                 </a>

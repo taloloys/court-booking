@@ -11,8 +11,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Staff Sign In — myreservation.space</title>
-    <x-rally.favicon-links />
-    <x-rally.theme-boot />
+    <x-myres.favicon-links />
+    <x-myres.theme-boot />
     @fonts
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <style>
@@ -32,45 +32,45 @@
         }
     </style>
 </head>
-<body class="min-h-screen bg-rally-canvas text-rally-charcoal flex flex-col">
-    <x-rally.toast />
-    <div class="rally-page-enter flex flex-1 flex-col lg:flex-row">
+<body class="min-h-screen bg-myres-canvas text-myres-charcoal flex flex-col">
+    <x-myres.toast />
+    <div class="myres-page-enter flex flex-1 flex-col lg:flex-row">
         {{-- Left Smoked Espresso & Champagne Brand Panel --}}
-        <div data-hero-spotlight class="rally-hero-band relative flex flex-col justify-between overflow-hidden px-5 py-6 text-white sm:px-6 sm:py-8 lg:w-[46%] lg:px-12 lg:py-12">
-            <x-rally.court-backdrop variant="hero" class="absolute inset-0 h-full w-full opacity-75" />
+        <div data-hero-spotlight class="myres-hero-band relative flex flex-col justify-between overflow-hidden px-5 py-6 text-white sm:px-6 sm:py-8 lg:w-[46%] lg:px-12 lg:py-12">
+            <x-myres.court-backdrop variant="hero" class="absolute inset-0 h-full w-full opacity-75" />
             <div data-hero-spotlight-layer class="hero-spotlight pointer-events-none absolute inset-0" aria-hidden="true"></div>
 
-            <a href="{{ route('businesses.index') }}" class="relative w-fit rounded-lg focus-visible:outline-rally-accent-light">
-                <x-rally.brand-logo theme="dark" />
+            <a href="{{ route('businesses.index') }}" class="relative w-fit rounded-lg focus-visible:outline-myres-accent-light">
+                <x-myres.brand-logo theme="dark" />
             </a>
 
             <div class="relative my-6 max-w-md sm:my-8 lg:my-0">
-                <h1 class="rally-hero-beat-1 font-display text-2xl font-semibold tracking-[-0.025em] text-white uppercase leading-[0.95] sm:text-5xl">
-                    Slots, queues &amp; direct payments in <em class="italic text-rally-accent-light">one tap.</em>
+                <h1 class="myres-hero-beat-1 font-display text-2xl font-semibold tracking-[-0.025em] text-white uppercase leading-[0.95] sm:text-5xl">
+                    Slots, queues &amp; direct payments in <em class="italic text-myres-accent-light">one tap.</em>
                 </h1>
-                <p class="rally-hero-beat-2 mt-3 text-sm leading-relaxed text-rally-on-dark-muted sm:mt-4">
+                <p class="myres-hero-beat-2 mt-3 text-sm leading-relaxed text-myres-on-dark-muted sm:mt-4">
                     Sign in to manage daily bookings, verify direct online payment receipts, lock walk-in slots, and promote waitlisted customers when spots open.
                 </p>
 
-                <x-rally.section-divider theme="dark" class="my-5 hidden sm:block lg:my-7" />
+                <x-myres.section-divider theme="dark" class="my-5 hidden sm:block lg:my-7" />
 
-                <div class="hidden space-y-3 text-xs text-rally-on-dark-muted sm:block">
+                <div class="hidden space-y-3 text-xs text-myres-on-dark-muted sm:block">
                     <div class="flex items-center gap-2.5">
-                        <span class="h-2 w-2 rounded-full bg-rally-accent-light"></span>
+                        <span class="h-2 w-2 rounded-full bg-myres-accent-light"></span>
                         <span>Business Owners access strictly their assigned business workspace</span>
                     </div>
                     <div class="flex items-center gap-2.5">
-                        <span class="h-2 w-2 rounded-full bg-rally-accent-light"></span>
+                        <span class="h-2 w-2 rounded-full bg-myres-accent-light"></span>
                         <span>₱700/mo flat SaaS plan · 30-day free trial · 0% booking commission</span>
                     </div>
                     <div class="flex items-center gap-2.5">
-                        <span class="h-2 w-2 rounded-full bg-rally-accent-light"></span>
+                        <span class="h-2 w-2 rounded-full bg-myres-accent-light"></span>
                         <span>Protected by Visual Human Verification &amp; Brute-Force Lockout</span>
                     </div>
                 </div>
             </div>
 
-            <a href="{{ route('businesses.index') }}" class="relative inline-flex min-h-11 w-fit items-center gap-1.5 text-xs font-semibold text-rally-on-dark-muted transition hover:text-rally-accent-light">
+            <a href="{{ route('businesses.index') }}" class="relative inline-flex min-h-11 w-fit items-center gap-1.5 text-xs font-semibold text-myres-on-dark-muted transition hover:text-myres-accent-light">
                 <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M16 10H4M9 5l-5 5 5 5"/>
                 </svg>
@@ -79,14 +79,14 @@
         </div>
 
         {{-- Right Warm Cream Editorial Login Canvas --}}
-        <div class="relative flex flex-1 items-center justify-center bg-rally-cream px-4 pt-18 pb-10 sm:px-8 sm:py-10">
+        <div class="relative flex flex-1 items-center justify-center bg-myres-cream px-4 pt-18 pb-10 sm:px-8 sm:py-10">
             <div class="absolute top-4 right-4 sm:top-6 sm:right-6">
-                <x-rally.theme-toggle tone="surface" />
+                <x-myres.theme-toggle tone="surface" />
             </div>
 
-            <div class="w-full max-w-md rounded-[28px] border border-rally-border bg-rally-surface p-5 shadow-[var(--shadow-rally-card)] sm:p-9">
-                <h2 class="font-display text-2xl font-bold tracking-[-0.02em] text-rally-ink sm:text-3xl">Staff Sign In</h2>
-                <p class="mt-1.5 text-sm text-rally-muted">
+            <div class="w-full max-w-md rounded-[28px] border border-myres-border bg-myres-surface p-5 shadow-[var(--shadow-myres-card)] sm:p-9">
+                <h2 class="font-display text-2xl font-bold tracking-[-0.02em] text-myres-ink sm:text-3xl">Staff Sign In</h2>
+                <p class="mt-1.5 text-sm text-myres-muted">
                     Customers do not need an account to book slots. This portal is for Business Owners, Staff, and Super Admins.
                 </p>
 
@@ -124,7 +124,7 @@
                     <input type="hidden" id="altcha-payload-input" name="altcha" value="">
 
                     <div>
-                        <label for="staff-email" class="block text-xs font-semibold text-rally-charcoal">Work Email</label>
+                        <label for="staff-email" class="block text-xs font-semibold text-myres-charcoal">Work Email</label>
                         <input
                             id="staff-email"
                             name="email"
@@ -134,12 +134,12 @@
                             autofocus
                             autocomplete="email"
                             placeholder="owner@yourbusiness.ph"
-                            class="mt-1.5 min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-4 text-sm text-rally-charcoal placeholder:font-normal placeholder:text-rally-muted/45 focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                            class="mt-1.5 min-h-12 w-full rounded-xl border border-myres-border bg-myres-subtle px-4 text-sm text-myres-charcoal placeholder:font-normal placeholder:text-myres-muted/45 focus:border-myres-accent focus:bg-myres-surface focus:outline-none"
                         >
                     </div>
 
                     <div>
-                        <label for="staff-password" class="block text-xs font-semibold text-rally-charcoal">Password</label>
+                        <label for="staff-password" class="block text-xs font-semibold text-myres-charcoal">Password</label>
                         <div class="relative mt-1.5">
                             <input
                                 id="staff-password"
@@ -148,12 +148,12 @@
                                 required
                                 autocomplete="current-password"
                                 placeholder="••••••••••••"
-                                class="min-h-12 w-full rounded-xl border border-rally-border bg-rally-subtle px-4 pr-12 text-sm text-rally-charcoal placeholder:font-normal placeholder:text-rally-muted/45 focus:border-rally-accent focus:bg-rally-surface focus:outline-none"
+                                class="min-h-12 w-full rounded-xl border border-myres-border bg-myres-subtle px-4 pr-12 text-sm text-myres-charcoal placeholder:font-normal placeholder:text-myres-muted/45 focus:border-myres-accent focus:bg-myres-surface focus:outline-none"
                             >
                             <button
                                 type="button"
                                 id="toggle-password-btn"
-                                class="absolute top-1/2 right-1 flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-rally-muted transition hover:text-rally-accent"
+                                class="absolute top-1/2 right-1 flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-myres-muted transition hover:text-myres-accent"
                                 aria-label="Toggle password visibility"
                             >
                                 <svg id="pw-eye-open" class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -171,7 +171,7 @@
                         {{-- Human Verification Widget (Mode A: Google reCAPTCHA v2 if configured; Mode B: Self-Hosted ALTCHA Proof-of-Work) --}}
                         <div class="pt-1 overflow-hidden">
                             <div id="google-recaptcha-wrapper" class="{{ $useGoogleRecaptcha ? 'flex' : 'hidden' }} min-h-[78px] flex-col items-start justify-center gap-2 recaptcha-scale-box">
-                                <div id="rally-google-recaptcha"></div>
+                                <div id="myres-google-recaptcha"></div>
                                 <p id="google-recaptcha-error" class="hidden text-xs font-semibold text-slot-danger-fg" role="alert">
                                     Unable to load Google reCAPTCHA. Check your network connection and refresh the page to sign in.
                                 </p>
@@ -179,7 +179,7 @@
 
                             <div
                                 id="local-captcha-box"
-                                class="{{ $useGoogleRecaptcha ? 'hidden' : '' }} w-full max-w-[304px] rounded-[4px] border bg-[#f9f9f9] px-3.5 py-3 shadow-xs transition-colors dark:bg-rally-subtle {{ $errors->has('captcha_verification') ? 'border-rose-400 bg-rose-50/30' : 'border-[#d3d3d3] dark:border-rally-border' }}"
+                                class="{{ $useGoogleRecaptcha ? 'hidden' : '' }} w-full max-w-[304px] rounded-[4px] border bg-[#f9f9f9] px-3.5 py-3 shadow-xs transition-colors dark:bg-myres-subtle {{ $errors->has('captcha_verification') ? 'border-rose-400 bg-rose-50/30' : 'border-[#d3d3d3] dark:border-myres-border' }}"
                             >
                                 <div class="flex items-center justify-between gap-2.5">
                                     <button
@@ -215,7 +215,7 @@
                                                 <path d="M4.5 12.75l5.25 5.25L19.5 6.75"/>
                                             </svg>
                                         </span>
-                                        <span id="captcha-box-label" class="select-none text-sm font-medium leading-tight text-slate-800 dark:text-rally-charcoal">
+                                        <span id="captcha-box-label" class="select-none text-sm font-medium leading-tight text-slate-800 dark:text-myres-charcoal">
                                             I'm not a robot
                                         </span>
                                     </button>
@@ -226,7 +226,7 @@
                                             <path d="M12 2.5 4.5 5.8v5.6c0 4.7 3.2 8.9 7.5 10.1 4.3-1.2 7.5-5.4 7.5-10.1V5.8L12 2.5Z" stroke="#7E3F7D" stroke-width="1.8" fill="#F5ECF7"/>
                                             <path d="M8.8 12.2 11 14.4l4.5-4.6" stroke="#231428" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
                                         </svg>
-                                        <span class="mt-0.5 text-[9px] font-bold tracking-wide leading-none text-slate-600 dark:text-rally-muted">ALTCHA</span>
+                                        <span class="mt-0.5 text-[9px] font-bold tracking-wide leading-none text-slate-600 dark:text-myres-muted">ALTCHA</span>
                                         <span class="text-[8px] leading-tight text-slate-400">Proof-of-Work</span>
                                     </div>
                                 </div>
@@ -236,18 +236,18 @@
                     @endif
 
                     <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-                        <label for="staff-remember" class="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-rally-muted">
+                        <label for="staff-remember" class="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-myres-muted">
                             <input
                                 id="staff-remember"
                                 name="remember"
                                 type="checkbox"
                                 value="1"
                                 @checked(old('remember'))
-                                class="h-4 w-4 rounded border-rally-border accent-rally-accent"
+                                class="h-4 w-4 rounded border-myres-border accent-myres-accent"
                             >
                             <span>Keep me signed in on this desk device</span>
                         </label>
-                        <a href="{{ route('password.request') }}" class="text-xs font-semibold text-rally-accent hover:underline">
+                        <a href="{{ route('password.request') }}" class="text-xs font-semibold text-myres-accent hover:underline">
                             Forgot password?
                         </a>
                     </div>
@@ -256,7 +256,7 @@
                         type="submit"
                         id="staff-submit-btn"
                         @disabled($isCaptchaEnabled || $initialLockout > 0)
-                        class="flex min-h-12 w-full items-center justify-between rounded-xl px-5 text-sm font-bold transition duration-200 {{ ($isCaptchaEnabled || $initialLockout > 0) ? 'cursor-not-allowed bg-rally-border text-rally-muted' : 'cursor-pointer bg-rally-accent text-white hover:bg-rally-accent-hover' }}"
+                        class="flex min-h-12 w-full items-center justify-between rounded-xl px-5 text-sm font-bold transition duration-200 {{ ($isCaptchaEnabled || $initialLockout > 0) ? 'cursor-not-allowed bg-myres-border text-myres-muted' : 'cursor-pointer bg-myres-accent text-white hover:bg-myres-accent-hover' }}"
                     >
                         <span id="staff-submit-label">
                             @if ($initialLockout > 0)
@@ -273,9 +273,9 @@
                     </button>
                 </form>
 
-                <x-rally.section-divider class="my-6" />
+                <x-myres.section-divider class="my-6" />
 
-                <p class="text-center text-xs text-rally-muted">
+                <p class="text-center text-xs text-myres-muted">
                     Protected by {{ $isCaptchaEnabled ? ($useGoogleRecaptcha ? 'reCAPTCHA & ' : 'ALTCHA Proof-of-Work & ') : '' }}rate-limited session authentication · <span class="font-mono">Asia/Manila</span>
                 </p>
             </div>
@@ -328,10 +328,10 @@
                 submitBtn.disabled = !canSubmit;
 
                 if (canSubmit) {
-                    submitBtn.className = 'flex min-h-12 w-full cursor-pointer items-center justify-between rounded-xl bg-rally-accent px-5 text-sm font-bold text-white transition duration-200 hover:bg-rally-accent-hover';
+                    submitBtn.className = 'flex min-h-12 w-full cursor-pointer items-center justify-between rounded-xl bg-myres-accent px-5 text-sm font-bold text-white transition duration-200 hover:bg-myres-accent-hover';
                     submitLabel.textContent = 'Sign In to Portal';
                 } else {
-                    submitBtn.className = 'flex min-h-12 w-full cursor-not-allowed items-center justify-between rounded-xl bg-rally-border px-5 text-sm font-bold text-rally-muted transition duration-200';
+                    submitBtn.className = 'flex min-h-12 w-full cursor-not-allowed items-center justify-between rounded-xl bg-myres-border px-5 text-sm font-bold text-myres-muted transition duration-200';
                     submitLabel.textContent = state.lockoutRemaining > 0
                         ? `Locked (${formatLockout(state.lockoutRemaining)})`
                         : 'Verify Above to Sign In';
@@ -364,9 +364,9 @@
 
             if (config.googleConfigured && config.googleSiteKey) {
                 let loaded = false;
-                window.rallyOnRecaptchaLoad = () => {
+                window.myresOnRecaptchaLoad = () => {
                     loaded = true;
-                    const container = document.getElementById('rally-google-recaptcha');
+                    const container = document.getElementById('myres-google-recaptcha');
                     if (!container || typeof grecaptcha === 'undefined') {
                         showGoogleLoadError();
                         return;
@@ -392,7 +392,7 @@
                     }
                 };
                 const script = document.createElement('script');
-                script.src = 'https://www.google.com/recaptcha/api.js?onload=rallyOnRecaptchaLoad&render=explicit';
+                script.src = 'https://www.google.com/recaptcha/api.js?onload=myresOnRecaptchaLoad&render=explicit';
                 script.async = true;
                 script.defer = true;
                 script.onerror = showGoogleLoadError;

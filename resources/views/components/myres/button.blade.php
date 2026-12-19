@@ -8,23 +8,23 @@
 @php
     $base = 'group inline-flex min-h-12 items-center justify-center gap-3 rounded-[12px] px-5 py-2.5 text-sm font-bold tracking-[-0.01em] transition duration-300 ease-[var(--ease-onda-snap)] active:scale-[0.98] cursor-pointer disabled:cursor-not-allowed disabled:opacity-50';
     $styles = match ($variant) {
-        'primary' => 'rally-btn-shimmer bg-rally-accent text-white hover:bg-rally-accent-hover shadow-[var(--shadow-rally-accent)]',
-        'secondary' => 'bg-rally-ink text-rally-on-dark hover:opacity-92 dark:border dark:border-white/15',
-        'outline' => 'border border-rally-ink/25 bg-rally-surface text-rally-ink hover:border-rally-accent hover:bg-rally-accent-soft hover:text-rally-accent dark:border-white/20 dark:text-rally-on-dark',
+        'primary' => 'myres-btn-shimmer bg-myres-accent text-white hover:bg-myres-accent-hover shadow-[var(--shadow-myres-accent)]',
+        'secondary' => 'bg-myres-ink text-myres-on-dark hover:opacity-92 dark:border dark:border-white/15',
+        'outline' => 'border border-myres-ink/25 bg-myres-surface text-myres-ink hover:border-myres-accent hover:bg-myres-accent-soft hover:text-myres-accent dark:border-white/20 dark:text-myres-on-dark',
         'danger' => 'border border-slot-danger-fg/30 bg-slot-danger-bg text-slot-danger-fg hover:bg-slot-danger-fg hover:text-white',
-        'ghost' => 'border border-rally-border bg-rally-surface text-rally-charcoal hover:border-rally-ink/30 hover:bg-rally-subtle',
+        'ghost' => 'border border-myres-border bg-myres-surface text-myres-charcoal hover:border-myres-ink/30 hover:bg-myres-subtle',
         'dark' => 'border border-white/20 bg-white/10 text-white backdrop-blur-xs hover:border-white/35 hover:bg-white/16',
-        'light' => 'bg-white text-rally-ink-deep hover:bg-rally-subtle shadow-[0_10px_28px_-12px_rgba(15,26,46,0.35)]',
-        default => 'bg-rally-accent text-white hover:bg-rally-accent-hover',
+        'light' => 'bg-white text-myres-ink-deep hover:bg-myres-subtle shadow-[0_10px_28px_-12px_rgba(15,26,46,0.35)]',
+        default => 'bg-myres-accent text-white hover:bg-myres-accent-hover',
     };
     $chipStyles = match ($variant) {
-        'primary' => 'bg-white text-rally-ink-deep shadow-xs',
-        'secondary', 'dark' => 'bg-white text-rally-ink-deep shadow-xs',
-        'light' => 'bg-rally-ink-deep text-white',
-        'outline' => 'bg-rally-ink text-white group-hover:bg-rally-accent dark:bg-rally-accent',
+        'primary' => 'bg-white text-myres-ink-deep shadow-xs',
+        'secondary', 'dark' => 'bg-white text-myres-ink-deep shadow-xs',
+        'light' => 'bg-myres-ink-deep text-white',
+        'outline' => 'bg-myres-ink text-white group-hover:bg-myres-accent dark:bg-myres-accent',
         'danger' => 'bg-slot-danger-fg/12 text-slot-danger-fg group-hover:bg-white/20 group-hover:text-white',
-        'ghost' => 'bg-rally-subtle text-rally-ink group-hover:bg-rally-ink group-hover:text-white',
-        default => 'bg-white text-rally-ink-deep',
+        'ghost' => 'bg-myres-subtle text-myres-ink group-hover:bg-myres-ink group-hover:text-white',
+        default => 'bg-white text-myres-ink-deep',
     };
 @endphp
 

@@ -82,9 +82,9 @@
     {{-- =====================================================================
          BAND 4: VELVET SLATE NAVY MULTI-INDUSTRY RESERVATION TRACKING SHOWCASE
     ====================================================================== --}}
-    <section data-hero-spotlight class="rally-showcase-band relative overflow-hidden bg-rally-ink-deep py-16 text-white sm:py-24">
+    <section data-hero-spotlight class="myres-showcase-band relative overflow-hidden bg-myres-ink-deep py-16 text-white sm:py-24">
         <div wire:ignore class="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-            <x-rally.court-backdrop variant="hero" data-parallax="0.16" class="h-full w-full opacity-60" />
+            <x-myres.court-backdrop variant="hero" data-parallax="0.16" class="h-full w-full opacity-60" />
             <div data-hero-spotlight-layer class="hero-spotlight absolute inset-0"></div>
         </div>
 
@@ -93,16 +93,16 @@
                 <div class="lg:col-span-6" data-reveal data-reveal-variant="left">
                     <h2 class="font-display text-3xl font-semibold tracking-[-0.025em] text-white uppercase leading-[0.94] sm:text-5xl">
                         Track every reservation.
-                        <span class="block text-white/65">Zero <em class="italic text-rally-accent-light">double-bookings.</em></span>
+                        <span class="block text-white/65">Zero <em class="italic text-myres-accent-light">double-bookings.</em></span>
                     </h2>
-                    <p class="mt-4 max-w-xl text-sm leading-relaxed text-rally-on-dark-muted sm:text-base">
+                    <p class="mt-4 max-w-xl text-sm leading-relaxed text-myres-on-dark-muted sm:text-base">
                         Built for any business that schedules by time slot, room, chair, desk, bay, hall, or court. Replace scattered chat messages and paper logbooks with one live booking ledger.
                     </p>
 
                     <div data-stagger="75" data-stagger-variant="left" class="mt-8 divide-y divide-white/10 border-y border-white/10">
                         @foreach ($guarantees as $item)
                             <div class="flex items-start gap-4 py-4">
-                                <span class="mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] border border-white/12 bg-white/[0.06] text-rally-accent-light" aria-hidden="true">
+                                <span class="mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] border border-white/12 bg-white/[0.06] text-myres-accent-light" aria-hidden="true">
                                     @switch($item['icon'])
                                         @case('lock')
                                             <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
@@ -119,7 +119,7 @@
                                 </span>
                                 <div class="min-w-0">
                                     <h3 class="font-display text-base font-bold text-white">{{ $item['title'] }}</h3>
-                                    <p class="mt-0.5 text-xs leading-relaxed text-rally-on-dark-muted sm:text-sm">{{ $item['detail'] }}</p>
+                                    <p class="mt-0.5 text-xs leading-relaxed text-myres-on-dark-muted sm:text-sm">{{ $item['detail'] }}</p>
                                 </div>
                             </div>
                         @endforeach
@@ -149,7 +149,7 @@
                                     this.booked = next;
                                     this.lastEvent = { tone: 'neutral', code: 'SLOT RELEASED', text: unit + ' (' + time + ') returned to open availability.' };
                                 } else {
-                                    const code = 'RL-LIVE-' + String(1000 + ((key.length * 197 + this.eventSeq * 131) % 8999));
+                                    const code = 'MR-LIVE-' + String(1000 + ((key.length * 197 + this.eventSeq * 131) % 8999));
                                     this.booked = { ...this.booked, [key]: code };
                                     this.lastEvent = { tone: 'emerald', code, text: 'Atomic lock engaged · Instant QR Pass issued for ' + unit + '.' };
                                 }
@@ -195,7 +195,7 @@
                     <div class="onda-preview-frame p-5 sm:p-7">
                         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-4">
                             <div>
-                                <div class="font-mono text-[10px] font-bold tracking-[0.14em] text-rally-accent-light uppercase">
+                                <div class="font-mono text-[10px] font-bold tracking-[0.14em] text-myres-accent-light uppercase">
                                     Interactive Multi-Industry Preview
                                 </div>
                                 <div class="font-display mt-1 text-base font-bold text-white">
@@ -209,12 +209,12 @@
                                     x-cloak
                                     x-transition.opacity.duration.150ms
                                     x-on:click="resetDemo()"
-                                    class="min-h-8 cursor-pointer rounded-full border border-white/18 bg-white/[0.06] px-2.5 font-mono text-[10px] font-bold text-white/85 transition hover:border-rally-accent-light/50 hover:text-white"
+                                    class="min-h-8 cursor-pointer rounded-full border border-white/18 bg-white/[0.06] px-2.5 font-mono text-[10px] font-bold text-white/85 transition hover:border-myres-accent-light/50 hover:text-white"
                                 >
                                     Reset Demo
                                 </button>
-                                <span class="inline-flex items-center gap-1.5 rounded-full bg-rally-signal/16 px-3 py-1 font-mono text-[11px] font-bold text-rally-accent-light">
-                                    <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-rally-signal"></span>
+                                <span class="inline-flex items-center gap-1.5 rounded-full bg-myres-signal/16 px-3 py-1 font-mono text-[11px] font-bold text-myres-accent-light">
+                                    <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-myres-signal"></span>
                                     Atomic Lock
                                 </span>
                             </div>
@@ -228,7 +228,7 @@
                                     role="tab"
                                     x-on:click="tab = '{{ $tabKey }}'"
                                     x-bind:aria-selected="tab === '{{ $tabKey }}' ? 'true' : 'false'"
-                                    x-bind:class="tab === '{{ $tabKey }}' ? 'bg-rally-accent text-white border-rally-accent shadow-xs' : 'bg-white/[0.04] text-rally-on-dark-muted border-white/12 hover:border-white/25 hover:text-white'"
+                                    x-bind:class="tab === '{{ $tabKey }}' ? 'bg-myres-accent text-white border-myres-accent shadow-xs' : 'bg-white/[0.04] text-myres-on-dark-muted border-white/12 hover:border-white/25 hover:text-white'"
                                     class="min-h-10 shrink-0 cursor-pointer rounded-full border px-3 text-[11px] font-bold transition duration-200"
                                 >
                                     {{ $tabData['label'] }}
@@ -251,15 +251,15 @@
                                         $k = $row['key'];
                                         $m = $row['mode'];
                                         $rowClassExpr = match ($m) {
-                                            'open' => "booked['{$k}'] ? 'border-rally-accent-light/55 bg-rally-accent/25 shadow-[0_8px_22px_-12px_rgba(231,207,163,0.40)]' : 'border-[#34D399]/30 bg-[#34D399]/10 hover:border-[#34D399]/60 hover:bg-[#34D399]/16'",
-                                            'booked' => "waitlisted['{$k}'] ? 'border-rally-accent-light/50 bg-[#F59E0B]/18' : 'border-[#F59E0B]/30 bg-[#F59E0B]/10 hover:border-[#F59E0B]/55 hover:bg-[#F59E0B]/15'",
-                                            'verified' => "'border-rally-accent-light/35 bg-rally-accent/18 hover:border-rally-accent-light/55 hover:bg-rally-accent/24'",
+                                            'open' => "booked['{$k}'] ? 'border-myres-accent-light/55 bg-myres-accent/25 shadow-[0_8px_22px_-12px_rgba(231,207,163,0.40)]' : 'border-[#34D399]/30 bg-[#34D399]/10 hover:border-[#34D399]/60 hover:bg-[#34D399]/16'",
+                                            'booked' => "waitlisted['{$k}'] ? 'border-myres-accent-light/50 bg-[#F59E0B]/18' : 'border-[#F59E0B]/30 bg-[#F59E0B]/10 hover:border-[#F59E0B]/55 hover:bg-[#F59E0B]/15'",
+                                            'verified' => "'border-myres-accent-light/35 bg-myres-accent/18 hover:border-myres-accent-light/55 hover:bg-myres-accent/24'",
                                             default => "unlockedWalkins['{$k}'] ? 'border-[#34D399]/35 bg-[#34D399]/10 hover:border-[#34D399]/60' : 'border-white/12 bg-white/[0.04] hover:border-white/28 hover:bg-white/[0.08]'",
                                         };
                                         $badgeClassExpr = match ($m) {
-                                            'open' => "booked['{$k}'] ? 'bg-rally-accent text-white' : 'bg-[#34D399]/20 text-[#6EE7B7]'",
-                                            'booked' => "waitlisted['{$k}'] ? 'bg-[#F59E0B] text-rally-ink-deep' : 'bg-[#F59E0B]/20 text-[#FCD34D]'",
-                                            'verified' => "'bg-rally-accent-light/20 text-rally-accent-light'",
+                                            'open' => "booked['{$k}'] ? 'bg-myres-accent text-white' : 'bg-[#34D399]/20 text-[#6EE7B7]'",
+                                            'booked' => "waitlisted['{$k}'] ? 'bg-[#F59E0B] text-myres-ink-deep' : 'bg-[#F59E0B]/20 text-[#FCD34D]'",
+                                            'verified' => "'bg-myres-accent-light/20 text-myres-accent-light'",
                                             default => "unlockedWalkins['{$k}'] ? 'bg-[#34D399]/20 text-[#6EE7B7]' : 'bg-white/12 text-white/80'",
                                         };
                                     @endphp
@@ -273,7 +273,7 @@
                                         <div class="min-w-0">
                                             <div class="flex items-center gap-2">
                                                 <span class="font-mono text-xs font-bold text-white tabular-nums">{{ $row['time'] }}</span>
-                                                <span class="hidden text-[10px] font-medium text-rally-accent-light/85 opacity-0 transition-opacity duration-200 group-hover:opacity-100 sm:inline">
+                                                <span class="hidden text-[10px] font-medium text-myres-accent-light/85 opacity-0 transition-opacity duration-200 group-hover:opacity-100 sm:inline">
                                                     @if ($m === 'open')
                                                         <span x-text="booked['{{ $k }}'] ? 'Click to release' : '{{ $row['hint'] }}'">{{ $row['hint'] }}</span>
                                                     @elseif ($m === 'booked')
@@ -285,7 +285,7 @@
                                                     @endif
                                                 </span>
                                             </div>
-                                            <div class="mt-0.5 truncate text-[11px] text-rally-on-dark-muted">{{ $row['unit'] }}</div>
+                                            <div class="mt-0.5 truncate text-[11px] text-myres-on-dark-muted">{{ $row['unit'] }}</div>
                                         </div>
                                         <span
                                             x-bind:class="{{ $badgeClassExpr }}"
@@ -307,13 +307,13 @@
                         @endforeach
 
                         {{-- Live Simulation Feedback Bar --}}
-                        <div class="mt-5 rounded-[16px] border border-white/10 bg-rally-ink-deep/90 px-4 py-3 text-xs">
+                        <div class="mt-5 rounded-[16px] border border-white/10 bg-myres-ink-deep/90 px-4 py-3 text-xs">
                             <div
                                 x-show="!lastEvent"
                                 class="flex flex-wrap items-center justify-between gap-2"
                             >
-                                <span class="text-rally-on-dark-muted">Auto-syncs every <strong class="font-mono text-white">8s</strong> across customer &amp; staff portals</span>
-                                <span class="font-mono font-bold text-rally-accent-light">0% Commission</span>
+                                <span class="text-myres-on-dark-muted">Auto-syncs every <strong class="font-mono text-white">8s</strong> across customer &amp; staff portals</span>
+                                <span class="font-mono font-bold text-myres-accent-light">0% Commission</span>
                             </div>
 
                             <div
@@ -328,7 +328,7 @@
                             >
                                 <div class="flex min-w-0 items-center gap-2.5">
                                     <span
-                                        x-bind:class="lastEvent?.tone === 'emerald' ? 'bg-[#34D399]/20 text-[#6EE7B7]' : (lastEvent?.tone === 'amber' ? 'bg-[#F59E0B]/20 text-[#FCD34D]' : (lastEvent?.tone === 'sky' ? 'bg-rally-accent-light/20 text-rally-accent-light' : 'bg-white/12 text-white/85'))"
+                                        x-bind:class="lastEvent?.tone === 'emerald' ? 'bg-[#34D399]/20 text-[#6EE7B7]' : (lastEvent?.tone === 'amber' ? 'bg-[#F59E0B]/20 text-[#FCD34D]' : (lastEvent?.tone === 'sky' ? 'bg-myres-accent-light/20 text-myres-accent-light' : 'bg-white/12 text-white/85'))"
                                         class="shrink-0 rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold tracking-wider"
                                         x-text="lastEvent?.code"
                                     ></span>
@@ -347,17 +347,17 @@
     ====================================================================== --}}
     <section
         data-anchor-surface
-        class="bg-rally-surface py-16 sm:py-24"
+        class="bg-myres-surface py-16 sm:py-24"
     >
         <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             {{-- Giant Flat Pricing Header + Payment Fee Transparency --}}
             <div class="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-end" data-reveal data-reveal-variant="curtain">
                 <div class="lg:col-span-7">
-                    <h2 class="font-display text-3xl font-semibold tracking-[-0.025em] text-rally-ink uppercase leading-[0.94] sm:text-5xl">
+                    <h2 class="font-display text-3xl font-semibold tracking-[-0.025em] text-myres-ink uppercase leading-[0.94] sm:text-5xl">
                         For Business Owners:
-                        <span class="block text-rally-accent">Fill empty slots. Keep 100%.</span>
+                        <span class="block text-myres-accent">Fill empty slots. Keep 100%.</span>
                     </h2>
-                    <p class="mt-4 max-w-xl text-sm leading-relaxed text-rally-muted sm:text-base">
+                    <p class="mt-4 max-w-xl text-sm leading-relaxed text-myres-muted sm:text-base">
                         One flat monthly subscription for unlimited reservations, bookable resources, QR passes, waitlists, and financial reports — with a full 30-day free trial and zero lock-in.
                     </p>
                 </div>
@@ -365,13 +365,13 @@
                 <div class="lg:col-span-5 lg:text-right">
                     <div class="inline-flex flex-col lg:items-end">
                         <div class="flex items-baseline gap-2">
-                            <span class="font-display text-6xl font-semibold tracking-[-0.04em] text-rally-ink tabular-nums sm:text-7xl">₱700</span>
-                            <span class="font-mono text-sm font-bold text-rally-muted uppercase">/ month flat</span>
+                            <span class="font-display text-6xl font-semibold tracking-[-0.04em] text-myres-ink tabular-nums sm:text-7xl">₱700</span>
+                            <span class="font-mono text-sm font-bold text-myres-muted uppercase">/ month flat</span>
                         </div>
                         <div class="mt-2 flex flex-wrap gap-2 lg:justify-end">
                             <span class="rounded-full bg-slot-available-bg px-3 py-1 font-mono text-[11px] font-bold text-slot-available-fg">30 Days Free Trial</span>
-                            <span class="rounded-full bg-rally-accent-soft px-3 py-1 font-mono text-[11px] font-bold text-rally-accent">0% Commission</span>
-                            <span class="rounded-full border border-rally-border bg-rally-subtle px-3 py-1 font-mono text-[11px] font-bold text-rally-charcoal">No Lock-In</span>
+                            <span class="rounded-full bg-myres-accent-soft px-3 py-1 font-mono text-[11px] font-bold text-myres-accent">0% Commission</span>
+                            <span class="rounded-full border border-myres-border bg-myres-subtle px-3 py-1 font-mono text-[11px] font-bold text-myres-charcoal">No Lock-In</span>
                         </div>
                     </div>
                 </div>
@@ -380,12 +380,12 @@
             {{-- Transparent Direct Payment Channel Strip --}}
             <div data-stagger="85" data-stagger-variant="scale" class="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-3">
                 @foreach ($paymentChannels as $channel)
-                    <div class="flex items-center justify-between gap-3 rounded-[18px] border border-rally-border bg-rally-subtle/70 px-5 py-4">
+                    <div class="flex items-center justify-between gap-3 rounded-[18px] border border-myres-border bg-myres-subtle/70 px-5 py-4">
                         <div>
-                            <div class="font-display text-sm font-bold text-rally-ink">{{ $channel['name'] }}</div>
-                            <div class="mt-0.5 text-xs text-rally-muted">{{ $channel['note'] }}</div>
+                            <div class="font-display text-sm font-bold text-myres-ink">{{ $channel['name'] }}</div>
+                            <div class="mt-0.5 text-xs text-myres-muted">{{ $channel['note'] }}</div>
                         </div>
-                        <span class="shrink-0 rounded-full bg-rally-surface px-3 py-1 font-mono text-xs font-bold text-slot-available-fg ring-1 ring-rally-border">
+                        <span class="shrink-0 rounded-full bg-myres-surface px-3 py-1 font-mono text-xs font-bold text-slot-available-fg ring-1 ring-myres-border">
                             {{ $channel['fee'] }}
                         </span>
                     </div>
@@ -394,7 +394,7 @@
 
             {{-- Interactive 2-Column Empty Slot Revenue Calculator --}}
             <div class="mt-10" data-reveal data-reveal-variant="scale" style="--reveal-delay: 120ms">
-                <x-rally.revenue-calculator :id-prefix="$idPrefix" :trial-modal-id="$trialModalId" />
+                <x-myres.revenue-calculator :id-prefix="$idPrefix" :trial-modal-id="$trialModalId" />
             </div>
         </div>
     </section>
@@ -404,20 +404,20 @@
         id="{{ $trialModalId }}"
         wire:ignore.self
         data-modal-backdrop
-        class="rally-overlay fixed inset-0 z-50 hidden items-end justify-center bg-rally-ink-deep/80 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+        class="myres-overlay fixed inset-0 z-50 hidden items-end justify-center bg-myres-ink-deep/80 p-0 backdrop-blur-xs sm:items-center sm:p-4"
         role="dialog"
         aria-modal="true"
         aria-hidden="true"
         aria-labelledby="{{ $idPrefix }}-trial-modal-title"
     >
         <div
-            class="rally-overlay-panel max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-t-[28px] border border-rally-border bg-rally-surface shadow-[var(--shadow-rally-float)] sm:rounded-[28px]"
+            class="myres-overlay-panel max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-t-[28px] border border-myres-border bg-myres-surface shadow-[var(--shadow-myres-float)] sm:rounded-[28px]"
         >
-            <div class="relative overflow-hidden bg-rally-ink-deep px-6 py-6 text-white">
-                <x-rally.court-backdrop variant="dark" class="absolute inset-0 h-full w-full opacity-70" />
+            <div class="relative overflow-hidden bg-myres-ink-deep px-6 py-6 text-white">
+                <x-myres.court-backdrop variant="dark" class="absolute inset-0 h-full w-full opacity-70" />
                 <div class="relative flex items-start justify-between gap-4">
                     <div>
-                        <span class="inline-flex rounded-full bg-rally-accent px-3 py-1 font-mono text-[11px] font-bold text-white">
+                        <span class="inline-flex rounded-full bg-myres-accent px-3 py-1 font-mono text-[11px] font-bold text-white">
                             30 DAYS FREE · ₱700/MO AFTER · 0% COMMISSION
                         </span>
                         <h3 id="{{ $idPrefix }}-trial-modal-title" class="font-display mt-3 text-2xl font-bold tracking-tight text-white">
@@ -437,22 +437,22 @@
                 </div>
             </div>
 
-            <div class="flex flex-col gap-5 p-6 text-rally-charcoal">
+            <div class="flex flex-col gap-5 p-6 text-myres-charcoal">
                 {{-- Structured Partner Application Form (Routed to Super Admin Approval) --}}
                 <div>
                     <livewire:public.partner-application-form :wire:key="$idPrefix.'-partner-application-form'" />
                 </div>
 
                 {{-- Direct Human Onboarding & Billing Contact --}}
-                <div class="rounded-[18px] border border-rally-border bg-rally-cream p-4">
+                <div class="rounded-[18px] border border-myres-border bg-myres-cream p-4">
                     <div class="flex flex-wrap items-center justify-between gap-3">
                         <div>
-                            <div class="font-mono text-[11px] font-bold tracking-wider text-rally-accent uppercase">Or Contact Onboarding Directly</div>
+                            <div class="font-mono text-[11px] font-bold tracking-wider text-myres-accent uppercase">Or Contact Onboarding Directly</div>
                             <div class="mt-1 flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-                                <span class="text-sm font-bold text-rally-ink">{{ config('billing.account_name') }}</span>
-                                <span class="font-mono text-sm font-bold text-rally-charcoal tabular-nums">{{ config('billing.account_number') }}</span>
+                                <span class="text-sm font-bold text-myres-ink">{{ config('billing.account_name') }}</span>
+                                <span class="font-mono text-sm font-bold text-myres-charcoal tabular-nums">{{ config('billing.account_number') }}</span>
                             </div>
-                            <div class="mt-0.5 text-[11px] text-rally-muted">
+                            <div class="mt-0.5 text-[11px] text-myres-muted">
                                 SMS / Call · GCash · GoTyme · MariBank
                             </div>
                         </div>
@@ -460,13 +460,13 @@
                             <button
                                 type="button"
                                 data-copy-text="{{ config('billing.account_number') }}"
-                                class="min-h-11 cursor-pointer rounded-[12px] border border-rally-border bg-rally-surface px-3.5 text-xs font-bold text-rally-ink transition duration-200 hover:border-rally-accent hover:text-rally-accent"
+                                class="min-h-11 cursor-pointer rounded-[12px] border border-myres-border bg-myres-surface px-3.5 text-xs font-bold text-myres-ink transition duration-200 hover:border-myres-accent hover:text-myres-accent"
                             >
                                 Copy Number
                             </button>
                             <a
                                 href="tel:{{ config('billing.account_number') }}"
-                                class="inline-flex min-h-11 items-center rounded-[12px] bg-rally-ink px-4 text-xs font-bold text-white transition duration-200 hover:opacity-90 dark:bg-rally-accent dark:hover:bg-rally-accent-hover"
+                                class="inline-flex min-h-11 items-center rounded-[12px] bg-myres-ink px-4 text-xs font-bold text-white transition duration-200 hover:opacity-90 dark:bg-myres-accent dark:hover:bg-myres-accent-hover"
                             >
                                 Call / Text
                             </a>
