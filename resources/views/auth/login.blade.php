@@ -227,7 +227,7 @@
                                             <path d="M8.8 12.2 11 14.4l4.5-4.6" stroke="#231428" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
                                         </svg>
                                         <span class="mt-0.5 text-[9px] font-bold tracking-wide leading-none text-slate-600 dark:text-myres-muted">ALTCHA</span>
-                                        <span class="text-[8px] leading-tight text-slate-400">Proof-of-Work</span>
+                                        <span class="text-[8px] leading-tight text-myres-muted">Proof-of-Work</span>
                                     </div>
                                 </div>
                                 <p id="altcha-error-msg" class="hidden mt-2 text-xs font-semibold text-slot-danger-fg" role="alert"></p>

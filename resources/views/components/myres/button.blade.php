@@ -14,7 +14,7 @@
         'danger' => 'border border-slot-danger-fg/30 bg-slot-danger-bg text-slot-danger-fg hover:bg-slot-danger-fg hover:text-white',
         'ghost' => 'border border-myres-border bg-myres-surface text-myres-charcoal hover:border-myres-ink/30 hover:bg-myres-subtle',
         'dark' => 'border border-white/20 bg-white/10 text-white backdrop-blur-xs hover:border-white/35 hover:bg-white/16',
-        'light' => 'bg-white text-myres-ink-deep hover:bg-myres-subtle shadow-[0_10px_28px_-12px_rgba(15,26,46,0.35)]',
+        'light' => 'bg-white text-myres-ink-deep hover:bg-white/90 shadow-[0_10px_28px_-12px_rgba(15,26,46,0.35)]',
         default => 'bg-myres-accent text-white hover:bg-myres-accent-hover',
     };
     $chipStyles = match ($variant) {

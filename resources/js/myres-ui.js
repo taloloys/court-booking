@@ -1147,9 +1147,104 @@ function syncThemeToggleButtons() {
     syncThemeCustomizerUi();
 }
 
-async function applyTheme(theme, { persist = true, notify = false } = {}) {
+function resolveThemeTransitionOrigin(triggerOrEvent) {
+    if (triggerOrEvent && typeof triggerOrEvent.getBoundingClientRect === 'function') {
+        const rect = triggerOrEvent.getBoundingClientRect();
+        if (rect.width > 0 || rect.height > 0) {
+            return {
+                x: Math.round(rect.left + rect.width / 2),
+                y: Math.round(rect.top + rect.height / 2),
+            };
+        }
+    }
+    return {
+        x: Math.round(window.innerWidth / 2),
+        y: Math.round(window.innerHeight / 2),
+    };
+}
+
+function spawnThemeWaveRing(x, y, endRadius) {
+    const existing = document.querySelector('.myres-theme-wave-ring');
+    if (existing) existing.remove();
+
+    const ring = document.createElement('div');
+    ring.className = 'myres-theme-wave-ring';
+    ring.setAttribute('aria-hidden', 'true');
+    ring.style.setProperty('--theme-x', `${x}px`);
+    ring.style.setProperty('--theme-y', `${y}px`);
+    ring.style.setProperty('--theme-ring-scale', String(Math.max(40, Math.ceil((endRadius * 2) / 18))));
+    document.body.appendChild(ring);
+
+    window.setTimeout(() => ring.remove(), 1050);
+}
+
+let themeFadeTimer = null;
+
+function runAnimatedThemeSwap(isDark, originEl = null) {
+    const html = document.documentElement;
+    const currentlyDark = html.classList.contains('dark');
+
+    if (currentlyDark === isDark || prefersReducedMotion() || !originEl) {
+        html.classList.toggle('dark', isDark);
+        return;
+    }
+
+    const { x, y } = resolveThemeTransitionOrigin(originEl);
+    const endRadius = Math.hypot(
+        Math.max(x, window.innerWidth - x),
+        Math.max(y, window.innerHeight - y),
+    );
+
+    spawnThemeWaveRing(x, y, endRadius);
+
+    if (typeof document.startViewTransition === 'function') {
+        html.classList.add('myres-theme-transitioning');
+
+        try {
+            const transition = document.startViewTransition(() => {
+                html.classList.toggle('dark', isDark);
+            });
+
+            transition.ready
+                .then(() => {
+                    document.documentElement.animate(
+                        {
+                            clipPath: [
+                                `circle(0px at ${x}px ${y}px)`,
+                                `circle(${Math.ceil(endRadius)}px at ${x}px ${y}px)`,
+                            ],
+                        },
+                        {
+                            duration: 960,
+                            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+                            pseudoElement: '::view-transition-new(root)',
+                        },
+                    );
+                })
+                .catch(() => {});
+
+            transition.finished.finally(() => {
+                html.classList.remove('myres-theme-transitioning');
+            });
+            return;
+        } catch {
+            html.classList.remove('myres-theme-transitioning');
+        }
+    }
+
+    // Smooth slow cross-fade fallback
+    clearTimeout(themeFadeTimer);
+    html.classList.add('myres-theme-fade');
+    html.classList.toggle('dark', isDark);
+    themeFadeTimer = window.setTimeout(() => {
+        html.classList.remove('myres-theme-fade');
+    }, 980);
+}
+
+async function applyTheme(theme, { persist = true, notify = false, originEl = null } = {}) {
     const isDark = theme === 'dark';
-    document.documentElement.classList.toggle('dark', isDark);
+    runAnimatedThemeSwap(isDark, originEl);
+    syncThemeToggleButtons();
 
     let savedToAccount = false;
     if (persist) {
@@ -1160,8 +1255,6 @@ async function applyTheme(theme, { persist = true, notify = false } = {}) {
         }
         savedToAccount = await persistThemePreference({ theme_mode: isDark ? 'dark' : 'light' });
     }
-
-    syncThemeToggleButtons();
 
     if (notify) {
         showToast({
@@ -1181,7 +1274,7 @@ function initThemeToggle() {
         const trigger = e.target.closest('[data-theme-toggle]');
         if (trigger) {
             const nextTheme = document.documentElement.classList.contains('dark') ? 'light' : 'dark';
-            applyTheme(nextTheme, { persist: true });
+            applyTheme(nextTheme, { persist: true, originEl: trigger });
             return;
         }
 
@@ -1205,7 +1298,7 @@ function initThemeToggle() {
         if (modeBtn) {
             const chosenMode = modeBtn.dataset.themeModeChoice;
             if (chosenMode === 'light' || chosenMode === 'dark') {
-                applyTheme(chosenMode, { persist: true, notify: true });
+                applyTheme(chosenMode, { persist: true, notify: true, originEl: modeBtn });
             }
             return;
         }

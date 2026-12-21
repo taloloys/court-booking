@@ -101,6 +101,8 @@ html.dark {
     --color-myres-accent-hover: #B36AB1;
     --color-myres-accent-soft: rgb(156 85 154 / 0.22);
     --color-myres-accent-light: #E2BBE6;
+    --myres-dark-accent-text: #E2BBE6;
+    --myres-dark-accent-text-hover: #F3D9F6;
 
     /* Semantic Booking Matrix & Status Tokens (Soft Dark Contrast Verified) */
     --color-slot-available-bg: rgb(16 185 129 / 0.14);
@@ -122,24 +124,80 @@ html.dark {
     --shadow-myres-accent: 0 10px 26px -8px rgb(156 85 154 / 0.54);
 }
 
-/* Preserve crisp readable headings & light-plum links in dark mode across ALL portals */
+/* Auto-adapt ALL ink & accent text utilities (including responsive & hover/group variants) in dark mode */
 html.dark .text-myres-ink,
-html.dark .hover\:text-myres-ink:hover {
-    color: #FAF4FC;
+html.dark .hover\:text-myres-ink:hover,
+html.dark .focus\:text-myres-ink:focus,
+html.dark .focus-visible\:text-myres-ink:focus-visible,
+html.dark .group:hover .group-hover\:text-myres-ink {
+    color: var(--color-myres-on-dark);
 }
 
-html.dark .text-myres-accent {
-    color: #E2BBE6;
+html.dark .text-myres-accent,
+html.dark .group:hover .group-hover\:text-myres-accent,
+html.dark .group:focus-within .group-focus-within\:text-myres-accent,
+html.dark .group[open] .group-open\:text-myres-accent {
+    color: var(--myres-dark-accent-text, var(--color-myres-accent-light));
 }
 
 html.dark .hover\:text-myres-accent:hover,
 html.dark .hover\:text-myres-accent-hover:hover {
-    color: #F3D9F6;
+    color: var(--myres-dark-accent-text-hover, var(--myres-dark-accent-text, var(--color-myres-accent-light)));
+}
+
+@media (width >= 40rem) {
+    html.dark .sm\:text-myres-ink,
+    html.dark .sm\:hover\:text-myres-ink:hover {
+        color: var(--color-myres-on-dark);
+    }
+    html.dark .sm\:text-myres-accent,
+    html.dark .sm\:hover\:text-myres-accent:hover {
+        color: var(--myres-dark-accent-text, var(--color-myres-accent-light));
+    }
+}
+
+@media (width >= 48rem) {
+    html.dark .md\:text-myres-ink,
+    html.dark .md\:hover\:text-myres-ink:hover {
+        color: var(--color-myres-on-dark);
+    }
+    html.dark .md\:text-myres-accent,
+    html.dark .md\:hover\:text-myres-accent:hover {
+        color: var(--myres-dark-accent-text, var(--color-myres-accent-light));
+    }
+}
+
+@media (width >= 64rem) {
+    html.dark .lg\:text-myres-ink,
+    html.dark .lg\:hover\:text-myres-ink:hover {
+        color: var(--color-myres-on-dark);
+    }
+    html.dark .lg\:text-myres-accent,
+    html.dark .lg\:hover\:text-myres-accent:hover {
+        color: var(--myres-dark-accent-text, var(--color-myres-accent-light));
+    }
+}
+
+@media (width >= 80rem) {
+    html.dark .xl\:text-myres-ink,
+    html.dark .xl\:hover\:text-myres-ink:hover {
+        color: var(--color-myres-on-dark);
+    }
+    html.dark .xl\:text-myres-accent,
+    html.dark .xl\:hover\:text-myres-accent:hover {
+        color: var(--myres-dark-accent-text, var(--color-myres-accent-light));
+    }
+}
+
+/* Keep ink dark when explicitly placed on a pure white surface (e.g., QR card or light pill) in dark mode */
+html.dark .bg-white.text-myres-ink,
+html.dark .bg-white .text-myres-ink {
+    color: #170C1B;
 }
 
 html.dark .myres-divider::before,
 html.dark .myres-divider::after {
-    background-color: #593B66;
+    background-color: var(--color-myres-border);
 }
 
 html.dark ::-webkit-scrollbar-thumb {
@@ -199,7 +257,10 @@ html.dark[data-theme-preset='champagne'] {
 html[data-theme-preset='champagne'] .myres-hero-band { background: linear-gradient(180deg, #17110F 0%, #241A17 55%, #2D211D 100%); }
 html[data-theme-preset='champagne'] .myres-card-header-band { background: linear-gradient(135deg, #1B1412 0%, #30231F 100%); }
 html[data-theme-preset='champagne'] .myres-scroll-progress { background: linear-gradient(90deg, #A67564 0%, #D9A998 55%, #F2D7CD 100%); }
-html.dark[data-theme-preset='champagne'] .text-myres-accent { color: #E8C5B8; }
+html.dark[data-theme-preset='champagne'] {
+    --myres-dark-accent-text: #E8C5B8;
+    --myres-dark-accent-text-hover: #F5DDD4;
+}
 
 /* Preset 3: Warm Champagne Gold */
 html[data-theme-preset='gold'] {
@@ -242,7 +303,10 @@ html.dark[data-theme-preset='gold'] {
 html[data-theme-preset='gold'] .myres-hero-band { background: linear-gradient(180deg, #17120E 0%, #211A14 55%, #2A2119 100%); }
 html[data-theme-preset='gold'] .myres-card-header-band { background: linear-gradient(135deg, #1A1511 0%, #2D231A 100%); }
 html[data-theme-preset='gold'] .myres-scroll-progress { background: linear-gradient(90deg, #9E7138 0%, #C99A58 55%, #F0D9AD 100%); }
-html.dark[data-theme-preset='gold'] .text-myres-accent { color: #E7CFA3; }
+html.dark[data-theme-preset='gold'] {
+    --myres-dark-accent-text: #E7CFA3;
+    --myres-dark-accent-text-hover: #F5E4C3;
+}
 
 /* Preset 4: Velvet Sapphire */
 html[data-theme-preset='sapphire'] {
@@ -285,7 +349,10 @@ html.dark[data-theme-preset='sapphire'] {
 html[data-theme-preset='sapphire'] .myres-hero-band { background: linear-gradient(180deg, #0D1729 0%, #13223B 55%, #182B4B 100%); }
 html[data-theme-preset='sapphire'] .myres-card-header-band { background: linear-gradient(135deg, #0F1A2E 0%, #1A2E50 100%); }
 html[data-theme-preset='sapphire'] .myres-scroll-progress { background: linear-gradient(90deg, #1D6FE2 0%, #3B96F7 55%, #6CE5D5 100%); }
-html.dark[data-theme-preset='sapphire'] .text-myres-accent { color: #6DB3FF; }
+html.dark[data-theme-preset='sapphire'] {
+    --myres-dark-accent-text: #6DB3FF;
+    --myres-dark-accent-text-hover: #9BCBFF;
+}
 
 /* Preset 5: Forest Emerald (Warm Linen/Ivory + Deep Emerald & Teal + Muted Gold + Terracotta Alerts) */
 html[data-theme-preset='emerald'] {
@@ -342,7 +409,10 @@ html.dark[data-theme-preset='emerald'] {
 html[data-theme-preset='emerald'] .myres-hero-band { background: linear-gradient(180deg, #0A1713 0%, #112620 55%, #17342B 100%); }
 html[data-theme-preset='emerald'] .myres-card-header-band { background: linear-gradient(135deg, #0C1B16 0%, #19382E 100%); }
 html[data-theme-preset='emerald'] .myres-scroll-progress { background: linear-gradient(90deg, #146B56 0%, #0F766E 55%, #DFC384 100%); }
-html.dark[data-theme-preset='emerald'] .text-myres-accent { color: #7DE3D4; }
+html.dark[data-theme-preset='emerald'] {
+    --myres-dark-accent-text: #7DE3D4;
+    --myres-dark-accent-text-hover: #A9F0E5;
+}
 
 /* Preset 6: Velvet Burgundy */
 html[data-theme-preset='burgundy'] {
@@ -385,7 +455,10 @@ html.dark[data-theme-preset='burgundy'] {
 html[data-theme-preset='burgundy'] .myres-hero-band { background: linear-gradient(180deg, #190A0F 0%, #281119 55%, #351621 100%); }
 html[data-theme-preset='burgundy'] .myres-card-header-band { background: linear-gradient(135deg, #1D0C12 0%, #3A1824 100%); }
 html[data-theme-preset='burgundy'] .myres-scroll-progress { background: linear-gradient(90deg, #9F2D46 0%, #D1536E 55%, #F2B4C2 100%); }
-html.dark[data-theme-preset='burgundy'] .text-myres-accent { color: #F2B4C2; }
+html.dark[data-theme-preset='burgundy'] {
+    --myres-dark-accent-text: #F2B4C2;
+    --myres-dark-accent-text-hover: #FAD0DA;
+}
 
 /* Preset 7: Sunlit Buttercream & Honey (Light Yellow) */
 html[data-theme-preset='buttercream'] {
@@ -585,8 +658,11 @@ html:is([data-theme-preset='buttercream'], [data-theme-preset='lemon'], [data-th
     color: var(--myres-accent-fg);
 }
 html:is([data-theme-preset='buttercream'], [data-theme-preset='lemon'], [data-theme-preset='vanilla']) .text-myres-accent,
+html:is([data-theme-preset='buttercream'], [data-theme-preset='lemon'], [data-theme-preset='vanilla']) .lg\:text-myres-accent,
 html:is([data-theme-preset='buttercream'], [data-theme-preset='lemon'], [data-theme-preset='vanilla']) .hover\:text-myres-accent:hover,
-html:is([data-theme-preset='buttercream'], [data-theme-preset='lemon'], [data-theme-preset='vanilla']) .hover\:text-myres-accent-hover:hover {
+html:is([data-theme-preset='buttercream'], [data-theme-preset='lemon'], [data-theme-preset='vanilla']) .lg\:hover\:text-myres-accent:hover,
+html:is([data-theme-preset='buttercream'], [data-theme-preset='lemon'], [data-theme-preset='vanilla']) .hover\:text-myres-accent-hover:hover,
+html:is([data-theme-preset='buttercream'], [data-theme-preset='lemon'], [data-theme-preset='vanilla']) .group:hover .group-hover\:text-myres-accent {
     color: var(--myres-accent-text);
 }
 html:is([data-theme-preset='buttercream'], [data-theme-preset='lemon'], [data-theme-preset='vanilla']) .bg-myres-accent,
@@ -604,7 +680,9 @@ html:not(.dark):is([data-theme-preset='buttercream'], [data-theme-preset='lemon'
 }
 html:not(.dark):is([data-theme-preset='buttercream'], [data-theme-preset='lemon'], [data-theme-preset='vanilla']) .myres-hero-band .text-white,
 html:not(.dark):is([data-theme-preset='buttercream'], [data-theme-preset='lemon'], [data-theme-preset='vanilla']) .myres-hero-band .text-white\/90,
-html:not(.dark):is([data-theme-preset='buttercream'], [data-theme-preset='lemon'], [data-theme-preset='vanilla']) .myres-card-header-band:not([data-has-cover='true']) .text-white {
+html:not(.dark):is([data-theme-preset='buttercream'], [data-theme-preset='lemon'], [data-theme-preset='vanilla']) .myres-hero-band .text-myres-on-dark,
+html:not(.dark):is([data-theme-preset='buttercream'], [data-theme-preset='lemon'], [data-theme-preset='vanilla']) .myres-card-header-band:not([data-has-cover='true']) .text-white,
+html:not(.dark):is([data-theme-preset='buttercream'], [data-theme-preset='lemon'], [data-theme-preset='vanilla']) .myres-card-header-band:not([data-has-cover='true']) .text-myres-on-dark {
     color: var(--color-myres-ink) !important;
 }
 html:not(.dark):is([data-theme-preset='buttercream'], [data-theme-preset='lemon'], [data-theme-preset='vanilla']) .myres-hero-band .text-white\/70 {
@@ -839,21 +917,120 @@ html.myres-page-leaving .myres-page-enter {
         filter 190ms var(--ease-exit) !important;
 }
 
-/* Theme toggle icon swap */
+/* Animated Theme Toggle Icon Morph (Smooth Slow Rotation & Cross-Fade) */
+[data-theme-toggle] {
+    position: relative;
+    overflow: hidden;
+}
+
+.myres-theme-icon-sun,
+.myres-theme-icon-moon {
+    position: absolute;
+    transition:
+        transform 720ms cubic-bezier(0.22, 1.12, 0.36, 1),
+        opacity 520ms cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform, opacity;
+}
+
 .myres-theme-icon-sun {
-    display: none;
+    opacity: 0;
+    transform: rotate(-120deg) scale(0.35);
+    pointer-events: none;
 }
 
 .myres-theme-icon-moon {
-    display: block;
+    opacity: 1;
+    transform: rotate(0deg) scale(1);
+    pointer-events: none;
 }
 
 html.dark .myres-theme-icon-sun {
-    display: block;
+    opacity: 1;
+    transform: rotate(0deg) scale(1);
 }
 
 html.dark .myres-theme-icon-moon {
-    display: none;
+    opacity: 0;
+    transform: rotate(120deg) scale(0.35);
+}
+
+/* Slow, Cinematic Light <-> Dark Mode Radial Reveal & Celestial Halo */
+html.myres-theme-transitioning::view-transition-old(root),
+html.myres-theme-transitioning::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+}
+
+html.myres-theme-transitioning::view-transition-old(root) {
+    z-index: 1;
+}
+
+html.myres-theme-transitioning::view-transition-new(root) {
+    z-index: 9999;
+}
+
+.myres-theme-wave-ring {
+    position: fixed;
+    inset: 0;
+    z-index: 99998;
+    pointer-events: none;
+    overflow: hidden;
+}
+
+.myres-theme-wave-ring::after {
+    content: '';
+    position: fixed;
+    left: var(--theme-x, 50vw);
+    top: var(--theme-y, 50vh);
+    width: 18px;
+    height: 18px;
+    border-radius: 9999px;
+    transform: translate(-50%, -50%) scale(1);
+    border: 2px solid color-mix(in srgb, var(--color-myres-accent-light) 75%, transparent);
+    box-shadow:
+        0 0 28px 6px color-mix(in srgb, var(--color-myres-accent-vivid) 32%, transparent),
+        inset 0 0 18px 2px color-mix(in srgb, var(--color-myres-accent-light) 25%, transparent);
+    opacity: 0.9;
+    animation: myresThemeWavePulse 980ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    will-change: transform, opacity;
+}
+
+@keyframes myresThemeWavePulse {
+    0% {
+        transform: translate(-50%, -50%) scale(1);
+        opacity: 0.92;
+    }
+    55% {
+        opacity: 0.45;
+    }
+    100% {
+        transform: translate(-50%, -50%) scale(var(--theme-ring-scale, 110));
+        opacity: 0;
+    }
+}
+
+/* Graceful Slow Cross-Fade Fallback (for browsers without View Transitions API) */
+html.myres-theme-fade,
+html.myres-theme-fade *,
+html.myres-theme-fade *::before,
+html.myres-theme-fade *::after {
+    transition:
+        background-color 920ms cubic-bezier(0.22, 1, 0.36, 1),
+        color 880ms cubic-bezier(0.22, 1, 0.36, 1),
+        border-color 880ms cubic-bezier(0.22, 1, 0.36, 1),
+        fill 880ms cubic-bezier(0.22, 1, 0.36, 1),
+        stroke 880ms cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 920ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .myres-theme-icon-sun,
+    .myres-theme-icon-moon {
+        transition: none;
+    }
+    .myres-theme-wave-ring {
+        display: none;
+    }
 }
 
 @view-transition {
@@ -899,16 +1076,22 @@ html.dark .myres-theme-icon-moon {
         text-underline-offset: 3px;
     }
 
+    option,
+    optgroup {
+        background-color: var(--color-myres-surface);
+        color: var(--color-myres-charcoal);
+    }
+
     input::placeholder,
     textarea::placeholder {
-        color: color-mix(in srgb, var(--color-myres-muted) 45%, transparent);
+        color: color-mix(in srgb, var(--color-myres-muted) 52%, transparent);
         font-weight: 400;
         opacity: 1;
     }
 
     html.dark input::placeholder,
     html.dark textarea::placeholder {
-        color: color-mix(in srgb, var(--color-myres-muted) 42%, transparent);
+        color: color-mix(in srgb, var(--color-myres-muted) 50%, transparent);
         font-weight: 400;
         opacity: 1;
     }

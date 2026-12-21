@@ -105,6 +105,7 @@ Route::prefix('owner')
         Route::middleware(['business.subscription'])->group(function () {
             Route::livewire('/', OwnerAgenda::class)->name('agenda');
             Route::livewire('/profile', UserProfile::class)->name('profile');
+            Route::view('/system-manual', 'owner.system-manual')->name('system-manual');
             Route::livewire('/check-in', OwnerCheckIn::class)
                 ->middleware('staff.permission:check_in')
                 ->name('check-in');
