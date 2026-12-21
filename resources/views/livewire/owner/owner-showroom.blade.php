@@ -37,7 +37,7 @@
             {{-- Left Column: Upload Form + Live Slideshow Preview --}}
             <div class="space-y-6 lg:col-span-5">
                 {{-- Upload Card --}}
-                <div class="rounded-[24px] border border-myres-border bg-myres-surface p-6 shadow-[var(--shadow-myres-card)]">
+                <div class="rounded-[24px] border border-myres-border bg-myres-surface p-4 shadow-[var(--shadow-myres-card)] sm:p-6">
                     <div class="flex items-center justify-between gap-2">
                         <h2 class="font-display text-base font-bold text-myres-ink">Add Showroom Picture</h2>
                         <span class="rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold tabular-nums {{ $remainingSlots > 0 ? 'bg-slot-available-bg text-slot-available-fg' : 'bg-slot-waitlist-bg text-slot-waitlist-fg' }}">
@@ -181,7 +181,7 @@
 
             {{-- Right Column: Uploaded Pictures List (Reorder, Edit, Hide/Show, Delete) --}}
             <div class="lg:col-span-7">
-                <div class="rounded-[24px] border border-myres-border bg-myres-surface p-6 shadow-[var(--shadow-myres-card)]">
+                <div class="rounded-[24px] border border-myres-border bg-myres-surface p-4 shadow-[var(--shadow-myres-card)] sm:p-6">
                     <h2 class="font-display text-base font-bold text-myres-ink">Your Uploaded Showroom Pictures</h2>
                     <p class="mt-0.5 text-xs text-myres-muted">Slide #1 appears first in the public Showroom slideshow. Use arrows to reorder.</p>
 

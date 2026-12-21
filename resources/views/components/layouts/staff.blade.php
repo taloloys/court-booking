@@ -369,12 +369,15 @@
                         @if ($portal === 'owner')
                             <a
                                 href="{{ route('owner.system-manual') }}"
-                                class="inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[12px] border px-2.5 text-[11px] font-bold transition sm:px-3.5 sm:text-xs {{ request()->routeIs('owner.system-manual') ? 'border-myres-accent bg-myres-accent text-white shadow-xs' : 'border-white/18 bg-white/8 text-white hover:bg-white/15 lg:border-myres-border lg:bg-myres-surface lg:text-myres-ink lg:hover:border-myres-accent lg:hover:text-myres-accent' }}"
+                                title="System Manual &amp; Video Guide"
+                                aria-label="System Manual &amp; Video Guide"
+                                class="inline-flex min-h-11 shrink-0 touch-manipulation items-center gap-1.5 whitespace-nowrap rounded-[12px] border px-2.5 text-[11px] font-bold transition sm:px-3.5 sm:text-xs {{ request()->routeIs('owner.system-manual') ? 'border-myres-accent bg-myres-accent text-white shadow-xs' : 'border-white/18 bg-white/8 text-white hover:bg-white/15 lg:border-myres-border lg:bg-myres-surface lg:text-myres-ink lg:hover:border-myres-accent lg:hover:text-myres-accent' }}"
                             >
                                 <svg class="h-4 w-4 shrink-0 {{ request()->routeIs('owner.system-manual') ? 'text-white' : 'text-myres-accent-light lg:text-myres-accent' }}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                     <circle cx="10" cy="10" r="7.5"/><path d="M8.5 7.2 13 10l-4.5 2.8V7.2Z" fill="currentColor" stroke="none"/>
                                 </svg>
-                                <span>System Manual</span>
+                                <span class="hidden sm:inline">System Manual</span>
+                                <span class="sm:hidden">Guide</span>
                             </a>
                         @endif
                         @if ($portal === 'owner' && $canCheckInNav)

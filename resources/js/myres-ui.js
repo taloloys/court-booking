@@ -1190,9 +1190,11 @@ function runAnimatedThemeSwap(isDark, originEl = null) {
     }
 
     const { x, y } = resolveThemeTransitionOrigin(originEl);
+    const vw = Math.max(window.innerWidth || 0, document.documentElement.clientWidth || 0);
+    const vh = Math.max(window.innerHeight || 0, document.documentElement.clientHeight || 0);
     const endRadius = Math.hypot(
-        Math.max(x, window.innerWidth - x),
-        Math.max(y, window.innerHeight - y),
+        Math.max(x, vw - x),
+        Math.max(y, vh - y),
     );
 
     spawnThemeWaveRing(x, y, endRadius);

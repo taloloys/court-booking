@@ -119,11 +119,11 @@
                 </p>
             </div>
 
-            <div class="flex flex-wrap items-center gap-2.5">
+            <div class="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-2.5">
                 @if ($isOwnerOrAdmin)
                     <a
                         href="{{ route('owner.settings') }}"
-                        class="inline-flex min-h-11 items-center gap-2 rounded-[12px] bg-myres-accent px-4 text-xs font-bold text-white shadow-xs transition hover:bg-myres-accent-hover"
+                        class="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-[12px] bg-myres-accent px-4 text-xs font-bold text-white shadow-xs transition hover:bg-myres-accent-hover sm:w-auto"
                     >
                         <svg class="h-4 w-4 shrink-0" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <circle cx="10" cy="10" r="3"/><path d="M10 2v2M10 16v2M2 10h2M16 10h2M4.3 4.3l1.4 1.4M14.3 14.3l1.4 1.4M15.7 4.3l-1.4 1.4M5.7 14.3l-1.4 1.4"/>
@@ -132,7 +132,7 @@
                     </a>
                     <a
                         href="{{ route('owner.showroom') }}"
-                        class="inline-flex min-h-11 items-center gap-2 rounded-[12px] border border-myres-border bg-myres-surface px-4 text-xs font-bold text-myres-ink transition hover:border-myres-accent hover:text-myres-accent"
+                        class="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-[12px] border border-myres-border bg-myres-surface px-4 text-xs font-bold text-myres-ink transition hover:border-myres-accent hover:text-myres-accent sm:w-auto"
                     >
                         <svg class="h-4 w-4 shrink-0 text-myres-accent" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <rect x="2.5" y="4" width="15" height="12" rx="2"/><circle cx="7.5" cy="8.5" r="1.2"/><path d="m17.5 13-4-4-6.5 7"/>
@@ -143,7 +143,7 @@
                 <a
                     href="{{ route('owner.manual') }}"
                     download="myreservation-space-business-owner-manual.pdf"
-                    class="inline-flex min-h-11 items-center gap-2 rounded-[12px] border border-myres-border bg-myres-surface px-4 text-xs font-bold text-myres-charcoal transition hover:border-myres-accent hover:text-myres-accent"
+                    class="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-[12px] border border-myres-border bg-myres-surface px-4 text-xs font-bold text-myres-charcoal transition hover:border-myres-accent hover:text-myres-accent sm:w-auto"
                 >
                     <svg class="h-4 w-4 shrink-0 text-myres-accent" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M10 3v10m0 0-3.5-3.5M10 13l3.5-3.5M4 16h12"/>
@@ -179,11 +179,11 @@
 
                     {{-- Player Controls Bar --}}
                     <div class="flex flex-col gap-3 border-t border-myres-border bg-myres-surface p-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-                        <div class="flex flex-wrap items-center gap-3">
+                        <div class="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:gap-3">
                             <button
                                 type="button"
                                 @click="playOrToggle()"
-                                class="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[12px] bg-myres-accent px-5 text-xs font-bold text-white shadow-xs transition hover:bg-myres-accent-hover"
+                                class="inline-flex min-h-11 w-full cursor-pointer touch-manipulation items-center justify-center gap-2 rounded-[12px] bg-myres-accent px-5 text-xs font-bold text-white shadow-xs transition hover:bg-myres-accent-hover sm:w-auto"
                             >
                                 <svg x-show="!isPlaying" class="h-4 w-4 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                                     <path d="M6.5 4.8 15.5 10l-9 5.2V4.8Z"/>
@@ -202,8 +202,9 @@
                             </div>
                         </div>
 
-                        <div class="flex items-center gap-1.5" role="group" aria-label="Playback speed">
+                        <div class="flex w-full items-center justify-between gap-1.5 border-t border-myres-border pt-3 sm:w-auto sm:justify-start sm:border-t-0 sm:pt-0" role="group" aria-label="Playback speed">
                             <span class="mr-1 font-mono text-[11px] font-semibold text-myres-muted">Speed:</span>
+                            <div class="flex items-center gap-1.5">
                             @foreach ([1 => '1x', 1.25 => '1.25x', 1.5 => '1.5x'] as $rate => $label)
                                 <button
                                     type="button"
@@ -211,11 +212,12 @@
                                     :class="playbackRate === {{ $rate }}
                                         ? 'border-myres-accent bg-myres-accent text-white'
                                         : 'border-myres-border bg-myres-subtle text-myres-charcoal hover:border-myres-accent hover:text-myres-accent'"
-                                    class="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-[10px] border px-3 font-mono text-xs font-bold transition"
+                                    class="inline-flex min-h-11 min-w-11 cursor-pointer touch-manipulation items-center justify-center rounded-[10px] border px-3 font-mono text-xs font-bold transition"
                                 >
                                     {{ $label }}
                                 </button>
                             @endforeach
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -223,7 +225,7 @@
 
             {{-- Video Chapters Rail --}}
             <aside class="lg:col-span-4" aria-label="Video chapters">
-                <div class="flex h-full flex-col rounded-[24px] border border-myres-border bg-myres-surface p-5 shadow-[var(--shadow-myres-card)]">
+                <div class="flex h-full flex-col rounded-[24px] border border-myres-border bg-myres-surface p-4 shadow-[var(--shadow-myres-card)] sm:p-5">
                     <div class="flex items-center justify-between gap-2 border-b border-myres-border pb-3.5">
                         <div>
                             <h2 class="font-display text-base font-bold text-myres-ink">Video Chapters</h2>
@@ -281,7 +283,7 @@
 
             <div class="mt-4 grid grid-cols-1 gap-5 md:grid-cols-3">
                 {{-- Card 1: Add Rooms / Spaces --}}
-                <article class="flex flex-col justify-between rounded-[24px] border border-myres-border bg-myres-surface p-6 shadow-[var(--shadow-myres-card)]">
+                <article class="flex flex-col justify-between rounded-[24px] border border-myres-border bg-myres-surface p-4 shadow-[var(--shadow-myres-card)] sm:p-6">
                     <div>
                         <div class="flex items-center gap-3">
                             <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-myres-accent-soft font-mono text-sm font-bold text-myres-accent">
@@ -317,7 +319,7 @@
                 </article>
 
                 {{-- Card 2: Set & Update Prices --}}
-                <article class="flex flex-col justify-between rounded-[24px] border border-myres-border bg-myres-surface p-6 shadow-[var(--shadow-myres-card)]">
+                <article class="flex flex-col justify-between rounded-[24px] border border-myres-border bg-myres-surface p-4 shadow-[var(--shadow-myres-card)] sm:p-6">
                     <div>
                         <div class="flex items-center gap-3">
                             <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-myres-accent-soft font-mono text-sm font-bold text-myres-accent">
@@ -353,7 +355,7 @@
                 </article>
 
                 {{-- Card 3: Upload Showroom Pictures --}}
-                <article class="flex flex-col justify-between rounded-[24px] border border-myres-border bg-myres-surface p-6 shadow-[var(--shadow-myres-card)]">
+                <article class="flex flex-col justify-between rounded-[24px] border border-myres-border bg-myres-surface p-4 shadow-[var(--shadow-myres-card)] sm:p-6">
                     <div>
                         <div class="flex items-center gap-3">
                             <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-myres-accent-soft font-mono text-sm font-bold text-myres-accent">

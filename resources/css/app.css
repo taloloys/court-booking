@@ -921,6 +921,8 @@ html.myres-page-leaving .myres-page-enter {
 [data-theme-toggle] {
     position: relative;
     overflow: hidden;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
 }
 
 .myres-theme-icon-sun,
@@ -972,9 +974,12 @@ html.myres-theme-transitioning::view-transition-new(root) {
 .myres-theme-wave-ring {
     position: fixed;
     inset: 0;
+    width: 100vw;
+    height: 100dvh;
     z-index: 99998;
     pointer-events: none;
     overflow: hidden;
+    contain: strict;
 }
 
 .myres-theme-wave-ring::after {
@@ -985,7 +990,7 @@ html.myres-theme-transitioning::view-transition-new(root) {
     width: 18px;
     height: 18px;
     border-radius: 9999px;
-    transform: translate(-50%, -50%) scale(1);
+    transform: translate3d(-50%, -50%, 0) scale(1);
     border: 2px solid color-mix(in srgb, var(--color-myres-accent-light) 75%, transparent);
     box-shadow:
         0 0 28px 6px color-mix(in srgb, var(--color-myres-accent-vivid) 32%, transparent),
@@ -997,14 +1002,14 @@ html.myres-theme-transitioning::view-transition-new(root) {
 
 @keyframes myresThemeWavePulse {
     0% {
-        transform: translate(-50%, -50%) scale(1);
+        transform: translate3d(-50%, -50%, 0) scale(1);
         opacity: 0.92;
     }
     55% {
         opacity: 0.45;
     }
     100% {
-        transform: translate(-50%, -50%) scale(var(--theme-ring-scale, 110));
+        transform: translate3d(-50%, -50%, 0) scale(var(--theme-ring-scale, 110));
         opacity: 0;
     }
 }
