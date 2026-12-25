@@ -38,6 +38,8 @@
                             <input
                                 id="session-title"
                                 type="text"
+                                minlength="3"
+                                maxlength="140"
                                 wire:model="title"
                                 required
                                 placeholder="e.g. Friday Night Open Play"
@@ -48,31 +50,29 @@
                             @enderror
                         </div>
 
-                        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            <div>
-                                <label for="session-unit" class="block text-xs font-semibold text-myres-charcoal">{{ $business->unit_label }}</label>
-                                <select
-                                    id="session-unit"
-                                    wire:model="bookableUnitId"
-                                    class="mt-1 min-h-12 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 text-sm text-myres-charcoal focus:border-myres-accent focus:bg-myres-surface focus:outline-none"
-                                >
-                                    @foreach ($units as $unit)
-                                        <option value="{{ $unit->id }}">{{ $unit->name }}</option>
-                                    @endforeach
-                                </select>
-                                @error('bookableUnitId') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
+                        <div>
+                            <span class="block text-xs font-semibold text-myres-charcoal">Select {{ $business->unit_label }}(s) to Lock</span>
+                            <div class="mt-1.5 grid grid-cols-2 gap-2">
+                                @foreach ($units as $unit)
+                                    <label wire:key="session-unit-opt-{{ $unit->id }}" class="flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-semibold transition {{ in_array($unit->id, array_map('intval', $selectedUnitIds), true) ? 'border-myres-accent bg-myres-accent-soft text-myres-accent' : 'border-myres-border bg-myres-subtle text-myres-charcoal' }}">
+                                        <input type="checkbox" wire:model.live="selectedUnitIds" value="{{ $unit->id }}" class="h-4 w-4 rounded accent-myres-accent">
+                                        <span class="truncate">{{ $unit->name }}</span>
+                                    </label>
+                                @endforeach
                             </div>
-                            <div>
-                                <label for="session-date" class="block text-xs font-semibold text-myres-charcoal">Date</label>
-                                <input
-                                    id="session-date"
-                                    type="date"
-                                    wire:model="sessionDate"
-                                    required
-                                    class="mt-1 min-h-12 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 font-mono text-sm focus:border-myres-accent focus:bg-myres-surface focus:outline-none"
-                                >
-                                @error('sessionDate') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
-                            </div>
+                            @error('bookableUnitId') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
+                        </div>
+
+                        <div>
+                            <label for="session-date" class="block text-xs font-semibold text-myres-charcoal">Date</label>
+                            <input
+                                id="session-date"
+                                type="date"
+                                wire:model="sessionDate"
+                                required
+                                class="mt-1 min-h-12 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 font-mono text-sm focus:border-myres-accent focus:bg-myres-surface focus:outline-none"
+                            >
+                            @error('sessionDate') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                         </div>
 
                         <div class="grid grid-cols-2 gap-3">
@@ -143,8 +143,32 @@
                             </div>
                         </div>
 
+                        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <div>
+                                <label for="session-skill-tier" class="block text-xs font-semibold text-myres-charcoal">Skill Tier</label>
+                                <select id="session-skill-tier" wire:model="skillTier" class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 text-xs font-semibold text-myres-charcoal focus:border-myres-accent focus:bg-myres-surface focus:outline-none">
+                                    @foreach ($skillTiers as $val => $lbl)
+                                        <option value="{{ $val }}">{{ $lbl }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div>
+                                <label for="session-rotation-mode" class="block text-xs font-semibold text-myres-charcoal">Rotation Format</label>
+                                <select id="session-rotation-mode" wire:model="rotationMode" class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 text-xs font-semibold text-myres-charcoal focus:border-myres-accent focus:bg-myres-surface focus:outline-none">
+                                    @foreach ($rotationModes as $val => $lbl)
+                                        <option value="{{ $val }}">{{ $lbl }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+
+                        <label class="flex cursor-pointer items-center gap-2.5 rounded-xl border border-myres-border bg-myres-subtle px-3.5 py-2.5 text-xs font-semibold text-myres-charcoal">
+                            <input type="checkbox" wire:model="allowPayAtCourt" class="h-4 w-4 rounded accent-myres-accent">
+                            <span>Allow Pay-at-Court (otherwise players prepay online via GCash/Maya QR)</span>
+                        </label>
+
                         <x-myres.button type="submit" variant="primary" :arrow="true" class="w-full justify-between">
-                            Create {{ $sessionLabel }} &amp; Lock {{ $business->unit_label }}
+                            Create {{ $sessionLabel }} &amp; Lock {{ $business->unit_label }}(s)
                         </x-myres.button>
                     </form>
                 </div>

@@ -50,6 +50,8 @@
                     <input
                         id="pa-business-name"
                         type="text"
+                        minlength="2"
+                        maxlength="120"
                         wire:model="businessName"
                         required
                         aria-required="true"
@@ -90,6 +92,34 @@
                     @endforeach
                 </div>
                 @error('preferredBookingModes') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
+            </div>
+
+            <div class="rounded-2xl border border-myres-border bg-myres-subtle/60 p-3.5">
+                <span class="block text-xs font-bold text-myres-charcoal">Operating Hours <span class="text-slot-danger-fg" aria-hidden="true">*</span></span>
+                <div class="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <label class="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-semibold transition {{ ! $isOpen24Hours ? 'border-myres-accent bg-myres-accent-soft text-myres-accent' : 'border-myres-border bg-myres-surface text-myres-charcoal' }}">
+                        <input type="radio" wire:model.live="isOpen24Hours" value="0" @checked(! $isOpen24Hours) class="h-4 w-4 accent-myres-accent">
+                        <span>Normal Business Hours</span>
+                    </label>
+                    <label class="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-semibold transition {{ $isOpen24Hours ? 'border-myres-accent bg-myres-accent-soft text-myres-accent' : 'border-myres-border bg-myres-surface text-myres-charcoal' }}">
+                        <input type="radio" wire:model.live="isOpen24Hours" value="1" @checked($isOpen24Hours) class="h-4 w-4 accent-myres-accent">
+                        <span>Open 24 Hours (Hotels / Stays)</span>
+                    </label>
+                </div>
+                @if (! $isOpen24Hours)
+                    <div class="mt-2.5 grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label for="pa-open-time" class="block text-[11px] font-semibold text-myres-charcoal">Opens At</label>
+                            <input id="pa-open-time" type="time" wire:model="operatingOpenTime" required class="mt-1 h-11 w-full rounded-[12px] border border-myres-border bg-myres-surface px-3 font-mono text-xs text-myres-charcoal focus:border-myres-accent focus:outline-none">
+                            @error('operatingOpenTime') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
+                        </div>
+                        <div>
+                            <label for="pa-close-time" class="block text-[11px] font-semibold text-myres-charcoal">Closes At</label>
+                            <input id="pa-close-time" type="time" wire:model="operatingCloseTime" required class="mt-1 h-11 w-full rounded-[12px] border border-myres-border bg-myres-surface px-3 font-mono text-xs text-myres-charcoal focus:border-myres-accent focus:outline-none">
+                            @error('operatingCloseTime') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
+                        </div>
+                    </div>
+                @endif
             </div>
 
             <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
@@ -176,6 +206,8 @@
                     <input
                         id="pa-contact-name"
                         type="text"
+                        minlength="2"
+                        maxlength="100"
                         wire:model="contactName"
                         required
                         aria-required="true"
@@ -193,18 +225,19 @@
                         id="pa-contact-phone"
                         type="tel"
                         inputmode="numeric"
-                        pattern="[0-9]{10,13}"
-                        maxlength="24"
+                        pattern="09[0-9]{9}"
+                        minlength="11"
+                        maxlength="11"
                         data-digits-only
                         wire:model="contactPhone"
                         required
                         aria-required="true"
-                        title="Enter 10 to 13 digits only (e.g. 09170000000)"
+                        title="Enter an 11-digit Philippine mobile number starting with 09 (e.g. 09170000000)"
                         placeholder="09170000000"
-                        oninput="const d = this.value.replace(/\D/g, ''); this.value = (d.length > 13 ? d.slice(-11) : d).slice(0, 13);"
+                        oninput="this.value = this.value.replace(/\D/g, '').slice(0, 11);"
                         class="mt-1 h-12 w-full rounded-[12px] border border-myres-border bg-myres-subtle px-3 font-mono text-sm text-myres-charcoal placeholder:font-normal placeholder:text-myres-muted/45 focus:border-myres-accent focus:bg-myres-surface focus:outline-none"
                     >
-                    <p class="mt-1 text-[11px] text-myres-muted">Digits only · We'll follow up via SMS or call.</p>
+                    <p class="mt-1 text-[11px] text-myres-muted">11-digit PH mobile (09XXXXXXXXX).</p>
                     @error('contactPhone') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                 </div>
 
@@ -222,6 +255,49 @@
                         class="mt-1 h-12 w-full rounded-[12px] border border-myres-border bg-myres-subtle px-3 text-sm text-myres-charcoal placeholder:font-normal placeholder:text-myres-muted/45 focus:border-myres-accent focus:bg-myres-surface focus:outline-none"
                     >
                     @error('contactEmail') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
+                </div>
+            </div>
+
+            <div class="rounded-2xl border border-myres-border bg-myres-subtle/60 p-3.5">
+                <span class="block text-xs font-bold text-myres-charcoal">Owner Portal Login Password <span class="text-slot-danger-fg" aria-hidden="true">*</span></span>
+                <p class="mt-0.5 text-[11px] text-myres-muted">Set the password you'll use with your Work Email to sign in as soon as your business is approved.</p>
+                <div class="mt-2.5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div x-data="{ show: false }">
+                        <label for="pa-owner-password" class="block text-[11px] font-semibold text-myres-charcoal">Password</label>
+                        <div class="relative mt-1">
+                            <input
+                                id="pa-owner-password"
+                                :type="show ? 'text' : 'password'"
+                                minlength="8"
+                                maxlength="128"
+                                wire:model="ownerPassword"
+                                required
+                                autocomplete="new-password"
+                                placeholder="Minimum 8 characters"
+                                class="h-11 w-full rounded-[12px] border border-myres-border bg-myres-surface px-3 pr-14 text-sm text-myres-charcoal placeholder:text-myres-muted/45 focus:border-myres-accent focus:outline-none"
+                            >
+                            <button type="button" @click="show = !show" class="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer text-xs font-semibold text-myres-muted hover:text-myres-ink" x-text="show ? 'Hide' : 'Show'">Show</button>
+                        </div>
+                        @error('ownerPassword') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
+                    </div>
+                    <div x-data="{ show: false }">
+                        <label for="pa-owner-password-confirm" class="block text-[11px] font-semibold text-myres-charcoal">Confirm Password</label>
+                        <div class="relative mt-1">
+                            <input
+                                id="pa-owner-password-confirm"
+                                :type="show ? 'text' : 'password'"
+                                minlength="8"
+                                maxlength="128"
+                                wire:model="ownerPasswordConfirmation"
+                                required
+                                autocomplete="new-password"
+                                placeholder="Re-enter password"
+                                class="h-11 w-full rounded-[12px] border border-myres-border bg-myres-surface px-3 pr-14 text-sm text-myres-charcoal placeholder:text-myres-muted/45 focus:border-myres-accent focus:outline-none"
+                            >
+                            <button type="button" @click="show = !show" class="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer text-xs font-semibold text-myres-muted hover:text-myres-ink" x-text="show ? 'Hide' : 'Show'">Show</button>
+                        </div>
+                        @error('ownerPasswordConfirmation') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
+                    </div>
                 </div>
             </div>
 

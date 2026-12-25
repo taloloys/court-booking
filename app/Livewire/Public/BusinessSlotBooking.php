@@ -17,13 +17,13 @@ use App\Models\BookableUnit;
 use App\Models\BookingSlot;
 use App\Models\Business;
 use App\Models\UnitRatePackage;
+use App\Rules\PhilippineMobileNumber;
 use App\Services\NotificationService;
 use App\Services\ShowroomMediaService;
 use App\Services\SlotAvailabilityService;
 use App\Services\SlotBookingService;
 use App\Services\SlotPresenceService;
 use App\Services\StayBookingService;
-use App\Support\PhoneNormalizer;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\RateLimiter;
@@ -275,15 +275,14 @@ class BusinessSlotBooking extends Component
 
         $this->validate([
             'customerName' => ['required', 'string', 'min:2', 'max:100'],
-            'customerPhone' => ['required', 'string', 'max:32', function (string $attribute, mixed $value, \Closure $fail): void {
-                if (! PhoneNormalizer::isValid((string) $value)) {
-                    $fail('Mobile number must contain digits only (10–13 digits, e.g. 09175550194).');
-                }
-            }],
+            'customerPhone' => ['required', 'string', 'size:11', new PhilippineMobileNumber],
             'paymentMethod' => ['nullable', 'string'],
         ], [
             'customerName.required' => 'Enter your name to continue.',
+            'customerName.min' => 'Name must be at least 2 characters.',
+            'customerName.max' => 'Name may not exceed 100 characters.',
             'customerPhone.required' => 'Enter your mobile number so the business can verify your pass.',
+            'customerPhone.size' => 'Enter a valid 11-digit Philippine mobile number starting with 09 (e.g. 09175550194).',
         ]);
 
         $unit = BookableUnit::query()
@@ -602,15 +601,14 @@ class BusinessSlotBooking extends Component
 
         $this->validate([
             'customerName' => ['required', 'string', 'min:2', 'max:100'],
-            'customerPhone' => ['required', 'string', 'max:32', function (string $attribute, mixed $value, \Closure $fail): void {
-                if (! PhoneNormalizer::isValid((string) $value)) {
-                    $fail('Mobile number must contain digits only (10–13 digits, e.g. 09175550194).');
-                }
-            }],
+            'customerPhone' => ['required', 'string', 'size:11', new PhilippineMobileNumber],
             'paymentMethod' => ['nullable', 'string'],
         ], [
             'customerName.required' => 'Enter your name to continue.',
+            'customerName.min' => 'Name must be at least 2 characters.',
+            'customerName.max' => 'Name may not exceed 100 characters.',
             'customerPhone.required' => 'Enter your mobile number so the business can verify your pass.',
+            'customerPhone.size' => 'Enter a valid 11-digit Philippine mobile number starting with 09 (e.g. 09175550194).',
         ]);
 
         $requestedSlots = [];
@@ -779,14 +777,13 @@ class BusinessSlotBooking extends Component
 
         $this->validate([
             'waitlistName' => ['required', 'string', 'min:2', 'max:100'],
-            'waitlistPhone' => ['required', 'string', 'max:32', function (string $attribute, mixed $value, \Closure $fail): void {
-                if (! PhoneNormalizer::isValid((string) $value)) {
-                    $fail('Mobile number must contain digits only (10–13 digits, e.g. 09182304411).');
-                }
-            }],
+            'waitlistPhone' => ['required', 'string', 'size:11', new PhilippineMobileNumber],
         ], [
             'waitlistName.required' => 'Enter your name to join the waitlist.',
+            'waitlistName.min' => 'Name must be at least 2 characters.',
+            'waitlistName.max' => 'Name may not exceed 100 characters.',
             'waitlistPhone.required' => 'Enter your mobile number so the business can contact you when promoted.',
+            'waitlistPhone.size' => 'Enter a valid 11-digit Philippine mobile number starting with 09 (e.g. 09175550194).',
         ]);
 
         $unit = BookableUnit::query()

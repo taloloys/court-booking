@@ -92,6 +92,8 @@ class BusinessAdminService
                 ? max(1, min(365, (int) $payload['max_advance_booking_days']))
                 : $defaultAdvanceDays;
 
+            $isOpen24Hours = (bool) ($payload['is_open_24_hours'] ?? false);
+
             $business = Business::query()->create([
                 'name' => $name,
                 'slug' => $slug,
@@ -102,8 +104,9 @@ class BusinessAdminService
                 'enabled_booking_modes' => $enabledModes,
                 'address' => trim((string) ($payload['address'] ?? '')),
                 'contact_phone' => trim((string) ($payload['contact_phone'] ?? '')),
-                'operating_open_time' => $this->normalizeTime((string) ($payload['operating_open_time'] ?? '06:00:00')),
-                'operating_close_time' => $this->normalizeTime((string) ($payload['operating_close_time'] ?? '22:00:00')),
+                'operating_open_time' => $isOpen24Hours ? '00:00:00' : $this->normalizeTime((string) ($payload['operating_open_time'] ?? '06:00:00')),
+                'operating_close_time' => $isOpen24Hours ? '23:59:59' : $this->normalizeTime((string) ($payload['operating_close_time'] ?? '22:00:00')),
+                'is_open_24_hours' => $isOpen24Hours,
                 'check_in_time' => $this->normalizeTime((string) ($payload['check_in_time'] ?? '14:00:00')),
                 'check_out_time' => $this->normalizeTime((string) ($payload['check_out_time'] ?? '12:00:00')),
                 'max_daily_hours_per_customer' => (int) ($payload['max_daily_hours_per_customer'] ?? 2),
@@ -120,13 +123,17 @@ class BusinessAdminService
             $defaultUnitPricing = PricingModel::tryFrom((string) ($payload['unit_pricing_model'] ?? ''))
                 ?? $business->defaultPricingModel();
             $unitRoomType = RoomType::tryFrom(trim((string) ($payload['room_type'] ?? '')))?->value;
+            $unitEnabledModes = isset($payload['unit_enabled_booking_modes']) && is_array($payload['unit_enabled_booking_modes'])
+                ? PricingModel::sanitizeValues($payload['unit_enabled_booking_modes'])
+                : null;
 
-            BookableUnit::query()->create([
+            $firstUnit = BookableUnit::query()->create([
                 'business_id' => $business->id,
                 'name' => trim((string) ($payload['unit_name'] ?? "{$unitLabel} 1")),
                 'room_type' => $unitRoomType,
                 'rate' => (float) ($payload['unit_rate'] ?? 0),
                 'pricing_model' => $defaultUnitPricing,
+                'enabled_booking_modes' => $unitEnabledModes !== [] ? $unitEnabledModes : null,
                 'daily_rate' => isset($payload['unit_daily_rate']) && $payload['unit_daily_rate'] !== '' && $payload['unit_daily_rate'] !== null
                     ? (float) $payload['unit_daily_rate']
                     : null,
@@ -138,14 +145,27 @@ class BusinessAdminService
                 'is_active' => true,
             ]);
 
+            if (! empty($payload['default_short_time_packages']) && is_array($payload['default_short_time_packages'])) {
+                foreach ($payload['default_short_time_packages'] as $pkgIndex => $pkg) {
+                    $firstUnit->ratePackages()->create([
+                        'label' => (string) ($pkg['label'] ?? '3 Hours'),
+                        'duration_minutes' => max(60, min(1440, (int) ($pkg['duration_minutes'] ?? 180))),
+                        'price' => max(0.0, (float) ($pkg['price'] ?? 0)),
+                        'is_active' => true,
+                        'sort_order' => $pkgIndex,
+                    ]);
+                }
+            }
+
             $newOwner = null;
             $ownerEmail = mb_strtolower(trim((string) ($payload['owner_email'] ?? '')));
-            if ($ownerEmail !== '') {
+            $ownerPassword = (string) ($payload['owner_password'] ?? '');
+            if ($ownerEmail !== '' && $ownerPassword !== '') {
                 $ownerName = trim((string) ($payload['owner_name'] ?? ''));
                 $newOwner = User::query()->create([
                     'name' => $ownerName !== '' ? $ownerName : "{$business->name} Owner",
                     'email' => $ownerEmail,
-                    'password' => (string) ($payload['owner_password'] ?? ''),
+                    'password' => $ownerPassword,
                     'role' => UserRole::BusinessOwner,
                     'business_id' => $business->id,
                     'email_verified_at' => now(),
@@ -227,6 +247,10 @@ class BusinessAdminService
                 ? (PricingModel::sanitizeValues($payload['enabled_booking_modes']) ?: $locked->enabledBookingModeValues())
                 : $locked->enabled_booking_modes;
 
+            $isOpen24Hours = array_key_exists('is_open_24_hours', $payload)
+                ? (bool) $payload['is_open_24_hours']
+                : (bool) $locked->is_open_24_hours;
+
             $locked->update([
                 'name' => $nextName,
                 'business_category_id' => $category->id,
@@ -237,8 +261,9 @@ class BusinessAdminService
                 'enabled_booking_modes' => $nextEnabledModes,
                 'address' => trim((string) ($payload['address'] ?? $locked->address)),
                 'contact_phone' => trim((string) ($payload['contact_phone'] ?? $locked->contact_phone)),
-                'operating_open_time' => $this->normalizeTime((string) ($payload['operating_open_time'] ?? $locked->operating_open_time)),
-                'operating_close_time' => $this->normalizeTime((string) ($payload['operating_close_time'] ?? $locked->operating_close_time)),
+                'is_open_24_hours' => $isOpen24Hours,
+                'operating_open_time' => $isOpen24Hours ? '00:00:00' : $this->normalizeTime((string) ($payload['operating_open_time'] ?? $locked->operating_open_time)),
+                'operating_close_time' => $isOpen24Hours ? '23:59:59' : $this->normalizeTime((string) ($payload['operating_close_time'] ?? $locked->operating_close_time)),
                 'check_in_time' => array_key_exists('check_in_time', $payload)
                     ? $this->normalizeTime((string) $payload['check_in_time'])
                     : $locked->check_in_time,
@@ -288,6 +313,10 @@ class BusinessAdminService
                 ?? $business->defaultPricingModel();
             $roomType = RoomType::tryFrom(trim((string) ($payload['room_type'] ?? '')))?->value;
 
+            $unitEnabledModes = isset($payload['enabled_booking_modes']) && is_array($payload['enabled_booking_modes'])
+                ? PricingModel::sanitizeValues($payload['enabled_booking_modes'])
+                : null;
+
             $unit = BookableUnit::query()->create([
                 'business_id' => $business->id,
                 'name' => trim((string) ($payload['name'] ?? '')),
@@ -295,6 +324,7 @@ class BusinessAdminService
                 'room_type' => $roomType,
                 'rate' => (float) ($payload['rate'] ?? 0),
                 'pricing_model' => $pricingModel,
+                'enabled_booking_modes' => $unitEnabledModes !== [] ? $unitEnabledModes : null,
                 'allow_half_hour' => $pricingModel === PricingModel::PerHour ? (bool) ($payload['allow_half_hour'] ?? false) : false,
                 'daily_rate' => isset($payload['daily_rate']) && $payload['daily_rate'] !== '' && $payload['daily_rate'] !== null
                     ? (float) $payload['daily_rate']
@@ -355,6 +385,12 @@ class BusinessAdminService
                 ? RoomType::tryFrom(trim((string) ($payload['room_type'] ?? '')))?->value
                 : $locked->room_type?->value;
 
+            $nextUnitModes = array_key_exists('enabled_booking_modes', $payload)
+                ? (is_array($payload['enabled_booking_modes']) && $payload['enabled_booking_modes'] !== []
+                    ? PricingModel::sanitizeValues($payload['enabled_booking_modes'])
+                    : null)
+                : $locked->enabled_booking_modes;
+
             $locked->update([
                 'name' => trim((string) ($payload['name'] ?? $locked->name)),
                 'description' => array_key_exists('description', $payload)
@@ -363,6 +399,7 @@ class BusinessAdminService
                 'room_type' => $nextRoomType,
                 'rate' => (float) ($payload['rate'] ?? $locked->rate),
                 'pricing_model' => $nextPricing,
+                'enabled_booking_modes' => $nextUnitModes,
                 'allow_half_hour' => $nextPricing === PricingModel::PerHour ? $locked->allow_half_hour : false,
                 'daily_rate' => array_key_exists('daily_rate', $payload)
                     ? ($payload['daily_rate'] !== '' && $payload['daily_rate'] !== null ? (float) $payload['daily_rate'] : null)

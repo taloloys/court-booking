@@ -784,12 +784,12 @@ class StayBookingService
         }
 
         $cleanName = trim($customerName);
-        if ($cleanName === '') {
-            throw new InvalidSlotRequestException('Customer name is required.');
+        if (mb_strlen($cleanName) < 2 || mb_strlen($cleanName) > 100) {
+            throw new InvalidSlotRequestException('Customer name must be between 2 and 100 characters.');
         }
 
         if (! PhoneNormalizer::isValid($phone)) {
-            throw new InvalidSlotRequestException('Please provide a valid mobile number.');
+            throw new InvalidSlotRequestException('Enter a valid 11-digit Philippine mobile number starting with 09 (e.g. 09175550194).');
         }
 
         $normalizedPhone = PhoneNormalizer::normalize($phone);

@@ -38,7 +38,7 @@ class SlotBookingServiceTest extends TestCase
         $unit = BookableUnit::factory()->for($business)->create(['name' => 'Court 1', 'rate' => 300.00]);
         $date = now()->addDay()->toDateString();
 
-        $hold = $this->service->bookAvailableSlots($business, 'Camille Mendoza', '+63 917 555 0194', [
+        $hold = $this->service->bookAvailableSlots($business, 'Camille Mendoza', '09175550194', [
             ['bookable_unit_id' => $unit->id, 'date' => $date, 'start_time' => '17:00:00'],
             ['bookable_unit_id' => $unit->id, 'date' => $date, 'start_time' => '18:00:00'],
         ]);
@@ -164,15 +164,15 @@ class SlotBookingServiceTest extends TestCase
             ['bookable_unit_id' => $unit2->id, 'date' => $date, 'start_time' => '18:00:00'],
         ]);
 
-        $this->service->bookAvailableSlots($business, 'Ana Santos', '0917 555 0194', [
+        $this->service->bookAvailableSlots($business, 'Ana Santos', '09175550194', [
             ['bookable_unit_id' => $unit1->id, 'date' => $date, 'start_time' => '17:00:00'],
         ]);
 
-        $this->service->joinSlotWaitlist($unit2, $date, '18:00:00', 'Ana Santos', '+63 917-555-0194');
+        $this->service->joinSlotWaitlist($unit2, $date, '18:00:00', 'Ana Santos', '09175550194');
 
         $this->expectException(DailyBookingLimitExceededException::class);
 
-        $this->service->bookAvailableSlots($business, 'Ana Santos', '639175550194', [
+        $this->service->bookAvailableSlots($business, 'Ana Santos', '09175550194', [
             ['bookable_unit_id' => $unit1->id, 'date' => $date, 'start_time' => '19:00:00'],
         ]);
     }
@@ -235,7 +235,7 @@ class SlotBookingServiceTest extends TestCase
 
         $this->expectException(AlreadyWaitlistedException::class);
 
-        $this->service->joinSlotWaitlist($unit, $date, '17:00:00', 'Waitlister Again', '+63 917 000 0002');
+        $this->service->joinSlotWaitlist($unit, $date, '17:00:00', 'Waitlister Again', '09170000002');
     }
 
     public function test_promoting_from_empty_waitlist_throws_empty_waitlist_exception(): void

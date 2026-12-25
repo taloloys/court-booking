@@ -9,6 +9,7 @@ use App\Exceptions\SlotAlreadyTakenException;
 use App\Http\Middleware\EnsureOwnerHasBusinessAccess;
 use App\Models\BookableUnit;
 use App\Models\Business;
+use App\Models\GroupSession;
 use App\Models\User;
 use App\Services\GroupSessionService;
 use App\Services\SlotAvailabilityService;
@@ -29,7 +30,12 @@ class OwnerSessions extends Component
 
     public ?int $bookableUnitId = null;
 
+    /** @var array<int, int|string> */
+    public array $selectedUnitIds = [];
+
     public string $title = '';
+
+    public string $description = '';
 
     public string $sessionDate = '';
 
@@ -43,6 +49,12 @@ class OwnerSessions extends Component
 
     public int $batchSize = 4;
 
+    public string $skillTier = 'all_levels';
+
+    public string $rotationMode = 'paddle_stack';
+
+    public bool $allowPayAtCourt = true;
+
     public ?string $formError = null;
 
     public function mount(SlotAvailabilityService $availabilityService): void
@@ -50,6 +62,7 @@ class OwnerSessions extends Component
         $this->business = $this->resolveBusiness();
         $this->authorizeBusinessAction();
         $this->bookableUnitId = $this->business->activeUnits()->value('id');
+        $this->selectedUnitIds = $this->bookableUnitId !== null ? [$this->bookableUnitId] : [];
         $this->title = ($this->business->session_label ?: 'Open Play').' Session';
         $this->sessionDate = CarbonImmutable::now('Asia/Manila')->addDay()->toDateString();
 
@@ -58,7 +71,9 @@ class OwnerSessions extends Component
             $evening = collect($slots)->firstWhere('start_time', '18:00:00') ?? $slots[0];
             $this->startTime = $evening['start_time'];
             $endCarbon = CarbonImmutable::parse($this->startTime)->addHours(3);
-            $closeCarbon = CarbonImmutable::parse($this->business->operating_close_time);
+            $closeCarbon = $this->business->isOpen24Hours()
+                ? CarbonImmutable::parse('00:00:00')->addDay()
+                : CarbonImmutable::parse($this->business->operating_close_time);
             $this->endTime = ($endCarbon->greaterThan($closeCarbon) ? $closeCarbon : $endCarbon)->format('H:i:s');
         }
     }
@@ -68,20 +83,34 @@ class OwnerSessions extends Component
         $actor = $this->authorizeOwnerManagementAction();
         $this->formError = null;
 
+        $chosenIds = array_values(array_unique(array_filter(array_map('intval', $this->selectedUnitIds))));
+        if ($chosenIds === [] && $this->bookableUnitId !== null) {
+            $chosenIds = [(int) $this->bookableUnitId];
+        }
+        if ($chosenIds !== []) {
+            $this->bookableUnitId = $chosenIds[0];
+        }
+
         $this->validate([
             'bookableUnitId' => ['required', 'integer'],
             'title' => ['required', 'string', 'min:3', 'max:140'],
+            'description' => ['nullable', 'string', 'max:500'],
             'sessionDate' => ['required', 'date'],
             'startTime' => ['required', 'string'],
             'endTime' => ['required', 'string'],
             'maxParticipants' => ['required', 'integer', 'min:4', 'max:128'],
             'ratePerParticipant' => ['required', 'numeric', 'min:0', 'max:100000'],
             'batchSize' => ['required', 'integer', 'min:2', 'max:12'],
+            'skillTier' => ['required', 'string', 'in:'.implode(',', array_keys(GroupSession::SKILL_TIERS))],
+            'rotationMode' => ['required', 'string', 'in:'.implode(',', array_keys(GroupSession::ROTATION_MODES))],
+            'allowPayAtCourt' => ['boolean'],
         ]);
 
         $unit = BookableUnit::query()
             ->where('business_id', $this->business->id)
             ->findOrFail($this->bookableUnitId);
+
+        $extraUnitIds = array_values(array_diff($chosenIds, [$unit->id]));
 
         try {
             $session = $sessionService->createSession(
@@ -95,13 +124,18 @@ class OwnerSessions extends Component
                 maxParticipants: $this->maxParticipants,
                 ratePerParticipant: $this->ratePerParticipant,
                 batchSize: $this->batchSize,
+                additionalUnitIds: $extraUnitIds,
+                skillTier: $this->skillTier,
+                rotationMode: $this->rotationMode,
+                allowPayAtCourt: $this->allowPayAtCourt,
+                description: $this->description,
             );
 
             if (! $this->business->group_sessions_enabled) {
                 $this->business->update(['group_sessions_enabled' => true]);
             }
 
-            $this->dispatch('myres-toast', message: "Created {$session->title} and locked {$unit->name}.");
+            $this->dispatch('myres-toast', message: "Created {$session->title} and locked {$session->courtSummaryLabel()}.");
 
             return $this->redirectRoute('owner.sessions.show', ['session' => $session->id]);
         } catch (InvalidSlotRequestException|SlotAlreadyTakenException $e) {
@@ -119,7 +153,7 @@ class OwnerSessions extends Component
 
         $units = $this->business->activeUnits()->get();
         $sessions = $this->business->groupSessions()
-            ->with(['bookableUnit'])
+            ->with(['bookableUnit', 'bookableUnits'])
             ->withCount([
                 'registrations as active_roster_count' => fn ($q) => $q->whereIn('status', [
                     RegistrationStatus::Registered->value,
@@ -152,6 +186,8 @@ class OwnerSessions extends Component
             'endOptions' => $endOptions,
             'sessionLabel' => $sessionLabel,
             'canManageBusiness' => $canManageBusiness,
+            'skillTiers' => GroupSession::SKILL_TIERS,
+            'rotationModes' => GroupSession::ROTATION_MODES,
         ])->layoutData([
             'portal' => 'owner',
             'title' => "{$sessionLabel} Manager — {$this->business->name} | myreservation.space",

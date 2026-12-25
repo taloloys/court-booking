@@ -11,6 +11,15 @@
             </a>
 
             <div class="flex flex-wrap items-center gap-2">
+                @if ($canManageBusiness && $session->isAcceptingRegistrations())
+                    <button
+                        type="button"
+                        wire:click="openEditModal"
+                        class="min-h-11 cursor-pointer rounded-xl border border-myres-border bg-myres-surface px-3.5 text-xs font-bold text-myres-charcoal transition hover:border-myres-accent hover:text-myres-accent"
+                    >
+                        Edit Session
+                    </button>
+                @endif
                 <button
                     type="button"
                     data-copy-text="{{ $publicUrl }}"
@@ -53,7 +62,10 @@
                         {{ $session->title }}
                     </h1>
                     <p class="mt-1 text-xs text-myres-on-dark-muted sm:text-sm">
-                        {{ $session->bookableUnit?->name }} · {{ $session->formattedDate() }} · <span class="font-mono">{{ $session->formattedTimeWindow() }}</span> · {{ $session->formattedRate() }}
+                        {{ $session->courtSummaryLabel() }} · {{ $session->formattedDate() }} · <span class="font-mono">{{ $session->formattedTimeWindow() }}</span> · {{ $session->formattedRate() }} · {{ $session->skillTierLabel() }} · {{ $session->rotationModeLabel() }}
+                        @if ($board['collectedRevenue'] > 0)
+                            · <span class="font-mono font-bold text-myres-accent-light">₱{{ number_format($board['collectedRevenue'], 0) }} Collected ({{ $board['paidCount'] }} Paid)</span>
+                        @endif
                     </p>
                 </div>
 
@@ -88,24 +100,43 @@
                 <div class="rounded-3xl border border-myres-border bg-myres-surface p-5 shadow-[var(--shadow-myres-card)]">
                     <div class="flex items-center justify-between gap-2">
                         <h2 class="text-base font-bold text-myres-ink">On Court Now ({{ $board['onCourt']->count() }})</h2>
-                        <span class="font-mono text-xs text-myres-muted">{{ $session->bookableUnit?->name }}</span>
+                        <span class="font-mono text-xs text-myres-muted">{{ $session->courtSummaryLabel() }} · {{ $session->rotationModeLabel() }}</span>
                     </div>
+
+                    @if (($session->rotation_mode ?? 'paddle_stack') === 'winners_stay' && $board['onCourt']->isNotEmpty())
+                        <p class="mt-2 text-[11px] font-semibold text-myres-accent">
+                            Winners Stay (Max 2): check the winning players below before tapping Rotate.
+                        </p>
+                    @endif
 
                     @if ($board['onCourt']->isNotEmpty())
                         <div class="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                             @foreach ($board['onCourt'] as $player)
-                                <div wire:key="host-active-{{ $player->id }}" class="flex items-center justify-between rounded-2xl border border-myres-accent/30 bg-myres-accent-soft/75 px-3.5 py-3">
+                                <div wire:key="host-active-{{ $player->id }}" class="flex items-center justify-between gap-2 rounded-2xl border border-myres-accent/30 bg-myres-accent-soft/75 px-3.5 py-3">
                                     <div class="flex items-center gap-2.5">
+                                        @if (($session->rotation_mode ?? 'paddle_stack') === 'winners_stay' && $session->isAcceptingRegistrations())
+                                            <input type="checkbox" wire:model="winnerRegistrationIds" value="{{ $player->id }}" aria-label="Mark {{ $player->participant_name }} as winner" class="h-4 w-4 rounded accent-myres-accent">
+                                        @endif
                                         <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-myres-accent font-mono text-xs font-bold text-white tabular-nums">#{{ $player->queue_number }}</span>
                                         <div>
                                             <div class="text-sm font-bold text-myres-ink">{{ $player->participant_name }}</div>
-                                            <div class="text-[11px] text-myres-muted">{{ $player->skillLabel() }} · {{ $player->games_played }} played</div>
+                                            <div class="text-[11px] text-myres-muted">
+                                                {{ $player->skillLabel() }} · {{ $player->games_played }} played
+                                                @if ($player->assignedUnit)
+                                                    · <strong class="text-myres-accent">{{ $player->assignedUnit->name }}</strong>
+                                                @endif
+                                            </div>
                                         </div>
                                     </div>
                                     @if ($session->isAcceptingRegistrations())
-                                        <button type="button" wire:click="removePlayer({{ $player->id }})" class="min-h-11 cursor-pointer px-2 text-xs font-semibold text-slot-danger-fg hover:underline">
-                                            Remove
-                                        </button>
+                                        <div class="flex items-center gap-1">
+                                            <button type="button" wire:click="togglePause({{ $player->id }})" class="min-h-10 cursor-pointer rounded-lg px-2 text-[11px] font-semibold text-myres-muted hover:bg-myres-surface hover:text-myres-ink">
+                                                Sit Out
+                                            </button>
+                                            <button type="button" wire:click="removePlayer({{ $player->id }})" class="min-h-10 cursor-pointer px-2 text-xs font-semibold text-slot-danger-fg hover:underline">
+                                                Remove
+                                            </button>
+                                        </div>
                                     @endif
                                 </div>
                             @endforeach
@@ -149,15 +180,35 @@
                                         </div>
                                     </div>
                                     @if ($session->isAcceptingRegistrations())
-                                        <button type="button" wire:click="removePlayer({{ $player->id }})" class="min-h-11 cursor-pointer px-2 text-xs font-semibold text-slot-danger-fg hover:underline">
-                                            Remove
-                                        </button>
+                                        <div class="flex items-center gap-1">
+                                            <button type="button" wire:click="togglePause({{ $player->id }})" class="min-h-10 cursor-pointer rounded-lg px-2 text-[11px] font-semibold text-myres-muted hover:bg-myres-surface hover:text-myres-ink">
+                                                Sit Out
+                                            </button>
+                                            <button type="button" wire:click="removePlayer({{ $player->id }})" class="min-h-10 cursor-pointer px-2 text-xs font-semibold text-slot-danger-fg hover:underline">
+                                                Remove
+                                            </button>
+                                        </div>
                                     @endif
                                 </li>
                             @endforeach
                         </ul>
                     @else
                         <p class="mt-3 text-xs text-myres-muted">No checked-in players waiting in the rotation queue.</p>
+                    @endif
+
+                    @if ($board['pausedPlayers']->isNotEmpty())
+                        <div class="mt-4 border-t border-myres-border pt-3">
+                            <div class="text-[11px] font-bold tracking-wide text-myres-muted uppercase">Sitting Out / Water Break ({{ $board['pausedPlayers']->count() }})</div>
+                            <div class="mt-2 flex flex-wrap gap-2">
+                                @foreach ($board['pausedPlayers'] as $paused)
+                                    <div wire:key="host-paused-{{ $paused->id }}" class="inline-flex items-center gap-2 rounded-xl border border-myres-border bg-myres-subtle px-3 py-1.5 text-xs">
+                                        <span class="font-mono font-bold text-myres-muted">#{{ $paused->queue_number }}</span>
+                                        <span class="font-semibold text-myres-ink">{{ $paused->participant_name }}</span>
+                                        <button type="button" wire:click="togglePause({{ $paused->id }})" class="cursor-pointer font-bold text-myres-accent hover:underline">Resume</button>
+                                    </div>
+                                @endforeach
+                            </div>
+                        </div>
                     @endif
                 </div>
 
@@ -206,11 +257,25 @@
                             @foreach ($board['registered'] as $player)
                                 <li wire:key="host-reg-{{ $player->id }}" class="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-myres-border bg-myres-subtle p-3">
                                     <div>
-                                        <div class="text-sm font-bold text-myres-ink">#{{ $player->queue_number }} · {{ $player->participant_name }}</div>
+                                        <div class="flex flex-wrap items-center gap-1.5">
+                                            <span class="text-sm font-bold text-myres-ink">#{{ $player->queue_number }} · {{ $player->participant_name }}</span>
+                                            <span class="rounded-full px-2 py-0.5 text-[10px] font-bold {{ $player->isPaid() ? 'bg-slot-available-bg text-slot-available-fg' : 'bg-slot-waitlist-bg text-slot-waitlist-fg' }}">
+                                                {{ $player->paymentStatusLabel() }}
+                                            </span>
+                                        </div>
                                         <div class="font-mono text-[11px] text-myres-muted">{{ $player->contact }} · {{ $player->skillLabel() }}</div>
                                     </div>
                                     @if ($session->isAcceptingRegistrations())
                                         <div class="flex items-center gap-1.5">
+                                            @if (! $player->isPaid() && $session->rate_per_participant > 0)
+                                                <button
+                                                    type="button"
+                                                    wire:click="markPaid({{ $player->id }})"
+                                                    class="min-h-11 cursor-pointer rounded-xl border border-slot-available-border bg-slot-available-bg px-3 text-xs font-bold text-slot-available-fg transition hover:opacity-90"
+                                                >
+                                                    Mark Paid
+                                                </button>
+                                            @endif
                                             <button
                                                 type="button"
                                                 wire:click="checkInPlayer({{ $player->id }})"
@@ -286,6 +351,8 @@
                             <div>
                                 <input
                                     type="text"
+                                    minlength="2"
+                                    maxlength="100"
                                     wire:model="walkInName"
                                     required
                                     placeholder="Participant name"
@@ -299,14 +366,15 @@
                                     <input
                                         type="tel"
                                         inputmode="numeric"
-                                        pattern="[0-9]{10,13}"
-                                        maxlength="24"
+                                        pattern="09[0-9]{9}"
+                                        minlength="11"
+                                        maxlength="11"
                                         data-digits-only
                                         wire:model="walkInPhone"
                                         required
-                                        title="Enter 10 to 13 digits only (e.g. 09175559001)"
+                                        title="Enter an 11-digit Philippine mobile number starting with 09 (e.g. 09175559001)"
                                         placeholder="09175559001"
-                                        oninput="this.value = this.value.replace(/\D/g, '').slice(0, 13);"
+                                        oninput="this.value = this.value.replace(/\D/g, '').slice(0, 11);"
                                         aria-label="Walk-in participant phone"
                                         class="min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 font-mono text-xs placeholder:font-normal placeholder:text-myres-muted/45 focus:border-myres-accent focus:bg-myres-surface focus:outline-none"
                                     >
@@ -334,5 +402,60 @@
                 @endif
             </aside>
         </div>
+
+        @if ($showEditModal && $canManageBusiness)
+            <div class="fixed inset-0 z-50 flex items-end justify-center bg-myres-ink-deep/75 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" wire:click.self="$set('showEditModal', false)">
+                <div class="myres-sheet-enter max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-myres-border bg-myres-surface p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[var(--shadow-myres-float)] sm:rounded-3xl sm:p-6" role="dialog" aria-modal="true" aria-labelledby="edit-session-modal-title">
+                    <h3 id="edit-session-modal-title" class="text-xl font-bold tracking-tight text-myres-ink">Edit Open Play Session</h3>
+                    <form wire:submit="saveSessionEdits" class="mt-4 space-y-3.5">
+                        <div>
+                            <label for="edit-session-title" class="block text-xs font-semibold text-myres-charcoal">Session Title</label>
+                            <input id="edit-session-title" type="text" minlength="3" maxlength="140" wire:model="editTitle" required class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-3.5 text-sm">
+                            @error('editTitle') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
+                        </div>
+                        <div class="grid grid-cols-3 gap-2.5">
+                            <div>
+                                <label for="edit-session-max" class="block text-xs font-semibold text-myres-charcoal">Max Players</label>
+                                <input id="edit-session-max" type="number" min="4" max="128" wire:model="editMaxParticipants" class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 font-mono text-sm">
+                            </div>
+                            <div>
+                                <label for="edit-session-rate" class="block text-xs font-semibold text-myres-charcoal">Fee (₱)</label>
+                                <input id="edit-session-rate" type="number" min="0" step="1" wire:model="editRatePerParticipant" class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 font-mono text-sm">
+                            </div>
+                            <div>
+                                <label for="edit-session-batch" class="block text-xs font-semibold text-myres-charcoal">Per Round</label>
+                                <input id="edit-session-batch" type="number" min="2" max="12" wire:model="editBatchSize" class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 font-mono text-sm">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <div>
+                                <label for="edit-session-skill" class="block text-xs font-semibold text-myres-charcoal">Skill Tier</label>
+                                <select id="edit-session-skill" wire:model="editSkillTier" class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 text-xs font-semibold">
+                                    @foreach ($skillTiers as $val => $lbl)
+                                        <option value="{{ $val }}">{{ $lbl }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div>
+                                <label for="edit-session-rotation" class="block text-xs font-semibold text-myres-charcoal">Rotation Format</label>
+                                <select id="edit-session-rotation" wire:model="editRotationMode" class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 text-xs font-semibold">
+                                    @foreach ($rotationModes as $val => $lbl)
+                                        <option value="{{ $val }}">{{ $lbl }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+                        <label class="flex cursor-pointer items-center gap-2.5 rounded-xl border border-myres-border bg-myres-subtle px-3.5 py-2.5 text-xs font-semibold text-myres-charcoal">
+                            <input type="checkbox" wire:model="editAllowPayAtCourt" class="h-4 w-4 rounded accent-myres-accent">
+                            <span>Allow Pay-at-Court</span>
+                        </label>
+                        <div class="flex gap-3 pt-1">
+                            <x-myres.button type="button" variant="ghost" wire:click="$set('showEditModal', false)" class="flex-1">Cancel</x-myres.button>
+                            <x-myres.button type="submit" variant="primary" class="flex-1">Save Changes</x-myres.button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        @endif
     </section>
 </div>

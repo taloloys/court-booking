@@ -118,17 +118,17 @@ class GroupSessionEngineTest extends TestCase
         Livewire::test(GroupSessionBoard::class, ['session' => $session])
             ->call('openJoinModal')
             ->set('participantName', 'Player One')
-            ->set('contact', '0917 111 0001')
+            ->set('contact', '09171110001')
             ->set('skillLevel', 'intermediate')
             ->call('submitRegistration')
             ->assertSee('Your Spot: Player One')
             ->assertSee('#1');
 
-        // Duplicate normalized phone rejected
+        // Duplicate phone rejected
         Livewire::test(GroupSessionBoard::class, ['session' => $session])
             ->call('openJoinModal')
             ->set('participantName', 'Player One Clone')
-            ->set('contact', '+63 917 111 0001')
+            ->set('contact', '09171110001')
             ->call('submitRegistration')
             ->assertSee('already registered');
 

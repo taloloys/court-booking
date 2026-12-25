@@ -52,31 +52,51 @@
                     >
                 </div>
 
-                <div>
+                <div x-data="{ show: false }">
                     <label for="reset-password" class="block text-xs font-semibold text-myres-charcoal">New Password</label>
-                    <input
-                        id="reset-password"
-                        name="password"
-                        type="password"
-                        required
-                        autofocus
-                        autocomplete="new-password"
-                        placeholder="Minimum 8 characters"
-                        class="mt-1.5 min-h-12 w-full rounded-xl border border-myres-border bg-myres-subtle px-4 text-sm text-myres-charcoal placeholder:text-myres-muted/45 focus:border-myres-accent focus:bg-myres-surface focus:outline-none"
-                    >
+                    <div class="relative mt-1.5">
+                        <input
+                            id="reset-password"
+                            name="password"
+                            :type="show ? 'text' : 'password'"
+                            required
+                            minlength="8"
+                            maxlength="128"
+                            autofocus
+                            autocomplete="new-password"
+                            placeholder="Minimum 8 characters"
+                            class="min-h-12 w-full rounded-xl border border-myres-border bg-myres-subtle px-4 pr-16 text-sm text-myres-charcoal placeholder:text-myres-muted/45 focus:border-myres-accent focus:bg-myres-surface focus:outline-none"
+                        >
+                        <button
+                            type="button"
+                            @click="show = !show"
+                            class="absolute top-1/2 right-3 -translate-y-1/2 cursor-pointer rounded-lg px-2 py-1 text-xs font-semibold text-myres-muted hover:text-myres-ink"
+                            x-text="show ? 'Hide' : 'Show'"
+                        >Show</button>
+                    </div>
                 </div>
 
-                <div>
+                <div x-data="{ show: false }">
                     <label for="reset-password-confirm" class="block text-xs font-semibold text-myres-charcoal">Confirm New Password</label>
-                    <input
-                        id="reset-password-confirm"
-                        name="password_confirmation"
-                        type="password"
-                        required
-                        autocomplete="new-password"
-                        placeholder="Re-enter new password"
-                        class="mt-1.5 min-h-12 w-full rounded-xl border border-myres-border bg-myres-subtle px-4 text-sm text-myres-charcoal placeholder:text-myres-muted/45 focus:border-myres-accent focus:bg-myres-surface focus:outline-none"
-                    >
+                    <div class="relative mt-1.5">
+                        <input
+                            id="reset-password-confirm"
+                            name="password_confirmation"
+                            :type="show ? 'text' : 'password'"
+                            required
+                            minlength="8"
+                            maxlength="128"
+                            autocomplete="new-password"
+                            placeholder="Re-enter new password"
+                            class="min-h-12 w-full rounded-xl border border-myres-border bg-myres-subtle px-4 pr-16 text-sm text-myres-charcoal placeholder:text-myres-muted/45 focus:border-myres-accent focus:bg-myres-surface focus:outline-none"
+                        >
+                        <button
+                            type="button"
+                            @click="show = !show"
+                            class="absolute top-1/2 right-3 -translate-y-1/2 cursor-pointer rounded-lg px-2 py-1 text-xs font-semibold text-myres-muted hover:text-myres-ink"
+                            x-text="show ? 'Hide' : 'Show'"
+                        >Show</button>
+                    </div>
                 </div>
 
                 <x-myres.button type="submit" variant="primary" :arrow="true" class="w-full justify-between">

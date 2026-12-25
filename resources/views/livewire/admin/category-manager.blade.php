@@ -222,7 +222,7 @@
                         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <div>
                                 <label for="cat-name" class="block text-xs font-semibold text-myres-charcoal">Category Name</label>
-                                <input id="cat-name" type="text" wire:model.live.debounce.200ms="formName" required placeholder="e.g. Pension House & Stays" class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-3.5 text-sm text-myres-charcoal focus:border-myres-accent focus:bg-myres-surface focus:outline-none">
+                                <input id="cat-name" type="text" minlength="2" maxlength="80" wire:model.live.debounce.200ms="formName" required placeholder="e.g. Pension House & Stays" class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-3.5 text-sm text-myres-charcoal focus:border-myres-accent focus:bg-myres-surface focus:outline-none">
                                 @error('formName') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                             </div>
                             <div>

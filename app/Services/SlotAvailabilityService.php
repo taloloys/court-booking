@@ -34,8 +34,12 @@ class SlotAvailabilityService
      */
     public function generateSlotTimes(Business $business, int $durationMinutes = 60): array
     {
-        $open = CarbonImmutable::parse($business->operating_open_time);
-        $close = CarbonImmutable::parse($business->operating_close_time);
+        $open = $business->isOpen24Hours()
+            ? CarbonImmutable::parse('00:00:00')
+            : CarbonImmutable::parse($business->operating_open_time);
+        $close = $business->isOpen24Hours()
+            ? $open->addDay()
+            : CarbonImmutable::parse($business->operating_close_time);
         $step = max(15, $durationMinutes);
 
         if ($close->lessThanOrEqualTo($open)) {

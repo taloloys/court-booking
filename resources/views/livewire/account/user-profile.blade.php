@@ -147,6 +147,8 @@
                                 <input
                                     id="profile-name"
                                     type="text"
+                                    minlength="2"
+                                    maxlength="120"
                                     wire:model="name"
                                     required
                                     autocomplete="name"

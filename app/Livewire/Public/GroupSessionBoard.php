@@ -3,12 +3,14 @@
 namespace App\Livewire\Public;
 
 use App\Enums\BusinessStatus;
+use App\Enums\PaymentMethod;
 use App\Enums\RegistrationStatus;
 use App\Exceptions\InvalidBookingStateException;
 use App\Models\GroupSession;
 use App\Models\GroupSessionRegistration;
+use App\Rules\PhilippineMobileNumber;
 use App\Services\GroupSessionService;
-use App\Support\PhoneNormalizer;
+use App\Services\NotificationService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Attributes\Layout;
@@ -27,15 +29,24 @@ class GroupSessionBoard extends Component
 
     public string $skillLevel = 'all_levels';
 
+    public string $paymentChoice = 'on_site';
+
     public ?string $formError = null;
 
     public ?string $statusNotice = null;
 
     public function mount(GroupSession $session): void
     {
-        $this->session = $session->load(['business', 'bookableUnit']);
+        $this->session = $session->load(['business', 'bookableUnit', 'bookableUnits']);
         if ($this->session->business === null || $this->session->business->status !== BusinessStatus::Active) {
             abort(404);
+        }
+
+        if ($this->session->supportsOnlinePayment() && ! $this->session->allowsPayAtCourt()) {
+            $firstMethod = $this->session->business->configuredPublicPaymentMethods()[0] ?? PaymentMethod::GCash;
+            $this->paymentChoice = $firstMethod->value;
+        } else {
+            $this->paymentChoice = PaymentMethod::OnSite->value;
         }
     }
 
@@ -51,7 +62,7 @@ class GroupSessionBoard extends Component
         $this->formError = null;
     }
 
-    public function submitRegistration(GroupSessionService $sessionService): void
+    public function submitRegistration(GroupSessionService $sessionService): mixed
     {
         $this->formError = null;
         $this->statusNotice = null;
@@ -61,27 +72,27 @@ class GroupSessionBoard extends Component
             $seconds = RateLimiter::availableIn($throttleKey);
             $this->formError = "Too many registration attempts. Please wait {$seconds} seconds and try again.";
 
-            return;
+            return null;
         }
         RateLimiter::hit($throttleKey, 60);
 
         $this->validate([
-            'participantName' => ['required', 'string', 'min:2', 'max:120'],
-            'contact' => [
-                'required',
-                'string',
-                'max:32',
-                function (string $attribute, mixed $value, \Closure $fail): void {
-                    if (! PhoneNormalizer::isValid((string) $value)) {
-                        $fail('Mobile number must contain digits only (10–13 digits, e.g. 09178882210).');
-                    }
-                },
-            ],
+            'participantName' => ['required', 'string', 'min:2', 'max:100'],
+            'contact' => ['required', 'string', 'size:11', new PhilippineMobileNumber],
             'skillLevel' => ['required', 'string', 'in:'.implode(',', array_keys(GroupSessionRegistration::SKILL_LEVELS))],
+            'paymentChoice' => ['nullable', 'string'],
         ], [
             'participantName.required' => 'Enter your name so the host can call you on court.',
+            'participantName.min' => 'Name must be at least 2 characters.',
+            'participantName.max' => 'Name may not exceed 100 characters.',
             'contact.required' => 'Enter your mobile number (used as your player reference).',
+            'contact.size' => 'Enter a valid 11-digit Philippine mobile number starting with 09 (e.g. 09178882210).',
         ]);
+
+        $chosenMethod = PaymentMethod::tryFrom($this->paymentChoice);
+        if (! $this->session->supportsOnlinePayment()) {
+            $chosenMethod = PaymentMethod::OnSite;
+        }
 
         try {
             $registration = $sessionService->registerParticipant(
@@ -89,6 +100,7 @@ class GroupSessionBoard extends Component
                 participantName: $this->participantName,
                 contact: $this->contact,
                 skillLevel: $this->skillLevel,
+                paymentMethod: $chosenMethod,
             );
 
             session()->put($this->sessionKey(), $registration->id);
@@ -98,14 +110,24 @@ class GroupSessionBoard extends Component
             $this->contact = '';
             $this->skillLevel = 'all_levels';
 
+            if ($registration->booking !== null) {
+                NotificationService::trackGuestBookingCode($registration->booking->booking_code);
+
+                return $this->redirectRoute('bookings.pass', ['booking' => $registration->booking->booking_code]);
+            }
+
             $message = $registration->status === RegistrationStatus::Waitlist
                 ? "Added to session waitlist as #{$registration->queue_number}."
                 : "You're registered as #{$registration->queue_number}! Check in with the host on court.";
 
             $this->statusNotice = $message;
             $this->dispatch('myres-toast', message: $message);
+
+            return null;
         } catch (InvalidBookingStateException $e) {
             $this->formError = $e->getMessage();
+
+            return null;
         }
     }
 
@@ -140,13 +162,14 @@ class GroupSessionBoard extends Component
 
     public function render(GroupSessionService $sessionService): View
     {
-        $this->session->refresh()->load(['business', 'bookableUnit']);
+        $this->session->refresh()->load(['business', 'bookableUnit', 'bookableUnits']);
         $board = $sessionService->getBoardState($this->session);
 
         $myRegistration = null;
         $myId = session($this->sessionKey());
         if (is_int($myId) || is_numeric($myId)) {
             $found = GroupSessionRegistration::query()
+                ->with('booking')
                 ->where('group_session_id', $this->session->id)
                 ->find((int) $myId);
 
@@ -164,6 +187,9 @@ class GroupSessionBoard extends Component
             'isPaused' => $isPaused,
             'canJoin' => $canJoin,
             'skillLevels' => GroupSessionRegistration::SKILL_LEVELS,
+            'onlinePaymentMethods' => $this->session->supportsOnlinePayment()
+                ? ($this->session->business?->configuredPublicPaymentMethods() ?? [])
+                : [],
         ])->layoutData([
             'themePreset' => $this->session->business?->resolvedThemePreset(),
         ])->title("{$this->session->title} — {$this->session->business?->name} | myreservation.space");

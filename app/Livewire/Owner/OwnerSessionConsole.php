@@ -2,15 +2,17 @@
 
 namespace App\Livewire\Owner;
 
+use App\Enums\PaymentMethod;
 use App\Enums\StaffPermission;
 use App\Exceptions\InvalidBookingStateException;
+use App\Exceptions\InvalidSlotRequestException;
 use App\Http\Middleware\EnsureOwnerHasBusinessAccess;
 use App\Models\Business;
 use App\Models\GroupSession;
 use App\Models\GroupSessionRegistration;
 use App\Models\User;
+use App\Rules\PhilippineMobileNumber;
 use App\Services\GroupSessionService;
-use App\Support\PhoneNormalizer;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
@@ -33,6 +35,28 @@ class OwnerSessionConsole extends Component
 
     public bool $walkInAutoCheckIn = true;
 
+    /** @var array<int, int|string> */
+    public array $winnerRegistrationIds = [];
+
+    // Owner Edit Session Modal
+    public bool $showEditModal = false;
+
+    public string $editTitle = '';
+
+    public string $editDescription = '';
+
+    public int $editMaxParticipants = 16;
+
+    public float $editRatePerParticipant = 150.0;
+
+    public int $editBatchSize = 4;
+
+    public string $editSkillTier = 'all_levels';
+
+    public string $editRotationMode = 'paddle_stack';
+
+    public bool $editAllowPayAtCourt = true;
+
     public ?string $actionError = null;
 
     public function mount(GroupSession $session): void
@@ -41,7 +65,7 @@ class OwnerSessionConsole extends Component
         $user = auth()->user();
         EnsureOwnerHasBusinessAccess::assertCanPerformAction($user, $session->business_id, StaffPermission::HostOpenPlay);
 
-        $this->session = $session->load(['business', 'bookableUnit']);
+        $this->session = $session->load(['business', 'bookableUnit', 'bookableUnits']);
         $this->business = $this->session->business;
 
         if (! $user->isSuperAdmin() && $this->business->isSubscriptionSuspended()) {
@@ -55,9 +79,92 @@ class OwnerSessionConsole extends Component
         $this->actionError = null;
 
         try {
-            $this->session = $sessionService->rotateNextBatch($actor, $this->session);
-            $this->dispatch('myres-toast', message: "Rotated! Next {$this->session->batch_size} players are now on court.");
+            $winnerIds = array_values(array_filter(array_map('intval', $this->winnerRegistrationIds)));
+            $this->session = $sessionService->rotateNextBatch($actor, $this->session, $winnerIds);
+            $this->winnerRegistrationIds = [];
+            $this->dispatch('myres-toast', message: 'Rotated! Next players are now on court.');
         } catch (InvalidBookingStateException $e) {
+            $this->actionError = $e->getMessage();
+        }
+    }
+
+    public function markPaid(int $registrationId, GroupSessionService $sessionService): void
+    {
+        $actor = $this->authorizeAction();
+        $this->actionError = null;
+
+        $registration = GroupSessionRegistration::query()
+            ->where('group_session_id', $this->session->id)
+            ->findOrFail($registrationId);
+
+        $sessionService->markParticipantPaid($actor, $registration, PaymentMethod::OnSite);
+        $this->dispatch('myres-toast', message: "Marked #{$registration->queue_number} {$registration->participant_name} as Paid.");
+    }
+
+    public function togglePause(int $registrationId, GroupSessionService $sessionService): void
+    {
+        $actor = $this->authorizeAction();
+        $this->actionError = null;
+
+        $registration = GroupSessionRegistration::query()
+            ->where('group_session_id', $this->session->id)
+            ->findOrFail($registrationId);
+
+        try {
+            $updated = $sessionService->togglePauseParticipant($actor, $registration);
+            $this->dispatch('myres-toast', message: $updated->is_paused
+                ? "#{$updated->queue_number} {$updated->participant_name} is sitting out (paused)."
+                : "#{$updated->queue_number} {$updated->participant_name} is back in the paddle stack.");
+        } catch (InvalidBookingStateException $e) {
+            $this->actionError = $e->getMessage();
+        }
+    }
+
+    public function openEditModal(): void
+    {
+        $this->authorizeOwnerManagementAction();
+        $this->session->refresh();
+        $this->editTitle = $this->session->title;
+        $this->editDescription = (string) ($this->session->description ?? '');
+        $this->editMaxParticipants = $this->session->max_participants;
+        $this->editRatePerParticipant = (float) $this->session->rate_per_participant;
+        $this->editBatchSize = $this->session->batch_size;
+        $this->editSkillTier = $this->session->skill_tier ?? 'all_levels';
+        $this->editRotationMode = $this->session->rotation_mode ?? 'paddle_stack';
+        $this->editAllowPayAtCourt = (bool) ($this->session->allow_pay_at_court ?? true);
+        $this->showEditModal = true;
+    }
+
+    public function saveSessionEdits(GroupSessionService $sessionService): void
+    {
+        $actor = $this->authorizeOwnerManagementAction();
+        $this->actionError = null;
+
+        $this->validate([
+            'editTitle' => ['required', 'string', 'min:3', 'max:140'],
+            'editDescription' => ['nullable', 'string', 'max:500'],
+            'editMaxParticipants' => ['required', 'integer', 'min:4', 'max:128'],
+            'editRatePerParticipant' => ['required', 'numeric', 'min:0', 'max:100000'],
+            'editBatchSize' => ['required', 'integer', 'min:2', 'max:12'],
+            'editSkillTier' => ['required', 'string', 'in:'.implode(',', array_keys(GroupSession::SKILL_TIERS))],
+            'editRotationMode' => ['required', 'string', 'in:'.implode(',', array_keys(GroupSession::ROTATION_MODES))],
+            'editAllowPayAtCourt' => ['boolean'],
+        ]);
+
+        try {
+            $this->session = $sessionService->updateSession($actor, $this->session, [
+                'title' => $this->editTitle,
+                'description' => $this->editDescription,
+                'max_participants' => $this->editMaxParticipants,
+                'rate_per_participant' => $this->editRatePerParticipant,
+                'batch_size' => $this->editBatchSize,
+                'skill_tier' => $this->editSkillTier,
+                'rotation_mode' => $this->editRotationMode,
+                'allow_pay_at_court' => $this->editAllowPayAtCourt,
+            ]);
+            $this->showEditModal = false;
+            $this->dispatch('myres-toast', message: 'Open Play session updated.');
+        } catch (InvalidBookingStateException|InvalidSlotRequestException $e) {
             $this->actionError = $e->getMessage();
         }
     }
@@ -113,18 +220,11 @@ class OwnerSessionConsole extends Component
         $this->actionError = null;
 
         $this->validate([
-            'walkInName' => ['required', 'string', 'min:2', 'max:120'],
-            'walkInPhone' => [
-                'required',
-                'string',
-                'max:32',
-                function (string $attribute, mixed $value, \Closure $fail): void {
-                    if (! PhoneNormalizer::isValid((string) $value)) {
-                        $fail('Mobile number must contain digits only (10–13 digits, e.g. 09175559001).');
-                    }
-                },
-            ],
+            'walkInName' => ['required', 'string', 'min:2', 'max:100'],
+            'walkInPhone' => ['required', 'string', 'size:11', new PhilippineMobileNumber],
             'walkInSkill' => ['required', 'string', 'in:'.implode(',', array_keys(GroupSessionRegistration::SKILL_LEVELS))],
+        ], [
+            'walkInPhone.size' => 'Enter a valid 11-digit Philippine mobile number starting with 09 (e.g. 09175559001).',
         ]);
 
         try {
@@ -174,13 +274,15 @@ class OwnerSessionConsole extends Component
     {
         $actor = $this->authorizeAction();
         $canManageBusiness = $actor->canManageBusiness($this->session->business_id);
-        $this->session->refresh()->load(['business', 'bookableUnit']);
+        $this->session->refresh()->load(['business', 'bookableUnit', 'bookableUnits']);
         $board = $sessionService->getBoardState($this->session);
 
         return view('livewire.owner.owner-session-console', [
             'board' => $board,
             'publicUrl' => route('sessions.show', ['session' => $this->session->slug]),
             'skillLevels' => GroupSessionRegistration::SKILL_LEVELS,
+            'skillTiers' => GroupSession::SKILL_TIERS,
+            'rotationModes' => GroupSession::ROTATION_MODES,
             'canManageBusiness' => $canManageBusiness,
         ])->layoutData([
             'portal' => 'owner',

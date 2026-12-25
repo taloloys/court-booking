@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\StaffPermission;
 use App\Enums\ThemePreset;
 use App\Enums\UserRole;
+use App\Notifications\BrandedResetPasswordNotification;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -175,6 +176,11 @@ class User extends Authenticatable
         }
 
         return in_array($resolved->value, $this->effectiveStaffPermissions(), true);
+    }
+
+    public function sendPasswordResetNotification($token): void
+    {
+        $this->notify(new BrandedResetPasswordNotification($token));
     }
 
     public function canPerformBusinessAction(Business|int $business, StaffPermission|string $permission): bool

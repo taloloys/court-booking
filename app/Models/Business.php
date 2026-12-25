@@ -39,6 +39,7 @@ use Illuminate\Support\Str;
     'gallery_photos',
     'operating_open_time',
     'operating_close_time',
+    'is_open_24_hours',
     'check_in_time',
     'check_out_time',
     'max_daily_hours_per_customer',
@@ -76,6 +77,7 @@ class Business extends Model
             'lat' => 'float',
             'lng' => 'float',
             'gallery_photos' => 'array',
+            'is_open_24_hours' => 'boolean',
             'max_daily_hours_per_customer' => 'integer',
             'max_advance_booking_days' => 'integer',
             'status' => BusinessStatus::class,
@@ -578,8 +580,17 @@ class Business extends Model
         return $this->configuredPublicPaymentMethods() !== [];
     }
 
+    public function isOpen24Hours(): bool
+    {
+        return (bool) $this->is_open_24_hours;
+    }
+
     public function formattedOperatingHours(): string
     {
+        if ($this->isOpen24Hours()) {
+            return 'Open 24 Hours';
+        }
+
         $open = CarbonImmutable::parse($this->operating_open_time)->format('h:i A');
         $close = CarbonImmutable::parse($this->operating_close_time)->format('h:i A');
 

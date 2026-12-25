@@ -380,7 +380,7 @@
                         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <div>
                                 <label for="new-biz-name" class="block text-xs font-semibold text-myres-charcoal">Business Name</label>
-                                <input id="new-biz-name" type="text" wire:model="newName" required placeholder="e.g. Luma Dental Studio" class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-3.5 text-sm">
+                                <input id="new-biz-name" type="text" minlength="2" maxlength="120" wire:model="newName" required placeholder="e.g. Luma Dental Studio" class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-3.5 text-sm">
                                 @error('newName') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                             </div>
                             <div>
@@ -405,30 +405,42 @@
                                     id="new-biz-phone"
                                     type="tel"
                                     inputmode="numeric"
-                                    pattern="[0-9]{10,13}"
-                                    maxlength="13"
+                                    pattern="09[0-9]{9}"
+                                    minlength="11"
+                                    maxlength="11"
                                     data-digits-only
                                     wire:model="newContactPhone"
                                     required
-                                    title="Enter 10 to 13 digits only (e.g. 09178001234)"
+                                    title="Enter an 11-digit Philippine mobile number starting with 09 (e.g. 09178001234)"
                                     placeholder="09178001234"
-                                    oninput="this.value = this.value.replace(/\D/g, '').slice(0, 13);"
+                                    oninput="this.value = this.value.replace(/\D/g, '').slice(0, 11);"
                                     class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-3.5 font-mono text-sm placeholder:font-normal placeholder:text-myres-muted/45"
                                 >
                                 @error('newContactPhone') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                             </div>
                         </div>
 
+                        <label class="flex cursor-pointer items-center gap-2.5 rounded-xl border border-myres-border bg-myres-subtle px-3.5 py-2.5 text-xs font-semibold text-myres-charcoal">
+                            <input type="checkbox" wire:model.live="newIsOpen24Hours" class="h-4 w-4 rounded accent-myres-accent">
+                            <span>Open 24 Hours (Hotels, Pension Houses &amp; 24/7 Spaces)</span>
+                        </label>
+
                         <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-                            <div>
-                                <label for="new-open-time" class="block text-xs font-semibold text-myres-charcoal">Opens</label>
-                                <input id="new-open-time" type="time" wire:model="newOperatingOpen" required class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 font-mono text-sm">
-                            </div>
-                            <div>
-                                <label for="new-close-time" class="block text-xs font-semibold text-myres-charcoal">Closes</label>
-                                <input id="new-close-time" type="time" wire:model="newOperatingClose" required class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 font-mono text-sm">
-                                @error('newOperatingClose') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
-                            </div>
+                            @if (! $newIsOpen24Hours)
+                                <div>
+                                    <label for="new-open-time" class="block text-xs font-semibold text-myres-charcoal">Opens</label>
+                                    <input id="new-open-time" type="time" wire:model="newOperatingOpen" required class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 font-mono text-sm">
+                                </div>
+                                <div>
+                                    <label for="new-close-time" class="block text-xs font-semibold text-myres-charcoal">Closes</label>
+                                    <input id="new-close-time" type="time" wire:model="newOperatingClose" required class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 font-mono text-sm">
+                                    @error('newOperatingClose') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
+                                </div>
+                            @else
+                                <div class="col-span-2 flex items-center rounded-xl border border-slot-available-border/35 bg-slot-available-bg/60 px-3 py-2 text-xs font-semibold text-slot-available-fg">
+                                    Open 24 Hours (00:00 – 24:00)
+                                </div>
+                            @endif
                             <div class="col-span-2 sm:col-span-1">
                                 <label for="new-daily-cap" class="block text-xs font-semibold text-myres-charcoal">Daily Cap</label>
                                 <input id="new-daily-cap" type="number" min="1" max="24" wire:model="newMaxDailyHours" required class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 font-mono text-sm">
@@ -474,7 +486,7 @@
                             </div>
                             <div>
                                 <label for="new-unit-name" class="block text-xs font-semibold text-myres-charcoal">First Unit</label>
-                                <input id="new-unit-name" type="text" wire:model="newUnitName" required class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 text-sm">
+                                <input id="new-unit-name" type="text" minlength="2" maxlength="80" wire:model="newUnitName" required class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 text-sm">
                                 @error('newUnitName') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                             </div>
                         </div>
@@ -532,7 +544,7 @@
                             <div class="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                                 <div>
                                     <label for="new-owner-name" class="block text-[11px] font-semibold text-myres-charcoal">Owner Name</label>
-                                    <input id="new-owner-name" type="text" wire:model="newOwnerName" placeholder="Full Name" class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-surface px-3 text-xs">
+                                    <input id="new-owner-name" type="text" minlength="2" maxlength="100" wire:model="newOwnerName" placeholder="Full Name" class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-surface px-3 text-xs">
                                 </div>
                                 <div>
                                     <label for="new-owner-email" class="block text-[11px] font-semibold text-myres-charcoal">Owner Email</label>
@@ -576,7 +588,7 @@
                         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <div>
                                 <label for="edit-biz-name" class="block text-xs font-semibold text-myres-charcoal">Business Name</label>
-                                <input id="edit-biz-name" type="text" wire:model="editName" required class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-3.5 text-sm">
+                                <input id="edit-biz-name" type="text" minlength="2" maxlength="120" wire:model="editName" required class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-3.5 text-sm">
                                 @error('editName') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                             </div>
                             <div>
@@ -600,14 +612,15 @@
                                     id="edit-biz-phone"
                                     type="tel"
                                     inputmode="numeric"
-                                    pattern="[0-9]{10,13}"
-                                    maxlength="13"
+                                    pattern="09[0-9]{9}"
+                                    minlength="11"
+                                    maxlength="11"
                                     data-digits-only
                                     wire:model="editContactPhone"
                                     required
-                                    title="Enter 10 to 13 digits only (e.g. 09178001234)"
+                                    title="Enter an 11-digit Philippine mobile number starting with 09 (e.g. 09178001234)"
                                     placeholder="09178001234"
-                                    oninput="this.value = this.value.replace(/\D/g, '').slice(0, 13);"
+                                    oninput="this.value = this.value.replace(/\D/g, '').slice(0, 11);"
                                     class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-3.5 font-mono text-sm placeholder:font-normal placeholder:text-myres-muted/45"
                                 >
                                 @error('editContactPhone') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
@@ -633,16 +646,27 @@
                             </div>
                         </div>
 
+                        <label class="flex cursor-pointer items-center gap-2.5 rounded-xl border border-myres-border bg-myres-subtle px-3.5 py-2.5 text-xs font-semibold text-myres-charcoal">
+                            <input type="checkbox" wire:model.live="editIsOpen24Hours" class="h-4 w-4 rounded accent-myres-accent">
+                            <span>Open 24 Hours (Hotels, Pension Houses &amp; 24/7 Spaces)</span>
+                        </label>
+
                         <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-                            <div>
-                                <label for="edit-open-time" class="block text-xs font-semibold text-myres-charcoal">Opens</label>
-                                <input id="edit-open-time" type="time" wire:model="editOperatingOpen" required class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 font-mono text-sm">
-                            </div>
-                            <div>
-                                <label for="edit-close-time" class="block text-xs font-semibold text-myres-charcoal">Closes</label>
-                                <input id="edit-close-time" type="time" wire:model="editOperatingClose" required class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 font-mono text-sm">
-                                @error('editOperatingClose') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
-                            </div>
+                            @if (! $editIsOpen24Hours)
+                                <div>
+                                    <label for="edit-open-time" class="block text-xs font-semibold text-myres-charcoal">Opens</label>
+                                    <input id="edit-open-time" type="time" wire:model="editOperatingOpen" required class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 font-mono text-sm">
+                                </div>
+                                <div>
+                                    <label for="edit-close-time" class="block text-xs font-semibold text-myres-charcoal">Closes</label>
+                                    <input id="edit-close-time" type="time" wire:model="editOperatingClose" required class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 font-mono text-sm">
+                                    @error('editOperatingClose') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
+                                </div>
+                            @else
+                                <div class="col-span-2 flex items-center rounded-xl border border-slot-available-border/35 bg-slot-available-bg/60 px-3 py-2 text-xs font-semibold text-slot-available-fg">
+                                    Open 24 Hours (00:00 – 24:00)
+                                </div>
+                            @endif
                             <div class="col-span-2 sm:col-span-1">
                                 <label for="edit-daily-cap" class="block text-xs font-semibold text-myres-charcoal">Daily Cap</label>
                                 <input id="edit-daily-cap" type="number" min="1" max="24" wire:model="editMaxDailyHours" required class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 font-mono text-sm">
@@ -714,7 +738,7 @@
                     <form wire:submit="saveUnit" class="mt-4 space-y-3.5">
                         <div>
                             <label for="unit-name-input" class="block text-xs font-semibold text-myres-charcoal">Unit Name</label>
-                            <input id="unit-name-input" type="text" wire:model="unitName" required placeholder="e.g. Court 3 or Suite B" class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-3.5 text-sm">
+                            <input id="unit-name-input" type="text" minlength="2" maxlength="80" wire:model="unitName" required placeholder="e.g. Court 3 or Suite B" class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-3.5 text-sm">
                             @error('unitName') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                         </div>
 
@@ -863,7 +887,7 @@
                                             <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
                                                 <div>
                                                     <label class="block text-[10px] font-bold text-myres-charcoal">Name</label>
-                                                    <input type="text" wire:model="editUserName" required class="mt-0.5 min-h-10 w-full rounded-lg border border-myres-border bg-myres-surface px-2.5 text-xs">
+                                                    <input type="text" minlength="2" maxlength="120" wire:model="editUserName" required class="mt-0.5 min-h-10 w-full rounded-lg border border-myres-border bg-myres-surface px-2.5 text-xs">
                                                     @error('editUserName') <p class="mt-0.5 text-[11px] text-slot-danger-fg">{{ $message }}</p> @enderror
                                                 </div>
                                                 <div>
@@ -941,7 +965,7 @@
                             </div>
                             <div>
                                 <label for="assign-owner-name" class="block text-[11px] font-semibold text-myres-charcoal">Full Name</label>
-                                <input id="assign-owner-name" type="text" wire:model="assignOwnerName" required placeholder="Full Name" class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 text-xs">
+                                <input id="assign-owner-name" type="text" minlength="2" maxlength="120" wire:model="assignOwnerName" required placeholder="Full Name" class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 text-xs">
                                 @error('assignOwnerName') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                             </div>
                             <div>
@@ -1087,13 +1111,20 @@
                     @endif
 
                     <form wire:submit="confirmApproveApplication" class="mt-4 space-y-3.5">
+                        @if ($reviewingAppHasPresetPassword)
+                            <div class="rounded-xl border border-slot-available-border/35 bg-slot-available-bg/75 px-3.5 py-2.5 text-xs font-semibold text-slot-available-fg">
+                                Partner already set a login password during application. Leave blank below to activate their chosen credentials automatically.
+                            </div>
+                        @endif
                         <div>
-                            <label for="approve-owner-pass" class="block text-xs font-semibold text-myres-charcoal">Initial Owner Password (Optional)</label>
+                            <label for="approve-owner-pass" class="block text-xs font-semibold text-myres-charcoal">
+                                {{ $reviewingAppHasPresetPassword ? 'Override Owner Password (Optional)' : 'Initial Owner Password (Optional)' }}
+                            </label>
                             <input
                                 id="approve-owner-pass"
                                 type="password"
                                 wire:model="approveOwnerPassword"
-                                placeholder="Min 8 chars — leave blank to assign later"
+                                placeholder="{{ $reviewingAppHasPresetPassword ? 'Leave blank to use partner password' : 'Min 8 chars — leave blank to assign later' }}"
                                 class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-3.5 text-sm"
                             >
                             @error('approveOwnerPassword') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror

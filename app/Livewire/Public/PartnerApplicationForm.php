@@ -3,6 +3,8 @@
 namespace App\Livewire\Public;
 
 use App\Enums\PricingModel;
+use App\Models\User;
+use App\Rules\PhilippineMobileNumber;
 use App\Services\BusinessAdminService;
 use App\Services\BusinessCategoryService;
 use App\Services\PartnerApplicationService;
@@ -23,6 +25,12 @@ class PartnerApplicationForm extends Component
     /** @var array<int, string> */
     public array $preferredBookingModes = ['per_hour'];
 
+    public bool $isOpen24Hours = false;
+
+    public string $operatingOpenTime = '06:00';
+
+    public string $operatingCloseTime = '22:00';
+
     public string $unitsCount = '2';
 
     public string $startingRate = '350';
@@ -34,6 +42,10 @@ class PartnerApplicationForm extends Component
     public string $contactPhone = '';
 
     public string $contactEmail = '';
+
+    public string $ownerPassword = '';
+
+    public string $ownerPasswordConfirmation = '';
 
     public string $notes = '';
 
@@ -64,6 +76,7 @@ class PartnerApplicationForm extends Component
         if ($parsed !== null) {
             $this->unitLabel = $parsed->defaultUnitLabel();
             $this->preferredBookingModes = $parsed->defaultBookingModes();
+            $this->isOpen24Hours = in_array($parsed->slug, ['pension_house', 'apartment_boarding'], true);
         }
     }
 
@@ -108,18 +121,35 @@ class PartnerApplicationForm extends Component
                 'unitLabel' => ['required', 'string', 'min:2', 'max:40'],
                 'preferredBookingModes' => ['required', 'array', 'min:1'],
                 'preferredBookingModes.*' => ['string', Rule::in(PricingModel::values())],
+                'isOpen24Hours' => ['boolean'],
+                'operatingOpenTime' => $this->isOpen24Hours ? ['nullable', 'date_format:H:i'] : ['required', 'date_format:H:i'],
+                'operatingCloseTime' => $this->isOpen24Hours ? ['nullable', 'date_format:H:i'] : ['required', 'date_format:H:i', 'after:operatingOpenTime'],
                 'unitsCount' => ['required', 'regex:/^\d+$/', 'integer', 'min:1', 'max:50'],
                 'startingRate' => ['required', 'regex:/^\d+$/', 'integer', 'min:0', 'max:100000'],
                 'address' => ['required', 'string', 'min:4', 'max:255'],
-                'contactName' => ['required', 'string', 'min:2', 'max:120'],
-                'contactPhone' => ['required', 'regex:/^[0-9]{10,13}$/'],
-                'contactEmail' => ['required', 'email', 'max:120'],
+                'contactName' => ['required', 'string', 'min:2', 'max:100'],
+                'contactPhone' => ['required', 'string', 'size:11', new PhilippineMobileNumber],
+                'contactEmail' => [
+                    'required',
+                    'email',
+                    'max:120',
+                    function (string $attribute, mixed $value, \Closure $fail): void {
+                        $normalized = mb_strtolower(trim((string) $value));
+                        if ($normalized !== '' && User::query()->whereRaw('LOWER(email) = ?', [$normalized])->exists()) {
+                            $fail('This email address is already registered to an existing account. Use a different work email.');
+                        }
+                    },
+                ],
+                'ownerPassword' => ['required', 'string', 'min:8', 'max:128', 'same:ownerPasswordConfirmation'],
+                'ownerPasswordConfirmation' => ['required', 'string', 'min:8', 'max:128'],
                 'notes' => ['nullable', 'string', 'max:500'],
             ],
             [
                 'unitsCount.regex' => 'Units must be a whole number only.',
                 'startingRate.regex' => 'Rate must be a whole number only.',
-                'contactPhone.regex' => 'Mobile number must contain digits only (10–13 digits, e.g. 09170000000).',
+                'contactPhone.size' => 'Enter a valid 11-digit Philippine mobile number starting with 09 (e.g. 09170000000).',
+                'ownerPassword.same' => 'Password and confirmation password must match.',
+                'ownerPassword.min' => 'Password must be at least 8 characters.',
             ],
             [
                 'businessName' => 'business name',
@@ -130,6 +160,8 @@ class PartnerApplicationForm extends Component
                 'contactName' => 'contact person',
                 'contactPhone' => 'mobile number',
                 'contactEmail' => 'work email',
+                'ownerPassword' => 'account password',
+                'ownerPasswordConfirmation' => 'confirm password',
             ],
         );
 
@@ -141,12 +173,16 @@ class PartnerApplicationForm extends Component
                 'category' => $this->category,
                 'unit_label' => $this->unitLabel,
                 'preferred_booking_modes' => PricingModel::sanitizeValues($this->preferredBookingModes),
+                'is_open_24_hours' => $this->isOpen24Hours,
+                'operating_open_time' => $this->isOpen24Hours ? '00:00:00' : $this->operatingOpenTime.':00',
+                'operating_close_time' => $this->isOpen24Hours ? '23:59:59' : $this->operatingCloseTime.':00',
                 'units_count' => (int) $this->unitsCount,
                 'starting_rate' => (float) $this->startingRate,
                 'address' => $this->address,
                 'contact_name' => $this->contactName,
                 'contact_phone' => $this->contactPhone,
                 'contact_email' => $this->contactEmail,
+                'owner_password' => $this->ownerPassword,
                 'notes' => $this->notes,
             ]);
         } catch (DomainException $e) {
@@ -164,8 +200,13 @@ class PartnerApplicationForm extends Component
             'contactName',
             'contactPhone',
             'contactEmail',
+            'ownerPassword',
+            'ownerPasswordConfirmation',
             'notes',
         ]);
+        $this->isOpen24Hours = false;
+        $this->operatingOpenTime = '06:00';
+        $this->operatingCloseTime = '22:00';
         $this->unitsCount = '2';
         $this->startingRate = '350';
 

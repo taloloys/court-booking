@@ -20,6 +20,7 @@ use App\Models\BookableUnit;
 use App\Models\Booking;
 use App\Models\BookingSlot;
 use App\Models\Business;
+use App\Models\GroupSessionRegistration;
 use App\Models\User;
 use App\Models\UserNotification;
 use App\Support\PhoneNormalizer;
@@ -127,12 +128,12 @@ class SlotBookingService
         }
 
         $cleanName = trim($customerName);
-        if ($cleanName === '') {
-            throw new InvalidSlotRequestException('Customer name is required.');
+        if (mb_strlen($cleanName) < 2 || mb_strlen($cleanName) > 100) {
+            throw new InvalidSlotRequestException('Customer name must be between 2 and 100 characters.');
         }
 
         if (! PhoneNormalizer::isValid($phone)) {
-            throw new InvalidSlotRequestException('Please provide a valid mobile number.');
+            throw new InvalidSlotRequestException('Enter a valid 11-digit Philippine mobile number starting with 09 (e.g. 09175550194).');
         }
 
         $normalizedPhone = PhoneNormalizer::normalize($phone);
@@ -433,6 +434,17 @@ class SlotBookingService
                     'hold_expires_at' => null,
                 ]);
 
+                if ($locked->booking_type === BookingType::GroupSession) {
+                    GroupSessionRegistration::query()
+                        ->where('booking_id', $locked->id)
+                        ->update([
+                            'payment_status' => GroupSessionRegistration::PAYMENT_PAID,
+                            'payment_method' => $resolvedMethod->value,
+                            'amount_paid' => (float) $locked->total_amount,
+                            'paid_at' => now(),
+                        ]);
+                }
+
                 $this->auditLogger->log(
                     user: null,
                     business: $locked->business_id,
@@ -548,6 +560,17 @@ class SlotBookingService
                 'payment_verified_at' => now(),
                 'payment_verified_by_user_id' => $actor->id,
             ]);
+
+            if ($locked->booking_type === BookingType::GroupSession) {
+                GroupSessionRegistration::query()
+                    ->where('booking_id', $locked->id)
+                    ->update([
+                        'payment_status' => GroupSessionRegistration::PAYMENT_PAID,
+                        'payment_method' => $locked->payment_method?->value ?? PaymentMethod::GCash->value,
+                        'amount_paid' => (float) $locked->total_amount,
+                        'paid_at' => now(),
+                    ]);
+            }
 
             $this->auditLogger->log(
                 user: $actor,
@@ -680,12 +703,12 @@ class SlotBookingService
         }
 
         $cleanName = trim($customerName);
-        if ($cleanName === '') {
-            throw new InvalidSlotRequestException('Customer name is required.');
+        if (mb_strlen($cleanName) < 2 || mb_strlen($cleanName) > 100) {
+            throw new InvalidSlotRequestException('Customer name must be between 2 and 100 characters.');
         }
 
         if (! PhoneNormalizer::isValid($phone)) {
-            throw new InvalidSlotRequestException('Please provide a valid mobile number.');
+            throw new InvalidSlotRequestException('Enter a valid 11-digit Philippine mobile number starting with 09 (e.g. 09175550194).');
         }
 
         $normalizedPhone = PhoneNormalizer::normalize($phone);
@@ -1786,10 +1809,15 @@ class SlotBookingService
      */
     private function normalizeAndValidateRequestedSlots(Business $business, array $requestedSlots, $unitsMap): array
     {
-        $open = CarbonImmutable::parse($business->operating_open_time);
-        $close = CarbonImmutable::parse($business->operating_close_time);
-        $openMinutes = ($open->hour * 60) + $open->minute;
-        $closeMinutes = ($close->hour * 60) + $close->minute;
+        if ($business->isOpen24Hours()) {
+            $openMinutes = 0;
+            $closeMinutes = 1440;
+        } else {
+            $open = CarbonImmutable::parse($business->operating_open_time);
+            $close = CarbonImmutable::parse($business->operating_close_time);
+            $openMinutes = ($open->hour * 60) + $open->minute;
+            $closeMinutes = ($close->hour * 60) + $close->minute;
+        }
         $nowManila = CarbonImmutable::now('Asia/Manila');
         $maxBookableDate = $nowManila->startOfDay()->addDays(14);
 

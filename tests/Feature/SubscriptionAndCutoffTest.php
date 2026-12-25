@@ -93,7 +93,7 @@ class SubscriptionAndCutoffTest extends TestCase
             ->set('autoConfirmBookings', false)
             ->set('paymentHoldMinutes', 20)
             ->set('gcashAccountName', 'Atelier Owner')
-            ->set('gcashAccountNumber', '0917 888 1234')
+            ->set('gcashAccountNumber', '09178881234')
             ->set('acceptedPaymentMethods', ['gcash', 'maya'])
             ->set('unitsState.0.rate', 550)
             ->call('saveSettings')

@@ -46,21 +46,24 @@ class WalkInBlockerService
         $normalizedStart = $start->format('H:i:s');
         $normalizedEnd = $end->format('H:i:s');
 
-        $openCarbon = $business !== null
+        $is24Hours = $business !== null && $business->isOpen24Hours();
+        $openCarbon = ($business !== null && ! $is24Hours)
             ? CarbonImmutable::parse($business->operating_open_time)
             : CarbonImmutable::parse('00:00:00');
         $openMinutes = ($openCarbon->hour * 60) + $openCarbon->minute;
         $startMinutes = ($start->hour * 60) + $start->minute;
+        $endMinutes = $startMinutes + $duration;
 
         if ($start->second !== 0 || (($startMinutes - $openMinutes) % $duration !== 0)) {
             throw new InvalidSlotRequestException('Walk-in blocks must align to unit slot boundaries.');
         }
 
         if ($business !== null) {
-            $closeCarbon = CarbonImmutable::parse($business->operating_close_time);
-            $openTime = $openCarbon->format('H:i:s');
+            $closeMinutes = $is24Hours
+                ? 1440
+                : ((CarbonImmutable::parse($business->operating_close_time)->hour * 60) + CarbonImmutable::parse($business->operating_close_time)->minute);
 
-            if ($normalizedStart < $openTime || $end->greaterThan($closeCarbon)) {
+            if ($startMinutes < $openMinutes || $endMinutes > $closeMinutes) {
                 throw new InvalidSlotRequestException('Cannot block a slot outside business operating hours.');
             }
         }

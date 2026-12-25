@@ -35,7 +35,9 @@ class GroupSessionService
     ) {}
 
     /**
-     * Create an Open Play / Group Session and atomically lock its unit's slots so private hourly bookings cannot collide.
+     * Create an Open Play / Group Session and atomically lock its court(s) so private hourly bookings cannot collide.
+     *
+     * @param  array<int, int>  $additionalUnitIds
      */
     public function createSession(
         User $actor,
@@ -48,6 +50,11 @@ class GroupSessionService
         int $maxParticipants = 16,
         float $ratePerParticipant = 150.0,
         int $batchSize = 4,
+        array $additionalUnitIds = [],
+        string $skillTier = 'all_levels',
+        string $rotationMode = 'paddle_stack',
+        bool $allowPayAtCourt = true,
+        ?string $description = null,
     ): GroupSession {
         EnsureOwnerHasBusinessAccess::assertCanManageBusiness($actor, $business->id);
 
@@ -56,12 +63,25 @@ class GroupSessionService
         }
 
         $cleanTitle = trim($title);
-        if ($cleanTitle === '') {
-            throw new InvalidSlotRequestException('Session title is required.');
+        if (mb_strlen($cleanTitle) < 2 || mb_strlen($cleanTitle) > 140) {
+            throw new InvalidSlotRequestException('Session title must be between 2 and 140 characters.');
+        }
+
+        $resolvedSkillTier = array_key_exists($skillTier, GroupSession::SKILL_TIERS) ? $skillTier : 'all_levels';
+        $resolvedRotationMode = array_key_exists($rotationMode, GroupSession::ROTATION_MODES) ? $rotationMode : 'paddle_stack';
+
+        $unitIds = array_values(array_unique(array_merge([$unit->id], array_map('intval', $additionalUnitIds))));
+        $targetUnits = BookableUnit::query()
+            ->where('business_id', $business->id)
+            ->whereIn('id', $unitIds)
+            ->orderBy('name')
+            ->get();
+
+        if ($targetUnits->count() !== count($unitIds)) {
+            throw new InvalidSlotRequestException('One or more selected courts do not belong to this business.');
         }
 
         $normalizedDate = CarbonImmutable::parse($sessionDate, 'Asia/Manila')->toDateString();
-        $duration = max(15, (int) $unit->slot_duration_minutes);
         $start = CarbonImmutable::parse($startTime);
         $end = CarbonImmutable::parse($endTime);
         $normalizedStart = $start->format('H:i:s');
@@ -71,30 +91,36 @@ class GroupSessionService
             throw new InvalidSlotRequestException('Session end time must be after start time.');
         }
 
-        $open = CarbonImmutable::parse($business->operating_open_time)->format('H:i:s');
-        $close = CarbonImmutable::parse($business->operating_close_time)->format('H:i:s');
-        if ($normalizedStart < $open || $normalizedEnd > $close) {
-            throw new InvalidSlotRequestException('Session hours must fall within business operating hours.');
-        }
-
-        // Build slot intervals covering [start, end)
-        $intervals = [];
-        $cursor = $start;
-        while ($cursor->lessThan($end)) {
-            $next = $cursor->addMinutes($duration);
-            if ($next->greaterThan($end)) {
-                throw new InvalidSlotRequestException("Session duration must align to {$duration}-minute slot intervals.");
+        if (! $business->isOpen24Hours()) {
+            $open = CarbonImmutable::parse($business->operating_open_time)->format('H:i:s');
+            $close = CarbonImmutable::parse($business->operating_close_time)->format('H:i:s');
+            if ($normalizedStart < $open || $normalizedEnd > $close) {
+                throw new InvalidSlotRequestException('Session hours must fall within business operating hours.');
             }
-            $intervals[] = [
-                'start_time' => $cursor->format('H:i:s'),
-                'end_time' => $next->format('H:i:s'),
-                'lock_key' => BookingSlot::makeActiveLockKey($unit->id, $normalizedDate, $cursor->format('H:i:s')),
-            ];
-            $cursor = $next;
         }
 
-        if ($intervals === []) {
-            throw new InvalidSlotRequestException('Session must cover at least one bookable slot.');
+        // Build slot intervals covering [start, end) for every selected court
+        $intervalsByUnit = [];
+        foreach ($targetUnits as $targetUnit) {
+            $duration = max(15, (int) $targetUnit->slot_duration_minutes);
+            $unitIntervals = [];
+            $cursor = $start;
+            while ($cursor->lessThan($end)) {
+                $next = $cursor->addMinutes($duration);
+                if ($next->greaterThan($end)) {
+                    throw new InvalidSlotRequestException("Session duration must align to {$duration}-minute slot intervals for {$targetUnit->name}.");
+                }
+                $unitIntervals[] = [
+                    'start_time' => $cursor->format('H:i:s'),
+                    'end_time' => $next->format('H:i:s'),
+                    'lock_key' => BookingSlot::makeActiveLockKey($targetUnit->id, $normalizedDate, $cursor->format('H:i:s')),
+                ];
+                $cursor = $next;
+            }
+            if ($unitIntervals === []) {
+                throw new InvalidSlotRequestException('Session must cover at least one bookable slot.');
+            }
+            $intervalsByUnit[$targetUnit->id] = $unitIntervals;
         }
 
         try {
@@ -102,36 +128,48 @@ class GroupSessionService
                 $actor,
                 $business,
                 $unit,
+                $unitIds,
                 $cleanTitle,
+                $description,
                 $normalizedDate,
                 $normalizedStart,
                 $normalizedEnd,
                 $maxParticipants,
                 $ratePerParticipant,
                 $batchSize,
-                $intervals,
+                $resolvedSkillTier,
+                $resolvedRotationMode,
+                $allowPayAtCourt,
+                $intervalsByUnit,
             ): GroupSession {
-                $lockedUnit = BookableUnit::query()->whereKey($unit->id)->lockForUpdate()->firstOrFail();
-                if (! $lockedUnit->is_active) {
-                    throw new InvalidSlotRequestException('Cannot create a session on an inactive unit.');
-                }
+                $lockedUnits = BookableUnit::query()
+                    ->whereIn('id', $unitIds)
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get();
 
-                $conflictingSlot = BookingSlot::query()
-                    ->where('bookable_unit_id', $lockedUnit->id)
-                    ->whereDate('date', $normalizedDate)
-                    ->whereNotNull('active_lock_key')
-                    ->where('start_time', '<', $normalizedEnd)
-                    ->where('end_time', '>', $normalizedStart)
-                    ->first();
+                foreach ($lockedUnits as $lockedUnit) {
+                    if (! $lockedUnit->is_active) {
+                        throw new InvalidSlotRequestException("Cannot create a session on inactive unit {$lockedUnit->name}.");
+                    }
 
-                if ($conflictingSlot !== null) {
-                    $conflictLabel = CarbonImmutable::parse((string) $conflictingSlot->start_time)->format('h:i A');
-                    throw new SlotAlreadyTakenException(
-                        message: "{$lockedUnit->name} already has a booking or block at {$conflictLabel} on {$normalizedDate}.",
-                        bookableUnitId: $lockedUnit->id,
-                        date: $normalizedDate,
-                        startTime: (string) $conflictingSlot->start_time,
-                    );
+                    $conflictingSlot = BookingSlot::query()
+                        ->where('bookable_unit_id', $lockedUnit->id)
+                        ->whereDate('date', $normalizedDate)
+                        ->whereNotNull('active_lock_key')
+                        ->where('start_time', '<', $normalizedEnd)
+                        ->where('end_time', '>', $normalizedStart)
+                        ->first();
+
+                    if ($conflictingSlot !== null) {
+                        $conflictLabel = CarbonImmutable::parse((string) $conflictingSlot->start_time)->format('h:i A');
+                        throw new SlotAlreadyTakenException(
+                            message: "{$lockedUnit->name} already has a booking or block at {$conflictLabel} on {$normalizedDate}.",
+                            bookableUnitId: $lockedUnit->id,
+                            date: $normalizedDate,
+                            startTime: (string) $conflictingSlot->start_time,
+                        );
+                    }
                 }
 
                 $blockBooking = Booking::query()->create([
@@ -145,47 +183,61 @@ class GroupSessionService
                     'total_amount' => 0,
                 ]);
 
-                foreach ($intervals as $interval) {
-                    $blockBooking->slots()->create([
-                        'bookable_unit_id' => $lockedUnit->id,
-                        'date' => $normalizedDate,
-                        'start_time' => $interval['start_time'],
-                        'end_time' => $interval['end_time'],
-                        'unit_rate' => 0,
-                        'active_lock_key' => $interval['lock_key'],
-                    ]);
+                foreach ($lockedUnits as $lockedUnit) {
+                    foreach ($intervalsByUnit[$lockedUnit->id] as $interval) {
+                        $blockBooking->slots()->create([
+                            'bookable_unit_id' => $lockedUnit->id,
+                            'date' => $normalizedDate,
+                            'start_time' => $interval['start_time'],
+                            'end_time' => $interval['end_time'],
+                            'unit_rate' => 0,
+                            'active_lock_key' => $interval['lock_key'],
+                        ]);
+                    }
                 }
 
                 $session = GroupSession::query()->create([
                     'business_id' => $business->id,
-                    'bookable_unit_id' => $lockedUnit->id,
+                    'bookable_unit_id' => $unit->id,
                     'block_booking_id' => $blockBooking->id,
                     'title' => $cleanTitle,
+                    'description' => trim((string) ($description ?? '')) ?: null,
                     'slug' => $this->generateUniqueSlug($cleanTitle, $normalizedDate),
                     'session_date' => $normalizedDate,
                     'start_time' => $normalizedStart,
                     'end_time' => $normalizedEnd,
                     'max_participants' => max(2, min(128, $maxParticipants)),
                     'batch_size' => max(2, min(12, $batchSize)),
+                    'skill_tier' => $resolvedSkillTier,
+                    'rotation_mode' => $resolvedRotationMode,
                     'rate_per_participant' => max(0, $ratePerParticipant),
+                    'allow_pay_at_court' => $allowPayAtCourt,
                     'status' => GroupSessionStatus::Open,
                 ]);
+
+                $session->bookableUnits()->sync($lockedUnits->pluck('id')->all());
+
+                $courtNames = $lockedUnits->pluck('name')->implode(', ');
 
                 $this->auditLogger->log(
                     user: $actor,
                     business: $business->id,
                     action: 'group_session.created',
-                    subject: "{$session->title} ({$lockedUnit->name} · {$normalizedDate})",
+                    subject: "{$session->title} ({$courtNames} · {$normalizedDate})",
                     newValues: [
                         'group_session_id' => $session->id,
                         'slug' => $session->slug,
+                        'unit_ids' => $lockedUnits->pluck('id')->all(),
                         'block_booking_id' => $blockBooking->id,
                         'max_participants' => $session->max_participants,
                         'rate_per_participant' => $session->rate_per_participant,
+                        'skill_tier' => $session->skill_tier,
+                        'rotation_mode' => $session->rotation_mode,
+                        'allow_pay_at_court' => $session->allow_pay_at_court,
                     ],
                 );
 
-                return $session->load(['business', 'bookableUnit', 'registrations']);
+                return $session->load(['business', 'bookableUnit', 'bookableUnits', 'registrations']);
             });
         } catch (QueryException $e) {
             $sqlState = (string) ($e->errorInfo[0] ?? $e->getCode());
@@ -203,6 +255,99 @@ class GroupSessionService
     }
 
     /**
+     * Owner-only update of Open Play session configuration (title, cap, rate, skill tier, rotation mode, payment option).
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    public function updateSession(User $actor, GroupSession $session, array $payload): GroupSession
+    {
+        EnsureOwnerHasBusinessAccess::assertCanManageBusiness($actor, $session->business_id);
+
+        return DB::transaction(function () use ($actor, $session, $payload): GroupSession {
+            $locked = GroupSession::query()->whereKey($session->id)->lockForUpdate()->firstOrFail();
+
+            if (in_array($locked->status, [GroupSessionStatus::Completed, GroupSessionStatus::Cancelled], true)) {
+                throw new InvalidBookingStateException('Cannot edit a completed or cancelled session.');
+            }
+
+            $title = isset($payload['title']) ? trim((string) $payload['title']) : $locked->title;
+            if (mb_strlen($title) < 2 || mb_strlen($title) > 140) {
+                throw new InvalidSlotRequestException('Session title must be between 2 and 140 characters.');
+            }
+
+            $maxParticipants = isset($payload['max_participants'])
+                ? max(2, min(128, (int) $payload['max_participants']))
+                : $locked->max_participants;
+            $batchSize = isset($payload['batch_size'])
+                ? max(2, min(12, (int) $payload['batch_size']))
+                : $locked->batch_size;
+            $rate = isset($payload['rate_per_participant'])
+                ? max(0.0, (float) $payload['rate_per_participant'])
+                : (float) $locked->rate_per_participant;
+            $skillTier = isset($payload['skill_tier']) && array_key_exists((string) $payload['skill_tier'], GroupSession::SKILL_TIERS)
+                ? (string) $payload['skill_tier']
+                : ($locked->skill_tier ?? 'all_levels');
+            $rotationMode = isset($payload['rotation_mode']) && array_key_exists((string) $payload['rotation_mode'], GroupSession::ROTATION_MODES)
+                ? (string) $payload['rotation_mode']
+                : ($locked->rotation_mode ?? 'paddle_stack');
+            $allowPayAtCourt = array_key_exists('allow_pay_at_court', $payload)
+                ? (bool) $payload['allow_pay_at_court']
+                : (bool) ($locked->allow_pay_at_court ?? true);
+            $description = array_key_exists('description', $payload)
+                ? (trim((string) $payload['description']) ?: null)
+                : $locked->description;
+
+            $activeRosterCount = GroupSessionRegistration::query()
+                ->where('group_session_id', $locked->id)
+                ->whereIn('status', [
+                    RegistrationStatus::Registered->value,
+                    RegistrationStatus::CheckedIn->value,
+                    RegistrationStatus::Active->value,
+                ])
+                ->count();
+
+            $nextStatus = $locked->status;
+            if ($locked->status === GroupSessionStatus::Full && $activeRosterCount < $maxParticipants) {
+                $nextStatus = GroupSessionStatus::Open;
+            } elseif ($locked->status === GroupSessionStatus::Open && $activeRosterCount >= $maxParticipants) {
+                $nextStatus = GroupSessionStatus::Full;
+            }
+
+            $locked->update([
+                'title' => $title,
+                'description' => $description,
+                'max_participants' => $maxParticipants,
+                'batch_size' => $batchSize,
+                'skill_tier' => $skillTier,
+                'rotation_mode' => $rotationMode,
+                'rate_per_participant' => $rate,
+                'allow_pay_at_court' => $allowPayAtCourt,
+                'status' => $nextStatus,
+            ]);
+
+            if ($locked->block_booking_id !== null) {
+                Booking::query()->whereKey($locked->block_booking_id)->update(['customer_name' => $title]);
+            }
+
+            $this->auditLogger->log(
+                user: $actor,
+                business: $locked->business_id,
+                action: 'group_session.updated',
+                subject: $locked->title,
+                newValues: [
+                    'max_participants' => $maxParticipants,
+                    'rate_per_participant' => $rate,
+                    'skill_tier' => $skillTier,
+                    'rotation_mode' => $rotationMode,
+                    'allow_pay_at_court' => $allowPayAtCourt,
+                ],
+            );
+
+            return $locked->fresh(['business', 'bookableUnit', 'bookableUnits', 'registrations']);
+        });
+    }
+
+    /**
      * Register a participant (public guest or owner walk-in) into an Open Play session or its overflow waitlist.
      */
     public function registerParticipant(
@@ -212,28 +357,29 @@ class GroupSessionService
         ?string $skillLevel = null,
         ?User $actor = null,
         bool $autoCheckIn = false,
+        ?PaymentMethod $paymentMethod = null,
     ): GroupSessionRegistration {
         if ($actor !== null) {
             EnsureOwnerHasBusinessAccess::assertCanPerformAction($actor, $session->business_id, StaffPermission::HostOpenPlay);
         }
 
         $cleanName = trim($participantName);
-        if ($cleanName === '') {
-            throw new InvalidBookingStateException('Participant name is required.');
+        if (mb_strlen($cleanName) < 2 || mb_strlen($cleanName) > 100) {
+            throw new InvalidBookingStateException('Participant name must be between 2 and 100 characters.');
         }
 
         $normalizedPhone = PhoneNormalizer::normalize($contact);
         if (! PhoneNormalizer::isValid($contact)) {
-            throw new InvalidBookingStateException('Enter a valid mobile contact number.');
+            throw new InvalidBookingStateException('Enter a valid 11-digit Philippine mobile number starting with 09 (e.g. 09178882210).');
         }
 
         $resolvedSkill = array_key_exists((string) $skillLevel, GroupSessionRegistration::SKILL_LEVELS)
             ? (string) $skillLevel
             : 'all_levels';
 
-        return DB::transaction(function () use ($session, $cleanName, $normalizedPhone, $resolvedSkill, $actor, $autoCheckIn): GroupSessionRegistration {
+        return DB::transaction(function () use ($session, $cleanName, $normalizedPhone, $resolvedSkill, $actor, $autoCheckIn, $paymentMethod): GroupSessionRegistration {
             $lockedSession = GroupSession::query()
-                ->with('business')
+                ->with(['business', 'bookableUnit', 'bookableUnits'])
                 ->whereKey($session->id)
                 ->lockForUpdate()
                 ->firstOrFail();
@@ -289,15 +435,53 @@ class GroupSessionService
                 }
             }
 
+            $rate = (float) $lockedSession->rate_per_participant;
+            $business = $lockedSession->business;
+            $wantsOnlinePayment = $paymentMethod !== null && $paymentMethod->requiresQrProof();
+
+            if ($actor === null && $hasSpot && $rate > 0.0 && ! $lockedSession->allowsPayAtCourt() && ! $wantsOnlinePayment) {
+                throw new InvalidBookingStateException('Online payment is required to reserve a spot in this Open Play session.');
+            }
+
+            $linkedBooking = null;
+            $paymentStatus = $rate <= 0.0 ? GroupSessionRegistration::PAYMENT_WAIVED : GroupSessionRegistration::PAYMENT_UNPAID;
+            $resolvedMethodValue = $rate <= 0.0 ? null : PaymentMethod::OnSite->value;
+            $amountPaid = 0.0;
+
+            if ($hasSpot && $rate > 0.0 && $wantsOnlinePayment && $business !== null && $business->acceptsPublicPaymentMethod($paymentMethod)) {
+                $holdMinutes = max(5, (int) ($business->payment_hold_minutes ?: 15));
+                $linkedBooking = Booking::query()->create([
+                    'booking_code' => $this->generatePlayerPassCode((string) $lockedSession->session_date?->toDateString()),
+                    'business_id' => $business->id,
+                    'customer_name' => $cleanName,
+                    'phone' => $normalizedPhone,
+                    'booking_type' => BookingType::GroupSession,
+                    'status' => BookingStatus::PendingVerification,
+                    'payment_method' => $paymentMethod,
+                    'total_amount' => $rate,
+                    'hold_expires_at' => now()->addMinutes($holdMinutes),
+                ]);
+
+                $paymentStatus = GroupSessionRegistration::PAYMENT_PENDING;
+                $resolvedMethodValue = $paymentMethod->value;
+                $amountPaid = $rate;
+            }
+
             $registration = GroupSessionRegistration::query()->create([
                 'group_session_id' => $lockedSession->id,
+                'booking_id' => $linkedBooking?->id,
                 'participant_name' => $cleanName,
                 'contact' => $normalizedPhone,
                 'queue_number' => $nextQueueNumber,
                 'rotation_order' => $rotationOrder,
                 'games_played' => 0,
+                'is_paused' => false,
+                'consecutive_wins' => 0,
                 'skill_level' => $resolvedSkill,
                 'status' => $status,
+                'payment_status' => $paymentStatus,
+                'payment_method' => $resolvedMethodValue,
+                'amount_paid' => $amountPaid,
             ]);
 
             if ($hasSpot && ($activeRosterCount + 1) >= $lockedSession->max_participants && $lockedSession->status === GroupSessionStatus::Open) {
@@ -311,6 +495,9 @@ class GroupSessionService
                 subject: "{$lockedSession->title} · #{$registration->queue_number} {$registration->participant_name}",
                 newValues: [
                     'registration_id' => $registration->id,
+                    'booking_id' => $linkedBooking?->id,
+                    'payment_status' => $paymentStatus,
+                    'payment_method' => $resolvedMethodValue,
                     'queue_number' => $registration->queue_number,
                     'status' => $registration->status->value,
                     'skill_level' => $registration->skill_level,
@@ -330,7 +517,85 @@ class GroupSessionService
                 );
             }
 
-            return $registration->fresh(['session']);
+            return $registration->fresh(['session', 'booking']);
+        });
+    }
+
+    /**
+     * Host marks a pay-at-court Open Play participant as Paid.
+     */
+    public function markParticipantPaid(
+        User $actor,
+        GroupSessionRegistration $registration,
+        PaymentMethod $method = PaymentMethod::OnSite,
+    ): GroupSessionRegistration {
+        $session = $registration->session()->firstOrFail();
+        EnsureOwnerHasBusinessAccess::assertCanPerformAction($actor, $session->business_id, StaffPermission::HostOpenPlay);
+
+        return DB::transaction(function () use ($actor, $registration, $session, $method): GroupSessionRegistration {
+            $lockedReg = GroupSessionRegistration::query()->whereKey($registration->id)->lockForUpdate()->firstOrFail();
+
+            if ($lockedReg->payment_status === GroupSessionRegistration::PAYMENT_PAID) {
+                return $lockedReg;
+            }
+
+            $amount = (float) $session->rate_per_participant;
+            $lockedReg->update([
+                'payment_status' => GroupSessionRegistration::PAYMENT_PAID,
+                'payment_method' => $method->value,
+                'amount_paid' => $amount,
+                'paid_at' => now(),
+            ]);
+
+            $this->auditLogger->log(
+                user: $actor,
+                business: $session->business_id,
+                action: 'group_session.payment_collected',
+                subject: "{$session->title} · #{$lockedReg->queue_number} {$lockedReg->participant_name}",
+                newValues: [
+                    'amount_paid' => $amount,
+                    'payment_method' => $method->value,
+                ],
+            );
+
+            return $lockedReg->fresh();
+        });
+    }
+
+    /**
+     * Toggle sit-out / pause for a checked-in player so they are skipped during rotation without losing their spot.
+     */
+    public function togglePauseParticipant(User $actor, GroupSessionRegistration $registration): GroupSessionRegistration
+    {
+        $session = $registration->session()->firstOrFail();
+        EnsureOwnerHasBusinessAccess::assertCanPerformAction($actor, $session->business_id, StaffPermission::HostOpenPlay);
+
+        return DB::transaction(function () use ($actor, $registration, $session): GroupSessionRegistration {
+            $lockedReg = GroupSessionRegistration::query()->whereKey($registration->id)->lockForUpdate()->firstOrFail();
+
+            if (! in_array($lockedReg->status, [RegistrationStatus::CheckedIn, RegistrationStatus::Active], true)) {
+                throw new InvalidBookingStateException('Only checked-in players can pause or sit out.');
+            }
+
+            $nextPaused = ! (bool) $lockedReg->is_paused;
+            $updates = ['is_paused' => $nextPaused];
+
+            if ($nextPaused && $lockedReg->status === RegistrationStatus::Active) {
+                $updates['status'] = RegistrationStatus::CheckedIn;
+                $updates['assigned_unit_id'] = null;
+                $updates['consecutive_wins'] = 0;
+            }
+
+            $lockedReg->update($updates);
+
+            $this->auditLogger->log(
+                user: $actor,
+                business: $session->business_id,
+                action: $nextPaused ? 'group_session.player_paused' : 'group_session.player_resumed',
+                subject: "{$session->title} · #{$lockedReg->queue_number} {$lockedReg->participant_name}",
+            );
+
+            return $lockedReg->fresh();
         });
     }
 
@@ -381,20 +646,31 @@ class GroupSessionService
     }
 
     /**
-     * 1-Tap Paddle Stack Rotation: cycles current active players to the back of the queue and brings the next batch onto the court.
+     * 1-Tap Paddle Stack / 4-On 4-Off / Winners Stay Rotation across 1 or more courts.
+     *
+     * @param  array<int, int>  $winnerRegistrationIds
      */
-    public function rotateNextBatch(User $actor, GroupSession $session): GroupSession
+    public function rotateNextBatch(User $actor, GroupSession $session, array $winnerRegistrationIds = []): GroupSession
     {
         EnsureOwnerHasBusinessAccess::assertCanPerformAction($actor, $session->business_id, StaffPermission::HostOpenPlay);
 
-        return DB::transaction(function () use ($actor, $session): GroupSession {
-            $lockedSession = GroupSession::query()->whereKey($session->id)->lockForUpdate()->firstOrFail();
+        return DB::transaction(function () use ($actor, $session, $winnerRegistrationIds): GroupSession {
+            $lockedSession = GroupSession::query()
+                ->with(['bookableUnit', 'bookableUnits'])
+                ->whereKey($session->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
             if (! $lockedSession->isAcceptingRegistrations()) {
                 throw new InvalidBookingStateException('Cannot rotate a completed or cancelled session.');
             }
 
             $batchSize = max(2, (int) ($lockedSession->batch_size ?: 4));
+            $units = $lockedSession->resolvedUnits()->values();
+            $courtCount = max(1, $units->count());
+            $totalCapacity = $batchSize * $courtCount;
+            $isWinnersStay = ($lockedSession->rotation_mode ?? 'paddle_stack') === 'winners_stay';
+            $winnerIds = array_map('intval', $winnerRegistrationIds);
 
             $currentActive = GroupSessionRegistration::query()
                 ->where('group_session_id', $lockedSession->id)
@@ -407,31 +683,74 @@ class GroupSessionService
                 ->where('group_session_id', $lockedSession->id)
                 ->max('rotation_order');
 
+            $stayingWinners = collect();
+            $cycledOut = collect();
+
             foreach ($currentActive as $finished) {
-                $tailOrder++;
-                $finished->update([
-                    'status' => RegistrationStatus::CheckedIn,
-                    'games_played' => $finished->games_played + 1,
-                    'rotation_order' => $tailOrder,
-                ]);
+                $canStay = $isWinnersStay
+                    && in_array($finished->id, $winnerIds, true)
+                    && ! $finished->is_paused
+                    && ((int) $finished->consecutive_wins) < 1;
+
+                if ($canStay) {
+                    $finished->update([
+                        'games_played' => $finished->games_played + 1,
+                        'consecutive_wins' => ((int) $finished->consecutive_wins) + 1,
+                    ]);
+                    $stayingWinners->push($finished);
+                } else {
+                    $tailOrder++;
+                    $finished->update([
+                        'status' => RegistrationStatus::CheckedIn,
+                        'games_played' => $finished->games_played + 1,
+                        'consecutive_wins' => 0,
+                        'assigned_unit_id' => null,
+                        'rotation_order' => $tailOrder,
+                    ]);
+                    $cycledOut->push($finished);
+                }
             }
 
-            $nextBatch = GroupSessionRegistration::query()
-                ->where('group_session_id', $lockedSession->id)
-                ->where('status', RegistrationStatus::CheckedIn->value)
-                ->orderByRaw('CASE WHEN rotation_order IS NULL THEN 1 ELSE 0 END')
-                ->orderBy('rotation_order')
-                ->orderBy('queue_number')
-                ->limit($batchSize)
-                ->get();
+            $slotsNeeded = max(0, $totalCapacity - $stayingWinners->count());
 
-            if ($nextBatch->isEmpty()) {
-                throw new InvalidBookingStateException('Check in at least 1 player before starting or rotating a round.');
+            $nextBatch = $slotsNeeded > 0
+                ? GroupSessionRegistration::query()
+                    ->where('group_session_id', $lockedSession->id)
+                    ->where('status', RegistrationStatus::CheckedIn->value)
+                    ->where('is_paused', false)
+                    ->orderByRaw('CASE WHEN rotation_order IS NULL THEN 1 ELSE 0 END')
+                    ->orderBy('rotation_order')
+                    ->orderBy('queue_number')
+                    ->limit($slotsNeeded)
+                    ->get()
+                : collect();
+
+            if ($stayingWinners->isEmpty() && $nextBatch->isEmpty()) {
+                throw new InvalidBookingStateException('Check in at least 1 unpaused player before starting or rotating a round.');
+            }
+
+            $courtSlotsUsed = [];
+            foreach ($stayingWinners as $winner) {
+                $uid = $winner->assigned_unit_id ?? $units->first()?->id;
+                if ($uid !== null) {
+                    $courtSlotsUsed[$uid] = ($courtSlotsUsed[$uid] ?? 0) + 1;
+                }
             }
 
             foreach ($nextBatch as $player) {
+                $assignedUnitId = $units->first()?->id;
+                foreach ($units as $candidateUnit) {
+                    if (($courtSlotsUsed[$candidateUnit->id] ?? 0) < $batchSize) {
+                        $assignedUnitId = $candidateUnit->id;
+                        $courtSlotsUsed[$candidateUnit->id] = ($courtSlotsUsed[$candidateUnit->id] ?? 0) + 1;
+                        break;
+                    }
+                }
+
                 $player->update([
                     'status' => RegistrationStatus::Active,
+                    'assigned_unit_id' => $assignedUnitId,
+                    'consecutive_wins' => 0,
                 ]);
             }
 
@@ -446,12 +765,13 @@ class GroupSessionService
                 action: 'group_session.rotated',
                 subject: "{$lockedSession->title} · Next {$nextBatch->count()} on court",
                 newValues: [
-                    'active_queue_numbers' => $nextBatch->pluck('queue_number')->all(),
-                    'cycled_out_queue_numbers' => $currentActive->pluck('queue_number')->all(),
+                    'rotation_mode' => $lockedSession->rotation_mode ?? 'paddle_stack',
+                    'active_queue_numbers' => $stayingWinners->concat($nextBatch)->pluck('queue_number')->all(),
+                    'cycled_out_queue_numbers' => $cycledOut->pluck('queue_number')->all(),
                 ],
             );
 
-            return $lockedSession->fresh(['business', 'bookableUnit', 'registrations']);
+            return $lockedSession->fresh(['business', 'bookableUnit', 'bookableUnits', 'registrations']);
         });
     }
 
@@ -723,20 +1043,26 @@ class GroupSessionService
             ->values();
 
         $activeRosterCount = $onCourt->count() + $checkedInWaiting->count() + $registered->count();
+        $pausedPlayers = $checkedInWaiting->where('is_paused', true)->values();
+        $readyWaiting = $checkedInWaiting->where('is_paused', false)->values();
         $max = max(1, (int) $session->max_participants);
         $spotsLeft = max(0, $max - $activeRosterCount);
+        $paidRegs = $all->where('payment_status', GroupSessionRegistration::PAYMENT_PAID);
 
         return [
             'onCourt' => $onCourt,
             'sideA' => $onCourt->take($half)->values(),
             'sideB' => $onCourt->slice($half)->values(),
-            'onDeck' => $onDeck,
-            'waitingQueue' => $waitingQueue,
+            'onDeck' => $readyWaiting->take($session->totalActiveCapacity())->values(),
+            'waitingQueue' => $readyWaiting->slice($session->totalActiveCapacity())->values(),
+            'pausedPlayers' => $pausedPlayers,
             'registered' => $registered,
             'waitlist' => $waitlist,
             'activeRosterCount' => $activeRosterCount,
             'checkedInCount' => $onCourt->count() + $checkedInWaiting->count(),
             'waitlistCount' => $waitlist->count(),
+            'paidCount' => $paidRegs->count(),
+            'collectedRevenue' => (float) $paidRegs->sum('amount_paid'),
             'spotsLeft' => $spotsLeft,
             'capacityPercent' => (int) min(100, round(($activeRosterCount / $max) * 100)),
             'isFull' => $activeRosterCount >= $max,
@@ -779,5 +1105,26 @@ class GroupSessionService
         }
 
         throw new \RuntimeException('Unable to generate a unique Open Play block code.');
+    }
+
+    private function generatePlayerPassCode(string $date): string
+    {
+        $dateStamp = CarbonImmutable::parse($date !== '' ? $date : now('Asia/Manila')->toDateString())->format('Ymd');
+        $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        $maxIndex = strlen($alphabet) - 1;
+
+        for ($attempt = 0; $attempt < 15; $attempt++) {
+            $suffix = '';
+            for ($i = 0; $i < 6; $i++) {
+                $suffix .= $alphabet[random_int(0, $maxIndex)];
+            }
+
+            $code = "MR-{$dateStamp}-{$suffix}";
+            if (! Booking::query()->where('booking_code', $code)->exists()) {
+                return $code;
+            }
+        }
+
+        throw new \RuntimeException('Unable to generate a unique Open Play player pass code.');
     }
 }

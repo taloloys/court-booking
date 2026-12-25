@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'room_type',
     'rate',
     'pricing_model',
+    'enabled_booking_modes',
     'allow_half_hour',
     'half_hour_rate',
     'daily_rate',
@@ -39,6 +40,7 @@ class BookableUnit extends Model
             'rate' => 'float',
             'room_type' => RoomType::class,
             'pricing_model' => PricingModel::class,
+            'enabled_booking_modes' => 'array',
             'allow_half_hour' => 'boolean',
             'half_hour_rate' => 'float',
             'daily_rate' => 'float',
@@ -106,8 +108,56 @@ class BookableUnit extends Model
         return null;
     }
 
+    /**
+     * Explicit per-unit enabled booking modes, or backward-compatible inferred modes.
+     *
+     * @return array<int, string>
+     */
+    public function enabledBookingModes(): array
+    {
+        if (is_array($this->enabled_booking_modes) && $this->enabled_booking_modes !== []) {
+            $sanitized = PricingModel::sanitizeValues($this->enabled_booking_modes);
+            if ($sanitized !== []) {
+                return $sanitized;
+            }
+        }
+
+        $inferred = [($this->pricing_model ?? PricingModel::PerHour)->value];
+
+        if ($this->daily_rate !== null && $this->daily_rate >= 0) {
+            $inferred[] = PricingModel::PerDay->value;
+        }
+        if ($this->monthly_rate !== null && $this->monthly_rate >= 0) {
+            $inferred[] = PricingModel::PerMonth->value;
+        }
+        $packages = $this->relationLoaded('activeRatePackages')
+            ? $this->activeRatePackages
+            : $this->activeRatePackages()->get();
+        if ($packages->isNotEmpty()) {
+            $inferred[] = PricingModel::ShortTime->value;
+        }
+
+        return PricingModel::sanitizeValues($inferred);
+    }
+
     public function supportsMode(PricingModel $mode): bool
     {
+        // When per-room modes are explicitly configured, require the mode to be enabled on this unit.
+        if (is_array($this->enabled_booking_modes) && $this->enabled_booking_modes !== []) {
+            if (! in_array($mode->value, $this->enabledBookingModes(), true)) {
+                return false;
+            }
+
+            return match ($mode) {
+                PricingModel::ShortTime => ($this->relationLoaded('activeRatePackages')
+                    ? $this->activeRatePackages
+                    : $this->activeRatePackages()->get())->isNotEmpty(),
+                PricingModel::PerDay => $this->effectiveDailyRate() !== null,
+                PricingModel::PerMonth => $this->effectiveMonthlyRate() !== null,
+                default => true,
+            };
+        }
+
         $primary = $this->pricing_model ?? PricingModel::PerHour;
 
         if ($primary === $mode) {

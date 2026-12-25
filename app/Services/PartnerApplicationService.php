@@ -11,6 +11,7 @@ use App\Models\UserNotification;
 use DomainException;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 class PartnerApplicationService
@@ -65,18 +66,28 @@ class PartnerApplicationService
                 $preferredModes = $category->defaultBookingModes();
             }
 
+            $rawPassword = trim((string) ($payload['owner_password'] ?? ''));
+            $hashedPassword = $rawPassword !== ''
+                ? (Hash::isHashed($rawPassword) ? $rawPassword : Hash::make($rawPassword))
+                : null;
+            $isOpen24Hours = (bool) ($payload['is_open_24_hours'] ?? false);
+
             $application = PartnerApplication::query()->create([
                 'reference_code' => $this->generateReferenceCode(),
                 'business_name' => $businessName,
                 'business_category_id' => $category->id,
                 'unit_label' => $unitLabel,
                 'preferred_booking_modes' => $preferredModes,
+                'is_open_24_hours' => $isOpen24Hours,
+                'operating_open_time' => $isOpen24Hours ? '00:00:00' : (($payload['operating_open_time'] ?? null) ?: null),
+                'operating_close_time' => $isOpen24Hours ? '23:59:59' : (($payload['operating_close_time'] ?? null) ?: null),
                 'units_count' => $unitsCount,
                 'starting_rate' => $startingRate,
                 'address' => trim((string) ($payload['address'] ?? '')),
                 'contact_name' => trim((string) ($payload['contact_name'] ?? '')),
                 'contact_phone' => trim((string) ($payload['contact_phone'] ?? '')),
                 'contact_email' => mb_strtolower(trim((string) ($payload['contact_email'] ?? ''))),
+                'owner_password' => $hashedPassword,
                 'notes' => trim((string) ($payload['notes'] ?? '')) ?: null,
                 'status' => PartnerApplicationStatus::Pending,
             ]);
@@ -131,9 +142,12 @@ class PartnerApplicationService
             }
 
             $trimmedPassword = trim((string) $ownerPassword);
+            $effectivePassword = $trimmedPassword !== ''
+                ? $trimmedPassword
+                : (is_string($locked->owner_password) ? trim($locked->owner_password) : '');
             $normalizedEmail = mb_strtolower(trim((string) $locked->contact_email));
             $createOwnerEmail = '';
-            if ($trimmedPassword !== '' && $normalizedEmail !== '' && ! User::query()->whereRaw('LOWER(email) = ?', [$normalizedEmail])->exists()) {
+            if ($effectivePassword !== '' && $normalizedEmail !== '' && ! User::query()->whereRaw('LOWER(email) = ?', [$normalizedEmail])->exists()) {
                 $createOwnerEmail = $normalizedEmail;
             }
 
@@ -145,33 +159,69 @@ class PartnerApplicationService
                 $enabledModes = $category->defaultBookingModes();
             }
 
+            $hasShortTime = in_array(PricingModel::ShortTime->value, $enabledModes, true);
+            $hasPerDay = in_array(PricingModel::PerDay->value, $enabledModes, true);
+            $hasPerMonth = in_array(PricingModel::PerMonth->value, $enabledModes, true);
+
+            $defaultShortTimePackages = $hasShortTime
+                ? [
+                    [
+                        'label' => '3 Hours',
+                        'duration_minutes' => 180,
+                        'price' => $hasPerDay && $locked->starting_rate > 0
+                            ? round($locked->starting_rate * 0.5, 2)
+                            : $locked->starting_rate,
+                    ],
+                ]
+                : [];
+
             $business = $this->businessAdminService->onboardBusiness($actor, [
                 'name' => $locked->business_name,
                 'category' => $category->slug,
                 'unit_label' => $locked->unit_label,
                 'address' => $locked->address,
                 'contact_phone' => $locked->contact_phone,
+                'is_open_24_hours' => (bool) $locked->is_open_24_hours,
+                'operating_open_time' => $locked->operating_open_time ?? '06:00:00',
+                'operating_close_time' => $locked->operating_close_time ?? '22:00:00',
                 'group_sessions_enabled' => $category->default_group_sessions_enabled,
                 'enabled_booking_modes' => $enabledModes,
                 'unit_name' => "{$locked->unit_label} 1",
                 'unit_rate' => $locked->starting_rate,
+                'unit_enabled_booking_modes' => $enabledModes,
+                'unit_daily_rate' => $hasPerDay ? $locked->starting_rate : null,
+                'unit_monthly_rate' => $hasPerMonth ? $locked->starting_rate : null,
+                'default_short_time_packages' => $defaultShortTimePackages,
                 'slot_duration_minutes' => 60,
                 'owner_name' => $locked->contact_name,
                 'owner_email' => $createOwnerEmail,
-                'owner_password' => $createOwnerEmail !== '' ? $trimmedPassword : '',
+                'owner_password' => $createOwnerEmail !== '' ? $effectivePassword : '',
                 'skip_welcome_notification' => true,
             ]);
 
             // Auto-provision additional initial units (up to form max of 50)
             $extraUnits = min(50, max(1, $locked->units_count));
             for ($i = 2; $i <= $extraUnits; $i++) {
-                $this->businessAdminService->addUnit($actor, $business, [
+                $unit = $this->businessAdminService->addUnit($actor, $business, [
                     'name' => "{$locked->unit_label} {$i}",
                     'rate' => $locked->starting_rate,
+                    'enabled_booking_modes' => $enabledModes,
+                    'daily_rate' => $hasPerDay ? $locked->starting_rate : null,
+                    'monthly_rate' => $hasPerMonth ? $locked->starting_rate : null,
                     'slot_duration_minutes' => 60,
                     'capacity' => 1,
                     'is_active' => true,
                 ]);
+
+                foreach ($defaultShortTimePackages as $pkgIndex => $pkg) {
+                    $unit->ratePackages()->create([
+                        'label' => $pkg['label'],
+                        'duration_minutes' => $pkg['duration_minutes'],
+                        'price' => $pkg['price'],
+                        'is_active' => true,
+                        'sort_order' => $pkgIndex,
+                    ]);
+                }
             }
 
             $locked->update([

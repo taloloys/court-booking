@@ -35,6 +35,8 @@ class PartnerApplicationFlowTest extends TestCase
             ->set('contactName', 'Elena Santos')
             ->set('contactPhone', '09178889900')
             ->set('contactEmail', 'elena@ormocgrand.ph')
+            ->set('ownerPassword', 'PartnerPass123!')
+            ->set('ownerPasswordConfirmation', 'PartnerPass123!')
             ->set('notes', 'Single, Family, and Function Hall options')
             ->call('submit')
             ->assertHasNoErrors()
@@ -250,6 +252,8 @@ class PartnerApplicationFlowTest extends TestCase
             ->set('contactName', 'Dr. Reyes')
             ->set('contactPhone', '09175552222')
             ->set('contactEmail', 'dr@harbor.ph')
+            ->set('ownerPassword', 'HarborPass123!')
+            ->set('ownerPasswordConfirmation', 'HarborPass123!')
             ->call('submit')
             ->assertHasNoErrors();
 

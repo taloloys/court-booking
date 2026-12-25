@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\PartnerApplicationStatus;
 use App\Enums\PricingModel;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -15,13 +16,16 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'business_category_id',
     'unit_label',
     'preferred_booking_modes',
+    'is_open_24_hours',
+    'operating_open_time',
+    'operating_close_time',
     'units_count',
     'starting_rate',
-    'preferred_booking_modes',
     'address',
     'contact_name',
     'contact_phone',
     'contact_email',
+    'owner_password',
     'notes',
     'status',
     'approved_business_id',
@@ -29,6 +33,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'reviewed_at',
     'review_notes',
 ])]
+#[Hidden(['owner_password'])]
 class PartnerApplication extends Model
 {
     protected function casts(): array
@@ -36,9 +41,9 @@ class PartnerApplication extends Model
         return [
             'business_category_id' => 'integer',
             'preferred_booking_modes' => 'array',
+            'is_open_24_hours' => 'boolean',
             'units_count' => 'integer',
             'starting_rate' => 'float',
-            'preferred_booking_modes' => 'array',
             'status' => PartnerApplicationStatus::class,
             'reviewed_at' => 'datetime',
         ];
@@ -77,6 +82,11 @@ class PartnerApplication extends Model
     public function isPending(): bool
     {
         return $this->status === PartnerApplicationStatus::Pending;
+    }
+
+    public function hasPresetOwnerPassword(): bool
+    {
+        return is_string($this->owner_password) && trim($this->owner_password) !== '';
     }
 
     /**

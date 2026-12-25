@@ -13,6 +13,7 @@ use App\Models\BookableUnit;
 use App\Models\Business;
 use App\Models\PartnerApplication;
 use App\Models\User;
+use App\Rules\PhilippineMobileNumber;
 use App\Services\BusinessAdminService;
 use App\Services\BusinessCategoryService;
 use App\Services\BusinessUserService;
@@ -52,6 +53,8 @@ class BusinessManager extends Component
     public string $newAddress = '';
 
     public string $newContactPhone = '';
+
+    public bool $newIsOpen24Hours = false;
 
     public string $newOperatingOpen = '06:00';
 
@@ -115,6 +118,8 @@ class BusinessManager extends Component
     public string $editAddress = '';
 
     public string $editContactPhone = '';
+
+    public bool $editIsOpen24Hours = false;
 
     public string $editOperatingOpen = '06:00';
 
@@ -222,6 +227,8 @@ class BusinessManager extends Component
 
     public bool $reviewingAppHasDuplicateName = false;
 
+    public bool $reviewingAppHasPresetPassword = false;
+
     public string $rejectAppReason = '';
 
     public function mount(): void
@@ -258,6 +265,7 @@ class BusinessManager extends Component
         $this->approveOwnerPassword = '';
         $this->approveAppError = null;
         $this->reviewingAppHasDuplicateName = false;
+        $this->reviewingAppHasPresetPassword = false;
         $this->rejectAppReason = '';
         $this->editingUserId = null;
         $this->resetOwnerId = null;
@@ -350,25 +358,26 @@ class BusinessManager extends Component
             'newCategory' => ['required', 'string', Rule::exists('business_categories', 'slug')->where('is_active', true)],
             'newUnitLabel' => ['required', 'string', 'min:2', 'max:40'],
             'newAddress' => ['required', 'string', 'min:4', 'max:255'],
-            'newContactPhone' => ['required', 'regex:/^[0-9]{10,13}$/'],
-            'newOperatingOpen' => ['required', 'date_format:H:i'],
-            'newOperatingClose' => ['required', 'date_format:H:i', 'after:newOperatingOpen'],
+            'newContactPhone' => ['required', 'string', 'size:11', new PhilippineMobileNumber],
+            'newIsOpen24Hours' => ['boolean'],
+            'newOperatingOpen' => $this->newIsOpen24Hours ? ['nullable', 'date_format:H:i'] : ['required', 'date_format:H:i'],
+            'newOperatingClose' => $this->newIsOpen24Hours ? ['nullable', 'date_format:H:i'] : ['required', 'date_format:H:i', 'after:newOperatingOpen'],
             'newMaxDailyHours' => ['required', 'integer', 'min:1', 'max:24'],
             'newEnabledBookingModes' => ['required', 'array', 'min:1'],
             'newEnabledBookingModes.*' => ['string', Rule::in(PricingModel::values())],
             'newCheckInTime' => ['required', 'date_format:H:i'],
             'newCheckOutTime' => ['required', 'date_format:H:i'],
             'newMaxAdvanceBookingDays' => ['required', 'integer', 'min:1', 'max:365'],
-            'newUnitName' => ['required', 'string', 'min:1', 'max:100'],
+            'newUnitName' => ['required', 'string', 'min:2', 'max:80'],
             'createUnitRoomType' => ['nullable', 'string', Rule::in(array_merge([''], RoomType::values()))],
             'newUnitPricingModel' => ['required', 'string', Rule::in(PricingModel::values())],
             'newUnitRate' => ['required', 'numeric', 'min:0', 'max:100000'],
             'newSlotDuration' => ['required', 'integer', 'in:30,45,60,90,120'],
-            'newOwnerName' => ['nullable', 'string', 'max:120'],
+            'newOwnerName' => ['nullable', 'string', 'min:2', 'max:100'],
             'newOwnerEmail' => ['nullable', 'email', 'unique:users,email'],
             'newOwnerPassword' => ['nullable', 'required_with:newOwnerEmail', 'string', 'min:8'],
         ], [
-            'newContactPhone.regex' => 'Contact number must contain digits only (10–13 digits, e.g. 09178001234).',
+            'newContactPhone.size' => 'Enter a valid 11-digit Philippine mobile number starting with 09 (e.g. 09178001234).',
         ]);
 
         try {
@@ -378,6 +387,7 @@ class BusinessManager extends Component
                 'unit_label' => $this->newUnitLabel,
                 'address' => $this->newAddress,
                 'contact_phone' => $this->newContactPhone,
+                'is_open_24_hours' => $this->newIsOpen24Hours,
                 'operating_open_time' => $this->newOperatingOpen,
                 'operating_close_time' => $this->newOperatingClose,
                 'max_daily_hours_per_customer' => $this->newMaxDailyHours,
@@ -431,6 +441,7 @@ class BusinessManager extends Component
         $this->editMaxAdvanceBookingDays = $business->effectiveAdvanceBookingDays();
         $this->editAddress = $business->address;
         $this->editContactPhone = preg_replace('/\D+/', '', (string) $business->contact_phone) ?? (string) $business->contact_phone;
+        $this->editIsOpen24Hours = $business->isOpen24Hours();
         $this->editOperatingOpen = substr((string) $business->operating_open_time, 0, 5);
         $this->editOperatingClose = substr((string) $business->operating_close_time, 0, 5);
         $this->editMaxDailyHours = $business->max_daily_hours_per_customer;
@@ -473,9 +484,10 @@ class BusinessManager extends Component
             'editUnitLabel' => ['required', 'string', 'min:2', 'max:40'],
             'editSessionLabel' => ['required', 'string', 'min:2', 'max:50'],
             'editAddress' => ['required', 'string', 'min:4', 'max:255'],
-            'editContactPhone' => ['required', 'regex:/^[0-9]{10,13}$/'],
-            'editOperatingOpen' => ['required', 'date_format:H:i'],
-            'editOperatingClose' => ['required', 'date_format:H:i', 'after:editOperatingOpen'],
+            'editContactPhone' => ['required', 'string', 'size:11', new PhilippineMobileNumber],
+            'editIsOpen24Hours' => ['boolean'],
+            'editOperatingOpen' => $this->editIsOpen24Hours ? ['nullable', 'date_format:H:i'] : ['required', 'date_format:H:i'],
+            'editOperatingClose' => $this->editIsOpen24Hours ? ['nullable', 'date_format:H:i'] : ['required', 'date_format:H:i', 'after:editOperatingOpen'],
             'editMaxDailyHours' => ['required', 'integer', 'min:1', 'max:24'],
             'editEnabledBookingModes' => ['required', 'array', 'min:1'],
             'editEnabledBookingModes.*' => ['string', Rule::in(PricingModel::values())],
@@ -483,7 +495,7 @@ class BusinessManager extends Component
             'editCheckOutTime' => ['required', 'date_format:H:i'],
             'editMaxAdvanceBookingDays' => ['required', 'integer', 'min:1', 'max:365'],
         ], [
-            'editContactPhone.regex' => 'Contact number must contain digits only (10–13 digits, e.g. 09178001234).',
+            'editContactPhone.size' => 'Enter a valid 11-digit Philippine mobile number starting with 09 (e.g. 09178001234).',
         ]);
 
         $business = Business::query()->findOrFail($this->editBusinessId);
@@ -502,6 +514,7 @@ class BusinessManager extends Component
                 'max_advance_booking_days' => $this->editMaxAdvanceBookingDays,
                 'address' => $this->editAddress,
                 'contact_phone' => $this->editContactPhone,
+                'is_open_24_hours' => $this->editIsOpen24Hours,
                 'operating_open_time' => $this->editOperatingOpen,
                 'operating_close_time' => $this->editOperatingClose,
                 'max_daily_hours_per_customer' => $this->editMaxDailyHours,
@@ -577,7 +590,7 @@ class BusinessManager extends Component
         }
 
         $this->validate([
-            'unitName' => ['required', 'string', 'min:1', 'max:100'],
+            'unitName' => ['required', 'string', 'min:2', 'max:80'],
             'unitDescription' => ['nullable', 'string', 'max:255'],
             'unitRoomType' => ['nullable', 'string', Rule::in(array_merge([''], RoomType::values()))],
             'unitPricingModel' => ['required', 'string', Rule::in(PricingModel::values())],
@@ -990,6 +1003,7 @@ class BusinessManager extends Component
         $this->reviewingAppName = $application->business_name;
         $this->reviewingAppEmail = $application->contact_email;
         $this->approveOwnerPassword = '';
+        $this->reviewingAppHasPresetPassword = $application->hasPresetOwnerPassword();
         $this->reviewingAppHasDuplicateName = BusinessAdminService::businessNameExists($application->business_name);
         $this->approveAppError = $this->reviewingAppHasDuplicateName
             ? "Cannot approve: a business named \"{$application->business_name}\" is already listed. Decline this duplicate application instead."
@@ -1004,6 +1018,7 @@ class BusinessManager extends Component
         $this->approveOwnerPassword = '';
         $this->approveAppError = null;
         $this->reviewingAppHasDuplicateName = false;
+        $this->reviewingAppHasPresetPassword = false;
     }
 
     public function confirmApproveApplication(PartnerApplicationService $applicationService): void
@@ -1024,7 +1039,7 @@ class BusinessManager extends Component
 
         $application = PartnerApplication::query()->findOrFail($this->reviewingAppId);
 
-        $requestedOwnerLogin = $this->approveOwnerPassword !== '';
+        $requestedOwnerLogin = $this->approveOwnerPassword !== '' || $application->hasPresetOwnerPassword();
 
         try {
             $business = $applicationService->approveApplication(

@@ -176,7 +176,7 @@ class PublicPlayerPortalTest extends TestCase
             ->assertSee('Court 1 · ₱300')
             ->assertSee('Court 2 · ₱350')
             ->set('customerName', 'Camille Mendoza')
-            ->set('customerPhone', '0917 555 0194')
+            ->set('customerPhone', '09175550194')
             ->call('confirmBooking');
 
         $booking = Booking::query()->with('slots')->firstOrFail();
@@ -274,7 +274,7 @@ class PublicPlayerPortalTest extends TestCase
             ->assertSet('showWaitlistSheet', true)
             ->assertSet('waitlistNextRank', 1)
             ->set('waitlistName', 'Marco Reyes')
-            ->set('waitlistPhone', '0918 230 4411')
+            ->set('waitlistPhone', '09182304411')
             ->call('submitWaitlist');
 
         $waitlistBooking = Booking::query()
@@ -312,7 +312,7 @@ class PublicPlayerPortalTest extends TestCase
             ->call('selectDate', $tomorrow)
             ->call('toggleSlot', $unit->id, '17:00:00')
             ->set('customerName', 'Camille Mendoza')
-            ->set('customerPhone', '+63 917 555 0194')
+            ->set('customerPhone', '09175550194')
             ->call('confirmBooking')
             ->assertNoRedirect()
             ->assertSee('Daily limit reached');
@@ -623,8 +623,10 @@ class PublicPlayerPortalTest extends TestCase
         $this->assertFalse(PhoneNormalizer::isValid('0917-ABC-1234'));
         $this->assertFalse(PhoneNormalizer::isValid('0917!5550194'));
         $this->assertFalse(PhoneNormalizer::isValid('12345'));
+        $this->assertFalse(PhoneNormalizer::isValid('+63 917 555 0194'));
+        $this->assertFalse(PhoneNormalizer::isValid('091755501945'));
+        $this->assertFalse(PhoneNormalizer::isValid('08175550194'));
         $this->assertTrue(PhoneNormalizer::isValid('09175550194'));
-        $this->assertTrue(PhoneNormalizer::isValid('+63 917 555 0194'));
 
         $business = Business::factory()->create();
         $unit = BookableUnit::factory()->for($business)->create(['name' => 'Court 1']);

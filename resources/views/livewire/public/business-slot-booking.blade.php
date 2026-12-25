@@ -1058,6 +1058,8 @@
                             <input
                                 id="desktop-customer-name"
                                 type="text"
+                                minlength="2"
+                                maxlength="100"
                                 wire:model="customerName"
                                 required
                                 placeholder="e.g. Camille Mendoza"
@@ -1074,14 +1076,15 @@
                                 id="desktop-customer-phone"
                                 type="tel"
                                 inputmode="numeric"
-                                pattern="[0-9]{10,13}"
-                                maxlength="24"
+                                pattern="09[0-9]{9}"
+                                minlength="11"
+                                maxlength="11"
                                 data-digits-only
                                 wire:model="customerPhone"
                                 required
-                                title="Enter 10 to 13 digits only (e.g. 09175550194)"
+                                title="Enter an 11-digit Philippine mobile number starting with 09 (e.g. 09175550194)"
                                 placeholder="09175550194"
-                                oninput="const d = this.value.replace(/\D/g, ''); this.value = (d.length > 13 ? d.slice(-11) : d).slice(0, 13);"
+                                oninput="this.value = this.value.replace(/\D/g, '').slice(0, 11);"
                                 class="mt-1.5 min-h-12 w-full rounded-xl border border-myres-border bg-myres-subtle px-3.5 font-mono text-sm text-myres-charcoal placeholder:font-normal placeholder:text-myres-muted/45 focus:border-myres-accent focus:bg-myres-surface focus:outline-none"
                             >
                             @error('customerPhone')
@@ -1380,12 +1383,12 @@
                         <form wire:submit="confirmStayBooking" class="mt-5 space-y-3.5">
                             <div>
                                 <label for="stay-customer-name" class="block text-xs font-semibold text-myres-charcoal">Full Name</label>
-                                <input id="stay-customer-name" type="text" wire:model="customerName" required placeholder="e.g. Juan Dela Cruz" class="mt-1 min-h-12 w-full rounded-xl border border-myres-border bg-myres-subtle px-3.5 text-sm">
+                                <input id="stay-customer-name" type="text" minlength="2" maxlength="100" wire:model="customerName" required placeholder="e.g. Juan Dela Cruz" class="mt-1 min-h-12 w-full rounded-xl border border-myres-border bg-myres-subtle px-3.5 text-sm">
                                 @error('customerName') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                             </div>
                             <div>
                                 <label for="stay-customer-phone" class="block text-xs font-semibold text-myres-charcoal">Mobile Number</label>
-                                <input id="stay-customer-phone" type="tel" inputmode="numeric" wire:model="customerPhone" required placeholder="09175550194" class="mt-1 min-h-12 w-full rounded-xl border border-myres-border bg-myres-subtle px-3.5 font-mono text-sm">
+                                <input id="stay-customer-phone" type="tel" inputmode="numeric" pattern="09[0-9]{9}" minlength="11" maxlength="11" data-digits-only wire:model="customerPhone" required title="Enter an 11-digit Philippine mobile number starting with 09 (e.g. 09175550194)" placeholder="09175550194" oninput="this.value = this.value.replace(/\D/g, '').slice(0, 11);" class="mt-1 min-h-12 w-full rounded-xl border border-myres-border bg-myres-subtle px-3.5 font-mono text-sm">
                                 @error('customerPhone') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                             </div>
 
@@ -1513,6 +1516,8 @@
                             <input
                                 id="mobile-customer-name"
                                 type="text"
+                                minlength="2"
+                                maxlength="100"
                                 wire:model="customerName"
                                 required
                                 placeholder="e.g. Camille Mendoza"
@@ -1528,14 +1533,15 @@
                                 id="mobile-customer-phone"
                                 type="tel"
                                 inputmode="numeric"
-                                pattern="[0-9]{10,13}"
-                                maxlength="24"
+                                pattern="09[0-9]{9}"
+                                minlength="11"
+                                maxlength="11"
                                 data-digits-only
                                 wire:model="customerPhone"
                                 required
-                                title="Enter 10 to 13 digits only (e.g. 09175550194)"
+                                title="Enter an 11-digit Philippine mobile number starting with 09 (e.g. 09175550194)"
                                 placeholder="09175550194"
-                                oninput="const d = this.value.replace(/\D/g, ''); this.value = (d.length > 13 ? d.slice(-11) : d).slice(0, 13);"
+                                oninput="this.value = this.value.replace(/\D/g, '').slice(0, 11);"
                                 class="mt-1 min-h-12 w-full rounded-xl border border-myres-border bg-myres-subtle px-3.5 font-mono text-sm text-myres-charcoal placeholder:font-normal placeholder:text-myres-muted/45 focus:border-myres-accent focus:bg-myres-surface focus:outline-none"
                             >
                             @error('customerPhone')
@@ -1645,6 +1651,8 @@
                             <input
                                 id="wl-customer-name"
                                 type="text"
+                                minlength="2"
+                                maxlength="100"
                                 wire:model="waitlistName"
                                 required
                                 placeholder="e.g. Marco Reyes"
@@ -1660,14 +1668,15 @@
                                 id="wl-customer-phone"
                                 type="tel"
                                 inputmode="numeric"
-                                pattern="[0-9]{10,13}"
-                                maxlength="24"
+                                pattern="09[0-9]{9}"
+                                minlength="11"
+                                maxlength="11"
                                 data-digits-only
                                 wire:model="waitlistPhone"
                                 required
-                                title="Enter 10 to 13 digits only (e.g. 09182304411)"
+                                title="Enter an 11-digit Philippine mobile number starting with 09 (e.g. 09182304411)"
                                 placeholder="09182304411"
-                                oninput="const d = this.value.replace(/\D/g, ''); this.value = (d.length > 13 ? d.slice(-11) : d).slice(0, 13);"
+                                oninput="this.value = this.value.replace(/\D/g, '').slice(0, 11);"
                                 class="mt-1 min-h-12 w-full rounded-xl border border-myres-border bg-myres-subtle px-3.5 font-mono text-sm text-myres-charcoal placeholder:font-normal placeholder:text-myres-muted/45 focus:border-myres-accent focus:bg-myres-surface focus:outline-none"
                             >
                             @error('waitlistPhone')

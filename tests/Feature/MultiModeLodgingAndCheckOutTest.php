@@ -80,6 +80,8 @@ class MultiModeLodgingAndCheckOutTest extends TestCase
             ->set('contactName', 'Elena Cruz')
             ->set('contactPhone', '09178880002')
             ->set('contactEmail', 'elena@palmgrove.test')
+            ->set('ownerPassword', 'PalmGrove123!')
+            ->set('ownerPasswordConfirmation', 'PalmGrove123!')
             ->call('submit')
             ->assertHasNoErrors();
 

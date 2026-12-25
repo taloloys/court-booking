@@ -305,6 +305,8 @@
                                             <input
                                                 id="staff-new-name"
                                                 type="text"
+                                                minlength="2"
+                                                maxlength="120"
                                                 wire:model="newName"
                                                 required
                                                 autocomplete="name"
@@ -754,7 +756,7 @@
                     <form wire:submit="saveStaff" class="space-y-4 p-6">
                         <div>
                             <label for="staff-edit-name" class="block text-xs font-bold text-myres-charcoal">Full Name</label>
-                            <input id="staff-edit-name" type="text" wire:model="editName" required class="mt-1.5 min-h-11 w-full rounded-[12px] border border-myres-border bg-myres-subtle px-3.5 text-sm text-myres-ink focus:border-myres-accent focus:bg-myres-surface focus:ring-2 focus:ring-myres-accent/20 focus:outline-none">
+                            <input id="staff-edit-name" type="text" minlength="2" maxlength="120" wire:model="editName" required class="mt-1.5 min-h-11 w-full rounded-[12px] border border-myres-border bg-myres-subtle px-3.5 text-sm text-myres-ink focus:border-myres-accent focus:bg-myres-surface focus:ring-2 focus:ring-myres-accent/20 focus:outline-none">
                             @error('editName') <p class="mt-1 text-xs font-medium text-slot-danger-fg">{{ $message }}</p> @enderror
                         </div>
                         <div>

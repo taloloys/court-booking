@@ -34,6 +34,8 @@ class OwnerSettings extends Component
     #[Locked]
     public Business $business;
 
+    public bool $isOpen24Hours = false;
+
     public string $operatingOpenTime = '06:00';
 
     public string $operatingCloseTime = '22:00';
@@ -79,11 +81,14 @@ class OwnerSettings extends Component
     /** @var array<int, string> */
     public array $acceptedPaymentMethods = ['gcash'];
 
-    /** @var array<int, array{id: int, name: string, description: string, room_type: string, rate: float, pricing_model: string, allow_half_hour: bool, half_hour_rate: ?float, daily_rate: ?float, monthly_rate: ?float, capacity: int, is_active: bool}> */
+    /** @var array<int, array{id: int, name: string, description: string, room_type: string, rate: float, pricing_model: string, enabled_booking_modes: array<int, string>, allow_half_hour: bool, half_hour_rate: ?float, daily_rate: ?float, monthly_rate: ?float, capacity: int, is_active: bool}> */
     public array $unitsState = [];
 
-    // Short-Time Rate Packages Form (per-unit)
+    // Short-Time Rate Packages Form (per-unit keyed + legacy scalar fallback)
     public ?int $packageUnitId = null;
+
+    /** @var array<int, array{label: string, duration_hours: int|string, duration_minutes: int|string, price: float|string}> */
+    public array $newPackages = [];
 
     public string $newPackageLabel = '';
 
@@ -161,8 +166,9 @@ class OwnerSettings extends Component
         $this->unitError = null;
 
         $this->validate([
-            'operatingOpenTime' => ['required', 'date_format:H:i'],
-            'operatingCloseTime' => ['required', 'date_format:H:i', 'after:operatingOpenTime'],
+            'isOpen24Hours' => ['boolean'],
+            'operatingOpenTime' => $this->isOpen24Hours ? ['nullable', 'date_format:H:i'] : ['required', 'date_format:H:i'],
+            'operatingCloseTime' => $this->isOpen24Hours ? ['nullable', 'date_format:H:i'] : ['required', 'date_format:H:i', 'after:operatingOpenTime'],
             'checkInTime' => ['required', 'date_format:H:i'],
             'checkOutTime' => ['required', 'date_format:H:i'],
             'maxDailyHoursPerCustomer' => ['required', 'integer', 'min:1', 'max:24'],
@@ -173,22 +179,22 @@ class OwnerSettings extends Component
             'sessionLabel' => ['required', 'string', 'min:2', 'max:60'],
             'themePreset' => ['required', 'string', Rule::in(ThemePreset::values())],
             'paymentHoldMinutes' => ['required', 'integer', 'min:5', 'max:120'],
-            'gcashAccountName' => ['nullable', 'string', 'max:120'],
+            'gcashAccountName' => ['nullable', 'string', 'min:2', 'max:100'],
             'gcashAccountNumber' => [
                 'nullable',
                 'string',
-                'max:32',
+                'max:11',
                 function (string $attribute, mixed $value, \Closure $fail): void {
                     $trimmed = trim((string) $value);
                     if ($trimmed !== '' && ! PhoneNormalizer::isValid($trimmed)) {
-                        $fail('Default mobile number must contain digits only (10–13 digits, e.g. 09178001122).');
+                        $fail('Enter a valid 11-digit Philippine mobile number starting with 09 (e.g. 09178001122).');
                     }
                 },
             ],
             'acceptedPaymentMethods' => ['required', 'array', 'min:1'],
             'paymentQrUploads.*' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
-            'paymentAccounts.*.bank_name' => ['nullable', 'string', 'max:60'],
-            'paymentAccounts.*.account_name' => ['nullable', 'string', 'max:120'],
+            'paymentAccounts.*.bank_name' => ['nullable', 'string', 'min:2', 'max:60'],
+            'paymentAccounts.*.account_name' => ['nullable', 'string', 'min:2', 'max:100'],
             'paymentAccounts.*.account_number' => [
                 'nullable',
                 'string',
@@ -222,7 +228,7 @@ class OwnerSettings extends Component
 
                     if (! PhoneNormalizer::isValid($trimmed)) {
                         $label = $methodEnum?->shortLabel() ?? 'E-wallet';
-                        $fail("{$label} mobile number must contain digits only (10–13 digits, e.g. 09178001122).");
+                        $fail("{$label} mobile number must be a valid 11-digit Philippine mobile number starting with 09 (e.g. 09178001122).");
                     }
                 },
             ],
@@ -231,6 +237,8 @@ class OwnerSettings extends Component
             'unitsState.*.room_type' => ['nullable', 'string', Rule::in(array_merge([''], RoomType::values()))],
             'unitsState.*.rate' => ['required', 'numeric', 'min:0', 'max:100000'],
             'unitsState.*.pricing_model' => ['required', 'string', Rule::in(PricingModel::values())],
+            'unitsState.*.enabled_booking_modes' => ['nullable', 'array'],
+            'unitsState.*.enabled_booking_modes.*' => ['string', Rule::in(PricingModel::values())],
             'unitsState.*.allow_half_hour' => ['boolean'],
             'unitsState.*.half_hour_rate' => ['nullable', 'numeric', 'min:0', 'max:100000'],
             'unitsState.*.daily_rate' => ['nullable', 'numeric', 'min:0', 'max:500000'],
@@ -340,8 +348,9 @@ class OwnerSettings extends Component
 
         try {
             $this->business->update([
-                'operating_open_time' => $this->operatingOpenTime.':00',
-                'operating_close_time' => $this->operatingCloseTime.':00',
+                'is_open_24_hours' => $this->isOpen24Hours,
+                'operating_open_time' => $this->isOpen24Hours ? '00:00:00' : $this->operatingOpenTime.':00',
+                'operating_close_time' => $this->isOpen24Hours ? '23:59:59' : $this->operatingCloseTime.':00',
                 'check_in_time' => $this->checkInTime.':00',
                 'check_out_time' => $this->checkOutTime.':00',
                 'max_daily_hours_per_customer' => $maxDailySlots,
@@ -380,6 +389,12 @@ class OwnerSettings extends Component
             $pricingModel = PricingModel::tryFrom((string) ($row['pricing_model'] ?? 'per_hour')) ?? PricingModel::PerHour;
             $roomType = RoomType::tryFrom(trim((string) ($row['room_type'] ?? '')))?->value;
             $allowHalfHour = $pricingModel === PricingModel::PerHour ? (bool) ($row['allow_half_hour'] ?? false) : false;
+            $unitModes = isset($row['enabled_booking_modes']) && is_array($row['enabled_booking_modes'])
+                ? PricingModel::sanitizeValues($row['enabled_booking_modes'])
+                : [];
+            if ($unitModes === []) {
+                $unitModes = [$pricingModel->value];
+            }
 
             BookableUnit::query()
                 ->where('business_id', $this->business->id)
@@ -390,6 +405,7 @@ class OwnerSettings extends Component
                     'room_type' => $roomType,
                     'rate' => (float) $row['rate'],
                     'pricing_model' => $pricingModel->value,
+                    'enabled_booking_modes' => $unitModes,
                     'allow_half_hour' => $allowHalfHour,
                     'half_hour_rate' => $allowHalfHour && isset($row['half_hour_rate']) && $row['half_hour_rate'] !== '' && $row['half_hour_rate'] !== null
                         ? (float) $row['half_hour_rate']
@@ -480,12 +496,19 @@ class OwnerSettings extends Component
             'room_type' => $unit->room_type?->value ?? '',
             'rate' => (float) $unit->rate,
             'pricing_model' => ($unit->pricing_model ?? PricingModel::PerHour)->value,
+            'enabled_booking_modes' => $unit->enabledBookingModes(),
             'allow_half_hour' => (bool) $unit->allow_half_hour,
             'half_hour_rate' => $unit->half_hour_rate !== null ? (float) $unit->half_hour_rate : null,
             'daily_rate' => $unit->daily_rate !== null ? (float) $unit->daily_rate : null,
             'monthly_rate' => $unit->monthly_rate !== null ? (float) $unit->monthly_rate : null,
             'capacity' => (int) $unit->capacity,
             'is_active' => (bool) $unit->is_active,
+        ];
+        $this->newPackages[$unit->id] = [
+            'label' => '',
+            'duration_hours' => 3,
+            'duration_minutes' => 180,
+            'price' => 450,
         ];
         $this->dispatch('myres-toast', message: "Added {$unit->name}.");
     }
@@ -495,11 +518,32 @@ class OwnerSettings extends Component
         $actor = $this->authorizeOwnerAction();
         $this->packageError = null;
 
-        $this->validate([
-            'newPackageLabel' => ['required', 'string', 'min:2', 'max:80'],
-            'newPackageDurationMinutes' => ['required', 'integer', 'min:60', 'max:1440'],
-            'newPackagePrice' => ['required', 'numeric', 'min:0', 'max:500000'],
+        $perUnit = $this->newPackages[$unitId] ?? null;
+        $label = is_array($perUnit) && trim((string) ($perUnit['label'] ?? '')) !== ''
+            ? (string) $perUnit['label']
+            : $this->newPackageLabel;
+        $durationMinutes = is_array($perUnit) && isset($perUnit['duration_hours']) && $perUnit['duration_hours'] !== '' && trim((string) ($perUnit['label'] ?? '')) !== ''
+            ? (int) round(((float) $perUnit['duration_hours']) * 60)
+            : (int) $this->newPackageDurationMinutes;
+        $price = is_array($perUnit) && isset($perUnit['price']) && trim((string) ($perUnit['label'] ?? '')) !== ''
+            ? $perUnit['price']
+            : $this->newPackagePrice;
+
+        $validator = validator([
+            'label' => $label,
+            'duration_minutes' => $durationMinutes,
+            'price' => $price,
+        ], [
+            'label' => ['required', 'string', 'min:2', 'max:80'],
+            'duration_minutes' => ['required', 'integer', 'min:60', 'max:1440'],
+            'price' => ['required', 'numeric', 'min:0', 'max:500000'],
         ]);
+
+        if ($validator->fails()) {
+            $this->packageError = $validator->errors()->first();
+
+            return;
+        }
 
         $unit = BookableUnit::query()
             ->where('business_id', $this->business->id)
@@ -507,14 +551,20 @@ class OwnerSettings extends Component
 
         try {
             $pkg = $stayService->saveRatePackage($actor, $unit, [
-                'label' => $this->newPackageLabel,
-                'duration_minutes' => (int) $this->newPackageDurationMinutes,
-                'price' => (float) $this->newPackagePrice,
+                'label' => $label,
+                'duration_minutes' => $durationMinutes,
+                'price' => (float) $price,
                 'is_active' => true,
             ]);
             $this->newPackageLabel = '';
             $this->newPackageDurationMinutes = 180;
             $this->newPackagePrice = 450;
+            $this->newPackages[$unitId] = [
+                'label' => '',
+                'duration_hours' => 3,
+                'duration_minutes' => 180,
+                'price' => 450,
+            ];
             $this->dispatch('myres-toast', message: "Added package \"{$pkg->label}\" to {$unit->name}.");
         } catch (\Throwable $e) {
             $this->packageError = $e->getMessage();
@@ -923,6 +973,7 @@ class OwnerSettings extends Component
 
     private function loadFromBusiness(): void
     {
+        $this->isOpen24Hours = $this->business->isOpen24Hours();
         $this->operatingOpenTime = substr((string) $this->business->operating_open_time, 0, 5);
         $this->operatingCloseTime = substr((string) $this->business->operating_close_time, 0, 5);
         $this->checkInTime = substr($this->business->normalizedCheckInTime(), 0, 5);
@@ -971,9 +1022,12 @@ class OwnerSettings extends Component
 
     private function loadUnitsState(): void
     {
-        $this->unitsState = $this->business->bookableUnits()
+        $units = $this->business->bookableUnits()
+            ->with('activeRatePackages')
             ->orderBy('name')
-            ->get()
+            ->get();
+
+        $this->unitsState = $units
             ->map(fn (BookableUnit $unit) => [
                 'id' => $unit->id,
                 'name' => $unit->name,
@@ -981,6 +1035,7 @@ class OwnerSettings extends Component
                 'room_type' => $unit->room_type?->value ?? '',
                 'rate' => (float) $unit->rate,
                 'pricing_model' => ($unit->pricing_model ?? PricingModel::PerHour)->value,
+                'enabled_booking_modes' => $unit->enabledBookingModes(),
                 'allow_half_hour' => (bool) $unit->allow_half_hour,
                 'half_hour_rate' => $unit->half_hour_rate !== null ? (float) $unit->half_hour_rate : null,
                 'daily_rate' => $unit->daily_rate !== null ? (float) $unit->daily_rate : null,
@@ -989,6 +1044,17 @@ class OwnerSettings extends Component
                 'is_active' => (bool) $unit->is_active,
             ])
             ->all();
+
+        foreach ($units as $unit) {
+            if (! isset($this->newPackages[$unit->id])) {
+                $this->newPackages[$unit->id] = [
+                    'label' => '',
+                    'duration_hours' => 3,
+                    'duration_minutes' => 180,
+                    'price' => 450,
+                ];
+            }
+        }
     }
 
     private function authorizeOwnerAction(): User

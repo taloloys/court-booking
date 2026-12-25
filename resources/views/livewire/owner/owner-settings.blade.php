@@ -47,16 +47,36 @@
 
                 <x-myres.section-divider class="my-5" />
 
+                <div class="mb-4 rounded-2xl border border-myres-border bg-myres-subtle/60 p-3.5">
+                    <span class="block text-xs font-bold text-myres-ink">Operating Schedule Mode</span>
+                    <div class="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        <label class="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-xs font-semibold transition {{ ! $isOpen24Hours ? 'border-myres-accent bg-myres-accent-soft text-myres-accent' : 'border-myres-border bg-myres-surface text-myres-charcoal' }}">
+                            <input type="radio" wire:model.live="isOpen24Hours" value="0" @checked(! $isOpen24Hours) class="h-4 w-4 accent-myres-accent">
+                            <span>Normal Business Hours (Set Opening &amp; Closing)</span>
+                        </label>
+                        <label class="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-xs font-semibold transition {{ $isOpen24Hours ? 'border-myres-accent bg-myres-accent-soft text-myres-accent' : 'border-myres-border bg-myres-surface text-myres-charcoal' }}">
+                            <input type="radio" wire:model.live="isOpen24Hours" value="1" @checked($isOpen24Hours) class="h-4 w-4 accent-myres-accent">
+                            <span>Open 24 Hours (Hotels, Pension Houses &amp; 24/7 Spaces)</span>
+                        </label>
+                    </div>
+                </div>
+
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                    <div>
-                        <label for="open-time" class="block text-xs font-semibold text-myres-charcoal">Opening Time</label>
-                        <input id="open-time" type="time" wire:model="operatingOpenTime" class="mt-1.5 min-h-12 w-full rounded-xl border border-myres-border bg-myres-subtle px-3.5 font-mono text-sm focus:border-myres-accent focus:bg-myres-surface focus:outline-none">
-                    </div>
-                    <div>
-                        <label for="close-time" class="block text-xs font-semibold text-myres-charcoal">Closing Time</label>
-                        <input id="close-time" type="time" wire:model="operatingCloseTime" class="mt-1.5 min-h-12 w-full rounded-xl border border-myres-border bg-myres-subtle px-3.5 font-mono text-sm focus:border-myres-accent focus:bg-myres-surface focus:outline-none">
-                        @error('operatingCloseTime') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
-                    </div>
+                    @if (! $isOpen24Hours)
+                        <div>
+                            <label for="open-time" class="block text-xs font-semibold text-myres-charcoal">Opening Time</label>
+                            <input id="open-time" type="time" wire:model="operatingOpenTime" class="mt-1.5 min-h-12 w-full rounded-xl border border-myres-border bg-myres-subtle px-3.5 font-mono text-sm focus:border-myres-accent focus:bg-myres-surface focus:outline-none">
+                        </div>
+                        <div>
+                            <label for="close-time" class="block text-xs font-semibold text-myres-charcoal">Closing Time</label>
+                            <input id="close-time" type="time" wire:model="operatingCloseTime" class="mt-1.5 min-h-12 w-full rounded-xl border border-myres-border bg-myres-subtle px-3.5 font-mono text-sm focus:border-myres-accent focus:bg-myres-surface focus:outline-none">
+                            @error('operatingCloseTime') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
+                        </div>
+                    @else
+                        <div class="sm:col-span-2 flex items-center rounded-xl border border-slot-available-border/35 bg-slot-available-bg/60 px-4 py-3 text-xs font-semibold text-slot-available-fg">
+                            Open 24 Hours — All 24-hour check-in windows and overnight stays are enabled.
+                        </div>
+                    @endif
                     <div>
                         <label for="max-daily-hours" class="block text-xs font-semibold text-myres-charcoal">Daily Slot Limit</label>
                         <input id="max-daily-hours" type="number" min="1" max="24" wire:model="maxDailyHoursPerCustomer" class="mt-1.5 min-h-12 w-full rounded-xl border border-myres-border bg-myres-subtle px-3.5 font-mono text-sm font-semibold text-myres-ink focus:border-myres-accent focus:bg-myres-surface focus:outline-none">
@@ -190,7 +210,7 @@
                     </div>
                     <div>
                         <label for="gcash-name" class="block text-xs font-semibold text-myres-charcoal">Default Account Name (Shared)</label>
-                        <input id="gcash-name" type="text" wire:model="gcashAccountName" placeholder="e.g. Juan Dela Cruz" class="mt-1.5 min-h-12 w-full rounded-xl border border-myres-border bg-myres-subtle px-3.5 text-sm placeholder:font-normal placeholder:text-myres-muted/45 focus:border-myres-accent focus:bg-myres-surface focus:outline-none">
+                        <input id="gcash-name" type="text" minlength="2" maxlength="100" wire:model="gcashAccountName" placeholder="e.g. Juan Dela Cruz" class="mt-1.5 min-h-12 w-full rounded-xl border border-myres-border bg-myres-subtle px-3.5 text-sm placeholder:font-normal placeholder:text-myres-muted/45 focus:border-myres-accent focus:bg-myres-surface focus:outline-none">
                     </div>
                     <div>
                         <label for="gcash-number" class="block text-xs font-semibold text-myres-charcoal">Default Mobile # (Shared)</label>
@@ -198,13 +218,14 @@
                             id="gcash-number"
                             type="tel"
                             inputmode="numeric"
-                            pattern="[0-9]{10,13}"
-                            maxlength="13"
+                            pattern="09[0-9]{9}"
+                            minlength="11"
+                            maxlength="11"
                             data-digits-only
                             wire:model="gcashAccountNumber"
-                            title="Enter 10 to 13 digits only (e.g. 09178001122)"
+                            title="Enter an 11-digit Philippine mobile number starting with 09 (e.g. 09178001122)"
                             placeholder="09178001122"
-                            oninput="this.value = this.value.replace(/\D/g, '').slice(0, 13);"
+                            oninput="this.value = this.value.replace(/\D/g, '').slice(0, 11);"
                             class="mt-1.5 min-h-12 w-full rounded-xl border border-myres-border bg-myres-subtle px-3.5 font-mono text-sm placeholder:font-normal placeholder:text-myres-muted/45 focus:border-myres-accent focus:bg-myres-surface focus:outline-none"
                         >
                         @error('gcashAccountNumber') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
@@ -267,6 +288,8 @@
                                                 <input
                                                     id="pay-bank-{{ $m->value }}"
                                                     type="text"
+                                                    minlength="2"
+                                                    maxlength="60"
                                                     wire:model="paymentAccounts.{{ $m->value }}.bank_name"
                                                     placeholder="e.g. BDO, BPI, UnionBank"
                                                     class="mt-1 min-h-10 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 text-xs text-myres-ink placeholder:text-myres-muted/50 focus:border-myres-accent focus:bg-myres-surface focus:outline-none"
@@ -279,6 +302,8 @@
                                             <input
                                                 id="pay-name-{{ $m->value }}"
                                                 type="text"
+                                                minlength="2"
+                                                maxlength="100"
                                                 wire:model="paymentAccounts.{{ $m->value }}.account_name"
                                                 placeholder="{{ $gcashAccountName !== '' ? 'Same as default: '.$gcashAccountName : 'e.g. Juan Dela Cruz' }}"
                                                 class="mt-1 min-h-10 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 text-xs text-myres-ink placeholder:text-myres-muted/50 focus:border-myres-accent focus:bg-myres-surface focus:outline-none"
@@ -291,11 +316,12 @@
                                                 id="pay-num-{{ $m->value }}"
                                                 type="tel"
                                                 inputmode="numeric"
-                                                maxlength="{{ $usesBankDigits ? 28 : 24 }}"
+                                                @if (! $usesBankDigits) pattern="09[0-9]{9}" minlength="11" title="Enter an 11-digit Philippine mobile number starting with 09 (e.g. 09178001122)" @endif
+                                                maxlength="{{ $usesBankDigits ? 20 : 11 }}"
                                                 data-digits-only
                                                 wire:model="paymentAccounts.{{ $m->value }}.account_number"
                                                 placeholder="{{ $usesBankDigits ? 'e.g. 001234567890' : ($gcashAccountNumber !== '' ? 'Same as default: '.$gcashAccountNumber : '09178001122') }}"
-                                                oninput="this.value = this.value.replace(/\D/g, '').slice(0, {{ $usesBankDigits ? 20 : 13 }});"
+                                                oninput="this.value = this.value.replace(/\D/g, '').slice(0, {{ $usesBankDigits ? 20 : 11 }});"
                                                 class="mt-1 min-h-10 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 font-mono text-xs text-myres-ink placeholder:font-sans placeholder:text-myres-muted/50 focus:border-myres-accent focus:bg-myres-surface focus:outline-none"
                                             >
                                             @error("paymentAccounts.{$m->value}.account_number") <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
@@ -373,6 +399,9 @@
                                     <label class="block text-[11px] font-semibold text-myres-muted">Name</label>
                                     <input
                                         type="text"
+                                        minlength="2"
+                                        maxlength="80"
+                                        required
                                         wire:model="unitsState.{{ $index }}.name"
                                         aria-label="Name for {{ $unitRow['name'] }}"
                                         class="mt-1 min-h-10 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 text-xs font-bold text-myres-ink"
@@ -506,14 +535,30 @@
                                 </button>
                             </div>
 
-                            @if (in_array('short_time', $enabledBookingModes, true))
+                            @if (count($enabledBookingModes) > 1 || $hasLodgingModeSelected)
+                                <div class="rounded-xl border border-myres-border/70 bg-myres-subtle/40 px-3 py-2.5">
+                                    <span class="block text-[10px] font-bold tracking-wide text-myres-muted uppercase">Allowed Reservation Modes for {{ $unitRow['name'] }}</span>
+                                    <div class="mt-1.5 flex flex-wrap gap-2">
+                                        @foreach ($pricingModels as $modeCase)
+                                            @if (in_array($modeCase->value, $enabledBookingModes, true))
+                                                <label wire:key="unit-{{ $unitRow['id'] }}-mode-{{ $modeCase->value }}" class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-myres-border bg-myres-surface px-2.5 py-1 text-[11px] font-semibold text-myres-charcoal">
+                                                    <input type="checkbox" wire:model.live="unitsState.{{ $index }}.enabled_booking_modes" value="{{ $modeCase->value }}" class="h-3.5 w-3.5 accent-myres-accent">
+                                                    <span>{{ $modeCase->shortLabel() }}</span>
+                                                </label>
+                                            @endif
+                                        @endforeach
+                                    </div>
+                                </div>
+                            @endif
+
+                            @if (in_array('short_time', $enabledBookingModes, true) && in_array('short_time', $unitRow['enabled_booking_modes'] ?? $enabledBookingModes, true))
                                 @php
                                     $unitModelForPkgs = $unitsById->get($unitRow['id']);
                                     $unitPkgs = $unitModelForPkgs?->ratePackages ?? collect();
                                 @endphp
                                 <div class="rounded-xl border border-myres-border/80 bg-myres-subtle/50 p-3">
                                     <div class="flex flex-wrap items-center justify-between gap-2">
-                                        <span class="text-[11px] font-bold tracking-wide text-myres-ink uppercase">Short-Time Rate Packages (3 / 6 / 12 / 24 hrs)</span>
+                                        <span class="text-[11px] font-bold tracking-wide text-myres-ink uppercase">Custom Duration / Short-Time Packages</span>
                                         <button
                                             type="button"
                                             wire:click="seedDefaultPackages({{ $unitRow['id'] }})"
@@ -527,6 +572,7 @@
                                             @foreach ($unitPkgs as $pkg)
                                                 <div wire:key="unit-pkg-{{ $pkg->id }}" class="inline-flex items-center gap-2 rounded-lg border border-myres-border bg-myres-surface px-2.5 py-1.5 text-xs {{ $pkg->is_active ? '' : 'opacity-55' }}">
                                                     <span class="font-semibold text-myres-ink">{{ $pkg->label }}</span>
+                                                    <span class="font-mono text-[10px] text-myres-muted">({{ $pkg->durationLabel() }})</span>
                                                     <span class="font-mono text-[11px] font-bold text-myres-accent">{{ $pkg->formattedPrice() }}</span>
                                                     <button type="button" wire:click="toggleRatePackage({{ $pkg->id }})" class="cursor-pointer text-[10px] font-bold text-myres-muted hover:text-myres-ink">{{ $pkg->is_active ? 'Pause' : 'Enable' }}</button>
                                                     <button type="button" wire:click="deleteRatePackage({{ $pkg->id }})" class="cursor-pointer text-[10px] font-bold text-slot-danger-fg hover:underline">Remove</button>
@@ -534,28 +580,21 @@
                                             @endforeach
                                         </div>
                                     @else
-                                        <p class="mt-1.5 text-[11px] text-myres-muted">No short-time packages configured for this {{ strtolower($business->unit_label) }} yet.</p>
+                                        <p class="mt-1.5 text-[11px] text-myres-muted">No custom duration packages configured for this {{ strtolower($business->unit_label) }} yet.</p>
                                     @endif
 
                                     <div class="mt-2.5 flex flex-wrap items-end gap-2">
                                         <div class="min-w-36 flex-1">
                                             <label class="block text-[10px] font-semibold text-myres-muted">Package Label</label>
-                                            <input type="text" wire:model="newPackageLabel" placeholder="e.g. 6 Hours Short-Time" class="mt-0.5 min-h-9 w-full rounded-lg border border-myres-border bg-myres-surface px-2.5 text-xs">
+                                            <input type="text" maxlength="80" wire:model="newPackages.{{ $unitRow['id'] }}.label" placeholder="e.g. 5 Hours Stay or Overnight 12h" class="mt-0.5 min-h-9 w-full rounded-lg border border-myres-border bg-myres-surface px-2.5 text-xs">
                                         </div>
                                         <div class="w-24">
-                                            <label class="block text-[10px] font-semibold text-myres-muted">Mins</label>
-                                            <select wire:model="newPackageDurationMinutes" class="mt-0.5 min-h-9 w-full rounded-lg border border-myres-border bg-myres-surface px-2 font-mono text-xs">
-                                                <option value="60">1 hr</option>
-                                                <option value="120">2 hrs</option>
-                                                <option value="180">3 hrs</option>
-                                                <option value="360">6 hrs</option>
-                                                <option value="720">12 hrs</option>
-                                                <option value="1440">24 hrs</option>
-                                            </select>
+                                            <label class="block text-[10px] font-semibold text-myres-muted">Hours (1–24)</label>
+                                            <input type="number" min="1" max="24" step="1" wire:model="newPackages.{{ $unitRow['id'] }}.duration_hours" placeholder="3" class="mt-0.5 min-h-9 w-full rounded-lg border border-myres-border bg-myres-surface px-2 font-mono text-xs font-bold">
                                         </div>
                                         <div class="w-24">
                                             <label class="block text-[10px] font-semibold text-myres-muted">Price (₱)</label>
-                                            <input type="number" min="0" step="1" wire:model="newPackagePrice" class="mt-0.5 min-h-9 w-full rounded-lg border border-myres-border bg-myres-surface px-2 font-mono text-xs font-bold">
+                                            <input type="number" min="0" step="1" wire:model="newPackages.{{ $unitRow['id'] }}.price" class="mt-0.5 min-h-9 w-full rounded-lg border border-myres-border bg-myres-surface px-2 font-mono text-xs font-bold">
                                         </div>
                                         <button
                                             type="button"
@@ -590,7 +629,7 @@
             <form wire:submit="addUnit" class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-12">
                 <div class="sm:col-span-3">
                     <label for="new-unit-name" class="block text-xs font-semibold text-myres-charcoal">{{ $business->unit_label }} Name</label>
-                    <input id="new-unit-name" type="text" wire:model="newUnitName" required placeholder="e.g. Table 1 or Court 3" class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 text-xs text-myres-charcoal">
+                    <input id="new-unit-name" type="text" minlength="2" maxlength="80" wire:model="newUnitName" required placeholder="e.g. Table 1 or Court 3" class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 text-xs text-myres-charcoal">
                     @error('newUnitName') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                 </div>
                 <div class="sm:col-span-3">

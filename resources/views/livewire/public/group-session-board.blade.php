@@ -308,7 +308,7 @@
                                 {{ $board['isFull'] ? 'Join Session Waitlist' : "Join {$sessionLabel}" }}
                             </h3>
                             <p class="mt-1 text-xs text-myres-muted">
-                                No signup needed. Pay {{ $session->formattedRate() }} at court check-in.
+                                {{ $session->skillTierLabel() }} · {{ $session->rotationModeLabel() }} · {{ $session->courtSummaryLabel() }}
                             </p>
                         </div>
                         <button
@@ -335,6 +335,8 @@
                             <input
                                 id="op-player-name"
                                 type="text"
+                                minlength="2"
+                                maxlength="100"
                                 wire:model="participantName"
                                 required
                                 placeholder="e.g. Jordan Reyes"
@@ -351,14 +353,15 @@
                                 id="op-player-phone"
                                 type="tel"
                                 inputmode="numeric"
-                                pattern="[0-9]{10,13}"
-                                maxlength="24"
+                                pattern="09[0-9]{9}"
+                                minlength="11"
+                                maxlength="11"
                                 data-digits-only
                                 wire:model="contact"
                                 required
-                                title="Enter 10 to 13 digits only (e.g. 09178882210)"
+                                title="Enter an 11-digit Philippine mobile number starting with 09 (e.g. 09178882210)"
                                 placeholder="09178882210"
-                                oninput="const d = this.value.replace(/\D/g, ''); this.value = (d.length > 13 ? d.slice(-11) : d).slice(0, 13);"
+                                oninput="this.value = this.value.replace(/\D/g, '').slice(0, 11);"
                                 class="mt-1 min-h-12 w-full rounded-xl border border-myres-border bg-myres-subtle px-3.5 font-mono text-sm placeholder:font-normal placeholder:text-myres-muted/45 focus:border-myres-accent focus:bg-myres-surface focus:outline-none"
                             >
                             @error('contact')
@@ -378,6 +381,29 @@
                                 @endforeach
                             </select>
                         </div>
+
+                        @if (! $board['isFull'] && $session->rate_per_participant > 0 && count($onlinePaymentMethods) > 0)
+                            <div>
+                                <span class="block text-xs font-semibold text-myres-charcoal">Payment Option ({{ $session->formattedRate() }})</span>
+                                <div class="mt-1.5 grid grid-cols-2 gap-2">
+                                    @foreach ($onlinePaymentMethods as $mCase)
+                                        <label wire:key="op-pm-{{ $mCase->value }}" class="flex min-h-11 cursor-pointer items-center justify-center rounded-xl border px-3 text-xs font-bold transition {{ $paymentChoice === $mCase->value ? 'border-myres-accent bg-myres-accent text-white' : 'border-myres-border bg-myres-subtle text-myres-charcoal' }}">
+                                            <input type="radio" wire:model.live="paymentChoice" value="{{ $mCase->value }}" class="sr-only">
+                                            <span>Pay via {{ $mCase->shortLabel() }}</span>
+                                        </label>
+                                    @endforeach
+                                    @if ($session->allowsPayAtCourt())
+                                        <label class="flex min-h-11 cursor-pointer items-center justify-center rounded-xl border px-3 text-xs font-bold transition {{ $paymentChoice === 'on_site' ? 'border-myres-accent bg-myres-accent text-white' : 'border-myres-border bg-myres-subtle text-myres-charcoal' }}">
+                                            <input type="radio" wire:model.live="paymentChoice" value="on_site" class="sr-only">
+                                            <span>Pay at Court</span>
+                                        </label>
+                                    @endif
+                                </div>
+                                <p class="mt-1 text-[11px] text-myres-muted">
+                                    {{ $paymentChoice === 'on_site' ? 'Pay at the front desk upon arrival.' : 'You will get a Digital QR Pass to upload your payment receipt.' }}
+                                </p>
+                            </div>
+                        @endif
 
                         <div class="flex gap-3 pt-1">
                             <x-myres.button type="button" variant="ghost" wire:click="closeJoinModal" class="flex-1">
