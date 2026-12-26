@@ -376,7 +376,18 @@ class BusinessManager extends Component
             'newSlotDuration' => ['required', 'integer', 'in:30,45,60,90,120'],
             'newOwnerName' => ['nullable', 'string', 'min:2', 'max:100'],
             'newOwnerEmail' => ['nullable', 'email', 'unique:users,email'],
-            'newOwnerPassword' => ['nullable', 'required_with:newOwnerEmail', 'string', 'min:8'],
+            'newOwnerPassword' => [
+                'nullable',
+                'required_with:newOwnerEmail',
+                'string',
+                'min:8',
+                'max:128',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if (is_string($value) && $value !== '' && trim($value) === '') {
+                        $fail('Owner password cannot be spaces only.');
+                    }
+                },
+            ],
         ], [
             'newContactPhone.size' => 'Enter a valid 11-digit Philippine mobile number starting with 09 (e.g. 09178001234).',
         ]);

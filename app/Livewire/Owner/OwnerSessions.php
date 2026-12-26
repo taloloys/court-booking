@@ -174,7 +174,7 @@ class OwnerSessions extends Component
 
         $endOptions = array_map(static fn (array $s) => [
             'value' => $s['end_time'],
-            'label' => $s['end_label'],
+            'label' => $s['end_time'] === '00:00:00' ? '12:00 AM (Midnight)' : $s['end_label'],
         ], $slotTimes);
 
         $sessionLabel = $this->business->session_label ?: 'Open Play';

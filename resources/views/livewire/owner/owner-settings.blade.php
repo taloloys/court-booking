@@ -220,12 +220,12 @@
                             inputmode="numeric"
                             pattern="09[0-9]{9}"
                             minlength="11"
-                            maxlength="11"
+                            maxlength="20"
                             data-digits-only
+                            data-ph-mobile
                             wire:model="gcashAccountNumber"
                             title="Enter an 11-digit Philippine mobile number starting with 09 (e.g. 09178001122)"
                             placeholder="09178001122"
-                            oninput="let d=this.value.replace(/\D/g,'');if(d.startsWith('639'))d='0'+d.slice(2);this.value=d.slice(0,11);"
                             class="mt-1.5 min-h-12 w-full rounded-xl border border-myres-border bg-myres-subtle px-3.5 font-mono text-sm placeholder:font-normal placeholder:text-myres-muted/45 focus:border-myres-accent focus:bg-myres-surface focus:outline-none"
                         >
                         @error('gcashAccountNumber') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
@@ -316,12 +316,11 @@
                                                 id="pay-num-{{ $m->value }}"
                                                 type="tel"
                                                 inputmode="numeric"
-                                                @if (! $usesBankDigits) pattern="09[0-9]{9}" minlength="11" title="Enter an 11-digit Philippine mobile number starting with 09 (e.g. 09178001122)" @endif
-                                                maxlength="{{ $usesBankDigits ? 20 : 11 }}"
+                                                @if (! $usesBankDigits) pattern="09[0-9]{9}" minlength="11" data-ph-mobile title="Enter an 11-digit Philippine mobile number starting with 09 (e.g. 09178001122)" @else data-max-digits="20" @endif
+                                                maxlength="20"
                                                 data-digits-only
                                                 wire:model="paymentAccounts.{{ $m->value }}.account_number"
                                                 placeholder="{{ $usesBankDigits ? 'e.g. 001234567890' : ($gcashAccountNumber !== '' ? 'Same as default: '.$gcashAccountNumber : '09178001122') }}"
-                                                oninput="let d=this.value.replace(/\D/g,'');@if (! $usesBankDigits)if(d.startsWith('639'))d='0'+d.slice(2);@endif this.value=d.slice(0,{{ $usesBankDigits ? 20 : 11 }});"
                                                 class="mt-1 min-h-10 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 font-mono text-xs text-myres-ink placeholder:font-sans placeholder:text-myres-muted/50 focus:border-myres-accent focus:bg-myres-surface focus:outline-none"
                                             >
                                             @error("paymentAccounts.{$m->value}.account_number") <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror

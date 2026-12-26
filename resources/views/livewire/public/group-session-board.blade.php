@@ -61,7 +61,7 @@
                 </h1>
 
                 <p class="mt-2 text-sm text-myres-on-dark-muted">
-                    {{ $business?->name }} · {{ $session->bookableUnit?->name }} · {{ $session->formattedDate() }} · <span class="font-mono">{{ $session->formattedTimeWindow() }}</span> · <strong class="text-myres-on-dark">{{ $session->formattedRate() }}</strong>
+                    {{ $business?->name }} · {{ $session->courtSummaryLabel() }} · {{ $session->formattedDate() }} · <span class="font-mono">{{ $session->formattedTimeWindow() }}</span> · <strong class="text-myres-on-dark">{{ $session->formattedRate() }}</strong>
                 </p>
 
                 <div class="mt-4 max-w-md">
@@ -134,7 +134,7 @@
                             @elseif ($myRegistration->status === RegistrationStatus::Waitlist)
                                 You are on the waitlist. The host will promote you if a spot opens.
                             @elseif ($myRegistration->status === RegistrationStatus::Active)
-                                You are currently active on {{ $session->bookableUnit?->name }}. Have a great session!
+                                You are currently active on {{ $session->courtSummaryLabel() }}. Have a great session!
                             @else
                                 Checked in · {{ $myRegistration->games_played }} {{ $myRegistration->games_played === 1 ? 'round' : 'rounds' }} completed · Watch the board for your turn.
                             @endif
@@ -164,7 +164,7 @@
                     :side-a="$board['sideA']"
                     :side-b="$board['sideB']"
                     :round-started-at="$session->current_round_started_at"
-                    :unit-name="$session->bookableUnit?->name ?? 'Court'"
+                    :unit-name="$session->courtSummaryLabel()"
                 />
 
                 {{-- On Deck (Next 4 Up) --}}
@@ -355,13 +355,13 @@
                                 inputmode="numeric"
                                 pattern="09[0-9]{9}"
                                 minlength="11"
-                                maxlength="11"
+                                maxlength="20"
                                 data-digits-only
+                                data-ph-mobile
                                 wire:model="contact"
                                 required
                                 title="Enter an 11-digit Philippine mobile number starting with 09 (e.g. 09178882210)"
                                 placeholder="09178882210"
-                                oninput="let d=this.value.replace(/\D/g,'');if(d.startsWith('639'))d='0'+d.slice(2);this.value=d.slice(0,11);"
                                 class="mt-1 min-h-12 w-full rounded-xl border border-myres-border bg-myres-subtle px-3.5 font-mono text-sm placeholder:font-normal placeholder:text-myres-muted/45 focus:border-myres-accent focus:bg-myres-surface focus:outline-none"
                             >
                             @error('contact')
@@ -404,6 +404,10 @@
                                 </p>
                             </div>
                         @endif
+
+                        @error('paymentChoice')
+                            <p class="mt-1 text-xs font-medium text-slot-danger-fg">{{ $message }}</p>
+                        @enderror
 
                         <div class="flex gap-3 pt-1">
                             <x-myres.button type="button" variant="ghost" wire:click="closeJoinModal" class="flex-1">

@@ -173,13 +173,18 @@ class GroupSession extends Model
         return CarbonImmutable::parse($date->toDateString().' '.$normalizedEnd, 'Asia/Manila');
     }
 
-    public function isAcceptingRegistrations(): bool
+    public function isLiveOrOpen(): bool
     {
-        if (! in_array($this->status, [
+        return in_array($this->status, [
             GroupSessionStatus::Open,
             GroupSessionStatus::Full,
             GroupSessionStatus::InProgress,
-        ], true)) {
+        ], true);
+    }
+
+    public function isAcceptingRegistrations(): bool
+    {
+        if (! $this->isLiveOrOpen()) {
             return false;
         }
 

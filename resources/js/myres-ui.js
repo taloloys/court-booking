@@ -1372,6 +1372,25 @@ function initHeroSpotlight() {
     );
 }
 
+function sanitizeDigitsInput(el, rawValue, isPaste = false) {
+    let cleaned = String(rawValue ?? '').replace(/\D/g, '');
+
+    if (el.hasAttribute('data-ph-mobile')) {
+        if (cleaned.startsWith('639')) {
+            cleaned = '0' + cleaned.slice(2);
+        } else if (isPaste && cleaned.length === 10 && cleaned.startsWith('9')) {
+            cleaned = '0' + cleaned;
+        }
+        return cleaned.slice(0, 11);
+    }
+
+    const maxLen = Number(el.dataset.maxDigits || el.getAttribute('maxlength')) || 0;
+    if (maxLen > 0) {
+        cleaned = cleaned.slice(0, maxLen);
+    }
+    return cleaned;
+}
+
 function initDigitsOnlyInputs() {
     const allowedKeys = new Set([
         'Backspace',
@@ -1396,14 +1415,26 @@ function initDigitsOnlyInputs() {
         }
     });
 
+    document.addEventListener('paste', (e) => {
+        const input = e.target;
+        if (!(input instanceof HTMLInputElement) || !input.hasAttribute('data-digits-only')) return;
+        const pasted = e.clipboardData?.getData('text') || '';
+        const start = input.selectionStart ?? input.value.length;
+        const end = input.selectionEnd ?? input.value.length;
+        const combined = input.value.slice(0, start) + pasted + input.value.slice(end);
+        const cleaned = sanitizeDigitsInput(input, combined, true);
+
+        e.preventDefault();
+        if (cleaned !== input.value) {
+            input.value = cleaned;
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+    });
+
     document.addEventListener('input', (e) => {
         const input = e.target;
         if (!(input instanceof HTMLInputElement) || !input.hasAttribute('data-digits-only')) return;
-        const maxLen = Number(input.getAttribute('maxlength')) || 0;
-        let cleaned = input.value.replace(/\D/g, '');
-        if (maxLen > 0) {
-            cleaned = cleaned.slice(0, maxLen);
-        }
+        const cleaned = sanitizeDigitsInput(input, input.value, false);
         if (cleaned !== input.value) {
             input.value = cleaned;
             input.dispatchEvent(new Event('input', { bubbles: true }));

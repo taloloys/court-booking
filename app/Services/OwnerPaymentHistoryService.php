@@ -35,61 +35,42 @@ class OwnerPaymentHistoryService
      */
     public function bookingSummary(Business $business, array $range): array
     {
-        $base = $this->baseBookingPaymentsQuery($business, $range);
+        $successful = BookingStatus::successfulValues();
+        $successfulPlaceholders = implode(', ', array_fill(0, count($successful), '?'));
+        $refundApproved = RefundStatus::Approved->value;
 
-        $verifiedCollected = (clone $base)
-            ->whereIn('status', BookingStatus::successfulValues())
-            ->where(function (Builder $q): void {
-                $q->whereNull('refund_status')
-                    ->orWhere('refund_status', '!=', RefundStatus::Approved->value);
-            })
-            ->sum('total_amount');
-
-        $pendingCount = (clone $base)
-            ->where('status', BookingStatus::PendingVerification->value)
-            ->count();
-
-        $autoConfirmedCount = (clone $base)
-            ->whereIn('status', BookingStatus::successfulValues())
-            ->whereNotNull('payment_verified_at')
-            ->whereNull('payment_verified_by_user_id')
-            ->whereNull('payment_denied_at')
-            ->where(function (Builder $q): void {
-                $q->whereNull('refund_status')
-                    ->orWhere('refund_status', '!=', RefundStatus::Approved->value);
-            })
-            ->count();
-
-        $manuallyVerifiedCount = (clone $base)
-            ->whereIn('status', BookingStatus::successfulValues())
-            ->whereNotNull('payment_verified_by_user_id')
-            ->whereNull('payment_denied_at')
-            ->where(function (Builder $q): void {
-                $q->whereNull('refund_status')
-                    ->orWhere('refund_status', '!=', RefundStatus::Approved->value);
-            })
-            ->count();
-
-        $deniedCount = (clone $base)
-            ->whereNotNull('payment_denied_at')
-            ->count();
-
-        $expiredCount = (clone $base)
-            ->where('status', BookingStatus::Expired->value)
-            ->count();
-
-        $refundedCount = (clone $base)
-            ->where('refund_status', RefundStatus::Approved->value)
-            ->count();
+        $row = $this->baseBookingPaymentsQuery($business, $range)
+            ->toBase()
+            ->selectRaw(
+                "COALESCE(SUM(CASE WHEN status IN ({$successfulPlaceholders}) AND (refund_status IS NULL OR refund_status != ?) THEN total_amount ELSE 0 END), 0) as verified_collected,
+                COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) as pending_count,
+                COALESCE(SUM(CASE WHEN status IN ({$successfulPlaceholders}) AND payment_verified_at IS NOT NULL AND payment_verified_by_user_id IS NULL AND payment_denied_at IS NULL AND (refund_status IS NULL OR refund_status != ?) THEN 1 ELSE 0 END), 0) as auto_confirmed_count,
+                COALESCE(SUM(CASE WHEN status IN ({$successfulPlaceholders}) AND payment_verified_by_user_id IS NOT NULL AND payment_denied_at IS NULL AND (refund_status IS NULL OR refund_status != ?) THEN 1 ELSE 0 END), 0) as manually_verified_count,
+                COALESCE(SUM(CASE WHEN payment_denied_at IS NOT NULL THEN 1 ELSE 0 END), 0) as denied_count,
+                COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) as expired_count,
+                COALESCE(SUM(CASE WHEN refund_status = ? THEN 1 ELSE 0 END), 0) as refunded_count",
+                [
+                    ...$successful,
+                    $refundApproved,
+                    BookingStatus::PendingVerification->value,
+                    ...$successful,
+                    $refundApproved,
+                    ...$successful,
+                    $refundApproved,
+                    BookingStatus::Expired->value,
+                    $refundApproved,
+                ],
+            )
+            ->first();
 
         return [
-            'verified_collected' => (float) $verifiedCollected,
-            'pending_count' => $pendingCount,
-            'auto_confirmed_count' => $autoConfirmedCount,
-            'manually_verified_count' => $manuallyVerifiedCount,
-            'denied_count' => $deniedCount,
-            'expired_count' => $expiredCount,
-            'refunded_count' => $refundedCount,
+            'verified_collected' => (float) ($row->verified_collected ?? 0),
+            'pending_count' => (int) ($row->pending_count ?? 0),
+            'auto_confirmed_count' => (int) ($row->auto_confirmed_count ?? 0),
+            'manually_verified_count' => (int) ($row->manually_verified_count ?? 0),
+            'denied_count' => (int) ($row->denied_count ?? 0),
+            'expired_count' => (int) ($row->expired_count ?? 0),
+            'refunded_count' => (int) ($row->refunded_count ?? 0),
         ];
     }
 

@@ -92,7 +92,7 @@ class BookingSlot extends Model
             ->where('start_time', '<', $comparableEnd)
             ->where(function (Builder $q) use ($normStart): void {
                 $q->where('end_time', '>', $normStart)
-                    ->orWhere('end_time', '00:00:00');
+                    ->orWhere(fn (Builder $m) => $m->where('end_time', '00:00:00')->where('start_time', '!=', '00:00:00'));
             });
     }
 

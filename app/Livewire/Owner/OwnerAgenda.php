@@ -1017,7 +1017,10 @@ class OwnerAgenda extends Component
         $rescheduleUnits = $units;
         if ($this->showRescheduleModal && $canReschedule) {
             $rescheduleBookingModel = $this->rescheduleBookingId !== null
-                ? Booking::query()->with('slots')->find($this->rescheduleBookingId)
+                ? Booking::query()
+                    ->where('business_id', $this->business->id)
+                    ->with('slots')
+                    ->find($this->rescheduleBookingId)
                 : null;
             $firstReschedSlot = $rescheduleBookingModel?->slots->first();
             $isRescheduleHalfHour = $firstReschedSlot !== null
@@ -1054,7 +1057,10 @@ class OwnerAgenda extends Component
                 ];
             }
 
-            $reschedMatrix = $availabilityService->getDailyMatrix($this->business, $this->resolveValidDate($this->rescheduleDate));
+            $resolvedRescheduleDate = $this->resolveValidDate($this->rescheduleDate);
+            $reschedMatrix = $resolvedRescheduleDate === $this->date
+                ? $matrix
+                : $availabilityService->getDailyMatrix($this->business, $resolvedRescheduleDate);
             $targetUnitMatrix = collect($reschedMatrix['units'])->firstWhere('id', (int) $this->rescheduleUnitId);
             if (is_array($targetUnitMatrix)) {
                 $candidateSlots = $isRescheduleHalfHour

@@ -232,14 +232,14 @@
                         inputmode="numeric"
                         pattern="09[0-9]{9}"
                         minlength="11"
-                        maxlength="11"
+                        maxlength="20"
                         data-digits-only
+                        data-ph-mobile
                         wire:model="contactPhone"
                         required
                         aria-required="true"
                         title="Enter an 11-digit Philippine mobile number starting with 09 (e.g. 09170000000)"
                         placeholder="09170000000"
-                        oninput="let d=this.value.replace(/\D/g,'');if(d.startsWith('639'))d='0'+d.slice(2);this.value=d.slice(0,11);"
                         class="mt-1 h-12 w-full rounded-[12px] border border-myres-border bg-myres-subtle px-3 font-mono text-sm text-myres-charcoal placeholder:font-normal placeholder:text-myres-muted/45 focus:border-myres-accent focus:bg-myres-surface focus:outline-none"
                     >
                     <p class="mt-1 text-[11px] text-myres-muted">11-digit PH mobile (09XXXXXXXXX).</p>

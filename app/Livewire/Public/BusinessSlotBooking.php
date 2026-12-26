@@ -978,7 +978,7 @@ class BusinessSlotBooking extends Component
         $nowManila = CarbonImmutable::now('Asia/Manila');
         $upcomingSessions = $this->business->group_sessions_enabled
             ? $this->business->groupSessions()
-                ->with(['bookableUnit'])
+                ->with(['bookableUnit', 'bookableUnits'])
                 ->withCount([
                     'registrations as active_roster_count' => fn ($q) => $q->whereIn('status', [
                         RegistrationStatus::Registered->value,
@@ -1300,8 +1300,8 @@ class BusinessSlotBooking extends Component
         $startHour = (int) substr($normalizedStart, 0, 2);
         $startPeriod = $startHour < 12 ? 'morning' : ($startHour < 17 ? 'afternoon' : 'evening');
 
-        if ($normalizedEnd !== null && $normalizedEnd > $normalizedStart) {
-            [$eh, $em] = array_map('intval', explode(':', $normalizedEnd));
+        if ($normalizedEnd !== null && BookingSlot::comparableEndTime($normalizedEnd) > $normalizedStart) {
+            [$eh, $em] = array_map('intval', explode(':', BookingSlot::comparableEndTime($normalizedEnd)));
             $lastSlotStartHour = $em > 0 ? $eh : max($startHour, $eh - 1);
         } else {
             $lastSlotStartHour = $startHour + max(0, ($hours ?? 1) - 1);

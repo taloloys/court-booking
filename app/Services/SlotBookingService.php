@@ -53,7 +53,11 @@ class SlotBookingService
         $released = 0;
 
         foreach ($expiredBookings as $expired) {
-            DB::transaction(function () use ($expired, &$released): void {
+            $sessionIds = $this->linkedOpenPlaySessionIds($expired);
+
+            DB::transaction(function () use ($expired, $sessionIds, &$released): void {
+                $openPlayContext = $this->lockLinkedOpenPlayContext($expired->id, $sessionIds);
+
                 $locked = Booking::query()->whereKey($expired->id)->lockForUpdate()->first();
                 if ($locked === null || $locked->status !== BookingStatus::PendingVerification) {
                     return;
@@ -76,7 +80,7 @@ class SlotBookingService
                     ->where('booking_id', $locked->id)
                     ->update(['active_lock_key' => null]);
 
-                $this->syncLinkedGroupSessionRegistration($locked, cancelRegistration: true, resetPayment: true);
+                $this->syncLinkedGroupSessionRegistration($locked, cancelRegistration: true, resetPayment: true, lockedContext: $openPlayContext);
 
                 $this->auditLogger->log(
                     user: null,
@@ -108,7 +112,7 @@ class SlotBookingService
                 );
 
                 $released++;
-            });
+            }, attempts: 3);
         }
 
         return $released;
@@ -397,7 +401,12 @@ class SlotBookingService
             throw new InvalidBookingStateException('Please upload a screenshot of your online payment receipt.');
         }
 
-        return DB::transaction(function () use ($booking, $cleanProofPath, $paymentMethod): Booking {
+        $sessionIds = $this->linkedOpenPlaySessionIds($booking);
+
+        $result = DB::transaction(function () use ($booking, $cleanProofPath, $paymentMethod, $sessionIds): ?Booking {
+            $openPlayContext = $this->lockLinkedOpenPlayContext($booking->id, $sessionIds);
+            $lockedRegs = $openPlayContext['registrations'];
+
             $locked = Booking::query()->whereKey($booking->id)->lockForUpdate()->firstOrFail();
 
             if ($locked->status !== BookingStatus::PendingVerification) {
@@ -410,8 +419,15 @@ class SlotBookingService
                     'cancelled_reason' => 'Payment hold expired before proof submission',
                 ]);
                 BookingSlot::query()->where('booking_id', $locked->id)->update(['active_lock_key' => null]);
+                $this->syncLinkedGroupSessionRegistration($locked, cancelRegistration: true, resetPayment: true, lockedContext: $openPlayContext);
 
-                throw new InvalidBookingStateException('Your payment hold has expired and the slot has been released.');
+                return null;
+            }
+
+            if ($locked->booking_type === BookingType::GroupSession
+                && ($lockedRegs->isEmpty() || $lockedRegs->every(fn (GroupSessionRegistration $reg): bool => $reg->status === RegistrationStatus::Cancelled))
+            ) {
+                throw new InvalidBookingStateException('Your Open Play registration is no longer active and cannot be confirmed.');
             }
 
             $business = Business::query()->findOrFail($locked->business_id);
@@ -438,16 +454,17 @@ class SlotBookingService
                     'hold_expires_at' => null,
                 ]);
 
-                if ($locked->booking_type === BookingType::GroupSession) {
-                    GroupSessionRegistration::query()
-                        ->where('booking_id', $locked->id)
-                        ->where('status', '!=', RegistrationStatus::Cancelled->value)
-                        ->update([
-                            'payment_status' => GroupSessionRegistration::PAYMENT_PAID,
-                            'payment_method' => $resolvedMethod->value,
-                            'amount_paid' => (float) $locked->total_amount,
-                            'paid_at' => now(),
-                        ]);
+                if ($lockedRegs->isNotEmpty()) {
+                    foreach ($lockedRegs as $reg) {
+                        if ($reg->status !== RegistrationStatus::Cancelled) {
+                            $reg->update([
+                                'payment_status' => GroupSessionRegistration::PAYMENT_PAID,
+                                'payment_method' => $resolvedMethod->value,
+                                'amount_paid' => (float) $locked->total_amount,
+                                'paid_at' => now(),
+                            ]);
+                        }
+                    }
                 }
 
                 $this->auditLogger->log(
@@ -535,7 +552,13 @@ class SlotBookingService
             );
 
             return $freshBooking;
-        });
+        }, attempts: 3);
+
+        if ($result === null) {
+            throw new InvalidBookingStateException('Your payment hold has expired and the slot has been released.');
+        }
+
+        return $result;
     }
 
     /**
@@ -546,7 +569,12 @@ class SlotBookingService
     {
         EnsureOwnerHasBusinessAccess::assertCanPerformAction($actor, $booking->business_id, StaffPermission::VerifyQrPayments);
 
-        return DB::transaction(function () use ($actor, $booking): Booking {
+        $sessionIds = $this->linkedOpenPlaySessionIds($booking);
+
+        return DB::transaction(function () use ($actor, $booking, $sessionIds): Booking {
+            $openPlayContext = $this->lockLinkedOpenPlayContext($booking->id, $sessionIds);
+            $lockedRegs = $openPlayContext['registrations'];
+
             $locked = Booking::query()->whereKey($booking->id)->lockForUpdate()->firstOrFail();
 
             if ($locked->status === BookingStatus::Confirmed) {
@@ -555,6 +583,12 @@ class SlotBookingService
 
             if ($locked->status !== BookingStatus::PendingVerification) {
                 throw new InvalidBookingStateException('Only pending verification bookings can be approved.');
+            }
+
+            if ($locked->booking_type === BookingType::GroupSession
+                && ($lockedRegs->isEmpty() || $lockedRegs->every(fn (GroupSessionRegistration $reg): bool => $reg->status === RegistrationStatus::Cancelled))
+            ) {
+                throw new InvalidBookingStateException('Cannot confirm an Open Play booking whose registration has been cancelled.');
             }
 
             $approvedWithoutProof = $locked->payment_submitted_at === null && $locked->payment_proof_path === null;
@@ -566,16 +600,17 @@ class SlotBookingService
                 'payment_verified_by_user_id' => $actor->id,
             ]);
 
-            if ($locked->booking_type === BookingType::GroupSession) {
-                GroupSessionRegistration::query()
-                    ->where('booking_id', $locked->id)
-                    ->where('status', '!=', RegistrationStatus::Cancelled->value)
-                    ->update([
-                        'payment_status' => GroupSessionRegistration::PAYMENT_PAID,
-                        'payment_method' => $locked->payment_method?->value ?? PaymentMethod::GCash->value,
-                        'amount_paid' => (float) $locked->total_amount,
-                        'paid_at' => now(),
-                    ]);
+            if ($lockedRegs->isNotEmpty()) {
+                foreach ($lockedRegs as $reg) {
+                    if ($reg->status !== RegistrationStatus::Cancelled) {
+                        $reg->update([
+                            'payment_status' => GroupSessionRegistration::PAYMENT_PAID,
+                            'payment_method' => $locked->payment_method?->value ?? PaymentMethod::GCash->value,
+                            'amount_paid' => (float) $locked->total_amount,
+                            'paid_at' => now(),
+                        ]);
+                    }
+                }
             }
 
             $this->auditLogger->log(
@@ -616,7 +651,7 @@ class SlotBookingService
             }
 
             return $fresh;
-        });
+        }, attempts: 3);
     }
 
     /**
@@ -632,7 +667,11 @@ class SlotBookingService
 
         [$reasonCode, $cleanReason] = $this->resolveDenialReason($reason, $customNote, PaymentDenialReason::PaymentNotReceived);
 
-        return DB::transaction(function () use ($actor, $booking, $reasonCode, $cleanReason): Booking {
+        $sessionIds = $this->linkedOpenPlaySessionIds($booking);
+
+        return DB::transaction(function () use ($actor, $booking, $sessionIds, $reasonCode, $cleanReason): Booking {
+            $openPlayContext = $this->lockLinkedOpenPlayContext($booking->id, $sessionIds);
+
             $locked = Booking::query()->whereKey($booking->id)->lockForUpdate()->firstOrFail();
 
             if ($locked->status !== BookingStatus::PendingVerification) {
@@ -651,7 +690,7 @@ class SlotBookingService
                 ->where('booking_id', $locked->id)
                 ->update(['active_lock_key' => null]);
 
-            $this->syncLinkedGroupSessionRegistration($locked, cancelRegistration: true, resetPayment: true);
+            $this->syncLinkedGroupSessionRegistration($locked, cancelRegistration: true, resetPayment: true, lockedContext: $openPlayContext);
 
             $this->auditLogger->log(
                 user: $actor,
@@ -692,7 +731,7 @@ class SlotBookingService
             }
 
             return $fresh;
-        });
+        }, attempts: 3);
     }
 
     /**
@@ -898,7 +937,11 @@ class SlotBookingService
             throw new InvalidBookingStateException('Only business staff can mark a booking as No-Show.');
         }
 
-        return DB::transaction(function () use ($booking, $actor, $newStatus, $reason): Booking {
+        $sessionIds = $this->linkedOpenPlaySessionIds($booking);
+
+        return DB::transaction(function () use ($booking, $sessionIds, $actor, $newStatus, $reason): Booking {
+            $openPlayContext = $this->lockLinkedOpenPlayContext($booking->id, $sessionIds);
+
             $lockedBooking = Booking::query()
                 ->with('slots')
                 ->whereKey($booking->id)
@@ -940,7 +983,7 @@ class SlotBookingService
                 ->where('booking_id', $lockedBooking->id)
                 ->update(['active_lock_key' => null]);
 
-            $this->syncLinkedGroupSessionRegistration($lockedBooking, cancelRegistration: true, resetPayment: false);
+            $this->syncLinkedGroupSessionRegistration($lockedBooking, cancelRegistration: true, resetPayment: $oldStatus === BookingStatus::PendingVerification, lockedContext: $openPlayContext);
 
             if ($oldStatus === BookingStatus::Waitlisted) {
                 foreach ($lockedBooking->slots as $slot) {
@@ -1009,7 +1052,7 @@ class SlotBookingService
             }
 
             return $fresh;
-        });
+        }, attempts: 3);
     }
 
     /**
@@ -1029,9 +1072,10 @@ class SlotBookingService
         $lockKey = BookingSlot::makeActiveLockKey($unit->id, $normalizedDate, $normalizedStart);
 
         try {
+            $this->releaseExpiredHolds($unit->business_id);
+
             return DB::transaction(function () use ($actor, $unit, $normalizedDate, $normalizedStart, $lockKey, $specificWaitlistBooking): Booking {
                 $lockedUnit = BookableUnit::query()->whereKey($unit->id)->lockForUpdate()->firstOrFail();
-                $this->releaseExpiredHolds($unit->business_id);
 
                 $slotDuration = max(15, (int) $lockedUnit->slot_duration_minutes);
                 $normalizedEnd = CarbonImmutable::parse($normalizedStart)->addMinutes($slotDuration)->format('H:i:s');
@@ -1169,7 +1213,13 @@ class SlotBookingService
     {
         EnsureOwnerHasBusinessAccess::assertCanPerformAction($actor, $booking->business_id, StaffPermission::CheckIn);
 
-        return DB::transaction(function () use ($actor, $booking): Booking {
+        $sessionIds = $this->linkedOpenPlaySessionIds($booking);
+
+        return DB::transaction(function () use ($actor, $booking, $sessionIds): Booking {
+            $openPlayContext = $this->lockLinkedOpenPlayContext($booking->id, $sessionIds);
+            $lockedSessions = $openPlayContext['sessions'];
+            $lockedRegs = $openPlayContext['registrations'];
+
             $locked = Booking::query()
                 ->whereKey($booking->id)
                 ->lockForUpdate()
@@ -1183,14 +1233,9 @@ class SlotBookingService
                 throw new InvalidBookingStateException('Only confirmed bookings can be checked in.');
             }
 
-            if ($locked->isOpenPlayParticipantBooking()) {
-                $linkedRegs = GroupSessionRegistration::query()
-                    ->where('booking_id', $locked->id)
-                    ->lockForUpdate()
-                    ->get();
-
-                foreach ($linkedRegs as $reg) {
-                    $session = GroupSession::query()->whereKey($reg->group_session_id)->lockForUpdate()->first();
+            if ($lockedRegs->isNotEmpty()) {
+                foreach ($lockedRegs as $reg) {
+                    $session = $lockedSessions->get($reg->group_session_id);
                     if ($reg->status === RegistrationStatus::Cancelled || ($session !== null && in_array($session->status, [GroupSessionStatus::Cancelled, GroupSessionStatus::Completed], true))) {
                         throw new InvalidBookingStateException('Cannot check in a cancelled or ended Open Play pass.');
                     }
@@ -1632,7 +1677,11 @@ class SlotBookingService
 
         $cleanNotes = $notes !== null && trim($notes) !== '' ? trim($notes) : null;
 
-        return DB::transaction(function () use ($actor, $booking, $decision, $cleanNotes): Booking {
+        $sessionIds = $this->linkedOpenPlaySessionIds($booking);
+
+        return DB::transaction(function () use ($actor, $booking, $sessionIds, $decision, $cleanNotes): Booking {
+            $openPlayContext = $this->lockLinkedOpenPlayContext($booking->id, $sessionIds);
+
             $locked = Booking::query()
                 ->with(['business', 'slots'])
                 ->whereKey($booking->id)
@@ -1662,7 +1711,7 @@ class SlotBookingService
                     ->where('booking_id', $locked->id)
                     ->update(['active_lock_key' => null]);
 
-                $this->syncLinkedGroupSessionRegistration($locked, cancelRegistration: true, resetPayment: true);
+                $this->syncLinkedGroupSessionRegistration($locked, cancelRegistration: true, resetPayment: true, lockedContext: $openPlayContext);
             }
 
             $locked->update($updates);
@@ -1707,7 +1756,7 @@ class SlotBookingService
             }
 
             return $locked->fresh(['business', 'slots.bookableUnit']);
-        });
+        }, attempts: 3);
     }
 
     /**
@@ -1723,7 +1772,11 @@ class SlotBookingService
 
         [$reasonCode, $cleanReason] = $this->resolveDenialReason($reason, $customNote, PaymentDenialReason::InvalidReceipt);
 
-        return DB::transaction(function () use ($actor, $booking, $reasonCode, $cleanReason): Booking {
+        $sessionIds = $this->linkedOpenPlaySessionIds($booking);
+
+        return DB::transaction(function () use ($actor, $booking, $sessionIds, $reasonCode, $cleanReason): Booking {
+            $openPlayContext = $this->lockLinkedOpenPlayContext($booking->id, $sessionIds);
+
             $locked = Booking::query()
                 ->with(['business', 'slots'])
                 ->whereKey($booking->id)
@@ -1748,7 +1801,7 @@ class SlotBookingService
                 ->where('booking_id', $locked->id)
                 ->update(['active_lock_key' => null]);
 
-            $this->syncLinkedGroupSessionRegistration($locked, cancelRegistration: true, resetPayment: true);
+            $this->syncLinkedGroupSessionRegistration($locked, cancelRegistration: true, resetPayment: true, lockedContext: $openPlayContext);
 
             $this->auditLogger->log(
                 user: $actor,
@@ -1774,7 +1827,7 @@ class SlotBookingService
             );
 
             return $locked->fresh(['business', 'slots.bookableUnit']);
-        });
+        }, attempts: 3);
     }
 
     /**
@@ -2201,33 +2254,77 @@ class SlotBookingService
         throw new \RuntimeException('Unable to generate a unique booking code.');
     }
 
-    private function syncLinkedGroupSessionRegistration(
-        Booking $lockedBooking,
-        bool $cancelRegistration,
-        bool $resetPayment = false,
-    ): void {
-        if (! $lockedBooking->isOpenPlayParticipantBooking()) {
-            return;
+    /**
+     * @return array<int, int>
+     */
+    private function linkedOpenPlaySessionIds(Booking $booking): array
+    {
+        if ($booking->booking_type !== BookingType::GroupSession) {
+            return [];
         }
 
-        // Lock parent sessions in ascending ID order first to match GroupSessionService lock hierarchy
-        $sessionIds = GroupSessionRegistration::query()
-            ->where('booking_id', $lockedBooking->id)
+        return GroupSessionRegistration::query()
+            ->where('booking_id', $booking->id)
             ->pluck('group_session_id')
             ->unique()
             ->sort()
             ->values()
             ->all();
+    }
 
-        $lockedSessions = $sessionIds !== []
-            ? GroupSession::query()->whereIn('id', $sessionIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id')
-            : collect();
+    /**
+     * Lock linked Open Play parent sessions (asc) and registrations (asc) before locking bookings
+     * to match GroupSessionService's lock hierarchy and prevent AB-BA deadlocks.
+     *
+     * @param  array<int, int>  $sessionIds
+     * @return array{sessions: Collection<int, GroupSession>, registrations: Collection<int, GroupSessionRegistration>}
+     */
+    private function lockLinkedOpenPlayContext(int $bookingId, array $sessionIds): array
+    {
+        if ($sessionIds === []) {
+            return ['sessions' => collect(), 'registrations' => collect()];
+        }
+
+        $sessions = GroupSession::query()
+            ->whereIn('id', $sessionIds)
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get()
+            ->keyBy('id');
 
         $registrations = GroupSessionRegistration::query()
-            ->where('booking_id', $lockedBooking->id)
+            ->where('booking_id', $bookingId)
             ->orderBy('id')
             ->lockForUpdate()
             ->get();
+
+        return ['sessions' => $sessions, 'registrations' => $registrations];
+    }
+
+    /**
+     * @param  array{sessions: Collection<int, GroupSession>, registrations: Collection<int, GroupSessionRegistration>}|null  $lockedContext
+     */
+    private function syncLinkedGroupSessionRegistration(
+        Booking $lockedBooking,
+        bool $cancelRegistration,
+        bool $resetPayment = false,
+        ?array $lockedContext = null,
+    ): void {
+        if ($lockedBooking->booking_type !== BookingType::GroupSession) {
+            return;
+        }
+
+        $context = $lockedContext ?? $this->lockLinkedOpenPlayContext(
+            $lockedBooking->id,
+            $this->linkedOpenPlaySessionIds($lockedBooking),
+        );
+
+        $lockedSessions = $context['sessions'];
+        $registrations = $context['registrations'];
+
+        if ($registrations->isEmpty()) {
+            return;
+        }
 
         foreach ($registrations as $registration) {
             $updates = [];

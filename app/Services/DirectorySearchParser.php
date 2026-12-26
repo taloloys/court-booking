@@ -93,6 +93,9 @@ class DirectorySearchParser
             }
 
             $startTotalMinutes = ($startHour * 60) + $startMinute;
+            if ($endTotalMinutes === 0 && $startTotalMinutes > 0) {
+                $endTotalMinutes = 1440;
+            }
             $diffMinutes = $endTotalMinutes - $startTotalMinutes;
 
             if ($diffMinutes >= 30 && $diffMinutes <= 720) {
@@ -116,7 +119,12 @@ class DirectorySearchParser
                 $startMinute = (int) $match[2];
                 $endHour = (int) $match[3];
                 $endMinute = (int) $match[4];
-                $diffMinutes = (($endHour * 60) + $endMinute) - (($startHour * 60) + $startMinute);
+                $startTotalMinutes = ($startHour * 60) + $startMinute;
+                $endTotalMinutes = ($endHour * 60) + $endMinute;
+                if ($endTotalMinutes === 0 && $startTotalMinutes > 0) {
+                    $endTotalMinutes = 1440;
+                }
+                $diffMinutes = $endTotalMinutes - $startTotalMinutes;
 
                 if ($diffMinutes >= 30 && $diffMinutes <= 720) {
                     $detectedTime = sprintf('%02d:%02d:00', $startHour, $startMinute);

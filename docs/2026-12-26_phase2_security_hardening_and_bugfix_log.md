@@ -53,6 +53,7 @@
 - `app/Services/SlotAvailabilityService.php`
 - `app/Services/WalkInBlockerService.php`
 - `app/Services/StayBookingService.php`
+- `app/Services/DirectorySearchParser.php`
 - `app/Services/OwnerPaymentHistoryService.php`
 - `app/Services/OwnerReportService.php`
 
@@ -65,16 +66,19 @@
 - `app/Livewire/Owner/OwnerAgenda.php`
 - `app/Livewire/Owner/OwnerCheckIn.php`
 - `app/Livewire/Owner/OwnerReports.php`
+- `app/Livewire/Owner/OwnerSessions.php`
 - `app/Livewire/Owner/OwnerSettings.php`
 - `app/Livewire/Admin/BusinessManager.php`
 
-### Blade Views
+### Frontend JS & Blade Views
+- `resources/js/myres-ui.js`
 - `resources/views/livewire/public/partner-application-form.blade.php`
 - `resources/views/livewire/public/digital-booking-pass.blade.php`
 - `resources/views/livewire/public/business-slot-booking.blade.php`
 - `resources/views/livewire/public/group-session-board.blade.php`
 - `resources/views/livewire/admin/business-manager.blade.php`
 - `resources/views/livewire/owner/owner-session-console.blade.php`
+- `resources/views/livewire/owner/owner-sessions.blade.php`
 - `resources/views/livewire/owner/owner-settings.blade.php`
 - `resources/views/owner/system-manual.blade.php`
 
@@ -84,17 +88,83 @@
 
 ---
 
-## 4. Verification Checklist
+## 4. Round 2 Hardening & Audit Remediation
 
-- [x] Baseline `php artisan test` on `ff857ea`: 181 tests, 2,081 assertions passed (1m54s)
-- [x] `vendor/bin/pint` — passed cleanly (auto-fixed formatting on `BusinessManager.php` and `Phase2SecurityAndBugfixesTest.php` in earlier pass; final check passed with 0 issues)
-- [x] Full `php artisan test` — **190 passed / 190 total, 2,210 assertions** (28.1s)
-- [x] `npm run build` — passed (built in 409ms)
-- [x] Parallel independent audit (`Security & Auth Auditor` + `Edge-Case & Concurrency Reviewer`) — all confirmed findings fixed and covered by regression tests
+Following a second review pass, 3 parallel author fixes closed remaining Open Play auth/lifecycle gaps, 24-hour midnight edge cases, SQL/N+1 inefficiencies, and frontend phone/multi-court consistency issues.
+
+### 4.1 Open Play Security, Lifecycle & Lock Ordering (`open-play-fixer`)
+- **`app/Models/GroupSession.php`:** Added `isLiveOrOpen(): bool` (`Open`, `Full`, `InProgress`) and reused it in `isAcceptingRegistrations()`.
+- **`app/Services/GroupSessionService.php`:**
+  - `registerParticipant()`: Rejects unaccepted/unconfigured online payment methods (`InvalidBookingStateException`) on paid spots and keeps `amount_paid = 0.0` while `PAYMENT_PENDING`.
+  - `markParticipantPaid()`: Gates on `isLiveOrOpen()`, eager-loads `business`, preserves online `payment_method` when `requiresQrProof()`, logs `approved_without_proof` in `payment.approved`, and emits `notifyGuestBooking()` (+ `notifyBusinessOwners()` for staff actors).
+  - `checkInParticipant()` & `rotateNextBatch()`: Gate on `isLiveOrOpen()` so live overtime sessions continue operating past `resolvedEndAt()`.
+  - `cancelRegistration()`: Enforces `EnsureOwnerHasBusinessAccess::assertCanManageBusiness()` when an actor cancels a linked `Confirmed`/`CheckedIn` booking, cancels linked `CheckedIn` bookings to prevent desync, resets `PAYMENT_PENDING` registrations to `PAYMENT_UNPAID` / `amount_paid = 0.0`, notifies guest on actor-cancelled linked bookings (`type: booking.cancelled`), and adds `attempts: 3`.
+  - `cancelSession()`: Added `->orderBy('id')` before `->lockForUpdate()` on participant registrations and included `BookingStatus::CheckedIn->value` when cancelling linked participant bookings.
+  - `promoteNextWaitlisted()`: On prepaid-only sessions without a `booking_id`, creates a linked `PendingVerification` `Booking` (first configured online method, `payment_hold_minutes` floor 5, `generatePlayerPassCode()`), sets `PAYMENT_PENDING` / `payment_method` / `amount_paid = 0.0`, logs booking metadata, notifies guest, and adds `attempts: 3` on `DB::transaction()`.
+  - `getBoardState()`: Removed dead overwritten `$onDeck` / `$waitingQueue` assignments.
+  - `generatePlayerPassCode()`: Bumped random suffix length from `6` to `8` (`MR-YYYYMMDD-XXXXXXXX`).
+- **`app/Livewire/Public/GroupSessionBoard.php` & `resources/views/livewire/public/group-session-board.blade.php`:** `submitRegistration()` loads `business`, validates `paymentChoice` with `Rule::in($allowedPaymentChoices)` (configured online methods when `supportsOnlinePayment()`, plus `on_site` only when `allowsPayAtCourt()`), returns clear errors, and instantiates `PaymentMethod::from($this->paymentChoice)`. Added `@error('paymentChoice')` right outside the conditional online-methods block inside the join modal so errors still display if all online methods are disabled mid-modal.
+- **`app/Services/SlotBookingService.php`:**
+  - Added reusable `linkedOpenPlaySessionIds(Booking $booking): array` and `lockLinkedOpenPlayContext(int $bookingId, array $sessionIds): array` helpers locking `group_sessions` (asc) → `group_session_registrations` (asc) **before** locking `bookings` across all 8 Open Play-touching paths (`releaseExpiredHolds`, `submitPaymentProof`, `approvePendingBooking`, `rejectPendingBooking`, `cancelOrMarkNoShow`, `checkIn`, `resolveRefund`, `disapproveConfirmedBooking`), passing `$openPlayContext` into `syncLinkedGroupSessionRegistration()` to avoid redundant re-locking/re-queries.
+  - `submitPaymentProof()`: Uses canonical pre-lock ordering (`attempts: 3`). On expired holds, returns `null` from transaction to **commit** `status = Expired`, clear `active_lock_key`, and cancel linked Open Play registration before throwing `InvalidBookingStateException`. Rejects missing/cancelled Open Play registrations and updates locked registrations directly in auto-confirm mode.
+  - `approvePendingBooking()`: Uses canonical pre-lock ordering (`attempts: 3`) and rejects missing/cancelled Open Play registrations before confirming.
+  - `checkIn()`: Uses canonical pre-lock ordering (`attempts: 3`) for `GroupSession` bookings.
+  - `promoteNextInQueue()`: Calls `releaseExpiredHolds($unit->business_id)` before entering the locking transaction.
+  - `cancelOrMarkNoShow()`: Passes `resetPayment: $oldStatus === BookingStatus::PendingVerification` to `syncLinkedGroupSessionRegistration()` so cancelling an unpaid `PendingVerification` Open Play booking resets `payment_status` to `unpaid` (`0.0`) while preserving `paid` on cancelled `Confirmed` bookings.
+  - `syncLinkedGroupSessionRegistration()`: Removed redundant `isOpenPlayParticipantBooking()` `EXISTS` query; gates on `booking_type === BookingType::GroupSession`, locks `group_sessions` (asc) → `group_session_registrations` (asc) (reusing `$openPlayContext` when provided), and returns early when empty.
+  - Added `attempts: 3` on `releaseExpiredHolds`, `rejectPendingBooking`, `disapproveConfirmedBooking`, `cancelOrMarkNoShow`, and `resolveRefund`.
+- **`app/Livewire/Admin/BusinessManager.php`:** Added `'max:128'` and whitespace-only rejection closure to `newOwnerPassword` in `createBusiness()`.
+
+### 4.2 Midnight Handling & Query Performance (`midnight-and-perf-fixer`)
+- **`app/Models/BookingSlot.php` (`scopeOverlappingTimeRange`):** Guarded midnight `end_time = '00:00:00'` match with `where('start_time', '!=', '00:00:00')` so zero-length rows do not match arbitrary queries.
+- **`app/Services/SlotAvailabilityService.php` (`countOpenSlotsByBusinessForDate`):** Allowed `$endMinutes <= 1440`, mapping `1440` to `'00:00:00'`.
+- **`app/Services/DirectorySearchParser.php` (`parse`):** Treated `$endTotalMinutes === 0 && $startTotalMinutes > 0` as `1440` in both 12-hour (`10pm-12am`) and 24-hour (`22:00-00:00`) range parsing.
+- **`app/Livewire/Public/BusinessSlotBooking.php`:** Used `BookingSlot::comparableEndTime($normalizedEnd)` in `applyRequestedSchedule()` (so `'00:00:00'` maps to `$eh = 24` / `'evening'`) and eager-loaded `['bookableUnit', 'bookableUnits']` on `$upcomingSessions`.
+- **`app/Livewire/Public/DigitalBookingPass.php`:** Gated `groupSessionRegistrations.session.bookableUnits` / `bookableUnit` `loadMissing()` on `booking_type === BookingType::GroupSession`.
+- **`app/Livewire/Owner/OwnerAgenda.php`:** Scoped reschedule booking lookup by `business_id` and reused `$matrix` when reschedule date matches `$this->date`.
+- **`app/Services/OwnerPaymentHistoryService.php` (`bookingSummary`):** Collapsed 7 `SUM`/`COUNT` queries into 1 parameterized `toBase()->selectRaw(...)` aggregate with NULL-safe `(refund_status IS NULL OR refund_status != ?)`.
+- **`app/Livewire/Owner/OwnerReports.php` (`render`):** Replaced full-model ledger fetch with 1 parameterized `setEagerLoads([])->reorder()->toBase()->selectRaw(...)` aggregate with NULL-safe `(refund_status IS NULL OR refund_status != ?)`.
+- **`app/Livewire/Owner/OwnerSessions.php` (`render`):** Labeled `'00:00:00'` end-time option as `'12:00 AM (Midnight)'`.
+
+### 4.3 Frontend Phone Sanitizer & Multi-Court Open Play Consistency (`frontend-fixer`)
+- **`resources/js/myres-ui.js`:** Extracted `sanitizeDigitsInput(el, rawValue, isPaste = false)` and upgraded `initDigitsOnlyInputs()` to handle both `paste` and `input` events on `[data-digits-only]`. For `[data-ph-mobile]`, converts leading `639` → `09` (and 10-digit `9...` → `09...` only on `paste`) and caps to 11 digits; non-PH inputs respect `data-max-digits` or `maxlength`. On `paste`, splices clipboard text into the selection range, prevents default, and dispatches `input` for Livewire.
+- **Removed 11 duplicated inline PH mobile `oninput` handlers**, raised `maxlength="11"` → `maxlength="20"`, kept `pattern="09[0-9]{9}"` & `minlength="11"`, and added `data-ph-mobile` alongside `data-digits-only` across:
+  - `resources/views/livewire/admin/business-manager.blade.php` (`new-biz-phone`, `edit-biz-phone`)
+  - `resources/views/livewire/owner/owner-session-console.blade.php` (`walkInPhone`)
+  - `resources/views/livewire/owner/owner-settings.blade.php` (`gcash-number`, conditional `pay-num-{{ $m->value }}` with `data-max-digits="20"` for bank accounts)
+  - `resources/views/livewire/public/business-slot-booking.blade.php` (`desktop-customer-phone`, `stay-customer-phone`, `mobile-customer-phone`, `wl-customer-phone`)
+  - `resources/views/livewire/public/group-session-board.blade.php` (`op-player-phone`)
+  - `resources/views/livewire/public/partner-application-form.blade.php` (`pa-contact-phone`)
+- **Multi-court Open Play display consistency:**
+  - `resources/views/livewire/owner/owner-session-console.blade.php`: Replaced `$session->batch_size` with `$session->totalActiveCapacity()` on the on-deck badge and `$isOnDeck` check.
+  - `resources/views/livewire/owner/owner-sessions.blade.php`, `resources/views/livewire/public/business-slot-booking.blade.php`, `resources/views/livewire/public/group-session-board.blade.php`: Replaced `bookableUnit?->name` with `courtSummaryLabel()`.
+
+### 4.4 Round 2 Regression Tests (`tests/Feature/Phase2SecurityAndBugfixesTest.php`)
+Added 9 focused regression tests covering all Round 2 invariants:
+1. `test_open_play_rejects_unaccepted_online_payment_method_and_keeps_pending_amount_paid_zero`
+2. `test_open_play_staff_cannot_cancel_confirmed_or_checked_in_paid_bookings_while_owner_can`
+3. `test_submit_payment_proof_commits_expired_hold_and_blocks_cancelled_open_play_registrations`
+4. `test_open_play_mark_paid_preserves_online_method_logs_audit_notifies_and_works_past_end_time`
+5. `test_open_play_promote_waitlisted_on_prepaid_only_session_creates_pending_booking_with_8_char_suffix`
+6. `test_admin_business_manager_rejects_oversized_or_whitespace_owner_password`
+7. `test_midnight_range_search_open_slot_count_and_zero_length_scope_fix`
+8. `test_payment_history_summary_and_owner_reports_ledger_aggregates_handle_null_refund_status_and_all_states`
+9. `test_owner_sessions_labels_midnight_end_time_option`
 
 ---
 
-## 5. Known Remaining Items / Operational Notes (Out of Scope for This Patch)
+## 5. Verification Checklist
+
+- [x] Baseline `php artisan test` on `ff857ea`: 181 tests, 2,081 assertions passed (1m54s)
+- [x] Round 1 `php artisan test`: 190 passed / 190 total, 2,210 assertions (28.1s)
+- [x] Round 2 `vendor/bin/pint --test` — **passed** (0 issues)
+- [x] Round 2 full `php artisan test` — **199 passed / 199 total, 2,292 assertions** (45.81s / `45809 ms`) — includes `CheckedIn` booking cancellation assertion in `test_open_play_paid_leave_block_cancel_session_sync_and_24h_walkin_midnight_overlap` and both `cancelOrMarkNoShow()` payment-reset branches (`PendingVerification` → `unpaid` / `0.0`, `Confirmed` → `paid` preserved) in `test_submit_payment_proof_commits_expired_hold_and_blocks_cancelled_open_play_registrations`
+- [x] Round 2 `npm run build` — **passed** (built in 725ms)
+- [x] Independent audit (`Security & Auth Auditor`, `Edge-Case & Concurrency Reviewer`, and `final-verifier` Round 2 check) — all confirmed findings (including final-verifier items 1–5) fixed and covered by regression tests
+
+---
+
+## 6. Known Remaining Items / Operational Notes (Out of Scope for This Patch)
 
 1. **`public/videos/business-owner-guide.mp4`** remains publicly reachable without auth and committed as a binary (~3.27 MB) in Git. If it should be owner-only, move it to `storage/app/private/` behind an authenticated `Range`-supporting controller or host it on object storage/CDN.
 2. **Pre-existing non-DB sessions (`file`/`redis`):** `EnsureUserIsActive` skips `hash_equals()` if `auth.password_hash` is absent from a legacy session (e.g., pre-deployment or remember-me login). Consider a follow-up `Login` event listener to backfill `auth.password_hash` or force re-login when missing.

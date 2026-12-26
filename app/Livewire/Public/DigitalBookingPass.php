@@ -390,7 +390,7 @@ class DigitalBookingPass extends Component
     public function render(QrCodeGenerator $qrCodeGenerator, SlotAvailabilityService $availabilityService): View
     {
         $relations = ['business.activeUnits', 'slots.bookableUnit'];
-        if ($this->booking->isOpenPlayParticipantBooking()) {
+        if ($this->booking->booking_type === BookingType::GroupSession) {
             $relations[] = 'groupSessionRegistrations.session.bookableUnits';
             $relations[] = 'groupSessionRegistrations.session.bookableUnit';
         }

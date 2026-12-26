@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\BookingStatus;
+use App\Enums\BookingType;
 use App\Enums\GroupSessionStatus;
 use App\Enums\PaymentDenialReason;
 use App\Enums\PaymentMethod;
@@ -11,20 +12,27 @@ use App\Enums\RegistrationStatus;
 use App\Enums\StaffPermission;
 use App\Exceptions\InvalidBookingStateException;
 use App\Exceptions\SlotAlreadyTakenException;
+use App\Livewire\Admin\BusinessManager;
 use App\Livewire\Owner\OwnerAgenda;
 use App\Livewire\Owner\OwnerCheckIn;
 use App\Livewire\Owner\OwnerPayments;
 use App\Livewire\Owner\OwnerReports;
+use App\Livewire\Owner\OwnerSessions;
 use App\Livewire\Owner\OwnerSettings;
 use App\Livewire\Public\DigitalBookingPass;
 use App\Livewire\Public\GroupSessionBoard;
 use App\Livewire\Public\PartnerApplicationForm;
+use App\Models\AuditLog;
 use App\Models\BookableUnit;
 use App\Models\Booking;
+use App\Models\BookingSlot;
 use App\Models\Business;
 use App\Models\GroupSessionRegistration;
 use App\Models\User;
+use App\Models\UserNotification;
+use App\Services\DirectorySearchParser;
 use App\Services\GroupSessionService;
+use App\Services\OwnerPaymentHistoryService;
 use App\Services\OwnerReportService;
 use App\Services\PartnerApplicationService;
 use App\Services\SlotAvailabilityService;
@@ -653,10 +661,18 @@ class Phase2SecurityAndBugfixesTest extends TestCase
                 $this->assertStringContainsString('Digital Booking Pass', $e->getMessage());
             }
 
-            // Cancelling session marks active registrations cancelled, cancels linked booking, and zeros collectedRevenue
+            // Also register and check in a second online-paid guest to ensure cancelSession cancels CheckedIn bookings too
+            $checkedInReg = $sessionService->registerParticipant($midnightSession, 'Checked In Guest', '09173335555', 'all_levels', null, false, PaymentMethod::GCash);
+            $bookingService->submitPaymentProof($checkedInReg->booking, 'payment-proofs/checked-in.jpg', PaymentMethod::GCash);
+            $sessionService->checkInParticipant($owner, $checkedInReg->fresh());
+            $this->assertSame(BookingStatus::CheckedIn, $checkedInReg->booking->fresh()->status);
+
+            // Cancelling session marks active registrations cancelled, cancels linked Confirmed/CheckedIn bookings, and zeros collectedRevenue
             $sessionService->cancelSession($owner, $midnightSession, 'Maintenance');
             $this->assertSame(RegistrationStatus::Cancelled, $reg->fresh()->status);
             $this->assertSame(BookingStatus::Cancelled, $reg->booking->fresh()->status);
+            $this->assertSame(RegistrationStatus::Cancelled, $checkedInReg->fresh()->status);
+            $this->assertSame(BookingStatus::Cancelled, $checkedInReg->booking->fresh()->status);
             $board = $sessionService->getBoardState($midnightSession->fresh());
             $this->assertSame(0, $board['paidCount']);
             $this->assertSame(0.0, $board['collectedRevenue']);
@@ -671,5 +687,586 @@ class Phase2SecurityAndBugfixesTest extends TestCase
         } finally {
             CarbonImmutable::setTestNow();
         }
+    }
+
+    public function test_open_play_rejects_unaccepted_online_payment_method_and_keeps_pending_amount_paid_zero(): void
+    {
+        $business = Business::factory()->create([
+            'gcash_account_name' => 'GCash Only Club',
+            'gcash_account_number' => '09171112222',
+            'accepted_payment_methods' => [PaymentMethod::GCash->value],
+        ]);
+        $court = BookableUnit::factory()->for($business)->create(['name' => 'Court 1', 'rate' => 300]);
+        $owner = User::factory()->businessOwner($business)->create();
+        $tomorrow = now('Asia/Manila')->addDay()->toDateString();
+
+        $sessionService = app(GroupSessionService::class);
+        $session = $sessionService->createSession(
+            actor: $owner,
+            business: $business,
+            unit: $court,
+            title: 'Prepaid GCash Open Play',
+            sessionDate: $tomorrow,
+            startTime: '18:00:00',
+            endTime: '20:00:00',
+            maxParticipants: 8,
+            ratePerParticipant: 150,
+            allowPayAtCourt: false,
+        );
+
+        // Livewire board rejects tampered Maya paymentChoice
+        Livewire::test(GroupSessionBoard::class, ['session' => $session])
+            ->call('openJoinModal')
+            ->set('participantName', 'Tamper Player')
+            ->set('contact', '09171230001')
+            ->set('paymentChoice', PaymentMethod::Maya->value)
+            ->call('submitRegistration')
+            ->assertHasErrors(['paymentChoice']);
+
+        $this->assertSame(0, GroupSessionRegistration::query()->where('group_session_id', $session->id)->count());
+
+        // Service directly rejects unaccepted/unconfigured online method
+        try {
+            $sessionService->registerParticipant($session, 'Direct Tamper', '09171230002', 'all_levels', null, false, PaymentMethod::Maya);
+            $this->fail('Expected InvalidBookingStateException for unaccepted online method.');
+        } catch (InvalidBookingStateException $e) {
+            $this->assertStringContainsString('not accepted', $e->getMessage());
+        }
+
+        // Valid GCash registration stays PAYMENT_PENDING with amount_paid = 0.0
+        $reg = $sessionService->registerParticipant($session, 'Valid Player', '09171230003', 'all_levels', null, false, PaymentMethod::GCash);
+        $this->assertSame(GroupSessionRegistration::PAYMENT_PENDING, $reg->payment_status);
+        $this->assertSame(0.0, (float) $reg->amount_paid);
+    }
+
+    public function test_open_play_staff_cannot_cancel_confirmed_or_checked_in_paid_bookings_while_owner_can(): void
+    {
+        $business = Business::factory()->create([
+            'auto_confirm_bookings' => true,
+            'gcash_account_name' => 'Auth Club',
+            'gcash_account_number' => '09171112222',
+            'accepted_payment_methods' => [PaymentMethod::GCash->value],
+        ]);
+        $court = BookableUnit::factory()->for($business)->create(['name' => 'Court 1', 'rate' => 300]);
+        $owner = User::factory()->businessOwner($business)->create();
+        $staff = User::factory()->businessStaff($business, [StaffPermission::HostOpenPlay->value])->create();
+        $tomorrow = now('Asia/Manila')->addDay()->toDateString();
+
+        $sessionService = app(GroupSessionService::class);
+        $bookingService = app(SlotBookingService::class);
+
+        $session = $sessionService->createSession(
+            actor: $owner,
+            business: $business,
+            unit: $court,
+            title: 'Cancel Auth Open Play',
+            sessionDate: $tomorrow,
+            startTime: '18:00:00',
+            endTime: '20:00:00',
+            maxParticipants: 8,
+            ratePerParticipant: 150,
+            allowPayAtCourt: true,
+        );
+
+        // Pending guest leaving resets PAYMENT_PENDING -> PAYMENT_UNPAID and amount_paid = 0.0
+        $pendingReg = $sessionService->registerParticipant($session, 'Pending Leave', '09175550001', 'all_levels', null, false, PaymentMethod::GCash);
+        $this->assertSame(GroupSessionRegistration::PAYMENT_PENDING, $pendingReg->payment_status);
+        $sessionService->cancelRegistration($pendingReg, null, 'Changed mind');
+        $this->assertSame(GroupSessionRegistration::PAYMENT_UNPAID, $pendingReg->fresh()->payment_status);
+        $this->assertSame(0.0, (float) $pendingReg->fresh()->amount_paid);
+        $this->assertSame(BookingStatus::Cancelled, $pendingReg->booking->fresh()->status);
+
+        // Confirmed booking: HostOpenPlay-only staff blocked
+        $confirmedReg = $sessionService->registerParticipant($session, 'Confirmed Player', '09175550002', 'all_levels', null, false, PaymentMethod::GCash);
+        $bookingService->submitPaymentProof($confirmedReg->booking, 'payment-proofs/c.jpg', PaymentMethod::GCash);
+        $this->assertSame(BookingStatus::Confirmed, $confirmedReg->booking->fresh()->status);
+
+        try {
+            $sessionService->cancelRegistration($confirmedReg->fresh(), $staff, 'Staff trying');
+            $this->fail('Expected AuthorizationException when HostOpenPlay-only staff cancels a Confirmed online-paid booking.');
+        } catch (AuthorizationException) {
+            $this->assertSame(RegistrationStatus::Registered, $confirmedReg->fresh()->status);
+            $this->assertSame(BookingStatus::Confirmed, $confirmedReg->booking->fresh()->status);
+        }
+
+        // CheckedIn booking: HostOpenPlay-only staff blocked, owner succeeds and cancels linked CheckedIn booking + notifies guest
+        $checkedInReg = $sessionService->registerParticipant($session, 'CheckedIn Player', '09175550003', 'all_levels', null, false, PaymentMethod::GCash);
+        $bookingService->submitPaymentProof($checkedInReg->booking, 'payment-proofs/ci.jpg', PaymentMethod::GCash);
+        $sessionService->checkInParticipant($owner, $checkedInReg->fresh());
+        $this->assertSame(BookingStatus::CheckedIn, $checkedInReg->booking->fresh()->status);
+
+        try {
+            $sessionService->cancelRegistration($checkedInReg->fresh(), $staff, 'Staff trying');
+            $this->fail('Expected AuthorizationException when HostOpenPlay-only staff cancels a CheckedIn online-paid booking.');
+        } catch (AuthorizationException) {
+            $this->assertSame(RegistrationStatus::CheckedIn, $checkedInReg->fresh()->status);
+            $this->assertSame(BookingStatus::CheckedIn, $checkedInReg->booking->fresh()->status);
+        }
+
+        $sessionService->cancelRegistration($checkedInReg->fresh(), $owner, 'Owner removal');
+        $this->assertSame(RegistrationStatus::Cancelled, $checkedInReg->fresh()->status);
+        $this->assertSame(BookingStatus::Cancelled, $checkedInReg->booking->fresh()->status);
+
+        $this->assertTrue(
+            UserNotification::query()
+                ->where('business_id', $business->id)
+                ->where('booking_code', $checkedInReg->booking->booking_code)
+                ->where('type', 'booking.cancelled')
+                ->exists(),
+        );
+    }
+
+    public function test_submit_payment_proof_commits_expired_hold_and_blocks_cancelled_open_play_registrations(): void
+    {
+        $business = Business::factory()->create([
+            'auto_confirm_bookings' => false,
+            'gcash_account_name' => 'Proof Club',
+            'gcash_account_number' => '09171112222',
+            'accepted_payment_methods' => [PaymentMethod::GCash->value],
+        ]);
+        $court = BookableUnit::factory()->for($business)->create(['name' => 'Court 1', 'rate' => 300]);
+        $owner = User::factory()->businessOwner($business)->create();
+        $tomorrow = now('Asia/Manila')->addDay()->toDateString();
+
+        $sessionService = app(GroupSessionService::class);
+        $bookingService = app(SlotBookingService::class);
+
+        $session = $sessionService->createSession(
+            actor: $owner,
+            business: $business,
+            unit: $court,
+            title: 'Expiry Commit Open Play',
+            sessionDate: $tomorrow,
+            startTime: '18:00:00',
+            endTime: '20:00:00',
+            maxParticipants: 8,
+            ratePerParticipant: 150,
+            allowPayAtCourt: false,
+        );
+
+        // 1. Expired standard booking hold must COMMIT Expired + clear active_lock_key before throwing
+        $stdBooking = $bookingService->bookAvailableSlots($business, 'Late Std', '09176660001', [
+            ['bookable_unit_id' => $court->id, 'date' => $tomorrow, 'start_time' => '10:00:00'],
+        ]);
+        $stdBooking->update(['hold_expires_at' => now()->subMinute()]);
+
+        try {
+            $bookingService->submitPaymentProof($stdBooking->fresh(), 'payment-proofs/late.jpg', PaymentMethod::GCash);
+            $this->fail('Expected InvalidBookingStateException for expired hold.');
+        } catch (InvalidBookingStateException) {
+            $this->assertSame(BookingStatus::Expired, $stdBooking->fresh()->status);
+            $this->assertNull($stdBooking->slots()->first()->fresh()->active_lock_key);
+        }
+
+        // 2. Expired Open Play hold must COMMIT Expired AND cancel linked registration
+        $opExpiredReg = $sessionService->registerParticipant($session, 'Late OP', '09176660002', 'all_levels', null, false, PaymentMethod::GCash);
+        $opExpiredReg->booking->update(['hold_expires_at' => now()->subMinute()]);
+
+        try {
+            $bookingService->submitPaymentProof($opExpiredReg->booking->fresh(), 'payment-proofs/late-op.jpg', PaymentMethod::GCash);
+            $this->fail('Expected InvalidBookingStateException for expired Open Play hold.');
+        } catch (InvalidBookingStateException) {
+            $this->assertSame(BookingStatus::Expired, $opExpiredReg->booking->fresh()->status);
+            $this->assertSame(RegistrationStatus::Cancelled, $opExpiredReg->fresh()->status);
+            $this->assertSame(GroupSessionRegistration::PAYMENT_UNPAID, $opExpiredReg->fresh()->payment_status);
+        }
+
+        // 3. submitPaymentProof & approvePendingBooking reject confirming an Open Play booking whose registration is Cancelled
+        $cancelledReg = $sessionService->registerParticipant($session, 'Cancelled OP', '09176660003', 'all_levels', null, false, PaymentMethod::GCash);
+        $cancelledReg->update(['status' => RegistrationStatus::Cancelled]);
+
+        try {
+            $bookingService->submitPaymentProof($cancelledReg->booking->fresh(), 'payment-proofs/cancelled.jpg', PaymentMethod::GCash);
+            $this->fail('Expected InvalidBookingStateException on submitPaymentProof for cancelled Open Play registration.');
+        } catch (InvalidBookingStateException $e) {
+            $this->assertStringContainsString('no longer active', $e->getMessage());
+            $this->assertSame(BookingStatus::PendingVerification, $cancelledReg->booking->fresh()->status);
+        }
+
+        try {
+            $bookingService->approvePendingBooking($owner, $cancelledReg->booking->fresh());
+            $this->fail('Expected InvalidBookingStateException on approvePendingBooking for cancelled Open Play registration.');
+        } catch (InvalidBookingStateException $e) {
+            $this->assertStringContainsString('cancelled', strtolower($e->getMessage()));
+            $this->assertSame(BookingStatus::PendingVerification, $cancelledReg->booking->fresh()->status);
+        }
+
+        // 4. Self-cancelling a PendingVerification Open Play booking via cancelOrMarkNoShow resets payment_status to unpaid
+        $pendingSelfCancelReg = $sessionService->registerParticipant($session, 'Self Cancel OP', '09176660004', 'all_levels', null, false, PaymentMethod::GCash);
+        $this->assertSame(GroupSessionRegistration::PAYMENT_PENDING, $pendingSelfCancelReg->payment_status);
+
+        $bookingService->cancelOrMarkNoShow(
+            booking: $pendingSelfCancelReg->booking->fresh(),
+            actor: null,
+            newStatus: BookingStatus::Cancelled,
+            reason: 'Changed mind',
+        );
+        $this->assertSame(RegistrationStatus::Cancelled, $pendingSelfCancelReg->fresh()->status);
+        $this->assertSame(GroupSessionRegistration::PAYMENT_UNPAID, $pendingSelfCancelReg->fresh()->payment_status);
+        $this->assertSame(0.0, (float) $pendingSelfCancelReg->fresh()->amount_paid);
+
+        // 5. Owner-cancelling a Confirmed Open Play booking via cancelOrMarkNoShow preserves paid payment_status
+        $confirmedOwnerCancelReg = $sessionService->registerParticipant($session, 'Owner Cancel OP', '09176660005', 'all_levels', null, false, PaymentMethod::GCash);
+        $bookingService->approvePendingBooking($owner, $confirmedOwnerCancelReg->booking->fresh());
+        $this->assertSame(GroupSessionRegistration::PAYMENT_PAID, $confirmedOwnerCancelReg->fresh()->payment_status);
+
+        $bookingService->cancelOrMarkNoShow(
+            booking: $confirmedOwnerCancelReg->booking->fresh(),
+            actor: $owner,
+            newStatus: BookingStatus::Cancelled,
+            reason: 'Cancelled by owner without refund',
+        );
+        $this->assertSame(RegistrationStatus::Cancelled, $confirmedOwnerCancelReg->fresh()->status);
+        $this->assertSame(GroupSessionRegistration::PAYMENT_PAID, $confirmedOwnerCancelReg->fresh()->payment_status);
+    }
+
+    public function test_open_play_mark_paid_preserves_online_method_logs_audit_notifies_and_works_past_end_time(): void
+    {
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-26 14:00:00', 'Asia/Manila'));
+
+        try {
+            $business = Business::factory()->create([
+                'auto_confirm_bookings' => false,
+                'gcash_account_name' => 'Audit Club',
+                'gcash_account_number' => '09171112222',
+                'accepted_payment_methods' => [PaymentMethod::GCash->value],
+            ]);
+            $court = BookableUnit::factory()->for($business)->create(['name' => 'Court 1', 'rate' => 300]);
+            $owner = User::factory()->businessOwner($business)->create();
+            $staff = User::factory()->businessStaff($business, [
+                StaffPermission::HostOpenPlay->value,
+                StaffPermission::VerifyQrPayments->value,
+            ])->create();
+
+            $sessionService = app(GroupSessionService::class);
+            $session = $sessionService->createSession(
+                actor: $owner,
+                business: $business,
+                unit: $court,
+                title: 'Overtime Open Play',
+                sessionDate: '2026-12-26',
+                startTime: '18:00:00',
+                endTime: '20:00:00',
+                maxParticipants: 8,
+                ratePerParticipant: 150,
+                allowPayAtCourt: true,
+            );
+
+            $regOnline = $sessionService->registerParticipant($session, 'Online No Proof', '09177770001', 'all_levels', null, false, PaymentMethod::GCash);
+            $regCash = $sessionService->registerParticipant($session, 'Late Cash', '09177770002', 'all_levels', null, false, PaymentMethod::OnSite);
+
+            // Advance time past session resolvedEndAt() (20:00:00) while session is still Open
+            CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-26 20:30:00', 'Asia/Manila'));
+            $regOnline->booking->update(['hold_expires_at' => now()->addMinutes(15)]);
+
+            // Staff marks online registration paid (passing OnSite should preserve GCash!)
+            $paidOnline = $sessionService->markParticipantPaid($staff, $regOnline->fresh(), PaymentMethod::OnSite);
+            $this->assertSame(GroupSessionRegistration::PAYMENT_PAID, $paidOnline->payment_status);
+            $this->assertSame(PaymentMethod::GCash->value, $paidOnline->payment_method);
+            $this->assertSame(PaymentMethod::GCash, $regOnline->booking->fresh()->payment_method);
+            $this->assertSame(BookingStatus::Confirmed, $regOnline->booking->fresh()->status);
+
+            $audit = AuditLog::query()
+                ->where('business_id', $business->id)
+                ->where('action', 'payment.approved')
+                ->where('subject', "Booking {$regOnline->booking->booking_code}")
+                ->firstOrFail();
+            $this->assertTrue($audit->new_values['approved_without_proof'] ?? false);
+
+            // Both guest notification and owner notification emitted
+            $this->assertTrue(
+                UserNotification::query()
+                    ->where('business_id', $business->id)
+                    ->where('booking_code', $regOnline->booking->booking_code)
+                    ->where('type', 'payment.approved')
+                    ->whereNull('user_id')
+                    ->exists(),
+            );
+            $this->assertTrue(
+                UserNotification::query()
+                    ->where('business_id', $business->id)
+                    ->where('booking_code', $regOnline->booking->booking_code)
+                    ->where('type', 'payment.approved')
+                    ->where('user_id', $owner->id)
+                    ->exists(),
+            );
+
+            // checkInParticipant and rotateNextBatch also work past end time while Open/Full/InProgress
+            $sessionService->markParticipantPaid($staff, $regCash->fresh(), PaymentMethod::OnSite);
+            $sessionService->checkInParticipant($staff, $paidOnline->fresh());
+            $sessionService->checkInParticipant($staff, $regCash->fresh());
+            $rotated = $sessionService->rotateNextBatch($staff, $session->fresh());
+            $this->assertSame(GroupSessionStatus::InProgress, $rotated->status);
+        } finally {
+            CarbonImmutable::setTestNow();
+        }
+    }
+
+    public function test_open_play_promote_waitlisted_on_prepaid_only_session_creates_pending_booking_with_8_char_suffix(): void
+    {
+        $business = Business::factory()->create([
+            'gcash_account_name' => 'Waitlist Club',
+            'gcash_account_number' => '09171112222',
+            'accepted_payment_methods' => [PaymentMethod::GCash->value],
+            'payment_hold_minutes' => 15,
+        ]);
+        $court = BookableUnit::factory()->for($business)->create(['name' => 'Court 1', 'rate' => 300]);
+        $owner = User::factory()->businessOwner($business)->create();
+        $tomorrow = now('Asia/Manila')->addDay()->toDateString();
+
+        $sessionService = app(GroupSessionService::class);
+        $session = $sessionService->createSession(
+            actor: $owner,
+            business: $business,
+            unit: $court,
+            title: 'Full Prepaid Open Play',
+            sessionDate: $tomorrow,
+            startTime: '18:00:00',
+            endTime: '20:00:00',
+            maxParticipants: 2,
+            ratePerParticipant: 150,
+            batchSize: 2,
+            allowPayAtCourt: false,
+        );
+
+        $r1 = $sessionService->registerParticipant($session, 'Spot 1', '09178880001', 'all_levels', null, false, PaymentMethod::GCash);
+        $sessionService->registerParticipant($session, 'Spot 2', '09178880002', 'all_levels', null, false, PaymentMethod::GCash);
+        $waitlisted = $sessionService->registerParticipant($session, 'Wait Player', '09178880003', 'all_levels', null, false, PaymentMethod::GCash);
+        $this->assertSame(RegistrationStatus::Waitlist, $waitlisted->status);
+        $this->assertNull($waitlisted->booking_id);
+
+        // Free up a spot and promote waitlisted player
+        $sessionService->cancelRegistration($r1, $owner, 'Dropped out');
+        $promoted = $sessionService->promoteNextWaitlisted($owner, $session->fresh());
+
+        $this->assertSame(RegistrationStatus::Registered, $promoted->status);
+        $this->assertNotNull($promoted->booking_id);
+        $this->assertSame(GroupSessionRegistration::PAYMENT_PENDING, $promoted->payment_status);
+        $this->assertSame(0.0, (float) $promoted->amount_paid);
+        $this->assertSame(BookingStatus::PendingVerification, $promoted->booking->status);
+        $this->assertMatchesRegularExpression('/^MR-\d{8}-[A-Z0-9]{8}$/', $promoted->booking->booking_code);
+    }
+
+    public function test_admin_business_manager_rejects_oversized_or_whitespace_owner_password(): void
+    {
+        $admin = User::factory()->superAdmin()->create();
+        $this->actingAs($admin);
+
+        // Oversized password (> 128 chars)
+        Livewire::test(BusinessManager::class)
+            ->set('newName', 'Big Pass Venue')
+            ->set('newCategory', 'sports_court')
+            ->set('newUnitLabel', 'Court')
+            ->set('newAddress', 'Main St., Ormoc City')
+            ->set('newContactPhone', '09171234567')
+            ->set('newUnitName', 'Court 1')
+            ->set('newOwnerName', 'Owner One')
+            ->set('newOwnerEmail', 'bigpass@myres.test')
+            ->set('newOwnerPassword', str_repeat('P', 129))
+            ->call('createBusiness')
+            ->assertHasErrors(['newOwnerPassword']);
+
+        // Whitespace-only password
+        Livewire::test(BusinessManager::class)
+            ->set('newName', 'Blank Pass Venue')
+            ->set('newCategory', 'sports_court')
+            ->set('newUnitLabel', 'Court')
+            ->set('newAddress', 'Main St., Ormoc City')
+            ->set('newContactPhone', '09171234567')
+            ->set('newUnitName', 'Court 1')
+            ->set('newOwnerName', 'Owner Two')
+            ->set('newOwnerEmail', 'blankpass@myres.test')
+            ->set('newOwnerPassword', '          ')
+            ->call('createBusiness')
+            ->assertHasErrors(['newOwnerPassword']);
+
+        $this->assertDatabaseMissing('users', ['email' => 'bigpass@myres.test']);
+        $this->assertDatabaseMissing('users', ['email' => 'blankpass@myres.test']);
+    }
+
+    public function test_midnight_range_search_open_slot_count_and_zero_length_scope_fix(): void
+    {
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-26 14:00:00', 'Asia/Manila'));
+
+        try {
+            // 1. DirectorySearchParser handles 10pm-12am and 22:00-00:00
+            $parser = app(DirectorySearchParser::class);
+            $todayManila = CarbonImmutable::now('Asia/Manila');
+
+            $parsed12 = $parser->parse('court 10pm-12am', $todayManila);
+            $this->assertSame('22:00:00', $parsed12['detected_time']);
+            $this->assertSame('00:00:00', $parsed12['detected_end_time']);
+            $this->assertSame(2, $parsed12['detected_duration_hours']);
+
+            $parsed24 = $parser->parse('court 22:00-00:00', $todayManila);
+            $this->assertSame('22:00:00', $parsed24['detected_time']);
+            $this->assertSame('00:00:00', $parsed24['detected_end_time']);
+            $this->assertSame(2, $parsed24['detected_duration_hours']);
+
+            // 2. countOpenSlotsByBusinessForDate with 22:00 + durationHours=2 returns 0 when 23:00-00:00 is booked
+            $business = Business::factory()->create([
+                'is_open_24_hours' => true,
+                'operating_open_time' => '00:00:00',
+                'operating_close_time' => '23:59:59',
+                'gcash_account_name' => 'Night Club',
+                'gcash_account_number' => '09171112222',
+                'accepted_payment_methods' => [PaymentMethod::GCash->value],
+            ]);
+            $unit = BookableUnit::factory()->for($business)->create(['name' => 'Court 1', 'rate' => 300]);
+            $today = '2026-12-26';
+
+            $countsBefore = app(SlotAvailabilityService::class)->countOpenSlotsByBusinessForDate(
+                collect([$business]),
+                $today,
+                '22:00:00',
+                null,
+                2,
+            );
+            $this->assertSame(1, $countsBefore[$business->id]);
+
+            app(SlotBookingService::class)->bookAvailableSlots($business, 'Late Book', '09179990011', [
+                ['bookable_unit_id' => $unit->id, 'date' => $today, 'start_time' => '23:00:00'],
+            ]);
+
+            $countsAfter = app(SlotAvailabilityService::class)->countOpenSlotsByBusinessForDate(
+                collect([$business]),
+                $today,
+                '22:00:00',
+                null,
+                2,
+            );
+            $this->assertSame(0, $countsAfter[$business->id]);
+
+            // 3. BookingSlot::scopeOverlappingTimeRange ignores zero-length 00:00:00 -> 00:00:00 rows
+            $dummyBooking = Booking::factory()->for($business)->create(['status' => BookingStatus::Confirmed]);
+            BookingSlot::factory()->create([
+                'booking_id' => $dummyBooking->id,
+                'bookable_unit_id' => $unit->id,
+                'date' => '2026-12-27',
+                'start_time' => '00:00:00',
+                'end_time' => '00:00:00',
+                'active_lock_key' => null,
+            ]);
+
+            $overlaps = BookingSlot::query()
+                ->where('bookable_unit_id', $unit->id)
+                ->whereDate('date', '2026-12-27')
+                ->overlappingTimeRange('10:00:00', '11:00:00')
+                ->count();
+            $this->assertSame(0, $overlaps);
+        } finally {
+            CarbonImmutable::setTestNow();
+        }
+    }
+
+    public function test_payment_history_summary_and_owner_reports_ledger_aggregates_handle_null_refund_status_and_all_states(): void
+    {
+        $business = Business::factory()->create();
+        $owner = User::factory()->businessOwner($business)->create();
+        $range = app(OwnerPaymentHistoryService::class)->resolveDateRange('month');
+
+        // Auto-confirmed (refund_status = NULL) -> 300
+        Booking::factory()->for($business)->create([
+            'booking_type' => BookingType::Standard,
+            'payment_method' => PaymentMethod::GCash,
+            'status' => BookingStatus::Confirmed,
+            'total_amount' => 300,
+            'payment_verified_at' => now(),
+            'payment_verified_by_user_id' => null,
+            'payment_denied_at' => null,
+            'refund_status' => null,
+        ]);
+
+        // Manually verified (refund_status = NULL) -> 500
+        Booking::factory()->for($business)->create([
+            'booking_type' => BookingType::Standard,
+            'payment_method' => PaymentMethod::Maya,
+            'status' => BookingStatus::Confirmed,
+            'total_amount' => 500,
+            'payment_verified_at' => now(),
+            'payment_verified_by_user_id' => $owner->id,
+            'payment_denied_at' => null,
+            'refund_status' => null,
+        ]);
+
+        // Pending verification -> 200
+        Booking::factory()->for($business)->create([
+            'booking_type' => BookingType::Standard,
+            'payment_method' => PaymentMethod::GCash,
+            'status' => BookingStatus::PendingVerification,
+            'total_amount' => 200,
+            'refund_status' => null,
+        ]);
+
+        // Refunded (approved) -> 400
+        Booking::factory()->for($business)->create([
+            'booking_type' => BookingType::Standard,
+            'payment_method' => PaymentMethod::GCash,
+            'status' => BookingStatus::Cancelled,
+            'total_amount' => 400,
+            'payment_verified_at' => now(),
+            'payment_verified_by_user_id' => $owner->id,
+            'refund_status' => RefundStatus::Approved,
+        ]);
+
+        // Denied -> 150
+        Booking::factory()->for($business)->create([
+            'booking_type' => BookingType::Standard,
+            'payment_method' => PaymentMethod::Maya,
+            'status' => BookingStatus::Cancelled,
+            'total_amount' => 150,
+            'payment_denied_at' => now(),
+            'refund_status' => null,
+        ]);
+
+        // Expired -> 250
+        Booking::factory()->for($business)->create([
+            'booking_type' => BookingType::Standard,
+            'payment_method' => PaymentMethod::GCash,
+            'status' => BookingStatus::Expired,
+            'total_amount' => 250,
+            'refund_status' => null,
+        ]);
+
+        $summary = app(OwnerPaymentHistoryService::class)->bookingSummary($business, $range);
+        $this->assertSame(800.0, $summary['verified_collected']);
+        $this->assertSame(1, $summary['pending_count']);
+        $this->assertSame(1, $summary['auto_confirmed_count']);
+        $this->assertSame(1, $summary['manually_verified_count']);
+        $this->assertSame(1, $summary['denied_count']);
+        $this->assertSame(1, $summary['expired_count']);
+        $this->assertSame(1, $summary['refunded_count']);
+
+        $this->actingAs($owner);
+        $component = Livewire::test(OwnerReports::class)
+            ->assertViewHas('ledgerTotals', function (array $totals): bool {
+                return $totals['count'] === 6
+                    && $totals['verified_income'] === 800.0
+                    && $totals['pending_qr'] === 200.0
+                    && $totals['refunded'] === 400.0;
+            });
+
+        $this->assertNotNull($component);
+    }
+
+    public function test_owner_sessions_labels_midnight_end_time_option(): void
+    {
+        $business = Business::factory()->create([
+            'is_open_24_hours' => true,
+            'operating_open_time' => '00:00:00',
+            'operating_close_time' => '23:59:59',
+            'group_sessions_enabled' => true,
+        ]);
+        BookableUnit::factory()->for($business)->create(['name' => 'Court 1']);
+        $owner = User::factory()->businessOwner($business)->create();
+
+        $this->actingAs($owner);
+
+        Livewire::test(OwnerSessions::class)
+            ->assertViewHas('endOptions', function (array $options): bool {
+                $midnight = collect($options)->firstWhere('value', '00:00:00');
+
+                return $midnight !== null && $midnight['label'] === '12:00 AM (Midnight)';
+            });
     }
 }

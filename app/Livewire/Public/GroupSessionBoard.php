@@ -13,6 +13,7 @@ use App\Services\GroupSessionService;
 use App\Services\NotificationService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 
@@ -76,23 +77,35 @@ class GroupSessionBoard extends Component
         }
         RateLimiter::hit($throttleKey, 60);
 
+        $this->session->loadMissing('business');
+
+        $allowedPaymentChoices = $this->session->supportsOnlinePayment()
+            ? array_map(
+                static fn (PaymentMethod $method): string => $method->value,
+                $this->session->business?->configuredPublicPaymentMethods() ?? [],
+            )
+            : [];
+        if ($this->session->allowsPayAtCourt()) {
+            $allowedPaymentChoices[] = PaymentMethod::OnSite->value;
+        }
+        $allowedPaymentChoices = array_values(array_unique($allowedPaymentChoices));
+
         $this->validate([
             'participantName' => ['required', 'string', 'min:2', 'max:100'],
             'contact' => ['required', 'string', 'size:11', new PhilippineMobileNumber],
             'skillLevel' => ['required', 'string', 'in:'.implode(',', array_keys(GroupSessionRegistration::SKILL_LEVELS))],
-            'paymentChoice' => ['nullable', 'string'],
+            'paymentChoice' => ['required', 'string', Rule::in($allowedPaymentChoices)],
         ], [
             'participantName.required' => 'Enter your name so the host can call you on court.',
             'participantName.min' => 'Name must be at least 2 characters.',
             'participantName.max' => 'Name may not exceed 100 characters.',
             'contact.required' => 'Enter your mobile number (used as your player reference).',
             'contact.size' => 'Enter a valid 11-digit Philippine mobile number starting with 09 (e.g. 09178882210).',
+            'paymentChoice.required' => 'Select a valid payment method for this session.',
+            'paymentChoice.in' => 'The selected payment method is not accepted for this session.',
         ]);
 
-        $chosenMethod = PaymentMethod::tryFrom($this->paymentChoice);
-        if (! $this->session->supportsOnlinePayment()) {
-            $chosenMethod = PaymentMethod::OnSite;
-        }
+        $chosenMethod = PaymentMethod::from($this->paymentChoice);
 
         try {
             $registration = $sessionService->registerParticipant(

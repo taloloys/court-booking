@@ -202,7 +202,7 @@
                                 </div>
                                 <h3 class="mt-2 text-lg font-bold text-myres-ink">{{ $session->title }}</h3>
                                 <p class="mt-1 text-xs text-myres-muted">
-                                    {{ $session->bookableUnit?->name }} · {{ $session->formattedDate() }} · <span class="font-mono">{{ $session->formattedTimeWindow() }}</span> · <strong class="text-myres-ink">{{ $session->formattedRate() }}</strong>
+                                    {{ $session->courtSummaryLabel() }} · {{ $session->formattedDate() }} · <span class="font-mono">{{ $session->formattedTimeWindow() }}</span> · <strong class="text-myres-ink">{{ $session->formattedRate() }}</strong>
                                 </p>
                             </div>
 

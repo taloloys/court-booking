@@ -155,7 +155,7 @@
                             On Deck &amp; Checked-In Queue ({{ $board['onDeck']->count() + $board['waitingQueue']->count() }})
                         </h2>
                         <span class="rounded-full bg-myres-accent-soft px-2.5 py-0.5 font-mono text-[11px] font-bold text-myres-accent">
-                            Next {{ $session->batch_size }} highlighted
+                            Next {{ $session->totalActiveCapacity() }} highlighted
                         </span>
                     </div>
 
@@ -163,7 +163,7 @@
                     @if ($allQueued->isNotEmpty())
                         <ul class="mt-4 flex flex-col gap-2">
                             @foreach ($allQueued as $idx => $player)
-                                @php $isOnDeck = $idx < $session->batch_size; @endphp
+                                @php $isOnDeck = $idx < $session->totalActiveCapacity(); @endphp
                                 <li wire:key="host-queue-{{ $player->id }}" class="flex items-center justify-between gap-3 rounded-2xl border px-3.5 py-2.5 {{ $isOnDeck ? 'border-myres-accent/35 bg-myres-accent-soft/45' : 'border-myres-border bg-myres-subtle' }}">
                                     <div class="flex items-center gap-3">
                                         <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-bold tabular-nums {{ $isOnDeck ? 'bg-myres-ink text-myres-accent-light' : 'bg-white text-myres-charcoal ring-1 ring-myres-border' }}">
@@ -368,13 +368,13 @@
                                         inputmode="numeric"
                                         pattern="09[0-9]{9}"
                                         minlength="11"
-                                        maxlength="11"
+                                        maxlength="20"
                                         data-digits-only
+                                        data-ph-mobile
                                         wire:model="walkInPhone"
                                         required
                                         title="Enter an 11-digit Philippine mobile number starting with 09 (e.g. 09175559001)"
                                         placeholder="09175559001"
-                                        oninput="let d=this.value.replace(/\D/g,'');if(d.startsWith('639'))d='0'+d.slice(2);this.value=d.slice(0,11);"
                                         aria-label="Walk-in participant phone"
                                         class="min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 font-mono text-xs placeholder:font-normal placeholder:text-myres-muted/45 focus:border-myres-accent focus:bg-myres-surface focus:outline-none"
                                     >

@@ -141,18 +141,33 @@ class OwnerReports extends Component
             $report['range']['end'],
         );
 
-        $ledgerSummaryRows = (clone $ledgerQuery)->setEagerLoads([])->get(['status', 'refund_status', 'total_amount']);
+        $successful = BookingStatus::successfulValues();
+        $successfulPlaceholders = implode(', ', array_fill(0, count($successful), '?'));
+        $refundApproved = RefundStatus::Approved->value;
+
+        $ledgerSummaryRow = (clone $ledgerQuery)
+            ->setEagerLoads([])
+            ->reorder()
+            ->toBase()
+            ->selectRaw(
+                "COUNT(*) as total_count,
+                COALESCE(SUM(CASE WHEN status IN ({$successfulPlaceholders}) AND (refund_status IS NULL OR refund_status != ?) THEN total_amount ELSE 0 END), 0) as verified_income,
+                COALESCE(SUM(CASE WHEN status = ? THEN total_amount ELSE 0 END), 0) as pending_qr,
+                COALESCE(SUM(CASE WHEN refund_status = ? THEN total_amount ELSE 0 END), 0) as refunded",
+                [
+                    ...$successful,
+                    $refundApproved,
+                    BookingStatus::PendingVerification->value,
+                    $refundApproved,
+                ],
+            )
+            ->first();
+
         $ledgerTotals = [
-            'count' => $ledgerSummaryRows->count(),
-            'verified_income' => (float) $ledgerSummaryRows
-                ->filter(fn (Booking $b) => $b->status->isSuccessful() && $b->refund_status !== RefundStatus::Approved)
-                ->sum('total_amount'),
-            'pending_qr' => (float) $ledgerSummaryRows
-                ->where('status', BookingStatus::PendingVerification)
-                ->sum('total_amount'),
-            'refunded' => (float) $ledgerSummaryRows
-                ->where('refund_status', RefundStatus::Approved)
-                ->sum('total_amount'),
+            'count' => (int) ($ledgerSummaryRow->total_count ?? 0),
+            'verified_income' => (float) ($ledgerSummaryRow->verified_income ?? 0),
+            'pending_qr' => (float) ($ledgerSummaryRow->pending_qr ?? 0),
+            'refunded' => (float) ($ledgerSummaryRow->refunded ?? 0),
         ];
 
         $ledgerBookings = $ledgerQuery->paginate(15, ['*'], 'ledgerPage');

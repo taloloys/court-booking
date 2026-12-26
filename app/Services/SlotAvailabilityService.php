@@ -391,8 +391,10 @@ class SlotAvailabilityService
         if ($normalizedEnd === null && $isClockStart && $durationHours !== null && $durationHours > 1) {
             [$h, $m] = array_map('intval', explode(':', $effectiveTime));
             $endMinutes = ($h * 60) + $m + ($durationHours * 60);
-            if ($endMinutes <= (23 * 60) + 59) {
-                $normalizedEnd = sprintf('%02d:%02d:00', intdiv($endMinutes, 60), $endMinutes % 60);
+            if ($endMinutes <= 1440) {
+                $normalizedEnd = $endMinutes === 1440
+                    ? '00:00:00'
+                    : sprintf('%02d:%02d:00', intdiv($endMinutes, 60), $endMinutes % 60);
             }
         }
 

@@ -126,7 +126,7 @@
                                     </span>
                                 </div>
                                 <div class="mt-1 text-xs text-myres-on-dark-muted">
-                                    {{ $upcoming->bookableUnit?->name }} · {{ $upcoming->formattedDate() }} · <span class="font-mono">{{ $upcoming->formattedTimeWindow() }}</span> · <strong class="text-myres-on-dark">{{ $upcoming->formattedRate() }}</strong>
+                                    {{ $upcoming->courtSummaryLabel() }} · {{ $upcoming->formattedDate() }} · <span class="font-mono">{{ $upcoming->formattedTimeWindow() }}</span> · <strong class="text-myres-on-dark">{{ $upcoming->formattedRate() }}</strong>
                                 </div>
                             </div>
                             <x-myres.button
@@ -1078,13 +1078,13 @@
                                 inputmode="numeric"
                                 pattern="09[0-9]{9}"
                                 minlength="11"
-                                maxlength="11"
+                                maxlength="20"
                                 data-digits-only
+                                data-ph-mobile
                                 wire:model="customerPhone"
                                 required
                                 title="Enter an 11-digit Philippine mobile number starting with 09 (e.g. 09175550194)"
                                 placeholder="09175550194"
-                                oninput="let d=this.value.replace(/\D/g,'');if(d.startsWith('639'))d='0'+d.slice(2);this.value=d.slice(0,11);"
                                 class="mt-1.5 min-h-12 w-full rounded-xl border border-myres-border bg-myres-subtle px-3.5 font-mono text-sm text-myres-charcoal placeholder:font-normal placeholder:text-myres-muted/45 focus:border-myres-accent focus:bg-myres-surface focus:outline-none"
                             >
                             @error('customerPhone')
@@ -1388,7 +1388,7 @@
                             </div>
                             <div>
                                 <label for="stay-customer-phone" class="block text-xs font-semibold text-myres-charcoal">Mobile Number</label>
-                                <input id="stay-customer-phone" type="tel" inputmode="numeric" pattern="09[0-9]{9}" minlength="11" maxlength="11" data-digits-only wire:model="customerPhone" required title="Enter an 11-digit Philippine mobile number starting with 09 (e.g. 09175550194)" placeholder="09175550194" oninput="let d=this.value.replace(/\D/g,'');if(d.startsWith('639'))d='0'+d.slice(2);this.value=d.slice(0,11);" class="mt-1 min-h-12 w-full rounded-xl border border-myres-border bg-myres-subtle px-3.5 font-mono text-sm">
+                                <input id="stay-customer-phone" type="tel" inputmode="numeric" pattern="09[0-9]{9}" minlength="11" maxlength="20" data-digits-only data-ph-mobile wire:model="customerPhone" required title="Enter an 11-digit Philippine mobile number starting with 09 (e.g. 09175550194)" placeholder="09175550194" class="mt-1 min-h-12 w-full rounded-xl border border-myres-border bg-myres-subtle px-3.5 font-mono text-sm">
                                 @error('customerPhone') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                             </div>
 
@@ -1535,13 +1535,13 @@
                                 inputmode="numeric"
                                 pattern="09[0-9]{9}"
                                 minlength="11"
-                                maxlength="11"
+                                maxlength="20"
                                 data-digits-only
+                                data-ph-mobile
                                 wire:model="customerPhone"
                                 required
                                 title="Enter an 11-digit Philippine mobile number starting with 09 (e.g. 09175550194)"
                                 placeholder="09175550194"
-                                oninput="let d=this.value.replace(/\D/g,'');if(d.startsWith('639'))d='0'+d.slice(2);this.value=d.slice(0,11);"
                                 class="mt-1 min-h-12 w-full rounded-xl border border-myres-border bg-myres-subtle px-3.5 font-mono text-sm text-myres-charcoal placeholder:font-normal placeholder:text-myres-muted/45 focus:border-myres-accent focus:bg-myres-surface focus:outline-none"
                             >
                             @error('customerPhone')
@@ -1670,13 +1670,13 @@
                                 inputmode="numeric"
                                 pattern="09[0-9]{9}"
                                 minlength="11"
-                                maxlength="11"
+                                maxlength="20"
                                 data-digits-only
+                                data-ph-mobile
                                 wire:model="waitlistPhone"
                                 required
                                 title="Enter an 11-digit Philippine mobile number starting with 09 (e.g. 09182304411)"
                                 placeholder="09182304411"
-                                oninput="let d=this.value.replace(/\D/g,'');if(d.startsWith('639'))d='0'+d.slice(2);this.value=d.slice(0,11);"
                                 class="mt-1 min-h-12 w-full rounded-xl border border-myres-border bg-myres-subtle px-3.5 font-mono text-sm text-myres-charcoal placeholder:font-normal placeholder:text-myres-muted/45 focus:border-myres-accent focus:bg-myres-surface focus:outline-none"
                             >
                             @error('waitlistPhone')
