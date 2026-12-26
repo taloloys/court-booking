@@ -71,7 +71,7 @@ class OwnerReportService
         $bookingsQuery = Booking::query()
             ->with(['slots.bookableUnit'])
             ->where('business_id', $business->id)
-            ->where('booking_type', '!=', BookingType::GroupSession->value);
+            ->excludingOpenPlayBlocks();
 
         if ($range['start'] !== null && $range['end'] !== null) {
             $appTimezone = config('app.timezone', 'Asia/Manila');
@@ -87,7 +87,7 @@ class OwnerReportService
         // Lifetime verified net income strictly scoped to this business
         $lifetimeNetIncome = (float) Booking::query()
             ->where('business_id', $business->id)
-            ->where('booking_type', '!=', BookingType::GroupSession->value)
+            ->excludingOpenPlayBlocks()
             ->whereIn('status', BookingStatus::successfulValues())
             ->where(function ($q): void {
                 $q->whereNull('refund_status')
@@ -372,7 +372,7 @@ class OwnerReportService
 
         $grouped = Booking::query()
             ->where('business_id', $businessId)
-            ->where('booking_type', '!=', BookingType::GroupSession->value)
+            ->excludingOpenPlayBlocks()
             ->where('created_at', '>=', $start->timezone(config('app.timezone', 'Asia/Manila')))
             ->get(['id', 'status', 'refund_status', 'total_amount', 'created_at'])
             ->groupBy(fn (Booking $b) => $b->created_at->timezone('Asia/Manila')->toDateString());

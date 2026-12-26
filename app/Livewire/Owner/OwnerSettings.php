@@ -519,15 +519,17 @@ class OwnerSettings extends Component
         $this->packageError = null;
 
         $perUnit = $this->newPackages[$unitId] ?? null;
-        $label = is_array($perUnit) && trim((string) ($perUnit['label'] ?? '')) !== ''
-            ? (string) $perUnit['label']
-            : $this->newPackageLabel;
-        $durationMinutes = is_array($perUnit) && isset($perUnit['duration_hours']) && $perUnit['duration_hours'] !== '' && trim((string) ($perUnit['label'] ?? '')) !== ''
-            ? (int) round(((float) $perUnit['duration_hours']) * 60)
-            : (int) $this->newPackageDurationMinutes;
-        $price = is_array($perUnit) && isset($perUnit['price']) && trim((string) ($perUnit['label'] ?? '')) !== ''
-            ? $perUnit['price']
-            : $this->newPackagePrice;
+        if (is_array($perUnit)) {
+            $label = (string) ($perUnit['label'] ?? '');
+            $durationMinutes = isset($perUnit['duration_hours']) && $perUnit['duration_hours'] !== ''
+                ? (int) round(((float) $perUnit['duration_hours']) * 60)
+                : (int) ($perUnit['duration_minutes'] ?? 0);
+            $price = $perUnit['price'] ?? '';
+        } else {
+            $label = $this->newPackageLabel;
+            $durationMinutes = (int) $this->newPackageDurationMinutes;
+            $price = $this->newPackagePrice;
+        }
 
         $validator = validator([
             'label' => $label,
@@ -989,7 +991,7 @@ class OwnerSettings extends Component
         $this->autoConfirmBookings = (bool) $this->business->auto_confirm_bookings;
         $this->paymentHoldMinutes = $this->business->payment_hold_minutes;
         $this->gcashAccountName = (string) ($this->business->gcash_account_name ?? '');
-        $this->gcashAccountNumber = preg_replace('/\D+/', '', (string) ($this->business->gcash_account_number ?? '')) ?? '';
+        $this->gcashAccountNumber = PhoneNormalizer::normalize((string) ($this->business->gcash_account_number ?? ''));
         $publicMethods = $this->business->publicPaymentMethods();
         $this->acceptedPaymentMethods = $publicMethods !== []
             ? array_map(static fn (PaymentMethod $m) => $m->value, $publicMethods)
@@ -1002,7 +1004,10 @@ class OwnerSettings extends Component
             $entry = is_array($savedAccounts[$methodCase->value] ?? null) ? $savedAccounts[$methodCase->value] : [];
             $bankName = trim((string) ($entry['bank_name'] ?? ''));
             $acctName = trim((string) ($entry['account_name'] ?? ''));
-            $acctNumber = preg_replace('/\D+/', '', trim((string) ($entry['account_number'] ?? ''))) ?? '';
+            $rawAcctNumber = trim((string) ($entry['account_number'] ?? ''));
+            $acctNumber = $methodCase === PaymentMethod::BankTransfer
+                ? (preg_replace('/\D+/', '', $rawAcctNumber) ?? '')
+                : PhoneNormalizer::normalize($rawAcctNumber);
 
             $this->paymentAccounts[$methodCase->value] = [
                 'bank_name' => $bankName,

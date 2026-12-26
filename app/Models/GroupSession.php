@@ -157,6 +157,22 @@ class GroupSession extends Model
         return $this->hasMany(GroupSessionRegistration::class, 'group_session_id')->orderBy('queue_number');
     }
 
+    public function resolvedEndAt(): ?CarbonImmutable
+    {
+        if ($this->session_date === null || ! $this->end_time) {
+            return null;
+        }
+
+        $normalizedEnd = BookingSlot::normalizeTime((string) $this->end_time);
+        $date = CarbonImmutable::parse($this->session_date->toDateString(), 'Asia/Manila')->startOfDay();
+
+        if ($normalizedEnd === '00:00:00') {
+            return $date->addDay();
+        }
+
+        return CarbonImmutable::parse($date->toDateString().' '.$normalizedEnd, 'Asia/Manila');
+    }
+
     public function isAcceptingRegistrations(): bool
     {
         if (! in_array($this->status, [
@@ -167,11 +183,9 @@ class GroupSession extends Model
             return false;
         }
 
-        if ($this->session_date !== null && $this->end_time) {
-            $sessionEnd = CarbonImmutable::parse($this->session_date->toDateString().' '.$this->end_time, 'Asia/Manila');
-            if ($sessionEnd->lessThanOrEqualTo(CarbonImmutable::now('Asia/Manila'))) {
-                return false;
-            }
+        $sessionEnd = $this->resolvedEndAt();
+        if ($sessionEnd !== null && $sessionEnd->lessThanOrEqualTo(CarbonImmutable::now('Asia/Manila'))) {
+            return false;
         }
 
         return true;

@@ -3,6 +3,7 @@
 namespace App\Livewire\Owner;
 
 use App\Enums\BookingStatus;
+use App\Enums\BookingType;
 use App\Enums\PaymentDenialReason;
 use App\Enums\PricingModel;
 use App\Enums\RefundStatus;
@@ -11,6 +12,7 @@ use App\Enums\SubscriptionPaymentStatus;
 use App\Http\Middleware\EnsureOwnerHasBusinessAccess;
 use App\Models\BookableUnit;
 use App\Models\Booking;
+use App\Models\BookingSlot;
 use App\Models\Business;
 use App\Models\User;
 use App\Services\BusinessPaymentSettingsService;
@@ -955,6 +957,44 @@ class OwnerAgenda extends Component
             }
         }
 
+        // Include Open Play participant QR holds (which have no booking_slots rows)
+        if ($canVerifyQrPayments) {
+            $openPlayPendingBookings = Booking::query()
+                ->with('groupSessionRegistrations.session')
+                ->where('business_id', $this->business->id)
+                ->where('booking_type', BookingType::GroupSession->value)
+                ->whereHas('groupSessionRegistrations')
+                ->where('status', BookingStatus::PendingVerification->value)
+                ->orderBy('created_at')
+                ->get();
+
+            foreach ($openPlayPendingBookings as $opBooking) {
+                if (isset($pendingVerificationsByBooking[$opBooking->id])) {
+                    continue;
+                }
+                $opReg = $opBooking->groupSessionRegistrations->first();
+                $opSession = $opReg?->session;
+                $opStartLabel = $opSession !== null
+                    ? CarbonImmutable::parse((string) $opSession->start_time)->format('h:i A')
+                    : ($opBooking->created_at?->timezone('Asia/Manila')->format('M j, h:i A') ?? 'Session');
+
+                $pendingVerificationsByBooking[$opBooking->id] = [
+                    'unit_name' => $opSession?->title ?? ($this->business->session_label ?: 'Open Play'),
+                    'slot' => [
+                        'start_label' => $opStartLabel,
+                        'date' => $opSession?->session_date?->toDateString() ?? $this->date,
+                    ],
+                    'booking' => [
+                        'id' => $opBooking->id,
+                        'booking_code' => $opBooking->booking_code,
+                        'customer_name' => $opBooking->customer_name,
+                        'has_payment_proof' => is_string($opBooking->payment_proof_path) && $opBooking->payment_proof_path !== '',
+                    ],
+                    'slot_count' => 1,
+                ];
+            }
+        }
+
         $pendingVerifications = array_values($pendingVerificationsByBooking);
         $awaitingCheckIn = array_values($awaitingCheckInByBooking);
 
@@ -981,7 +1021,7 @@ class OwnerAgenda extends Component
                 : null;
             $firstReschedSlot = $rescheduleBookingModel?->slots->first();
             $isRescheduleHalfHour = $firstReschedSlot !== null
-                && (int) CarbonImmutable::parse((string) $firstReschedSlot->start_time)->diffInMinutes(CarbonImmutable::parse((string) $firstReschedSlot->end_time)) === 30;
+                && BookingSlot::durationMinutesBetween((string) $firstReschedSlot->start_time, (string) $firstReschedSlot->end_time) === 30;
 
             if ($actor->isBusinessStaff()) {
                 $rescheduleUnits = array_values(array_filter(

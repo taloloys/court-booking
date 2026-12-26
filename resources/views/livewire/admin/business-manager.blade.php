@@ -413,7 +413,7 @@
                                     required
                                     title="Enter an 11-digit Philippine mobile number starting with 09 (e.g. 09178001234)"
                                     placeholder="09178001234"
-                                    oninput="this.value = this.value.replace(/\D/g, '').slice(0, 11);"
+                                    oninput="let d=this.value.replace(/\D/g,'');if(d.startsWith('639'))d='0'+d.slice(2);this.value=d.slice(0,11);"
                                     class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-3.5 font-mono text-sm placeholder:font-normal placeholder:text-myres-muted/45"
                                 >
                                 @error('newContactPhone') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
@@ -620,7 +620,7 @@
                                     required
                                     title="Enter an 11-digit Philippine mobile number starting with 09 (e.g. 09178001234)"
                                     placeholder="09178001234"
-                                    oninput="this.value = this.value.replace(/\D/g, '').slice(0, 11);"
+                                    oninput="let d=this.value.replace(/\D/g,'');if(d.startsWith('639'))d='0'+d.slice(2);this.value=d.slice(0,11);"
                                     class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-3.5 font-mono text-sm placeholder:font-normal placeholder:text-myres-muted/45"
                                 >
                                 @error('editContactPhone') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror

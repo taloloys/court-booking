@@ -35,7 +35,12 @@
             </div>
         @endif
 
-        <form wire:submit="submit" class="space-y-3.5">
+        <form
+            x-data="{ ownerPassword: '', ownerPasswordConfirmation: '', showPass: false, showConfirm: false }"
+            x-on:partner-app-submitted.window="ownerPassword = ''; ownerPasswordConfirmation = '';"
+            @submit.prevent="$wire.submit(ownerPassword, ownerPasswordConfirmation)"
+            class="space-y-3.5"
+        >
             {{-- Anti-spam honeypot --}}
             <div class="hidden" aria-hidden="true">
                 <label for="partner-website-hp">Website</label>
@@ -234,7 +239,7 @@
                         aria-required="true"
                         title="Enter an 11-digit Philippine mobile number starting with 09 (e.g. 09170000000)"
                         placeholder="09170000000"
-                        oninput="this.value = this.value.replace(/\D/g, '').slice(0, 11);"
+                        oninput="let d=this.value.replace(/\D/g,'');if(d.startsWith('639'))d='0'+d.slice(2);this.value=d.slice(0,11);"
                         class="mt-1 h-12 w-full rounded-[12px] border border-myres-border bg-myres-subtle px-3 font-mono text-sm text-myres-charcoal placeholder:font-normal placeholder:text-myres-muted/45 focus:border-myres-accent focus:bg-myres-surface focus:outline-none"
                     >
                     <p class="mt-1 text-[11px] text-myres-muted">11-digit PH mobile (09XXXXXXXXX).</p>
@@ -262,39 +267,39 @@
                 <span class="block text-xs font-bold text-myres-charcoal">Owner Portal Login Password <span class="text-slot-danger-fg" aria-hidden="true">*</span></span>
                 <p class="mt-0.5 text-[11px] text-myres-muted">Set the password you'll use with your Work Email to sign in as soon as your business is approved.</p>
                 <div class="mt-2.5 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div x-data="{ show: false }">
+                    <div>
                         <label for="pa-owner-password" class="block text-[11px] font-semibold text-myres-charcoal">Password</label>
                         <div class="relative mt-1">
                             <input
                                 id="pa-owner-password"
-                                :type="show ? 'text' : 'password'"
+                                :type="showPass ? 'text' : 'password'"
                                 minlength="8"
                                 maxlength="128"
-                                wire:model="ownerPassword"
+                                x-model="ownerPassword"
                                 required
                                 autocomplete="new-password"
                                 placeholder="Minimum 8 characters"
                                 class="h-11 w-full rounded-[12px] border border-myres-border bg-myres-surface px-3 pr-14 text-sm text-myres-charcoal placeholder:text-myres-muted/45 focus:border-myres-accent focus:outline-none"
                             >
-                            <button type="button" @click="show = !show" class="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer text-xs font-semibold text-myres-muted hover:text-myres-ink" x-text="show ? 'Hide' : 'Show'">Show</button>
+                            <button type="button" @click="showPass = !showPass" class="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer text-xs font-semibold text-myres-muted hover:text-myres-ink" x-text="showPass ? 'Hide' : 'Show'">Show</button>
                         </div>
                         @error('ownerPassword') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                     </div>
-                    <div x-data="{ show: false }">
+                    <div>
                         <label for="pa-owner-password-confirm" class="block text-[11px] font-semibold text-myres-charcoal">Confirm Password</label>
                         <div class="relative mt-1">
                             <input
                                 id="pa-owner-password-confirm"
-                                :type="show ? 'text' : 'password'"
+                                :type="showConfirm ? 'text' : 'password'"
                                 minlength="8"
                                 maxlength="128"
-                                wire:model="ownerPasswordConfirmation"
+                                x-model="ownerPasswordConfirmation"
                                 required
                                 autocomplete="new-password"
                                 placeholder="Re-enter password"
                                 class="h-11 w-full rounded-[12px] border border-myres-border bg-myres-surface px-3 pr-14 text-sm text-myres-charcoal placeholder:text-myres-muted/45 focus:border-myres-accent focus:outline-none"
                             >
-                            <button type="button" @click="show = !show" class="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer text-xs font-semibold text-myres-muted hover:text-myres-ink" x-text="show ? 'Hide' : 'Show'">Show</button>
+                            <button type="button" @click="showConfirm = !showConfirm" class="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer text-xs font-semibold text-myres-muted hover:text-myres-ink" x-text="showConfirm ? 'Hide' : 'Show'">Show</button>
                         </div>
                         @error('ownerPasswordConfirmation') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                     </div>

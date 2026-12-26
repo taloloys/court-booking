@@ -84,12 +84,21 @@
 <div @if ($shouldPoll) wire:poll.10s="refreshPass" @endif>
     <section class="mx-auto max-w-2xl px-4 py-8 sm:px-6 lg:px-8">
         <div class="no-print mb-5 flex flex-wrap items-center justify-between gap-2">
-            <a href="{{ $booking->business ? route('businesses.show', ['business' => $booking->business->slug]) : route('businesses.index') }}" class="inline-flex min-h-11 items-center gap-1.5 text-xs font-semibold text-myres-ink hover:text-myres-accent">
-                <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M16 10H4M9 5l-5 5 5 5"/>
-                </svg>
-                <span>Back to {{ $booking->business?->name ?? 'Partner Businesses' }}</span>
-            </a>
+            @if (! empty($openPlaySession))
+                <a href="{{ route('sessions.show', ['session' => $openPlaySession->slug]) }}" class="inline-flex min-h-11 items-center gap-1.5 text-xs font-semibold text-myres-ink hover:text-myres-accent">
+                    <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M16 10H4M9 5l-5 5 5 5"/>
+                    </svg>
+                    <span>Back to {{ $openPlaySession->title }} Board</span>
+                </a>
+            @else
+                <a href="{{ $booking->business ? route('businesses.show', ['business' => $booking->business->slug]) : route('businesses.index') }}" class="inline-flex min-h-11 items-center gap-1.5 text-xs font-semibold text-myres-ink hover:text-myres-accent">
+                    <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M16 10H4M9 5l-5 5 5 5"/>
+                    </svg>
+                    <span>Back to {{ $booking->business?->name ?? 'Partner Businesses' }}</span>
+                </a>
+            @endif
 
             <span class="inline-flex items-center gap-1.5 rounded-full border border-myres-border bg-myres-surface px-3 py-1 font-mono text-[11px] font-semibold text-myres-muted">
                 <span class="h-1.5 w-1.5 rounded-full {{ $isTerminal ? 'bg-myres-muted' : 'animate-pulse bg-slot-available-border' }}"></span>
@@ -444,9 +453,26 @@
                         <dd class="text-right font-mono text-xs font-bold text-myres-charcoal tabular-nums">{{ $displayDate }}</dd>
                     </div>
                     <div class="py-3.5">
-                        <dt class="text-xs font-medium text-myres-muted">{{ $booking->isStayBooking() ? 'Stay Details' : 'Reserved '.($booking->business?->unitLabelPlural() ?? 'Slots') }}</dt>
+                        <dt class="text-xs font-medium text-myres-muted">{{ ! empty($openPlaySession) ? ($booking->business?->session_label ?: 'Open Play').' Session' : ($booking->isStayBooking() ? 'Stay Details' : 'Reserved '.($booking->business?->unitLabelPlural() ?? 'Slots')) }}</dt>
                         <dd class="mt-2 space-y-2">
-                            @if ($booking->isStayBooking())
+                            @if (! empty($openPlaySession) && ! empty($openPlayRegistration))
+                                <div class="rounded-xl border border-myres-accent/25 bg-myres-accent-soft/55 p-4 text-xs">
+                                    <div class="flex flex-wrap items-center justify-between gap-2">
+                                        <span class="font-bold text-myres-ink">{{ $openPlaySession->title }}</span>
+                                        <span class="rounded-full bg-myres-accent px-2.5 py-0.5 font-mono text-[11px] font-bold text-white tabular-nums">
+                                            Queue #{{ $openPlayRegistration->queue_number }}
+                                        </span>
+                                    </div>
+                                    <div class="mt-1.5 text-myres-charcoal">
+                                        {{ $openPlaySession->courtSummaryLabel() }} · {{ $openPlaySession->formattedDate() }} · <span class="font-mono font-semibold">{{ $openPlaySession->formattedTimeWindow() }}</span>
+                                    </div>
+                                    <div class="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-myres-muted">
+                                        <span class="rounded-full border border-myres-border bg-myres-surface px-2 py-0.5 font-semibold text-myres-charcoal">{{ $openPlaySession->skillTierLabel() }}</span>
+                                        <span class="rounded-full border border-myres-border bg-myres-surface px-2 py-0.5 font-semibold text-myres-charcoal">{{ $openPlaySession->rotationModeLabel() }}</span>
+                                        <a href="{{ route('sessions.show', ['session' => $openPlaySession->slug]) }}" class="no-print font-bold text-myres-accent hover:underline">View Live Board →</a>
+                                    </div>
+                                </div>
+                            @elseif ($booking->isStayBooking())
                                 @php
                                     $stayUnit = $booking->slots->first()?->bookableUnit;
                                     $stayUnitName = $stayUnit?->name ?? ($booking->business?->unit_label ?? 'Room');

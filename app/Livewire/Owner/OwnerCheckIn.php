@@ -3,7 +3,6 @@
 namespace App\Livewire\Owner;
 
 use App\Enums\BookingStatus;
-use App\Enums\BookingType;
 use App\Enums\StaffPermission;
 use App\Exceptions\InvalidBookingStateException;
 use App\Http\Middleware\EnsureOwnerHasBusinessAccess;
@@ -72,9 +71,9 @@ class OwnerCheckIn extends Component
         $this->consumableError = null;
 
         $booking = Booking::query()
-            ->with('slots.bookableUnit')
+            ->with(['slots.bookableUnit', 'groupSessionRegistrations.session'])
             ->where('business_id', $this->business->id)
-            ->where('booking_type', BookingType::Standard->value)
+            ->publicPasses()
             ->findOrFail($bookingId);
 
         $this->populateVerifiedDetails($booking);
@@ -193,9 +192,9 @@ class OwnerCheckIn extends Component
         $actor = $this->authorizeOwnerAction();
 
         $recentCheckIns = Booking::query()
-            ->with('slots.bookableUnit')
+            ->with(['slots.bookableUnit', 'groupSessionRegistrations.session'])
             ->where('business_id', $this->business->id)
-            ->where('booking_type', BookingType::Standard->value)
+            ->publicPasses()
             ->where('status', BookingStatus::CheckedIn->value)
             ->latest('updated_at')
             ->limit(6)
@@ -253,9 +252,9 @@ class OwnerCheckIn extends Component
         $this->bookingCode = $code;
 
         $booking = Booking::query()
-            ->with('slots.bookableUnit')
+            ->with(['slots.bookableUnit', 'groupSessionRegistrations.session'])
             ->where('business_id', $this->business->id)
-            ->where('booking_type', BookingType::Standard->value)
+            ->publicPasses()
             ->where('booking_code', $code)
             ->first();
 
@@ -301,18 +300,25 @@ class OwnerCheckIn extends Component
         $isDifferentDate = $slotDates->isNotEmpty() && ! $slotDates->contains($todayManila);
         $scheduledDateLabel = $booking->slots->first()?->date?->format('D, M j, Y');
 
-        $summary = $booking->isStayBooking() && $booking->staySummaryLabel()
-            ? (($booking->slots->first()?->bookableUnit?->name ?? 'Room').' · '.$booking->staySummaryLabel())
-            : $booking->slots
-                ->map(fn ($s) => ($s->date ? $s->date->format('M j, Y').' · ' : '').($s->bookableUnit?->name ?? 'Unit').' · '.$s->formattedTimeRange())
-                ->implode(' | ');
+        $openPlayReg = $booking->isOpenPlayParticipantBooking()
+            ? $booking->groupSessionRegistrations->first()
+            : null;
+        $openPlaySession = $openPlayReg?->session;
+
+        $summary = $openPlaySession !== null
+            ? ($openPlaySession->title.' · Queue #'.($openPlayReg?->queue_number ?? '—').' · '.$openPlaySession->formattedDate().' · '.$openPlaySession->formattedTimeWindow())
+            : ($booking->isStayBooking() && $booking->staySummaryLabel()
+                ? (($booking->slots->first()?->bookableUnit?->name ?? 'Room').' · '.$booking->staySummaryLabel())
+                : $booking->slots
+                    ->map(fn ($s) => ($s->date ? $s->date->format('M j, Y').' · ' : '').($s->bookableUnit?->name ?? 'Unit').' · '.$s->formattedTimeRange())
+                    ->implode(' | '));
 
         $this->verifiedDetails = [
             'booking_id' => $booking->id,
             'code' => $booking->booking_code,
             'customer_name' => $booking->customer_name,
             'status' => $booking->status->value,
-            'can_check_out' => $booking->canCheckOut(),
+            'can_check_out' => ! $booking->isOpenPlayParticipantBooking() && $booking->canCheckOut(),
             'is_stay' => $booking->isStayBooking(),
             'slots_summary' => $summary,
             'scheduled_date_label' => $scheduledDateLabel,

@@ -87,6 +87,10 @@ class GroupSessionService
         $normalizedStart = $start->format('H:i:s');
         $normalizedEnd = $end->format('H:i:s');
 
+        if ($business->isOpen24Hours() && $normalizedEnd === '00:00:00' && $normalizedStart !== '00:00:00') {
+            $end = $start->startOfDay()->addDay();
+        }
+
         if ($end->lessThanOrEqualTo($start)) {
             throw new InvalidSlotRequestException('Session end time must be after start time.');
         }
@@ -157,8 +161,7 @@ class GroupSessionService
                         ->where('bookable_unit_id', $lockedUnit->id)
                         ->whereDate('date', $normalizedDate)
                         ->whereNotNull('active_lock_key')
-                        ->where('start_time', '<', $normalizedEnd)
-                        ->where('end_time', '>', $normalizedStart)
+                        ->overlappingTimeRange($normalizedStart, $normalizedEnd)
                         ->first();
 
                     if ($conflictingSlot !== null) {
@@ -533,33 +536,88 @@ class GroupSessionService
         EnsureOwnerHasBusinessAccess::assertCanPerformAction($actor, $session->business_id, StaffPermission::HostOpenPlay);
 
         return DB::transaction(function () use ($actor, $registration, $session, $method): GroupSessionRegistration {
+            $lockedSession = GroupSession::query()->whereKey($session->id)->lockForUpdate()->firstOrFail();
+            if (! $lockedSession->isAcceptingRegistrations()) {
+                throw new InvalidBookingStateException('Cannot record payments for a completed or cancelled session.');
+            }
+
             $lockedReg = GroupSessionRegistration::query()->whereKey($registration->id)->lockForUpdate()->firstOrFail();
+
+            if (in_array($lockedReg->status, [RegistrationStatus::Cancelled, RegistrationStatus::Waitlist], true)) {
+                throw new InvalidBookingStateException('Cannot mark a cancelled or waitlisted registration as paid.');
+            }
 
             if ($lockedReg->payment_status === GroupSessionRegistration::PAYMENT_PAID) {
                 return $lockedReg;
             }
 
-            $amount = (float) $session->rate_per_participant;
+            $linkedBooking = $lockedReg->booking_id !== null
+                ? Booking::query()->whereKey($lockedReg->booking_id)->lockForUpdate()->first()
+                : null;
+
+            $approvingPendingQrBooking = $linkedBooking !== null
+                && $linkedBooking->status === BookingStatus::PendingVerification;
+
+            if ($approvingPendingQrBooking) {
+                EnsureOwnerHasBusinessAccess::assertCanPerformAction(
+                    $actor,
+                    $session->business_id,
+                    StaffPermission::VerifyQrPayments,
+                );
+
+                if ($linkedBooking->isHoldExpired()) {
+                    throw new InvalidBookingStateException('This player\'s online payment hold has already expired.');
+                }
+            }
+
+            $amount = (float) $lockedSession->rate_per_participant;
+            $effectiveMethod = ($approvingPendingQrBooking && $linkedBooking->payment_submitted_at !== null && $linkedBooking->payment_method !== null)
+                ? $linkedBooking->payment_method
+                : $method;
+
             $lockedReg->update([
                 'payment_status' => GroupSessionRegistration::PAYMENT_PAID,
-                'payment_method' => $method->value,
+                'payment_method' => $effectiveMethod->value,
                 'amount_paid' => $amount,
                 'paid_at' => now(),
             ]);
 
+            if ($approvingPendingQrBooking) {
+                $linkedBooking->update([
+                    'status' => BookingStatus::Confirmed,
+                    'hold_expires_at' => null,
+                    'payment_method' => $effectiveMethod,
+                    'payment_verified_at' => now(),
+                    'payment_verified_by_user_id' => $actor->id,
+                ]);
+
+                $this->auditLogger->log(
+                    user: $actor,
+                    business: $lockedSession->business_id,
+                    action: 'payment.approved',
+                    subject: "Booking {$linkedBooking->booking_code}",
+                    oldValues: ['status' => BookingStatus::PendingVerification->value],
+                    newValues: [
+                        'status' => BookingStatus::Confirmed->value,
+                        'approved_via' => 'open_play_console',
+                        'payment_method' => $effectiveMethod->value,
+                    ],
+                );
+            }
+
             $this->auditLogger->log(
                 user: $actor,
-                business: $session->business_id,
+                business: $lockedSession->business_id,
                 action: 'group_session.payment_collected',
-                subject: "{$session->title} · #{$lockedReg->queue_number} {$lockedReg->participant_name}",
+                subject: "{$lockedSession->title} · #{$lockedReg->queue_number} {$lockedReg->participant_name}",
                 newValues: [
                     'amount_paid' => $amount,
-                    'payment_method' => $method->value,
+                    'payment_method' => $effectiveMethod->value,
                 ],
             );
 
             return $lockedReg->fresh();
-        });
+        }, attempts: 3);
     }
 
     /**
@@ -623,6 +681,10 @@ class GroupSessionService
                 throw new InvalidBookingStateException('Only confirmed registered players can be checked in. Promote waitlisted players first.');
             }
 
+            if (! $lockedSession->allowsPayAtCourt() && (float) $lockedSession->rate_per_participant > 0 && ! $lockedReg->isPaid()) {
+                throw new InvalidBookingStateException('Online payment must be verified before checking in for this session.');
+            }
+
             $nextOrder = ((int) GroupSessionRegistration::query()
                 ->where('group_session_id', $lockedSession->id)
                 ->max('rotation_order')) + 1;
@@ -631,6 +693,16 @@ class GroupSessionService
                 'status' => RegistrationStatus::CheckedIn,
                 'rotation_order' => $nextOrder,
             ]);
+
+            if ($lockedReg->booking_id !== null) {
+                $linkedBooking = Booking::query()->whereKey($lockedReg->booking_id)->lockForUpdate()->first();
+                if ($linkedBooking !== null && $linkedBooking->status === BookingStatus::Confirmed) {
+                    $linkedBooking->update([
+                        'status' => BookingStatus::CheckedIn,
+                        'checked_in_at' => $linkedBooking->checked_in_at ?? now(),
+                    ]);
+                }
+            }
 
             $this->auditLogger->log(
                 user: $actor,
@@ -642,7 +714,7 @@ class GroupSessionService
             );
 
             return $lockedReg->fresh();
-        });
+        }, attempts: 3);
     }
 
     /**
@@ -685,18 +757,28 @@ class GroupSessionService
 
             $stayingWinners = collect();
             $cycledOut = collect();
+            $maxWinnersPerCourt = max(1, (int) floor($batchSize / 2));
+            $winnersKeptPerCourt = [];
 
             foreach ($currentActive as $finished) {
+                $assignedUnitId = $finished->assigned_unit_id ?? $units->first()?->id;
+                $unitWinnerCount = $assignedUnitId !== null ? ($winnersKeptPerCourt[$assignedUnitId] ?? 0) : 0;
+
                 $canStay = $isWinnersStay
                     && in_array($finished->id, $winnerIds, true)
                     && ! $finished->is_paused
-                    && ((int) $finished->consecutive_wins) < 1;
+                    && ((int) $finished->consecutive_wins) < 1
+                    && $unitWinnerCount < $maxWinnersPerCourt;
 
                 if ($canStay) {
                     $finished->update([
                         'games_played' => $finished->games_played + 1,
                         'consecutive_wins' => ((int) $finished->consecutive_wins) + 1,
+                        'assigned_unit_id' => $assignedUnitId,
                     ]);
+                    if ($assignedUnitId !== null) {
+                        $winnersKeptPerCourt[$assignedUnitId] = $unitWinnerCount + 1;
+                    }
                     $stayingWinners->push($finished);
                 } else {
                     $tailOrder++;
@@ -798,10 +880,36 @@ class GroupSessionService
             }
 
             $oldStatus = $lockedReg->status->value;
+            $linkedBooking = $lockedReg->booking_id !== null
+                ? Booking::query()->whereKey($lockedReg->booking_id)->lockForUpdate()->first()
+                : null;
+
+            if ($actor === null && $linkedBooking !== null && in_array($linkedBooking->status, [BookingStatus::Confirmed, BookingStatus::CheckedIn], true)) {
+                throw new InvalidBookingStateException("Paid spots must be cancelled or refunded from your Digital Booking Pass ({$linkedBooking->booking_code}).");
+            }
+
             $lockedReg->update([
                 'status' => RegistrationStatus::Cancelled,
                 'rotation_order' => null,
+                'assigned_unit_id' => null,
+                'is_paused' => false,
             ]);
+
+            if ($linkedBooking !== null) {
+                if ($linkedBooking->status === BookingStatus::PendingVerification) {
+                    $linkedBooking->update([
+                        'status' => BookingStatus::Cancelled,
+                        'hold_expires_at' => null,
+                        'cancelled_reason' => $reason ?: 'Participant left Open Play session',
+                    ]);
+                } elseif ($actor !== null && $linkedBooking->status === BookingStatus::Confirmed) {
+                    $linkedBooking->update([
+                        'status' => BookingStatus::Cancelled,
+                        'hold_expires_at' => null,
+                        'cancelled_reason' => $reason ?: 'Removed from Open Play session by host',
+                    ]);
+                }
+            }
 
             if ($lockedSession->status === GroupSessionStatus::Full) {
                 $activeRosterCount = GroupSessionRegistration::query()
@@ -981,6 +1089,42 @@ class GroupSessionService
                     ->update(['active_lock_key' => null]);
             }
 
+            $participantRegs = GroupSessionRegistration::query()
+                ->where('group_session_id', $lockedSession->id)
+                ->where('status', '!=', RegistrationStatus::Cancelled->value)
+                ->lockForUpdate()
+                ->get();
+
+            $participantBookingIds = $participantRegs
+                ->pluck('booking_id')
+                ->filter()
+                ->all();
+
+            foreach ($participantRegs as $reg) {
+                $regUpdates = [
+                    'status' => RegistrationStatus::Cancelled,
+                    'rotation_order' => null,
+                    'assigned_unit_id' => null,
+                    'is_paused' => false,
+                ];
+                if ($reg->payment_status === GroupSessionRegistration::PAYMENT_PENDING) {
+                    $regUpdates['payment_status'] = GroupSessionRegistration::PAYMENT_UNPAID;
+                    $regUpdates['amount_paid'] = 0.0;
+                }
+                $reg->update($regUpdates);
+            }
+
+            if ($participantBookingIds !== []) {
+                Booking::query()
+                    ->whereIn('id', $participantBookingIds)
+                    ->whereIn('status', [BookingStatus::PendingVerification->value, BookingStatus::Confirmed->value])
+                    ->update([
+                        'status' => BookingStatus::Cancelled->value,
+                        'hold_expires_at' => null,
+                        'cancelled_reason' => $reason ?: 'Open Play session cancelled by owner',
+                    ]);
+            }
+
             $this->auditLogger->log(
                 user: $actor,
                 business: $lockedSession->business_id,
@@ -991,7 +1135,7 @@ class GroupSessionService
             );
 
             return $lockedSession->fresh(['business', 'bookableUnit', 'registrations']);
-        });
+        }, attempts: 3);
     }
 
     /**
@@ -1015,7 +1159,7 @@ class GroupSessionService
      */
     public function getBoardState(GroupSession $session): array
     {
-        $all = $session->registrations()->get();
+        $all = $session->registrations()->with(['assignedUnit', 'booking'])->get();
         $batchSize = max(2, (int) ($session->batch_size ?: 4));
         $half = (int) ceil($batchSize / 2);
 
@@ -1047,7 +1191,9 @@ class GroupSessionService
         $readyWaiting = $checkedInWaiting->where('is_paused', false)->values();
         $max = max(1, (int) $session->max_participants);
         $spotsLeft = max(0, $max - $activeRosterCount);
-        $paidRegs = $all->where('payment_status', GroupSessionRegistration::PAYMENT_PAID);
+        $paidRegs = $all
+            ->where('status', '!=', RegistrationStatus::Cancelled)
+            ->where('payment_status', GroupSessionRegistration::PAYMENT_PAID);
 
         return [
             'onCourt' => $onCourt,

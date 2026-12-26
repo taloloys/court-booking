@@ -3,6 +3,7 @@
     $isOwnerOrAdmin = $authUser?->isBusinessOwner() || $authUser?->isSuperAdmin();
     $business = $authUser?->business;
     $unitLabel = $business?->unit_label ?: 'Unit';
+    $videoVersion = config('myres.owner_guide_video_version', '2');
 
     $chapters = [
         [
@@ -165,14 +166,14 @@
                             controls
                             playsinline
                             preload="metadata"
-                            poster="{{ asset('videos/business-owner-guide-poster.jpg') }}?v={{ @filemtime(public_path('videos/business-owner-guide-poster.jpg')) ?: 2 }}"
+                            poster="{{ asset('videos/business-owner-guide-poster.jpg') }}?v={{ $videoVersion }}"
                             @timeupdate="syncChapter()"
                             @play="isPlaying = true"
                             @pause="isPlaying = false"
                             @ended="isPlaying = false"
                             class="aspect-video w-full bg-myres-ink-deep object-contain"
                         >
-                            <source src="{{ asset('videos/business-owner-guide.mp4') }}?v={{ @filemtime(public_path('videos/business-owner-guide.mp4')) ?: 2 }}" type="video/mp4">
+                            <source src="{{ asset('videos/business-owner-guide.mp4') }}?v={{ $videoVersion }}" type="video/mp4">
                             Your browser does not support HTML5 video playback. You can download the PDF manual above.
                         </video>
                     </div>

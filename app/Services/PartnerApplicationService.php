@@ -66,9 +66,18 @@ class PartnerApplicationService
                 $preferredModes = $category->defaultBookingModes();
             }
 
-            $rawPassword = trim((string) ($payload['owner_password'] ?? ''));
-            $hashedPassword = $rawPassword !== ''
-                ? (Hash::isHashed($rawPassword) ? $rawPassword : Hash::make($rawPassword))
+            $normalizedEmail = mb_strtolower(trim((string) ($payload['contact_email'] ?? '')));
+            if ($normalizedEmail !== '') {
+                $emailTaken = User::query()->whereRaw('LOWER(email) = ?', [$normalizedEmail])->exists()
+                    || PartnerApplication::query()->pending()->whereRaw('LOWER(contact_email) = ?', [$normalizedEmail])->exists();
+                if ($emailTaken) {
+                    throw new DomainException('This work email cannot be used for a new application right now. Please use another email or contact support.');
+                }
+            }
+
+            $rawPassword = (string) ($payload['owner_password'] ?? '');
+            $hashedPassword = trim($rawPassword) !== ''
+                ? Hash::make($rawPassword)
                 : null;
             $isOpen24Hours = (bool) ($payload['is_open_24_hours'] ?? false);
 
@@ -86,7 +95,7 @@ class PartnerApplicationService
                 'address' => trim((string) ($payload['address'] ?? '')),
                 'contact_name' => trim((string) ($payload['contact_name'] ?? '')),
                 'contact_phone' => trim((string) ($payload['contact_phone'] ?? '')),
-                'contact_email' => mb_strtolower(trim((string) ($payload['contact_email'] ?? ''))),
+                'contact_email' => $normalizedEmail,
                 'owner_password' => $hashedPassword,
                 'notes' => trim((string) ($payload['notes'] ?? '')) ?: null,
                 'status' => PartnerApplicationStatus::Pending,
@@ -141,13 +150,13 @@ class PartnerApplicationService
                 throw new DomainException("Cannot approve: a business named \"{$locked->business_name}\" is already listed. Decline this duplicate application instead.");
             }
 
-            $trimmedPassword = trim((string) $ownerPassword);
-            $effectivePassword = $trimmedPassword !== ''
-                ? $trimmedPassword
-                : (is_string($locked->owner_password) ? trim($locked->owner_password) : '');
+            $rawOverridePassword = (string) ($ownerPassword ?? '');
+            $effectivePassword = trim($rawOverridePassword) !== ''
+                ? $rawOverridePassword
+                : (is_string($locked->owner_password) ? $locked->owner_password : '');
             $normalizedEmail = mb_strtolower(trim((string) $locked->contact_email));
             $createOwnerEmail = '';
-            if ($effectivePassword !== '' && $normalizedEmail !== '' && ! User::query()->whereRaw('LOWER(email) = ?', [$normalizedEmail])->exists()) {
+            if (trim($effectivePassword) !== '' && $normalizedEmail !== '' && ! User::query()->whereRaw('LOWER(email) = ?', [$normalizedEmail])->exists()) {
                 $createOwnerEmail = $normalizedEmail;
             }
 
@@ -226,6 +235,7 @@ class PartnerApplicationService
 
             $locked->update([
                 'status' => PartnerApplicationStatus::Approved,
+                'owner_password' => null,
                 'approved_business_id' => $business->id,
                 'reviewed_by_user_id' => $actor->id,
                 'reviewed_at' => now(),
@@ -291,6 +301,7 @@ class PartnerApplicationService
 
             $locked->update([
                 'status' => PartnerApplicationStatus::Rejected,
+                'owner_password' => null,
                 'reviewed_by_user_id' => $actor->id,
                 'reviewed_at' => now(),
                 'review_notes' => $trimmedReason,

@@ -179,7 +179,7 @@ class SlotAvailabilityService
 
                 if ($activeBooking === null && isset($activeRangesByUnit[$unit->id])) {
                     foreach ($activeRangesByUnit[$unit->id] as $range) {
-                        if ($range['start_time'] < $timeDef['end_time'] && $range['end_time'] > $timeDef['start_time']) {
+                        if (BookingSlot::rangesOverlap($range['start_time'], $range['end_time'], $timeDef['start_time'], $timeDef['end_time'])) {
                             $activeBooking = $range['booking'];
                             break;
                         }
@@ -189,7 +189,9 @@ class SlotAvailabilityService
                 $waitlist = $waitlistByCoord[$coord] ?? [];
 
                 $slotStart = CarbonImmutable::parse($normalizedDate.' '.$timeDef['start_time'], 'Asia/Manila');
-                $slotEnd = CarbonImmutable::parse($normalizedDate.' '.$timeDef['end_time'], 'Asia/Manila');
+                $slotEnd = $timeDef['end_time'] === '00:00:00'
+                    ? $slotStart->addDay()->startOfDay()
+                    : CarbonImmutable::parse($normalizedDate.' '.$timeDef['end_time'], 'Asia/Manila');
                 $isPast = $slotStart->lessThan($nowManila);
                 $hasEnded = $slotEnd->lessThanOrEqualTo($nowManila);
 
@@ -268,7 +270,7 @@ class SlotAvailabilityService
                     $hBooking = null;
                     if (isset($activeRangesByUnit[$unit->id])) {
                         foreach ($activeRangesByUnit[$unit->id] as $range) {
-                            if ($range['start_time'] < $hDef['end_time'] && $range['end_time'] > $hDef['start_time']) {
+                            if (BookingSlot::rangesOverlap($range['start_time'], $range['end_time'], $hDef['start_time'], $hDef['end_time'])) {
                                 $hBooking = $range['booking'];
                                 break;
                             }
@@ -394,7 +396,7 @@ class SlotAvailabilityService
             }
         }
 
-        $isExplicitRange = $isClockStart && $normalizedEnd !== null && $normalizedEnd > $effectiveTime;
+        $isExplicitRange = $isClockStart && $normalizedEnd !== null && BookingSlot::comparableEndTime($normalizedEnd) > $effectiveTime;
         $requiredMinutes = ($durationHours !== null && $durationHours > 1) ? $durationHours * 60 : null;
 
         $counts = [];
@@ -409,8 +411,9 @@ class SlotAvailabilityService
 
                 if ($isExplicitRange) {
                     $rangeSlots = [];
+                    $comparableTargetEnd = BookingSlot::comparableEndTime($normalizedEnd);
                     foreach ($times as $timeDef) {
-                        if ($timeDef['start_time'] >= $effectiveTime && $timeDef['end_time'] <= $normalizedEnd) {
+                        if ($timeDef['start_time'] >= $effectiveTime && BookingSlot::comparableEndTime($timeDef['end_time']) <= $comparableTargetEnd) {
                             $rangeSlots[] = $timeDef;
                         }
                     }
@@ -498,10 +501,8 @@ class SlotAvailabilityService
         $maxMinutes = $dailyLimit * 60;
 
         $requestedMinutes = 60;
-        if ($normalizedEnd !== null && $normalizedEnd > $normalizedStart) {
-            [$sh, $sm] = array_map('intval', explode(':', $normalizedStart));
-            [$eh, $em] = array_map('intval', explode(':', $normalizedEnd));
-            $requestedMinutes = max(30, (($eh * 60) + $em) - (($sh * 60) + $sm));
+        if ($normalizedEnd !== null && BookingSlot::comparableEndTime($normalizedEnd) > $normalizedStart) {
+            $requestedMinutes = max(30, BookingSlot::durationMinutesBetween($normalizedStart, $normalizedEnd));
         } elseif ($durationHours !== null && $durationHours >= 1) {
             $requestedMinutes = $durationHours * 60;
         }
@@ -907,7 +908,7 @@ class SlotAvailabilityService
     private function isRangeLocked(array $lockedRanges, string $startTime, string $endTime): bool
     {
         foreach ($lockedRanges as $range) {
-            if ($range['start_time'] < $endTime && $range['end_time'] > $startTime) {
+            if (BookingSlot::rangesOverlap($range['start_time'], $range['end_time'], $startTime, $endTime)) {
                 return true;
             }
         }
@@ -990,9 +991,7 @@ class SlotAvailabilityService
                 return false;
             }
 
-            [$sh, $sm] = array_map('intval', explode(':', $slot['start_time']));
-            [$eh, $em] = array_map('intval', explode(':', $slot['end_time']));
-            $accumulated += max(15, (($eh * 60) + $em) - (($sh * 60) + $sm));
+            $accumulated += max(15, BookingSlot::durationMinutesBetween($slot['start_time'], $slot['end_time']));
             $expectedStart = $slot['end_time'];
 
             if ($accumulated >= $requiredMinutes) {

@@ -4,9 +4,11 @@ namespace App\Services;
 
 use App\Enums\BookingStatus;
 use App\Enums\BookingType;
+use App\Enums\GroupSessionStatus;
 use App\Enums\PaymentDenialReason;
 use App\Enums\PaymentMethod;
 use App\Enums\RefundStatus;
+use App\Enums\RegistrationStatus;
 use App\Enums\StaffPermission;
 use App\Exceptions\AlreadyWaitlistedException;
 use App\Exceptions\DailyBookingLimitExceededException;
@@ -20,6 +22,7 @@ use App\Models\BookableUnit;
 use App\Models\Booking;
 use App\Models\BookingSlot;
 use App\Models\Business;
+use App\Models\GroupSession;
 use App\Models\GroupSessionRegistration;
 use App\Models\User;
 use App\Models\UserNotification;
@@ -72,6 +75,8 @@ class SlotBookingService
                 BookingSlot::query()
                     ->where('booking_id', $locked->id)
                     ->update(['active_lock_key' => null]);
+
+                $this->syncLinkedGroupSessionRegistration($locked, cancelRegistration: true, resetPayment: true);
 
                 $this->auditLogger->log(
                     user: null,
@@ -191,14 +196,13 @@ class SlotBookingService
                     }
                 }
 
-                // Atomic range-overlap guard (covers both exact 1h/30m matches and partial 30m<->1h overlaps)
+                // Atomic range-overlap guard (covers both exact 1h/30m matches, partial overlaps, and 23:00-00:00 midnight slots)
                 foreach ($normalizedRequests as $req) {
                     $overlappingExists = BookingSlot::query()
                         ->where('bookable_unit_id', $req['bookable_unit_id'])
                         ->whereDate('date', $req['date'])
                         ->whereNotNull('active_lock_key')
-                        ->where('start_time', '<', $req['end_time'])
-                        ->where('end_time', '>', $req['start_time'])
+                        ->overlappingTimeRange($req['start_time'], $req['end_time'])
                         ->exists();
 
                     if ($overlappingExists) {
@@ -437,6 +441,7 @@ class SlotBookingService
                 if ($locked->booking_type === BookingType::GroupSession) {
                     GroupSessionRegistration::query()
                         ->where('booking_id', $locked->id)
+                        ->where('status', '!=', RegistrationStatus::Cancelled->value)
                         ->update([
                             'payment_status' => GroupSessionRegistration::PAYMENT_PAID,
                             'payment_method' => $resolvedMethod->value,
@@ -564,6 +569,7 @@ class SlotBookingService
             if ($locked->booking_type === BookingType::GroupSession) {
                 GroupSessionRegistration::query()
                     ->where('booking_id', $locked->id)
+                    ->where('status', '!=', RegistrationStatus::Cancelled->value)
                     ->update([
                         'payment_status' => GroupSessionRegistration::PAYMENT_PAID,
                         'payment_method' => $locked->payment_method?->value ?? PaymentMethod::GCash->value,
@@ -644,6 +650,8 @@ class SlotBookingService
             BookingSlot::query()
                 ->where('booking_id', $locked->id)
                 ->update(['active_lock_key' => null]);
+
+            $this->syncLinkedGroupSessionRegistration($locked, cancelRegistration: true, resetPayment: true);
 
             $this->auditLogger->log(
                 user: $actor,
@@ -755,8 +763,7 @@ class SlotBookingService
                 ->where('bookable_unit_id', $lockedUnit->id)
                 ->whereDate('date', $normalizedSlot['date'])
                 ->whereNotNull('active_lock_key')
-                ->where('start_time', '<', $normalizedSlot['end_time'])
-                ->where('end_time', '>', $normalizedSlot['start_time'])
+                ->overlappingTimeRange($normalizedSlot['start_time'], $normalizedSlot['end_time'])
                 ->get()
                 ->filter(static fn (BookingSlot $slot): bool => $slot->booking !== null);
 
@@ -905,7 +912,7 @@ class SlotBookingService
                 throw new InvalidBookingStateException('This booking is already inactive.');
             }
 
-            if ($actor === null && $lockedBooking->booking_type !== BookingType::Standard) {
+            if ($actor === null && $lockedBooking->booking_type !== BookingType::Standard && ! $lockedBooking->isOpenPlayParticipantBooking()) {
                 throw new InvalidBookingStateException('Only standard customer reservations can be self-cancelled.');
             }
 
@@ -932,6 +939,8 @@ class SlotBookingService
             BookingSlot::query()
                 ->where('booking_id', $lockedBooking->id)
                 ->update(['active_lock_key' => null]);
+
+            $this->syncLinkedGroupSessionRegistration($lockedBooking, cancelRegistration: true, resetPayment: false);
 
             if ($oldStatus === BookingStatus::Waitlisted) {
                 foreach ($lockedBooking->slots as $slot) {
@@ -1031,8 +1040,7 @@ class SlotBookingService
                     ->where('bookable_unit_id', $lockedUnit->id)
                     ->whereDate('date', $normalizedDate)
                     ->whereNotNull('active_lock_key')
-                    ->where('start_time', '<', $normalizedEnd)
-                    ->where('end_time', '>', $normalizedStart)
+                    ->overlappingTimeRange($normalizedStart, $normalizedEnd)
                     ->exists();
 
                 if ($hasActiveBooking) {
@@ -1175,6 +1183,31 @@ class SlotBookingService
                 throw new InvalidBookingStateException('Only confirmed bookings can be checked in.');
             }
 
+            if ($locked->isOpenPlayParticipantBooking()) {
+                $linkedRegs = GroupSessionRegistration::query()
+                    ->where('booking_id', $locked->id)
+                    ->lockForUpdate()
+                    ->get();
+
+                foreach ($linkedRegs as $reg) {
+                    $session = GroupSession::query()->whereKey($reg->group_session_id)->lockForUpdate()->first();
+                    if ($reg->status === RegistrationStatus::Cancelled || ($session !== null && in_array($session->status, [GroupSessionStatus::Cancelled, GroupSessionStatus::Completed], true))) {
+                        throw new InvalidBookingStateException('Cannot check in a cancelled or ended Open Play pass.');
+                    }
+
+                    if ($reg->status === RegistrationStatus::Registered) {
+                        $nextOrder = ((int) GroupSessionRegistration::query()
+                            ->where('group_session_id', $reg->group_session_id)
+                            ->max('rotation_order')) + 1;
+
+                        $reg->update([
+                            'status' => RegistrationStatus::CheckedIn,
+                            'rotation_order' => $nextOrder,
+                        ]);
+                    }
+                }
+            }
+
             $locked->update([
                 'status' => BookingStatus::CheckedIn,
                 'checked_in_at' => $locked->checked_in_at ?? now(),
@@ -1215,7 +1248,7 @@ class SlotBookingService
             }
 
             return $fresh;
-        });
+        }, attempts: 3);
     }
 
     /**
@@ -1311,7 +1344,7 @@ class SlotBookingService
 
                 $firstOriginalSlot = $originalSlots->first();
                 $originalSlotDuration = $firstOriginalSlot !== null
-                    ? max(15, (int) CarbonImmutable::parse((string) $firstOriginalSlot->start_time)->diffInMinutes(CarbonImmutable::parse((string) $firstOriginalSlot->end_time)))
+                    ? max(15, BookingSlot::durationMinutesBetween((string) $firstOriginalSlot->start_time, (string) $firstOriginalSlot->end_time))
                     : max(15, (int) $lockedTargetUnit->slot_duration_minutes);
 
                 $requestedSlots = array_map(
@@ -1358,7 +1391,7 @@ class SlotBookingService
                                 BookingStatus::Waitlisted->value,
                             ]))
                         ->get(['start_time', 'end_time'])
-                        ->sum(static fn (BookingSlot $s): int => max(15, (int) CarbonImmutable::parse((string) $s->start_time)->diffInMinutes(CarbonImmutable::parse((string) $s->end_time))));
+                        ->sum(static fn (BookingSlot $s): int => max(15, BookingSlot::durationMinutesBetween((string) $s->start_time, (string) $s->end_time)));
 
                     $requestedMinutes = array_reduce(
                         $normalizedRequests,
@@ -1380,8 +1413,7 @@ class SlotBookingService
                         ->whereDate('date', $req['date'])
                         ->whereNotNull('active_lock_key')
                         ->where('booking_id', '!=', $lockedBooking->id)
-                        ->where('start_time', '<', $req['end_time'])
-                        ->where('end_time', '>', $req['start_time'])
+                        ->overlappingTimeRange($req['start_time'], $req['end_time'])
                         ->exists();
 
                     if ($takenByOther) {
@@ -1629,6 +1661,8 @@ class SlotBookingService
                 BookingSlot::query()
                     ->where('booking_id', $locked->id)
                     ->update(['active_lock_key' => null]);
+
+                $this->syncLinkedGroupSessionRegistration($locked, cancelRegistration: true, resetPayment: true);
             }
 
             $locked->update($updates);
@@ -1714,6 +1748,8 @@ class SlotBookingService
                 ->where('booking_id', $locked->id)
                 ->update(['active_lock_key' => null]);
 
+            $this->syncLinkedGroupSessionRegistration($locked, cancelRegistration: true, resetPayment: true);
+
             $this->auditLogger->log(
                 user: $actor,
                 business: $locked->business_id,
@@ -1793,10 +1829,7 @@ class SlotBookingService
 
         $totalMinutes = 0;
         foreach ($slots as $slot) {
-            $start = CarbonImmutable::parse((string) $slot->start_time);
-            $end = CarbonImmutable::parse((string) $slot->end_time);
-            $diff = (int) $start->diffInMinutes($end, false);
-            $totalMinutes += $diff > 0 ? $diff : 60;
+            $totalMinutes += BookingSlot::durationMinutesBetween((string) $slot->start_time, (string) $slot->end_time);
         }
 
         return $totalMinutes;
@@ -1894,8 +1927,7 @@ class SlotBookingService
                 if (
                     $prior['bookable_unit_id'] === $unitId
                     && $prior['date'] === $date
-                    && $prior['start_time'] < $endTime
-                    && $prior['end_time'] > $startTime
+                    && BookingSlot::rangesOverlap($prior['start_time'], $prior['end_time'], $startTime, $endTime)
                 ) {
                     throw new InvalidSlotRequestException('Duplicate or overlapping time slots cannot be selected.');
                 }
@@ -2108,8 +2140,10 @@ class SlotBookingService
                 ->first();
 
             if ($existingHalf !== null) {
-                $existingDuration = (int) CarbonImmutable::parse((string) $existingHalf->start_time)
-                    ->diffInMinutes(CarbonImmutable::parse((string) $existingHalf->end_time), false);
+                $existingDuration = BookingSlot::durationMinutesBetween(
+                    (string) $existingHalf->start_time,
+                    (string) $existingHalf->end_time,
+                );
 
                 if ($existingDuration === 30) {
                     $normalizedRequests[$idx]['unit_rate'] = max(
@@ -2165,6 +2199,75 @@ class SlotBookingService
         }
 
         throw new \RuntimeException('Unable to generate a unique booking code.');
+    }
+
+    private function syncLinkedGroupSessionRegistration(
+        Booking $lockedBooking,
+        bool $cancelRegistration,
+        bool $resetPayment = false,
+    ): void {
+        if (! $lockedBooking->isOpenPlayParticipantBooking()) {
+            return;
+        }
+
+        // Lock parent sessions in ascending ID order first to match GroupSessionService lock hierarchy
+        $sessionIds = GroupSessionRegistration::query()
+            ->where('booking_id', $lockedBooking->id)
+            ->pluck('group_session_id')
+            ->unique()
+            ->sort()
+            ->values()
+            ->all();
+
+        $lockedSessions = $sessionIds !== []
+            ? GroupSession::query()->whereIn('id', $sessionIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id')
+            : collect();
+
+        $registrations = GroupSessionRegistration::query()
+            ->where('booking_id', $lockedBooking->id)
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get();
+
+        foreach ($registrations as $registration) {
+            $updates = [];
+
+            if ($cancelRegistration && $registration->status !== RegistrationStatus::Cancelled) {
+                $updates['status'] = RegistrationStatus::Cancelled;
+                $updates['rotation_order'] = null;
+                $updates['assigned_unit_id'] = null;
+                $updates['is_paused'] = false;
+            }
+
+            if ($resetPayment) {
+                $updates['payment_status'] = GroupSessionRegistration::PAYMENT_UNPAID;
+                $updates['amount_paid'] = 0.0;
+                $updates['paid_at'] = null;
+            }
+
+            if ($updates !== []) {
+                $registration->update($updates);
+            }
+
+            if ($cancelRegistration) {
+                $session = $lockedSessions->get($registration->group_session_id);
+
+                if ($session !== null && $session->status === GroupSessionStatus::Full) {
+                    $activeRosterCount = GroupSessionRegistration::query()
+                        ->where('group_session_id', $session->id)
+                        ->whereIn('status', [
+                            RegistrationStatus::Registered->value,
+                            RegistrationStatus::CheckedIn->value,
+                            RegistrationStatus::Active->value,
+                        ])
+                        ->count();
+
+                    if ($activeRosterCount < $session->max_participants) {
+                        $session->update(['status' => GroupSessionStatus::Open]);
+                    }
+                }
+            }
+        }
     }
 
     private function isUniqueConstraintViolation(QueryException $e): bool

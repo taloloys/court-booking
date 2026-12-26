@@ -56,13 +56,19 @@ class PasswordResetController extends Controller
         $validated = $request->validate([
             'token' => ['required', 'string'],
             'email' => ['required', 'string', 'email'],
-            'password' => ['required', 'confirmed', PasswordRule::min(8)],
+            'password' => ['required', 'confirmed', 'max:128', PasswordRule::min(8)],
         ]);
 
         $email = mb_strtolower(trim($validated['email']));
 
         $targetUser = User::query()->whereRaw('LOWER(email) = ?', [$email])->first();
-        if ($targetUser !== null && ! $targetUser->isActive()) {
+        if (
+            $targetUser !== null
+            && ! $targetUser->isActive()
+            && Password::broker()->tokenExists($targetUser, $validated['token'])
+        ) {
+            Password::broker()->deleteToken($targetUser);
+
             return back()
                 ->withInput($request->only('email'))
                 ->withErrors(['email' => 'This account has been deactivated. Contact your Business Owner or Super Admin.']);

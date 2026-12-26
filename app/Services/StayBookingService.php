@@ -947,7 +947,7 @@ class StayBookingService
         foreach ($segments as $seg) {
             $dayLocks = $lockedByDate[$seg['date']] ?? [];
             foreach ($dayLocks as $lock) {
-                if ($lock['start_time'] < $seg['end_time'] && $lock['end_time'] > $seg['start_time']) {
+                if (BookingSlot::rangesOverlap($lock['start_time'], $lock['end_time'], $seg['start_time'], $seg['end_time'])) {
                     throw new SlotAlreadyTakenException(
                         message: 'This room is already booked during part of your selected stay window.',
                         bookableUnitId: $unitId,

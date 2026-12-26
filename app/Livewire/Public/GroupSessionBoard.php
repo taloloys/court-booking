@@ -148,11 +148,17 @@ class GroupSessionBoard extends Component
             return;
         }
 
-        $sessionService->cancelRegistration(
-            registration: $registration,
-            actor: null,
-            reason: 'Participant left session via public board',
-        );
+        try {
+            $sessionService->cancelRegistration(
+                registration: $registration,
+                actor: null,
+                reason: 'Participant left session via public board',
+            );
+        } catch (InvalidBookingStateException $e) {
+            $this->formError = $e->getMessage();
+
+            return;
+        }
 
         session()->forget($this->sessionKey());
         $this->session->refresh();

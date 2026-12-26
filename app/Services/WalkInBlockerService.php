@@ -82,8 +82,7 @@ class WalkInBlockerService
                     ->where('bookable_unit_id', $unit->id)
                     ->whereDate('date', $normalizedDate)
                     ->whereNotNull('active_lock_key')
-                    ->where('start_time', '<', $normalizedEnd)
-                    ->where('end_time', '>', $normalizedStart)
+                    ->overlappingTimeRange($normalizedStart, $normalizedEnd)
                     ->exists();
 
                 if ($hasOverlap) {

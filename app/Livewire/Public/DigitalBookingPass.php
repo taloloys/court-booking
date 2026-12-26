@@ -12,6 +12,7 @@ use App\Exceptions\InvalidSlotRequestException;
 use App\Exceptions\SlotAlreadyTakenException;
 use App\Models\BookableUnit;
 use App\Models\Booking;
+use App\Models\BookingSlot;
 use App\Models\UserNotification;
 use App\Services\ImageUploadService;
 use App\Services\NotificationService;
@@ -66,7 +67,7 @@ class DigitalBookingPass extends Component
 
     public function mount(Booking $booking, SlotBookingService $bookingService): void
     {
-        if ($booking->booking_type !== BookingType::Standard) {
+        if ($booking->booking_type !== BookingType::Standard && ! $booking->isOpenPlayParticipantBooking()) {
             abort(404);
         }
 
@@ -75,7 +76,12 @@ class DigitalBookingPass extends Component
             $booking->refresh();
         }
 
-        $this->booking = $booking->load(['business.activeUnits', 'slots.bookableUnit']);
+        $relations = ['business.activeUnits', 'slots.bookableUnit'];
+        if ($booking->isOpenPlayParticipantBooking()) {
+            $relations[] = 'groupSessionRegistrations.session.bookableUnits';
+            $relations[] = 'groupSessionRegistrations.session.bookableUnit';
+        }
+        $this->booking = $booking->load($relations);
         $publicMethods = $this->booking->business?->publicPaymentMethods() ?? PaymentMethod::publicOnlineCases();
         $this->selectedPaymentMethod = $this->booking->payment_method->requiresQrProof()
             ? $this->booking->payment_method->value
@@ -93,7 +99,12 @@ class DigitalBookingPass extends Component
             $bookingService->releaseExpiredHolds($this->booking->business_id);
         }
 
-        $this->booking->refresh()->load(['business.activeUnits', 'slots.bookableUnit']);
+        $relations = ['business.activeUnits', 'slots.bookableUnit'];
+        if ($this->booking->isOpenPlayParticipantBooking()) {
+            $relations[] = 'groupSessionRegistrations.session.bookableUnits';
+            $relations[] = 'groupSessionRegistrations.session.bookableUnit';
+        }
+        $this->booking->refresh()->load($relations);
     }
 
     public function submitPaymentProof(
@@ -378,16 +389,27 @@ class DigitalBookingPass extends Component
 
     public function render(QrCodeGenerator $qrCodeGenerator, SlotAvailabilityService $availabilityService): View
     {
-        $this->booking->loadMissing(['business.activeUnits', 'slots.bookableUnit']);
+        $relations = ['business.activeUnits', 'slots.bookableUnit'];
+        if ($this->booking->isOpenPlayParticipantBooking()) {
+            $relations[] = 'groupSessionRegistrations.session.bookableUnits';
+            $relations[] = 'groupSessionRegistrations.session.bookableUnit';
+        }
+        $this->booking->loadMissing($relations);
+
+        $isOpenPlayParticipant = $this->booking->isOpenPlayParticipantBooking();
+        $openPlayRegistration = $isOpenPlayParticipant
+            ? $this->booking->groupSessionRegistrations->first()
+            : null;
+        $openPlaySession = $openPlayRegistration?->session;
 
         $passUrl = route('bookings.pass', ['booking' => $this->booking->booking_code]);
         $canRevealCheckInQr = $this->booking->canRevealCheckInQr();
         $qrSvg = $canRevealCheckInQr ? $qrCodeGenerator->svg($passUrl, 184) : null;
 
         $firstSlot = $this->booking->slots->first();
-        $firstSlotDate = $firstSlot?->date;
+        $firstSlotDate = $firstSlot?->date ?? $openPlaySession?->session_date;
         $isHalfHourBooking = $firstSlot !== null
-            && (int) CarbonImmutable::parse((string) $firstSlot->start_time)->diffInMinutes(CarbonImmutable::parse((string) $firstSlot->end_time)) === 30;
+            && BookingSlot::durationMinutesBetween((string) $firstSlot->start_time, (string) $firstSlot->end_time) === 30;
         $business = $this->booking->business;
 
         $availableRescheduleSlots = [];
@@ -482,7 +504,9 @@ class DigitalBookingPass extends Component
             'needsMethodPicker' => ! $this->booking->payment_method->requiresQrProof(),
             'formattedPhone' => PhoneNormalizer::format($this->booking->phone),
             'displayDate' => $firstSlotDate ? $firstSlotDate->format('D, M j, Y') : $this->booking->created_at?->format('D, M j, Y'),
-            'canSelfCancel' => $this->booking->booking_type === BookingType::Standard
+            'openPlayRegistration' => $openPlayRegistration,
+            'openPlaySession' => $openPlaySession,
+            'canSelfCancel' => ($this->booking->booking_type === BookingType::Standard || $isOpenPlayParticipant)
                 && in_array($this->booking->status, [
                     BookingStatus::PendingVerification,
                     BookingStatus::Confirmed,

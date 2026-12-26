@@ -112,6 +112,41 @@ class Booking extends Model
             ->where('hold_expires_at', '<=', now());
     }
 
+    public function scopeExcludingOpenPlayBlocks(Builder $query): Builder
+    {
+        return $query->where(function (Builder $q): void {
+            $q->where('booking_type', '!=', BookingType::GroupSession->value)
+                ->orWhereHas('groupSessionRegistrations');
+        });
+    }
+
+    public function scopePublicPasses(Builder $query): Builder
+    {
+        return $query->where(function (Builder $q): void {
+            $q->where('booking_type', BookingType::Standard->value)
+                ->orWhere(function (Builder $sub): void {
+                    $sub->where('booking_type', BookingType::GroupSession->value)
+                        ->whereHas('groupSessionRegistrations');
+                });
+        });
+    }
+
+    public function isOpenPlayBlock(): bool
+    {
+        return $this->booking_type === BookingType::GroupSession && ! $this->isOpenPlayParticipantBooking();
+    }
+
+    public function isOpenPlayParticipantBooking(): bool
+    {
+        if ($this->booking_type !== BookingType::GroupSession) {
+            return false;
+        }
+
+        return $this->relationLoaded('groupSessionRegistrations')
+            ? $this->groupSessionRegistrations->isNotEmpty()
+            : $this->groupSessionRegistrations()->exists();
+    }
+
     public function business(): BelongsTo
     {
         return $this->belongsTo(Business::class);
@@ -377,7 +412,7 @@ class Booking extends Model
 
     public function canRequestRefund(): bool
     {
-        if ($this->booking_type !== BookingType::Standard) {
+        if ($this->booking_type !== BookingType::Standard && ! $this->isOpenPlayParticipantBooking()) {
             return false;
         }
 

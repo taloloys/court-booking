@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Enums\BookingStatus;
-use App\Enums\BookingType;
 use App\Enums\PaymentMethod;
 use App\Enums\RefundStatus;
 use App\Enums\SubscriptionPaymentStatus;
@@ -201,7 +200,7 @@ class OwnerPaymentHistoryService
     {
         $query = Booking::query()
             ->where('business_id', $business->id)
-            ->where('booking_type', BookingType::Standard->value)
+            ->publicPasses()
             ->whereIn('payment_method', PaymentMethod::publicOnlineValues());
 
         if ($range['start'] !== null && $range['end'] !== null) {

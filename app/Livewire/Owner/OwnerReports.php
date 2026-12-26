@@ -180,10 +180,7 @@ class OwnerReports extends Component
         $query = Booking::query()
             ->with(['slots.bookableUnit'])
             ->where('business_id', $this->business->id)
-            ->where(function (Builder $q): void {
-                $q->where('booking_type', '!=', BookingType::GroupSession->value)
-                    ->orWhere('phone', '!=', 'OPEN-PLAY');
-            })
+            ->excludingOpenPlayBlocks()
             ->latest('created_at');
 
         if ($start !== null && $end !== null) {

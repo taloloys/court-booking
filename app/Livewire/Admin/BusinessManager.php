@@ -19,6 +19,7 @@ use App\Services\BusinessCategoryService;
 use App\Services\BusinessUserService;
 use App\Services\PartnerApplicationService;
 use App\Services\SubscriptionService;
+use App\Support\PhoneNormalizer;
 use DomainException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -440,7 +441,7 @@ class BusinessManager extends Component
         $this->editCheckOutTime = substr($business->normalizedCheckOutTime(), 0, 5);
         $this->editMaxAdvanceBookingDays = $business->effectiveAdvanceBookingDays();
         $this->editAddress = $business->address;
-        $this->editContactPhone = preg_replace('/\D+/', '', (string) $business->contact_phone) ?? (string) $business->contact_phone;
+        $this->editContactPhone = PhoneNormalizer::normalize((string) $business->contact_phone);
         $this->editIsOpen24Hours = $business->isOpen24Hours();
         $this->editOperatingOpen = substr((string) $business->operating_open_time, 0, 5);
         $this->editOperatingClose = substr((string) $business->operating_close_time, 0, 5);
@@ -1034,7 +1035,17 @@ class BusinessManager extends Component
         $this->approveAppError = null;
 
         $this->validate([
-            'approveOwnerPassword' => ['nullable', 'string', 'min:8'],
+            'approveOwnerPassword' => [
+                'nullable',
+                'string',
+                'min:8',
+                'max:128',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if (is_string($value) && $value !== '' && trim($value) === '') {
+                        $fail('Password override cannot be spaces only.');
+                    }
+                },
+            ],
         ]);
 
         $application = PartnerApplication::query()->findOrFail($this->reviewingAppId);

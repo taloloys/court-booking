@@ -2,7 +2,6 @@
 
 namespace App\Livewire\Public;
 
-use App\Enums\BookingType;
 use App\Models\Booking;
 use App\Services\NotificationService;
 use Illuminate\Contracts\View\View;
@@ -42,7 +41,7 @@ class BookingPassLookup extends Component
 
         $booking = Booking::query()
             ->where('booking_code', $code)
-            ->where('booking_type', BookingType::Standard->value)
+            ->publicPasses()
             ->first();
 
         if ($booking === null) {
@@ -77,7 +76,7 @@ class BookingPassLookup extends Component
             ? Booking::query()
                 ->with(['business', 'slots.bookableUnit'])
                 ->whereIn('booking_code', array_slice($orderedCodes, 0, 10))
-                ->where('booking_type', BookingType::Standard->value)
+                ->publicPasses()
                 ->get()
                 ->sortBy(static fn (Booking $booking): int => (int) array_search($booking->booking_code, $orderedCodes, true))
                 ->values()

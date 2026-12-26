@@ -374,7 +374,7 @@
                                         required
                                         title="Enter an 11-digit Philippine mobile number starting with 09 (e.g. 09175559001)"
                                         placeholder="09175559001"
-                                        oninput="this.value = this.value.replace(/\D/g, '').slice(0, 11);"
+                                        oninput="let d=this.value.replace(/\D/g,'');if(d.startsWith('639'))d='0'+d.slice(2);this.value=d.slice(0,11);"
                                         aria-label="Walk-in participant phone"
                                         class="min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 font-mono text-xs placeholder:font-normal placeholder:text-myres-muted/45 focus:border-myres-accent focus:bg-myres-surface focus:outline-none"
                                     >

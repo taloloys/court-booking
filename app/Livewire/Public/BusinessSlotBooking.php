@@ -996,7 +996,7 @@ class BusinessSlotBooking extends Component
                 ->orderBy('start_time')
                 ->limit(8)
                 ->get()
-                ->filter(fn ($session): bool => CarbonImmutable::parse($session->session_date->toDateString().' '.$session->end_time, 'Asia/Manila')->greaterThan($nowManila))
+                ->filter(fn ($session): bool => ($session->resolvedEndAt()?->greaterThan($nowManila)) ?? false)
                 ->take(4)
                 ->values()
             : collect();
