@@ -77,7 +77,7 @@
                 </a>
             </div>
 
-            <nav class="flex-1 space-y-6 overflow-y-auto px-3 py-5" aria-label="Staff sidebar navigation">
+            <nav class="flex-1 space-y-4 overflow-y-auto px-3 py-3.5 pb-6" aria-label="Staff sidebar navigation">
                 @if ($portal === 'owner')
                     <div>
                         <div class="px-3 font-mono text-[10px] font-bold tracking-[0.14em] text-myres-muted uppercase">

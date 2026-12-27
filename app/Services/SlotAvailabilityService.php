@@ -1003,4 +1003,352 @@ class SlotAvailabilityService
 
         return false;
     }
+
+    /**
+     * Build a multi-day occupancy summary in a single eager-loaded query for calendar strips and week views.
+     *
+     * @return array<int, array{
+     *     date: string,
+     *     dow: string,
+     *     day_label: string,
+     *     month: string,
+     *     day_num: string,
+     *     short_date: string,
+     *     total_slots: int,
+     *     open_slots: int,
+     *     booked_slots: int,
+     *     pending_count: int,
+     *     walk_in_count: int,
+     *     occupancy_pct: int,
+     *     availability_state: string,
+     *     highlights: array<int, array{unit_name: string, time_label: string, customer_name: string, status: string}>
+     * }>
+     */
+    public function getWeekOccupancySummary(Business $business, string $startDate, int $days = 7): array
+    {
+        $this->bookingService->releaseExpiredHolds($business->id);
+
+        $days = max(1, min(14, $days));
+        $start = CarbonImmutable::parse($startDate, 'Asia/Manila')->startOfDay();
+        $end = $start->addDays($days - 1);
+        $nowManila = CarbonImmutable::now('Asia/Manila');
+        $today = $nowManila->startOfDay();
+
+        $units = $business->activeUnits()->get();
+        $slotDefsByUnit = [];
+        $totalSlotsPerDay = 0;
+
+        foreach ($units as $unit) {
+            $defs = $this->generateSlotTimes($business, $unit->slot_duration_minutes);
+            $slotDefsByUnit[$unit->id] = $defs;
+            $totalSlotsPerDay += count($defs);
+        }
+
+        $bookingsByDate = [];
+        if ($units->isNotEmpty()) {
+            $slots = BookingSlot::query()
+                ->with('booking')
+                ->whereIn('bookable_unit_id', $units->pluck('id'))
+                ->whereDate('date', '>=', $start->toDateString())
+                ->whereDate('date', '<=', $end->toDateString())
+                ->whereHas('booking', fn ($q) => $q->whereIn('status', [
+                    BookingStatus::PendingVerification->value,
+                    BookingStatus::Confirmed->value,
+                    BookingStatus::CheckedIn->value,
+                ]))
+                ->get();
+
+            foreach ($slots as $slot) {
+                $booking = $slot->booking;
+                if ($booking === null) {
+                    continue;
+                }
+                $dateKey = $slot->date instanceof \DateTimeInterface
+                    ? $slot->date->format('Y-m-d')
+                    : (string) $slot->date;
+                $bookingsByDate[$dateKey][$slot->bookable_unit_id][] = [
+                    'start_time' => BookingSlot::normalizeTime((string) $slot->start_time),
+                    'end_time' => BookingSlot::normalizeTime((string) $slot->end_time),
+                    'booking' => $booking,
+                ];
+            }
+        }
+
+        $summary = [];
+        for ($i = 0; $i < $days; $i++) {
+            $day = $start->addDays($i);
+            $dateKey = $day->toDateString();
+            $isToday = $day->isSameDay($today);
+            $isTomorrow = $day->isSameDay($today->addDay());
+            $dayRangesByUnit = $bookingsByDate[$dateKey] ?? [];
+
+            $openSlots = 0;
+            $bookedSlots = 0;
+            $pendingCount = 0;
+            $walkInCount = 0;
+            $pendingBookingIds = [];
+            $highlightMap = [];
+
+            foreach ($units as $unit) {
+                $ranges = $dayRangesByUnit[$unit->id] ?? [];
+                foreach ($slotDefsByUnit[$unit->id] as $timeDef) {
+                    $matched = null;
+                    foreach ($ranges as $range) {
+                        if (BookingSlot::rangesOverlap($range['start_time'], $range['end_time'], $timeDef['start_time'], $timeDef['end_time'])) {
+                            $matched = $range['booking'];
+                            break;
+                        }
+                    }
+
+                    $slotStart = CarbonImmutable::parse($dateKey.' '.$timeDef['start_time'], 'Asia/Manila');
+                    $isPast = $isToday && $slotStart->lessThan($nowManila);
+
+                    if ($matched === null) {
+                        if (! $isPast) {
+                            $openSlots++;
+                        }
+
+                        continue;
+                    }
+
+                    $bookedSlots++;
+                    if ($matched->booking_type === BookingType::WalkIn) {
+                        $walkInCount++;
+                    } elseif ($matched->status === BookingStatus::PendingVerification) {
+                        if (! isset($pendingBookingIds[$matched->id])) {
+                            $pendingBookingIds[$matched->id] = true;
+                            $pendingCount++;
+                        }
+                    }
+
+                    $highlightKey = $unit->id.'|'.$matched->id;
+                    if (! isset($highlightMap[$highlightKey])) {
+                        $highlightMap[$highlightKey] = [
+                            'unit_name' => $unit->name,
+                            'start_time' => $timeDef['start_time'],
+                            'start_short' => CarbonImmutable::parse($timeDef['start_time'])->format('g:i A'),
+                            'end_short' => CarbonImmutable::parse($timeDef['end_time'])->format('g:i A'),
+                            'customer_name' => $matched->customer_name,
+                            'status' => match (true) {
+                                $matched->booking_type === BookingType::GroupSession => 'group_session',
+                                $matched->booking_type === BookingType::WalkIn => 'walk_in_blocked',
+                                $matched->status === BookingStatus::PendingVerification => 'pending_verification',
+                                $matched->status === BookingStatus::CheckedIn => 'checked_in',
+                                default => 'booked',
+                            },
+                            'priority' => $matched->booking_type === BookingType::WalkIn ? 2 : 1,
+                        ];
+                    } else {
+                        $highlightMap[$highlightKey]['end_short'] = CarbonImmutable::parse($timeDef['end_time'])->format('g:i A');
+                    }
+                }
+            }
+
+            $highlights = array_values($highlightMap);
+            usort(
+                $highlights,
+                static fn (array $a, array $b): int => ($a['priority'] <=> $b['priority'])
+                    ?: strcmp($a['start_time'], $b['start_time']),
+            );
+            $highlights = array_map(
+                static fn (array $item): array => [
+                    'unit_name' => $item['unit_name'],
+                    'time_label' => "{$item['start_short']}–{$item['end_short']}",
+                    'customer_name' => $item['customer_name'],
+                    'status' => $item['status'],
+                ],
+                array_slice($highlights, 0, 2),
+            );
+
+            $occupancyPct = $totalSlotsPerDay > 0
+                ? min(100, (int) round(($bookedSlots / $totalSlotsPerDay) * 100))
+                : 0;
+
+            $availabilityState = match (true) {
+                $openSlots <= 0 => 'full',
+                $occupancyPct >= 75 => 'limited',
+                $occupancyPct >= 40 => 'filling',
+                default => 'open',
+            };
+
+            $summary[] = [
+                'date' => $dateKey,
+                'dow' => $day->format('D'),
+                'day_label' => $isToday ? 'Today' : ($isTomorrow ? 'Tmrw' : $day->format('D')),
+                'month' => $day->format('M'),
+                'day_num' => $day->format('d'),
+                'short_date' => $day->format('M j'),
+                'total_slots' => $totalSlotsPerDay,
+                'open_slots' => $openSlots,
+                'booked_slots' => $bookedSlots,
+                'pending_count' => $pendingCount,
+                'walk_in_count' => $walkInCount,
+                'occupancy_pct' => $occupancyPct,
+                'availability_state' => $availabilityState,
+                'highlights' => $highlights,
+            ];
+        }
+
+        return $summary;
+    }
+
+    /**
+     * Transform a daily matrix into vertical resource timeline columns with merged consecutive booking spans
+     * and an optional current-time indicator.
+     *
+     * @param  array<string, mixed>  $matrix
+     * @param  array<int, array<string, mixed>>|null  $unitsSubset
+     * @return array{
+     *     times: array<int, array<string, mixed>>,
+     *     units: array<int, array<string, mixed>>,
+     *     current_time_indicator: array{show: bool, label: string, row_offset: float}
+     * }
+     */
+    public function buildMergedTimelineColumns(
+        array $matrix,
+        string $periodFilter = 'all',
+        bool $hidePassedSlots = false,
+        ?array $unitsSubset = null,
+    ): array {
+        $units = $unitsSubset ?? ($matrix['units'] ?? []);
+        $times = $matrix['times'] ?? [];
+
+        if ($periodFilter !== 'all') {
+            $times = array_values(array_filter(
+                $times,
+                static fn (array $t): bool => ($t['period'] ?? 'all') === $periodFilter,
+            ));
+        }
+
+        if ($hidePassedSlots && $units !== []) {
+            $times = array_values(array_filter(
+                $times,
+                static function (array $t) use ($units): bool {
+                    foreach ($units as $unit) {
+                        $slot = $unit['slots'][$t['start_time']] ?? null;
+                        if ($slot !== null && (! ($slot['is_past'] ?? false) || ($slot['active_booking'] ?? null) !== null)) {
+                            return true;
+                        }
+                    }
+
+                    return false;
+                },
+            ));
+        }
+
+        $timelineUnits = [];
+        $timeCount = count($times);
+
+        foreach ($units as $unit) {
+            $segments = [];
+            $i = 0;
+
+            while ($i < $timeCount) {
+                $timeDef = $times[$i];
+                $slot = $unit['slots'][$timeDef['start_time']] ?? null;
+
+                if ($slot === null) {
+                    $segments[] = [
+                        'type' => 'empty',
+                        'start_index' => $i,
+                        'span' => 1,
+                        'start_label' => $timeDef['start_label'],
+                        'end_label' => $timeDef['end_label'],
+                        'slot' => null,
+                        'slots_count' => 1,
+                        'slot_keys' => [],
+                    ];
+                    $i++;
+
+                    continue;
+                }
+
+                $booking = $slot['active_booking'] ?? null;
+                $bookingId = is_array($booking) ? ($booking['id'] ?? null) : null;
+
+                if ($bookingId !== null) {
+                    $span = 1;
+                    $endLabel = $slot['end_label'];
+                    $slotKeys = [$slot['key']];
+
+                    while (($i + $span) < $timeCount) {
+                        $nextTime = $times[$i + $span];
+                        $nextSlot = $unit['slots'][$nextTime['start_time']] ?? null;
+                        $nextBookingId = is_array($nextSlot['active_booking'] ?? null)
+                            ? ($nextSlot['active_booking']['id'] ?? null)
+                            : null;
+
+                        if ($nextBookingId !== $bookingId) {
+                            break;
+                        }
+
+                        $endLabel = $nextSlot['end_label'];
+                        $slotKeys[] = $nextSlot['key'];
+                        $span++;
+                    }
+
+                    $segments[] = [
+                        'type' => 'booking',
+                        'start_index' => $i,
+                        'span' => $span,
+                        'start_label' => $slot['start_label'],
+                        'end_label' => $endLabel,
+                        'slot' => $slot,
+                        'slots_count' => $span,
+                        'slot_keys' => $slotKeys,
+                    ];
+
+                    $i += $span;
+                } else {
+                    $segments[] = [
+                        'type' => 'open',
+                        'start_index' => $i,
+                        'span' => 1,
+                        'start_label' => $slot['start_label'],
+                        'end_label' => $slot['end_label'],
+                        'slot' => $slot,
+                        'slots_count' => 1,
+                        'slot_keys' => [$slot['key']],
+                    ];
+
+                    $i++;
+                }
+            }
+
+            $timelineUnits[] = [
+                'unit' => $unit,
+                'segments' => $segments,
+            ];
+        }
+
+        $indicator = ['show' => false, 'label' => '', 'row_offset' => 0.0];
+        $nowManila = CarbonImmutable::now('Asia/Manila');
+        $matrixDate = (string) ($matrix['date'] ?? '');
+
+        if ($matrixDate === $nowManila->toDateString() && $timeCount > 0) {
+            foreach ($times as $idx => $t) {
+                $slotStart = CarbonImmutable::parse($matrixDate.' '.$t['start_time'], 'Asia/Manila');
+                $slotEnd = $t['end_time'] === '00:00:00'
+                    ? $slotStart->addDay()->startOfDay()
+                    : CarbonImmutable::parse($matrixDate.' '.$t['end_time'], 'Asia/Manila');
+
+                if ($nowManila->greaterThanOrEqualTo($slotStart) && $nowManila->lessThan($slotEnd)) {
+                    $durationMinutes = max(1, (int) $slotStart->diffInMinutes($slotEnd));
+                    $elapsedMinutes = max(0, (int) $slotStart->diffInMinutes($nowManila));
+                    $indicator = [
+                        'show' => true,
+                        'label' => $nowManila->format('g:i A'),
+                        'row_offset' => $idx + ($elapsedMinutes / $durationMinutes),
+                    ];
+                    break;
+                }
+            }
+        }
+
+        return [
+            'times' => $times,
+            'units' => $timelineUnits,
+            'current_time_indicator' => $indicator,
+        ];
+    }
 }

@@ -213,8 +213,8 @@
                     </div>
                 </div>
 
-                {{-- Integrated View Switcher (Replaces Obtrusive Floating Bottom Dock) --}}
-                <div class="grid w-full {{ $hasLodgingModes ? 'grid-cols-3' : 'grid-cols-2' }} items-center gap-1 rounded-[14px] border border-myres-border bg-myres-subtle p-1 sm:inline-flex sm:w-fit" role="tablist" aria-label="Switch agenda view">
+                {{-- Integrated View Switcher (Day Calendar, Week Calendar, Compact Grid) --}}
+                <div class="grid w-full {{ $hasLodgingModes ? 'grid-cols-2 sm:inline-flex sm:w-fit' : 'grid-cols-3 sm:inline-flex sm:w-fit' }} items-center gap-1 rounded-[14px] border border-myres-border bg-myres-subtle p-1" role="tablist" aria-label="Switch agenda view">
                     @if ($hasLodgingModes)
                         <button
                             type="button"
@@ -229,20 +229,29 @@
                     <button
                         type="button"
                         role="tab"
-                        wire:click="setViewMode('grid')"
-                        aria-selected="{{ $viewMode === 'grid' ? 'true' : 'false' }}"
-                        class="min-h-10 cursor-pointer truncate rounded-[10px] px-3 text-xs font-bold transition sm:px-3.5 {{ $viewMode === 'grid' ? 'bg-myres-surface text-myres-ink shadow-xs ring-1 ring-myres-border' : 'text-myres-muted hover:text-myres-ink' }}"
-                    >
-                        Single {{ $business->unit_label }}
-                    </button>
-                    <button
-                        type="button"
-                        role="tab"
                         wire:click="setViewMode('timeline')"
                         aria-selected="{{ $viewMode === 'timeline' ? 'true' : 'false' }}"
                         class="min-h-10 cursor-pointer truncate rounded-[10px] px-3 text-xs font-bold transition sm:px-3.5 {{ $viewMode === 'timeline' ? 'bg-myres-surface text-myres-ink shadow-xs ring-1 ring-myres-border' : 'text-myres-muted hover:text-myres-ink' }}"
                     >
-                        All-{{ $business->unitLabelPlural() }} Timeline
+                        Day Calendar
+                    </button>
+                    <button
+                        type="button"
+                        role="tab"
+                        wire:click="setViewMode('week')"
+                        aria-selected="{{ $viewMode === 'week' ? 'true' : 'false' }}"
+                        class="min-h-10 cursor-pointer truncate rounded-[10px] px-3 text-xs font-bold transition sm:px-3.5 {{ $viewMode === 'week' ? 'bg-myres-surface text-myres-ink shadow-xs ring-1 ring-myres-border' : 'text-myres-muted hover:text-myres-ink' }}"
+                    >
+                        Week Calendar
+                    </button>
+                    <button
+                        type="button"
+                        role="tab"
+                        wire:click="setViewMode('grid')"
+                        aria-selected="{{ $viewMode === 'grid' ? 'true' : 'false' }}"
+                        class="min-h-10 cursor-pointer truncate rounded-[10px] px-3 text-xs font-bold transition sm:px-3.5 {{ $viewMode === 'grid' ? 'bg-myres-surface text-myres-ink shadow-xs ring-1 ring-myres-border' : 'text-myres-muted hover:text-myres-ink' }}"
+                    >
+                        Compact Grid
                     </button>
                 </div>
             </div>
@@ -375,11 +384,11 @@
         {{-- Main 2-Column Operator Workspace --}}
         <div
             wire:loading.class="opacity-65"
-            wire:target="date,selectDate,previousDate,nextDate,selectUnit,setViewMode,toggleHidePassedSlots"
+            wire:target="date,selectDate,previousDate,nextDate,selectUnit,setViewMode,toggleHidePassedSlots,toggleWalkInMode,jumpToDayFromWeek"
             class="mt-6 grid grid-cols-1 gap-6 transition-opacity duration-200 lg:grid-cols-12"
         >
-            {{-- Left Column: Compact Agenda Board or Side-by-Side Timeline --}}
-            <div class="lg:col-span-8">
+            {{-- Left Column: Day Calendar, Week Calendar, or Compact Period Grid --}}
+            <div class="min-w-0 lg:col-span-8">
                 @if ($viewMode === 'grid')
                     @if ($activeUnit)
                         @php
@@ -396,14 +405,16 @@
                             $visibleUnitSlots = ($periodFilter === 'all'
                                 ? $baseSlots
                                 : $baseSlots->where('period', $periodFilter)
-                            )->all();
-                            $inspectedSlot = $inspectedSlotKey !== null
-                                ? $allUnitSlots->firstWhere('key', $inspectedSlotKey)
-                                : null;
+                            )->values();
+                            $periodGroups = [
+                                ['key' => 'morning', 'label' => 'Morning'],
+                                ['key' => 'afternoon', 'label' => 'Afternoon'],
+                                ['key' => 'evening', 'label' => 'Evening'],
+                            ];
                         @endphp
                         <div class="overflow-hidden rounded-[24px] border border-myres-border bg-myres-surface shadow-[var(--shadow-myres-card)]">
                             {{-- Unit Board Header + Quick Time-Block Jumps --}}
-                            <div class="border-b border-myres-border bg-myres-subtle/75 px-5 py-4">
+                            <div class="border-b border-myres-border bg-myres-subtle/75 px-4 py-4 sm:px-5">
                                 <div class="flex flex-wrap items-center justify-between gap-3">
                                     <div>
                                         <div class="flex flex-wrap items-center gap-2">
@@ -421,19 +432,33 @@
                                             </span>
                                         </div>
                                         <p class="mt-0.5 text-xs text-myres-muted">
-                                            {{ $selectedDateLabel }}@if ($activeUnit['description']) · {{ $activeUnit['description'] }}@endif · Tap any slot tile to act
+                                            {{ $selectedDateLabel }}@if ($activeUnit['description']) · {{ $activeUnit['description'] }}@endif · {{ $walkInMode ? 'Walk-In Mode ON — tap open slot to block/unblock' : 'Tap any slot chip to inspect & act' }}
                                         </p>
                                     </div>
 
-                                    @if ($passedSlotCount > 0)
-                                        <button
-                                            type="button"
-                                            wire:click="toggleHidePassedSlots"
-                                            class="min-h-10 cursor-pointer rounded-full border border-myres-border bg-myres-surface px-3.5 text-xs font-bold text-myres-charcoal transition hover:border-myres-accent hover:text-myres-accent"
-                                        >
-                                            {{ $hidePassedSlots ? "Show {$passedSlotCount} passed" : "Hide {$passedSlotCount} passed" }}
-                                        </button>
-                                    @endif
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        @if ($canManageWalkIns)
+                                            <button
+                                                type="button"
+                                                role="switch"
+                                                aria-checked="{{ $walkInMode ? 'true' : 'false' }}"
+                                                wire:click="toggleWalkInMode"
+                                                class="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full border px-3.5 text-xs font-bold transition {{ $walkInMode ? 'border-slot-waitlist-border bg-slot-waitlist-bg text-slot-waitlist-fg' : 'border-myres-border bg-myres-surface text-myres-charcoal hover:border-myres-accent hover:text-myres-accent' }}"
+                                            >
+                                                <span class="h-2 w-2 rounded-full {{ $walkInMode ? 'bg-slot-waitlist-border animate-pulse' : 'bg-myres-muted/60' }}"></span>
+                                                <span>{{ $walkInMode ? 'Walk-In Mode: ON' : '1-Tap Walk-In' }}</span>
+                                            </button>
+                                        @endif
+                                        @if ($passedSlotCount > 0)
+                                            <button
+                                                type="button"
+                                                wire:click="toggleHidePassedSlots"
+                                                class="min-h-10 cursor-pointer rounded-full border border-myres-border bg-myres-surface px-3.5 text-xs font-bold text-myres-charcoal transition hover:border-myres-accent hover:text-myres-accent"
+                                            >
+                                                {{ $hidePassedSlots ? "Show {$passedSlotCount} passed" : "Hide {$passedSlotCount} passed" }}
+                                            </button>
+                                        @endif
+                                    </div>
                                 </div>
 
                                 {{-- Quick Time-Block Filter Pills --}}
@@ -456,226 +481,97 @@
                                 </div>
                             </div>
 
-                            {{-- Compact At-a-Glance Calendar Tile Grid --}}
-                            <div class="p-4 sm:p-5">
-                                @if (count($visibleUnitSlots) > 0)
-                                    <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-                                        @foreach ($visibleUnitSlots as $slot)
-                                            @php
-                                                $ab = $slot['active_booking'];
-                                                $isPast = (bool) ($slot['has_ended'] ?? $slot['is_past'] ?? false);
-                                                $isSelected = $inspectedSlotKey === $slot['key'];
-                                                $isPassedOpen = $slot['status'] === 'available' && $isPast;
-
-                                                $tileClasses = match (true) {
-                                                    $isSelected => 'border-myres-accent bg-myres-accent-soft ring-2 ring-myres-accent/40',
-                                                    $isPassedOpen => 'border-myres-border/70 bg-myres-subtle/45 opacity-60',
-                                                    $slot['status'] === 'available' && $slot['waitlist_count'] > 0 => 'border-slot-waitlist-border bg-slot-waitlist-bg/60 hover:border-myres-accent',
-                                                    $slot['status'] === 'available' => 'border-slot-available-border/45 bg-slot-available-bg/55 hover:border-slot-available-border',
-                                                    $slot['status'] === 'group_session' => 'border-myres-accent/45 bg-myres-accent-soft/75 hover:border-myres-accent',
-                                                    $slot['status'] === 'walk_in_blocked' => 'border-myres-border bg-slot-blocked-bg/85 hover:border-myres-accent',
-                                                    $slot['status'] === 'pending_verification' => 'border-slot-waitlist-border bg-slot-waitlist-bg/70 hover:border-myres-accent',
-                                                    $ab && $ab['status'] === 'checked_in' => 'border-slot-checked-fg/35 bg-slot-checked-bg/75 hover:border-myres-accent',
-                                                    default => 'border-myres-accent/35 bg-myres-surface hover:border-myres-accent',
-                                                };
-                                            @endphp
-                                            <button
-                                                type="button"
-                                                wire:key="agenda-slot-{{ $slot['key'] }}"
-                                                wire:click="inspectSlot('{{ $slot['key'] }}')"
-                                                @disabled($isPassedOpen)
-                                                class="myres-slot-tile flex min-h-24 cursor-pointer flex-col justify-between rounded-[16px] border p-3 text-left disabled:cursor-not-allowed"
-                                                x-bind:class="''"
-                                                @class([$tileClasses])
-                                            >
-                                                <div class="flex items-start justify-between gap-1.5">
-                                                    <span class="font-mono text-xs font-bold text-myres-ink tabular-nums">
-                                                        {{ $slot['start_label'] }}
-                                                    </span>
-                                                    @if ($isPassedOpen)
-                                                        <span class="rounded-full bg-slot-blocked-bg px-2 py-0.5 text-[10px] font-bold text-slot-blocked-fg">Passed</span>
-                                                    @elseif ($slot['status'] === 'available' && $slot['waitlist_count'] > 0)
-                                                        <span class="rounded-full bg-slot-waitlist-bg px-2 py-0.5 font-mono text-[10px] font-bold text-slot-waitlist-fg">Q:{{ $slot['waitlist_count'] }}</span>
-                                                    @elseif ($slot['status'] === 'available')
-                                                        <span class="h-2.5 w-2.5 rounded-full bg-slot-available-border" aria-hidden="true"></span>
-                                                    @elseif ($slot['status'] === 'pending_verification')
-                                                        <span class="rounded-full bg-slot-waitlist-bg px-2 py-0.5 text-[10px] font-bold text-slot-waitlist-fg">QR Hold</span>
-                                                    @elseif ($slot['status'] === 'walk_in_blocked')
-                                                        <span class="rounded-full bg-myres-surface px-2 py-0.5 text-[10px] font-bold text-slot-blocked-fg ring-1 ring-myres-border">Walk-In</span>
-                                                    @elseif ($slot['status'] === 'group_session')
-                                                        <span class="rounded-full bg-myres-accent px-2 py-0.5 text-[10px] font-bold text-white">Session</span>
-                                                    @elseif ($ab && $ab['status'] === 'checked_in')
-                                                        <span class="rounded-full bg-slot-checked-bg px-2 py-0.5 text-[10px] font-bold text-slot-checked-fg">Checked In</span>
-                                                    @else
-                                                        <span class="rounded-full bg-slot-available-bg px-2 py-0.5 text-[10px] font-bold text-slot-available-fg">Booked</span>
-                                                    @endif
-                                                </div>
-
-                                                <div class="mt-2 min-w-0">
-                                                    @if ($isPassedOpen)
-                                                        <div class="truncate text-[11px] font-medium text-myres-muted">Window elapsed</div>
-                                                    @elseif ($slot['status'] === 'available' && $slot['waitlist_count'] > 0)
-                                                        <div class="truncate text-xs font-bold text-myres-ink">#1 {{ $slot['waitlist'][0]['customer_name'] }}</div>
-                                                        <div class="mt-0.5 text-[10px] font-semibold text-slot-waitlist-fg">Ready to promote</div>
-                                                    @elseif ($slot['status'] === 'available')
-                                                        <div class="text-xs font-bold text-slot-available-fg">Available</div>
-                                                        <div class="mt-0.5 font-mono text-[10px] text-myres-muted tabular-nums">{{ $slot['formatted_rate'] }}</div>
-                                                    @elseif ($ab)
-                                                        <div class="truncate text-xs font-bold text-myres-ink">{{ $ab['customer_name'] }}</div>
-                                                        <div class="mt-0.5 flex items-center justify-between gap-1 font-mono text-[10px] text-myres-muted">
-                                                            <span class="truncate">{{ $ab['booking_code'] }}</span>
-                                                            @if ($slot['waitlist_count'] > 0)
-                                                                <span class="shrink-0 font-bold text-slot-waitlist-fg">+{{ $slot['waitlist_count'] }}Q</span>
-                                                            @endif
-                                                        </div>
-                                                    @endif
-                                                </div>
-                                            </button>
-                                        @endforeach
-                                    </div>
-
-                                    {{-- Tap-to-Act Slot Inspection Drawer --}}
-                                    @if ($inspectedSlot)
+                            {{-- Grouped 4-Column Compact Chip Grid (Zero Orphan Tile) --}}
+                            <div class="space-y-5 p-4 sm:p-5">
+                                @if ($visibleUnitSlots->isNotEmpty())
+                                    @foreach ($periodGroups as $group)
                                         @php
-                                            $iab = $inspectedSlot['active_booking'];
+                                            $groupSlots = $visibleUnitSlots->where('period', $group['key'])->values();
                                         @endphp
-                                        <div class="myres-panel-enter mt-4 rounded-[20px] border border-myres-accent/45 bg-myres-cream/75 p-4 sm:p-5" role="region" aria-label="Selected slot actions">
-                                            <div class="flex flex-wrap items-start justify-between gap-3">
-                                                <div>
-                                                    <div class="flex flex-wrap items-center gap-2">
-                                                        <span class="font-display text-xs font-bold text-myres-ink">{{ $activeUnit['name'] }}</span>
-                                                        @if (! empty($activeUnit['room_type_badge']))
-                                                            <span class="inline-flex items-center rounded-full bg-myres-accent-soft px-2 py-0.5 text-[10px] font-bold text-myres-accent">
-                                                                {{ $activeUnit['room_type_badge'] }}
-                                                            </span>
-                                                        @endif
-                                                        <span class="font-mono text-xs font-bold text-myres-accent tabular-nums">
-                                                            {{ $inspectedSlot['start_label'] }} – {{ $inspectedSlot['end_label'] }}
-                                                        </span>
-                                                        <span class="font-mono text-xs font-semibold text-myres-muted tabular-nums">{{ $inspectedSlot['formatted_rate'] }}</span>
+                                        @if ($groupSlots->isNotEmpty())
+                                            @php
+                                                $groupRangeLabel = $groupSlots->first()['start_label'].' – '.$groupSlots->last()['end_label'];
+                                            @endphp
+                                            <div wire:key="owner-group-{{ $activeUnit['id'] }}-{{ $group['key'] }}" class="space-y-2.5">
+                                                <div class="flex items-center justify-between gap-2">
+                                                    <div class="flex items-center gap-2">
+                                                        <h3 class="text-xs font-bold tracking-wide text-myres-ink uppercase">{{ $group['label'] }}</h3>
+                                                        <span class="font-mono text-[11px] text-myres-muted">{{ $groupRangeLabel }}</span>
                                                     </div>
-                                                    @if ($iab)
-                                                        <div class="mt-1 flex flex-wrap items-center gap-2">
-                                                            <h3 class="font-display text-base font-bold text-myres-ink">{{ $iab['customer_name'] }}</h3>
-                                                            @if (isset($iab['verification_badge']))
-                                                                <x-myres.status-pill :variant="$iab['verification_badge']['variant']">
-                                                                    {{ $iab['verification_badge']['label'] }}
-                                                                </x-myres.status-pill>
-                                                            @endif
-                                                        </div>
-                                                        <p class="mt-0.5 font-mono text-[11px] text-myres-muted">
-                                                            {{ $iab['booking_code'] }} · {{ $iab['phone'] }}
-                                                        </p>
-                                                        @if (! empty($iab['is_consumable']) && ($iab['consumable_credit'] ?? 0) > 0)
-                                                            <div class="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
-                                                                <span class="inline-flex items-center rounded-full bg-slot-available-bg px-2.5 py-0.5 font-mono font-bold text-slot-available-fg tabular-nums">
-                                                                    Consumable Paid: ₱{{ number_format((float) $iab['consumable_credit'], 0) }}
-                                                                </span>
-                                                                @if ($iab['actual_spend_amount'] !== null)
-                                                                    <span class="inline-flex items-center rounded-full border border-myres-border bg-myres-surface px-2.5 py-0.5 font-mono font-semibold text-myres-ink tabular-nums">
-                                                                        Orders: ₱{{ number_format((float) $iab['actual_spend_amount'], 0) }} · Balance: ₱{{ number_format((float) $iab['consumable_balance_due'], 0) }}
-                                                                    </span>
-                                                                    @if ($iab['consumable_settled_at'])
-                                                                        <span class="inline-flex items-center rounded-full bg-myres-accent-soft px-2.5 py-0.5 font-bold text-myres-accent">Settled ✓</span>
-                                                                    @endif
+                                                    <span class="font-mono text-[11px] font-semibold text-myres-muted tabular-nums">
+                                                        {{ $groupSlots->where('status', 'available')->reject(fn ($s) => (bool) ($s['has_ended'] ?? $s['is_past'] ?? false))->count() }} open
+                                                    </span>
+                                                </div>
+
+                                                <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-4">
+                                                    @foreach ($groupSlots as $slot)
+                                                        @php
+                                                            $ab = $slot['active_booking'];
+                                                            $isPast = (bool) ($slot['has_ended'] ?? $slot['is_past'] ?? false);
+                                                            $isSelected = $inspectedSlotKey === $slot['key'];
+                                                            $isPassedOpen = $slot['status'] === 'available' && $isPast;
+
+                                                            $tileClasses = match (true) {
+                                                                $isSelected => 'border-myres-accent bg-myres-accent-soft ring-2 ring-myres-accent/45',
+                                                                $isPassedOpen => 'border-myres-border/70 bg-myres-subtle/45 opacity-55',
+                                                                $slot['status'] === 'available' && $slot['waitlist_count'] > 0 => 'border-slot-waitlist-border bg-slot-waitlist-bg/65 hover:border-myres-accent',
+                                                                $slot['status'] === 'available' && $walkInMode => 'border-dashed border-slot-waitlist-border/80 bg-slot-waitlist-bg/25 hover:bg-slot-waitlist-bg/60',
+                                                                $slot['status'] === 'available' => 'border-myres-border bg-myres-subtle/55 hover:border-slot-available-border hover:bg-slot-available-bg/60',
+                                                                $slot['status'] === 'group_session' => 'border-myres-accent/45 bg-myres-accent-soft/80 hover:border-myres-accent',
+                                                                $slot['status'] === 'walk_in_blocked' => 'border-dashed border-myres-muted/45 bg-slot-blocked-bg/85 hover:border-myres-accent',
+                                                                $slot['status'] === 'pending_verification' => 'border-slot-waitlist-border bg-slot-waitlist-bg/75 hover:border-myres-accent',
+                                                                $ab && $ab['status'] === 'checked_in' => 'border-slot-checked-fg/35 bg-slot-checked-bg/80 hover:border-myres-accent',
+                                                                default => 'border-myres-accent/35 bg-myres-accent-soft/45 hover:border-myres-accent',
+                                                            };
+                                                        @endphp
+                                                        <button
+                                                            type="button"
+                                                            wire:key="agenda-slot-{{ $slot['key'] }}"
+                                                            wire:click="handleSlotTap({{ $activeUnit['id'] }}, '{{ $slot['key'] }}')"
+                                                            @disabled($isPassedOpen)
+                                                            class="myres-slot-tile flex min-h-[68px] cursor-pointer flex-col justify-between rounded-[14px] border px-3 py-2.5 text-left transition disabled:cursor-not-allowed {{ $tileClasses }}"
+                                                        >
+                                                            <div class="flex items-center justify-between gap-1.5">
+                                                                <span class="font-mono text-xs font-bold text-myres-ink tabular-nums">{{ $slot['start_label'] }}</span>
+                                                                @if ($isPassedOpen)
+                                                                    <span class="text-[10px] font-semibold text-myres-muted">Past</span>
+                                                                @elseif ($slot['status'] === 'available' && $slot['waitlist_count'] > 0)
+                                                                    <span class="rounded-full bg-slot-waitlist-bg px-1.5 py-0.5 font-mono text-[10px] font-bold text-slot-waitlist-fg">Q:{{ $slot['waitlist_count'] }}</span>
+                                                                @elseif ($slot['status'] === 'available')
+                                                                    <span class="h-2 w-2 rounded-full bg-slot-available-border" aria-hidden="true"></span>
+                                                                @elseif ($slot['status'] === 'pending_verification')
+                                                                    <span class="rounded-full bg-slot-waitlist-bg px-1.5 py-0.5 text-[10px] font-bold text-slot-waitlist-fg">Hold</span>
+                                                                @elseif ($slot['status'] === 'walk_in_blocked')
+                                                                    <span class="text-[10px] font-bold text-slot-blocked-fg">Block</span>
+                                                                @elseif ($slot['status'] === 'group_session')
+                                                                    <span class="rounded-full bg-myres-accent px-1.5 py-0.5 text-[10px] font-bold text-white">Live</span>
+                                                                @elseif ($ab && $ab['status'] === 'checked_in')
+                                                                    <span class="text-[10px] font-bold text-slot-checked-fg">In ✓</span>
+                                                                @else
+                                                                    <span class="text-[10px] font-bold text-slot-available-fg">Booked</span>
                                                                 @endif
                                                             </div>
-                                                        @endif
-                                                    @elseif ($inspectedSlot['waitlist_count'] > 0)
-                                                        <h3 class="font-display mt-1 text-base font-bold text-myres-ink">
-                                                            Open Slot · {{ $inspectedSlot['waitlist_count'] }} in Waitlist
-                                                        </h3>
-                                                        <p class="mt-0.5 text-xs text-myres-charcoal">
-                                                            Next in queue: <strong>#1 {{ $inspectedSlot['waitlist'][0]['customer_name'] }}</strong> (<span class="font-mono">{{ $inspectedSlot['waitlist'][0]['phone'] }}</span>)
-                                                        </p>
-                                                    @else
-                                                        <h3 class="font-display mt-1 text-base font-bold text-slot-available-fg">Open &amp; Available</h3>
-                                                        <p class="mt-0.5 text-xs text-myres-muted">Lock this slot for a physical walk-in guest with 1 tap.</p>
-                                                    @endif
-                                                </div>
-                                                <button
-                                                    type="button"
-                                                    wire:click="closeSlotDrawer"
-                                                    class="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-myres-border bg-myres-surface text-myres-muted hover:border-myres-accent hover:text-myres-ink"
-                                                    aria-label="Close slot actions"
-                                                >
-                                                    <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15"/></svg>
-                                                </button>
-                                            </div>
 
-                                            <div class="mt-4 flex flex-wrap items-center gap-2">
-                                                @if ($inspectedSlot['status'] === 'available')
-                                                    @if ($inspectedSlot['waitlist_count'] > 0 && $canManageWaitlists)
-                                                        <button type="button" wire:click="promoteWaitlist({{ $activeUnit['id'] }}, '{{ $inspectedSlot['start_time'] }}')" class="min-h-11 cursor-pointer rounded-[12px] bg-myres-accent px-4 text-xs font-bold text-white transition hover:bg-myres-accent-hover">
-                                                            Promote #1 {{ $inspectedSlot['waitlist'][0]['customer_name'] }}
+                                                            <div class="mt-1 min-w-0">
+                                                                @if ($isPassedOpen)
+                                                                    <div class="truncate text-[11px] text-myres-muted">Elapsed</div>
+                                                                @elseif ($slot['status'] === 'available' && $slot['waitlist_count'] > 0)
+                                                                    <div class="truncate text-[11px] font-bold text-myres-ink">#1 {{ $slot['waitlist'][0]['customer_name'] }}</div>
+                                                                @elseif ($slot['status'] === 'available')
+                                                                    <div class="flex items-center justify-between gap-1 text-[11px]">
+                                                                        <span class="font-semibold text-slot-available-fg">{{ $walkInMode ? 'Block +' : 'Open' }}</span>
+                                                                        <span class="font-mono text-myres-muted tabular-nums">{{ $slot['formatted_rate'] }}</span>
+                                                                    </div>
+                                                                @elseif ($ab)
+                                                                    <div class="truncate text-[11px] font-bold text-myres-ink">{{ $ab['customer_name'] }}</div>
+                                                                @endif
+                                                            </div>
                                                         </button>
-                                                    @endif
-                                                    @if ($canManageWalkIns)
-                                                        <button type="button" wire:click="blockWalkIn({{ $activeUnit['id'] }}, '{{ $inspectedSlot['start_time'] }}')" class="min-h-11 cursor-pointer rounded-[12px] bg-myres-ink px-4 text-xs font-bold text-white transition hover:opacity-90 dark:bg-myres-accent dark:hover:bg-myres-accent-hover">
-                                                            + Walk-In Block
-                                                        </button>
-                                                    @endif
-                                                @elseif ($inspectedSlot['status'] === 'walk_in_blocked' && $iab && $canManageWalkIns)
-                                                    <button type="button" wire:click="unblockWalkIn({{ $iab['id'] }})" class="min-h-11 cursor-pointer rounded-[12px] border border-myres-border bg-myres-surface px-4 text-xs font-bold text-myres-ink hover:border-myres-accent hover:text-myres-accent">
-                                                        Unblock Walk-In
-                                                    </button>
-                                                @elseif ($inspectedSlot['status'] === 'group_session' && $iab && $iab['group_session_id'] && $canHostOpenPlay)
-                                                    <a href="{{ route('owner.sessions.show', ['session' => $iab['group_session_id']]) }}" class="inline-flex min-h-11 items-center rounded-[12px] bg-myres-accent px-4 text-xs font-bold text-white hover:bg-myres-accent-hover">
-                                                        Open Host Console →
-                                                    </a>
-                                                @elseif ($inspectedSlot['status'] === 'pending_verification' && $iab)
-                                                    @if ($canVerifyQrPayments)
-                                                        @if ($iab['has_payment_proof'])
-                                                            <a href="{{ route('owner.bookings.payment-proof', ['booking' => $iab['id']]) }}" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-11 items-center rounded-[12px] border border-myres-border bg-myres-surface px-3.5 text-xs font-bold text-myres-ink hover:border-myres-accent">
-                                                                View Receipt ↗
-                                                            </a>
-                                                        @endif
-                                                        <button type="button" wire:click="approvePayment({{ $iab['id'] }})" class="min-h-11 cursor-pointer rounded-[12px] bg-myres-accent px-4 text-xs font-bold text-white hover:bg-myres-accent-hover">
-                                                            Approve Payment
-                                                        </button>
-                                                        <button type="button" wire:click="openRejectModal({{ $iab['id'] }})" class="min-h-11 cursor-pointer rounded-[12px] border border-slot-danger-fg/30 bg-myres-surface px-3.5 text-xs font-bold text-slot-danger-fg hover:bg-slot-danger-bg">
-                                                            Reject Hold
-                                                        </button>
-                                                    @else
-                                                        <span class="rounded-full bg-slot-waitlist-bg px-3 py-1.5 font-mono text-[11px] font-semibold text-slot-waitlist-fg">Awaiting Owner Verification</span>
-                                                    @endif
-                                                @elseif ($iab)
-                                                    @if ($iab['has_payment_proof'] && $canVerifyQrPayments)
-                                                        <a href="{{ route('owner.bookings.payment-proof', ['booking' => $iab['id']]) }}" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-11 items-center rounded-[12px] border border-myres-border bg-myres-surface px-3.5 text-xs font-bold text-myres-ink hover:border-myres-accent">
-                                                            View Receipt ↗
-                                                        </a>
-                                                    @endif
-                                                    @if (! empty($iab['is_consumable']) && ($iab['consumable_credit'] ?? 0) > 0 && $canCheckIn)
-                                                        <button type="button" wire:click="openConsumableModal({{ $iab['id'] }})" class="min-h-11 cursor-pointer rounded-[12px] border border-slot-available-border bg-slot-available-bg px-3.5 text-xs font-bold text-slot-available-fg transition hover:bg-slot-available-fg hover:text-white">
-                                                            {{ $iab['actual_spend_amount'] !== null ? 'Update Consumable Bill' : 'Compute Consumable Bill' }}
-                                                        </button>
-                                                    @endif
-                                                    @if ($iab['status'] !== 'checked_in')
-                                                        @if ($canCheckIn)
-                                                            <button type="button" wire:click="checkInBooking({{ $iab['id'] }})" class="min-h-11 cursor-pointer rounded-[12px] bg-myres-accent px-4 text-xs font-bold text-white hover:bg-myres-accent-hover">
-                                                                Check In Guest
-                                                            </button>
-                                                        @endif
-                                                        @if ($canReschedule)
-                                                            <button type="button" wire:click="openRescheduleModal({{ $iab['id'] }})" class="min-h-11 cursor-pointer rounded-[12px] border border-myres-border bg-myres-surface px-3.5 text-xs font-bold text-myres-charcoal hover:border-myres-accent hover:text-myres-accent">
-                                                                Reschedule
-                                                            </button>
-                                                        @endif
-                                                        @if ($canManageBusiness)
-                                                            <button type="button" wire:click="openDisapproveModal({{ $iab['id'] }})" class="min-h-11 cursor-pointer rounded-[12px] border border-slot-danger-fg/30 bg-myres-surface px-3.5 text-xs font-bold text-slot-danger-fg hover:bg-slot-danger-bg">
-                                                                Disapprove
-                                                            </button>
-                                                        @endif
-                                                        @if ($canMarkNoShow)
-                                                            <button type="button" wire:click="markNoShow({{ $iab['id'] }})" wire:confirm="Mark this reservation as No-Show and release the slot?" class="min-h-11 cursor-pointer rounded-[12px] border border-slot-danger-fg/30 bg-slot-danger-bg px-3.5 text-xs font-bold text-slot-danger-fg hover:bg-slot-danger-fg hover:text-white">
-                                                                Mark No-Show
-                                                            </button>
-                                                        @endif
-                                                    @endif
-                                                @endif
+                                                    @endforeach
+                                                </div>
                                             </div>
-                                        </div>
-                                    @endif
+                                        @endif
+                                    @endforeach
                                 @else
                                     <div class="px-5 py-10 text-center">
                                         <p class="font-display text-sm font-bold text-myres-ink">No slots in this time block</p>
@@ -705,102 +601,504 @@
                             <p class="mt-1 text-xs text-myres-muted">Add or activate a {{ strtolower($business->unit_label) }} in Settings to begin tracking bookings.</p>
                         </div>
                     @endif
-                @else
-                    {{-- Multi-Unit Side-by-Side Live Timeline Matrix --}}
+
+                @elseif ($viewMode === 'week')
+                    {{-- 7-Day Occupancy Calendar (Concept A Week View) --}}
                     <div class="overflow-hidden rounded-[24px] border border-myres-border bg-myres-surface shadow-[var(--shadow-myres-card)]">
-                        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-myres-border bg-myres-subtle/75 px-5 py-4">
+                        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-myres-border bg-myres-subtle/75 px-4 py-4 sm:px-5">
                             <div>
-                                <h2 class="font-display text-lg font-bold text-myres-ink">All-{{ $business->unitLabelPlural() }} Timeline</h2>
-                                <p class="text-xs text-myres-muted">{{ $selectedDateLabel }} · Side-by-side hourly view across all {{ count($units) }} resources</p>
+                                <h2 class="font-display text-lg font-bold text-myres-ink">7-Day Occupancy Calendar</h2>
+                                <p class="text-xs text-myres-muted">Click any day card to jump straight into its Day Calendar timeline</p>
                             </div>
+                            <span class="rounded-full bg-myres-accent-soft px-3 py-1 font-mono text-[11px] font-bold text-myres-accent">
+                                {{ count($units) }} {{ count($units) === 1 ? $business->unit_label : $business->unitLabelPlural() }}
+                            </span>
                         </div>
-                        <div class="overflow-x-auto">
-                            <table class="w-full min-w-[580px] border-collapse text-left text-xs">
-                                <thead>
-                                    <tr class="border-b border-myres-border bg-myres-subtle text-myres-ink">
-                                        <th class="w-28 px-4 py-3 font-mono text-[11px] font-bold uppercase text-myres-muted">Time</th>
-                                        @foreach ($units as $u)
-                                            <th class="border-l border-myres-border px-3 py-3">
-                                                <div class="flex items-center justify-between gap-2">
-                                                    <div class="min-w-0">
-                                                        <span class="font-display font-bold text-myres-ink">{{ $u['name'] }}</span>
-                                                        @if (! empty($u['room_type_badge']))
-                                                            <span class="mt-0.5 inline-flex w-fit items-center rounded-full bg-myres-accent-soft px-2 py-0.5 text-[10px] font-bold text-myres-accent">
-                                                                {{ $u['room_type_badge'] }}
-                                                            </span>
-                                                        @endif
-                                                    </div>
-                                                    <span class="shrink-0 rounded-full bg-slot-available-bg px-2 py-0.5 font-mono text-[10px] font-bold text-slot-available-fg tabular-nums">{{ $u['open_count'] }}</span>
+
+                        <div class="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 sm:p-5 xl:grid-cols-4">
+                            @foreach ($weekSummary as $dayCard)
+                                @php
+                                    $isActiveDay = $dayCard['date'] === $date;
+                                    $barTone = match ($dayCard['availability_state']) {
+                                        'full' => 'bg-slot-danger-fg',
+                                        'limited' => 'bg-slot-waitlist-border',
+                                        'filling' => 'bg-myres-accent',
+                                        default => 'bg-slot-available-border',
+                                    };
+                                @endphp
+                                <button
+                                    type="button"
+                                    wire:key="week-day-{{ $dayCard['date'] }}"
+                                    wire:click="jumpToDayFromWeek('{{ $dayCard['date'] }}')"
+                                    class="flex min-h-[168px] cursor-pointer flex-col justify-between rounded-[18px] border p-4 text-left transition duration-200 hover:-translate-y-0.5 hover:border-myres-accent {{ $isActiveDay ? 'border-myres-accent bg-myres-accent-soft/45 ring-1 ring-myres-accent/35' : 'border-myres-border bg-myres-subtle/45 hover:bg-myres-surface' }}"
+                                >
+                                    <div class="space-y-3">
+                                        <div class="flex items-start justify-between gap-2">
+                                            <div>
+                                                <div class="font-display text-sm font-bold text-myres-ink">{{ $dayCard['day_label'] }}</div>
+                                                <div class="font-mono text-xs text-myres-muted">{{ $dayCard['month'] }} {{ $dayCard['day_num'] }}</div>
+                                            </div>
+                                            @if ($dayCard['pending_count'] > 0)
+                                                <span class="rounded-full bg-slot-waitlist-bg px-2 py-0.5 font-mono text-[10px] font-bold text-slot-waitlist-fg">
+                                                    {{ $dayCard['pending_count'] }} Hold
+                                                </span>
+                                            @else
+                                                <span class="rounded-full px-2 py-0.5 font-mono text-[10px] font-bold tabular-nums {{ $dayCard['open_slots'] > 0 ? 'bg-slot-available-bg text-slot-available-fg' : 'bg-slot-danger-bg text-slot-danger-fg' }}">
+                                                    {{ $dayCard['open_slots'] > 0 ? $dayCard['open_slots'].' open' : 'Full' }}
+                                                </span>
+                                            @endif
+                                        </div>
+
+                                        <div class="space-y-1">
+                                            <div class="flex items-center justify-between text-[11px]">
+                                                <span class="text-myres-muted">Occupancy</span>
+                                                <span class="font-mono font-bold text-myres-ink tabular-nums">{{ $dayCard['occupancy_pct'] }}%</span>
+                                            </div>
+                                            <div class="h-2 overflow-hidden rounded-full bg-myres-surface ring-1 ring-myres-border">
+                                                <div class="h-full rounded-full transition-all {{ $barTone }}" style="width: {{ $dayCard['occupancy_pct'] }}%"></div>
+                                            </div>
+                                        </div>
+
+                                        <div class="space-y-1.5">
+                                            @forelse ($dayCard['highlights'] as $hl)
+                                                <div class="truncate rounded-lg border px-2 py-1 text-[11px] {{ $hl['status'] === 'pending_verification' ? 'border-slot-waitlist-border/60 bg-slot-waitlist-bg/60 text-slot-waitlist-fg' : ($hl['status'] === 'group_session' ? 'border-myres-accent/35 bg-myres-accent-soft text-myres-accent' : 'border-myres-border bg-myres-surface text-myres-charcoal') }}">
+                                                    <span class="font-mono font-bold">{{ $hl['time_label'] }}</span> · {{ $hl['customer_name'] }}
                                                 </div>
-                                            </th>
-                                        @endforeach
-                                    </tr>
-                                </thead>
-                                <tbody class="divide-y divide-myres-border">
-                                    @foreach ($matrix['times'] as $t)
-                                        <tr>
-                                            <td class="px-4 py-2.5 font-mono font-bold text-myres-muted tabular-nums">{{ $t['start_label'] }}</td>
-                                            @foreach ($units as $u)
-                                                @php
-                                                    $s = $u['slots'][$t['start_time']] ?? null;
-                                                    $isPastCell = (bool) ($s['has_ended'] ?? $s['is_past'] ?? false);
-                                                @endphp
-                                                <td class="border-l border-myres-border p-2">
-                                                    @if ($s && $s['status'] === 'available' && $isPastCell)
-                                                        <div class="flex min-h-11 items-center rounded-[10px] bg-myres-subtle/50 px-3 text-[11px] text-myres-muted opacity-60">
-                                                            Passed
-                                                        </div>
-                                                    @elseif ($s && $s['status'] === 'available' && ($s['waitlist_count'] ?? 0) > 0)
-                                                        <button type="button" wire:click="inspectUnitSlot({{ $u['id'] }}, '{{ $s['key'] }}')" class="flex min-h-11 w-full cursor-pointer items-center justify-between rounded-[10px] border border-slot-waitlist-border bg-slot-waitlist-bg/65 px-3 py-2 text-[11px] font-bold text-slot-waitlist-fg transition hover:border-myres-accent">
-                                                            <span>Open</span>
-                                                            <span class="rounded-full bg-myres-surface px-1.5 py-0.5 font-mono text-[10px]">Q:{{ $s['waitlist_count'] }}</span>
-                                                        </button>
-                                                    @elseif ($s && $s['status'] === 'available')
-                                                        @if ($canManageWalkIns)
-                                                            <button type="button" wire:click="blockWalkIn({{ $u['id'] }}, '{{ $s['start_time'] }}')" class="flex min-h-11 w-full cursor-pointer items-center justify-between rounded-[10px] border border-slot-available-border/35 bg-slot-available-bg/70 px-3 py-2 text-[11px] font-bold text-slot-available-fg transition hover:border-myres-accent hover:bg-myres-accent-soft hover:text-myres-accent">
-                                                                <span>Open</span>
-                                                                <span>+ Walk-In</span>
-                                                            </button>
-                                                        @else
-                                                            <div class="flex min-h-11 items-center rounded-[10px] border border-slot-available-border/25 bg-slot-available-bg/50 px-3 py-2 text-[11px] font-bold text-slot-available-fg">
-                                                                Open
-                                                            </div>
-                                                        @endif
-                                                    @elseif ($s && $s['status'] === 'walk_in_blocked' && $s['active_booking'])
-                                                        <button type="button" wire:click="inspectUnitSlot({{ $u['id'] }}, '{{ $s['key'] }}')" class="w-full cursor-pointer rounded-[10px] border border-dashed border-myres-muted/40 bg-slot-blocked-bg px-3 py-2 text-left transition hover:border-myres-accent">
-                                                            <div class="truncate font-bold text-slot-blocked-fg">Walk-In Blocked</div>
-                                                            <div class="font-mono text-[10px] text-myres-muted">{{ $s['active_booking']['booking_code'] }}</div>
-                                                        </button>
-                                                    @elseif ($s && $s['status'] === 'group_session' && $s['active_booking'])
-                                                        <button type="button" wire:click="inspectUnitSlot({{ $u['id'] }}, '{{ $s['key'] }}')" class="w-full cursor-pointer rounded-[10px] border border-myres-accent/35 bg-myres-accent-soft/80 px-3 py-2 text-left transition hover:border-myres-accent">
-                                                            <div class="truncate font-bold text-myres-accent">{{ $s['active_booking']['customer_name'] }}</div>
-                                                            <div class="font-mono text-[10px] text-myres-muted">{{ $business->session_label ?: 'Group Session' }}</div>
-                                                        </button>
-                                                    @elseif ($s && $s['status'] === 'pending_verification' && $s['active_booking'])
-                                                        <button type="button" wire:click="inspectUnitSlot({{ $u['id'] }}, '{{ $s['key'] }}')" class="w-full cursor-pointer rounded-[10px] border border-slot-waitlist-border bg-slot-waitlist-bg/70 px-3 py-2 text-left transition hover:border-myres-accent">
-                                                            <div class="truncate font-bold text-slot-waitlist-fg">{{ $s['active_booking']['customer_name'] }}</div>
-                                                            <div class="font-mono text-[10px] text-slot-waitlist-fg/80">Pending Payment</div>
-                                                        </button>
-                                                    @elseif ($s && $s['active_booking'])
-                                                        <button type="button" wire:click="inspectUnitSlot({{ $u['id'] }}, '{{ $s['key'] }}')" class="w-full cursor-pointer rounded-[10px] border border-myres-accent/30 bg-myres-accent-soft px-3 py-2 text-left transition hover:border-myres-accent">
-                                                            <div class="truncate font-bold text-myres-ink">{{ $s['active_booking']['customer_name'] }}</div>
-                                                            <div class="font-mono text-[10px] text-myres-muted">{{ $s['active_booking']['status'] === 'checked_in' ? 'Checked In' : $s['active_booking']['booking_code'] }}</div>
-                                                        </button>
-                                                    @endif
-                                                </td>
-                                            @endforeach
-                                        </tr>
-                                    @endforeach
-                                </tbody>
-                            </table>
+                                            @empty
+                                                <div class="rounded-lg border border-dashed border-myres-border px-2 py-1.5 text-[11px] text-myres-muted">
+                                                    Wide open schedule
+                                                </div>
+                                            @endforelse
+                                        </div>
+                                    </div>
+
+                                    <div class="mt-3 flex items-center justify-between border-t border-myres-border/70 pt-2 text-[11px] font-bold text-myres-accent">
+                                        <span>Open timeline</span>
+                                        <span aria-hidden="true">→</span>
+                                    </div>
+                                </button>
+                            @endforeach
                         </div>
+                    </div>
+
+                @elseif ($viewMode === 'timeline')
+                    {{-- Day Calendar: Multi-Unit Vertical Resource Timeline (Default) --}}
+                    @php
+                        $tlTimes = $timelineData['times'] ?? [];
+                        $tlUnits = $timelineData['units'] ?? [];
+                        $tlIndicator = $timelineData['current_time_indicator'] ?? ['show' => false, 'label' => '', 'row_offset' => 0];
+                        $tlRowH = 54;
+                        $tlGridH = count($tlTimes) * $tlRowH;
+                        $tlNowTop = ($tlIndicator['row_offset'] ?? 0) * $tlRowH;
+                        $mobileActiveTl = collect($tlUnits)->first(fn ($entry) => ($entry['unit']['id'] ?? null) === ($activeUnit['id'] ?? null)) ?? ($tlUnits[0] ?? null);
+                    @endphp
+                    <div class="overflow-hidden rounded-[24px] border border-myres-border bg-myres-surface shadow-[var(--shadow-myres-card)]">
+                        <div class="border-b border-myres-border bg-myres-subtle/75 px-4 py-4 sm:px-5">
+                            <div class="flex flex-wrap items-center justify-between gap-3">
+                                <div>
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <h2 class="font-display text-lg font-bold text-myres-ink">Day Calendar · {{ $selectedDateLabel }}</h2>
+                                        <span class="rounded-full bg-slot-available-bg px-2.5 py-0.5 font-mono text-[11px] font-bold text-slot-available-fg tabular-nums">
+                                            {{ $totalOpenSlots }} open
+                                        </span>
+                                    </div>
+                                    <p class="mt-0.5 text-xs text-myres-muted">
+                                        {{ $walkInMode ? '1-Tap Walk-In Mode ON — tap any open hour to block or release instantly' : 'Merged multi-hour schedule across all '.count($units).' '.strtolower($business->unitLabelPlural()).' · Tap any slot to inspect' }}
+                                    </p>
+                                </div>
+
+                                <div class="flex flex-wrap items-center gap-2">
+                                    @if ($canManageWalkIns)
+                                        <button
+                                            type="button"
+                                            role="switch"
+                                            aria-checked="{{ $walkInMode ? 'true' : 'false' }}"
+                                            wire:click="toggleWalkInMode"
+                                            class="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full border px-3.5 text-xs font-bold transition {{ $walkInMode ? 'border-slot-waitlist-border bg-slot-waitlist-bg text-slot-waitlist-fg' : 'border-myres-border bg-myres-surface text-myres-charcoal hover:border-myres-accent hover:text-myres-accent' }}"
+                                        >
+                                            <span class="h-2 w-2 rounded-full {{ $walkInMode ? 'bg-slot-waitlist-border animate-pulse' : 'bg-myres-muted/60' }}"></span>
+                                            <span>{{ $walkInMode ? 'Walk-In Mode: ON' : '1-Tap Walk-In' }}</span>
+                                        </button>
+                                    @endif
+                                    @if ($passedSlotCount > 0)
+                                        <button
+                                            type="button"
+                                            wire:click="toggleHidePassedSlots"
+                                            class="min-h-10 cursor-pointer rounded-full border border-myres-border bg-myres-surface px-3.5 text-xs font-bold text-myres-charcoal transition hover:border-myres-accent hover:text-myres-accent"
+                                        >
+                                            {{ $hidePassedSlots ? "Show {$passedSlotCount} passed" : "Hide {$passedSlotCount} passed" }}
+                                        </button>
+                                    @endif
+                                </div>
+                            </div>
+
+                            {{-- Period Filter Pills --}}
+                            <div class="no-scrollbar mt-3 flex items-center gap-1.5 overflow-x-auto pb-0.5" role="group" aria-label="Filter timeline period">
+                                @foreach (['all' => 'All Day', 'morning' => 'Morning', 'afternoon' => 'Afternoon', 'evening' => 'Evening'] as $pKey => $pLabel)
+                                    <button
+                                        type="button"
+                                        wire:click="setPeriodFilter('{{ $pKey }}')"
+                                        class="inline-flex min-h-9 shrink-0 cursor-pointer items-center rounded-full px-3 text-[11px] font-bold transition {{ $periodFilter === $pKey ? 'bg-myres-ink text-white dark:bg-myres-accent' : 'border border-myres-border bg-myres-surface text-myres-charcoal hover:border-myres-accent hover:text-myres-accent' }}"
+                                    >
+                                        {{ $pLabel }}
+                                    </button>
+                                @endforeach
+                            </div>
+
+                            {{-- Mobile-only Unit Switcher for Single-Column Phone Timeline --}}
+                            @if (count($units) > 1)
+                                <div class="no-scrollbar mt-3 flex items-center gap-1.5 overflow-x-auto border-t border-myres-border/70 pt-3 pb-0.5 md:hidden" role="tablist" aria-label="Select {{ strtolower($business->unit_label) }}">
+                                    @foreach ($units as $unit)
+                                        @php $isMobActive = ($activeUnit['id'] ?? null) === $unit['id']; @endphp
+                                        <button
+                                            type="button"
+                                            role="tab"
+                                            wire:click="selectUnit({{ $unit['id'] }})"
+                                            aria-selected="{{ $isMobActive ? 'true' : 'false' }}"
+                                            class="inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-bold transition {{ $isMobActive ? 'border-myres-accent bg-myres-accent text-white' : 'border-myres-border bg-myres-surface text-myres-charcoal' }}"
+                                        >
+                                            <span>{{ $unit['name'] }}</span>
+                                            <span class="font-mono text-[10px] opacity-80 tabular-nums">{{ $unit['open_count'] }}</span>
+                                        </button>
+                                    @endforeach
+                                </div>
+                            @endif
+                        </div>
+
+                        @if (count($tlTimes) === 0 || count($tlUnits) === 0)
+                            <div class="px-5 py-10 text-center">
+                                <p class="font-display text-sm font-bold text-myres-ink">No slots to display</p>
+                                <p class="mt-1 text-xs text-myres-muted">Adjust your time filter, show passed slots, or pick another day.</p>
+                            </div>
+                        @else
+                            {{-- Desktop & Tablet: Side-by-Side Vertical Resource Calendar --}}
+                            <div class="hidden overflow-x-auto p-4 md:block">
+                                <div class="grid gap-2.5" style="grid-template-columns: 74px repeat({{ count($tlUnits) }}, minmax(175px, 1fr));">
+                                    {{-- Time Axis --}}
+                                    <div>
+                                        <div class="mb-1.5 flex h-12 items-end border-b border-myres-border pb-2 font-mono text-[10px] font-bold tracking-wider text-myres-muted uppercase">
+                                            Time
+                                        </div>
+                                        <div class="relative" style="height: {{ $tlGridH }}px;">
+                                            @foreach ($tlTimes as $tDef)
+                                                <div class="flex items-start justify-end pr-2 pt-1 font-mono text-[11px] font-semibold text-myres-muted tabular-nums" style="height: {{ $tlRowH }}px;">
+                                                    {{ $tDef['start_label'] }}
+                                                </div>
+                                            @endforeach
+                                            @if ($tlIndicator['show'])
+                                                <div class="pointer-events-none absolute right-0.5 rounded bg-slot-danger-fg px-1.5 py-0.5 font-mono text-[10px] font-bold text-white shadow-xs" style="top: {{ max(0, $tlNowTop - 10) }}px;">
+                                                    {{ $tlIndicator['label'] }}
+                                                </div>
+                                            @endif
+                                        </div>
+                                    </div>
+
+                                    {{-- Resource Columns --}}
+                                    @foreach ($tlUnits as $col)
+                                        @php $u = $col['unit']; @endphp
+                                        <div wire:key="owner-tl-col-{{ $u['id'] }}" class="min-w-0">
+                                            <div class="mb-1.5 flex h-12 items-center justify-between gap-2 border-b border-myres-border px-1 pb-2">
+                                                <div class="min-w-0">
+                                                    <div class="truncate font-display text-sm font-bold text-myres-ink">{{ $u['name'] }}</div>
+                                                    <div class="truncate font-mono text-[10px] text-myres-muted">{{ $u['formatted_rate'] }}</div>
+                                                </div>
+                                                <span class="shrink-0 rounded-full px-2 py-0.5 font-mono text-[10px] font-bold tabular-nums {{ $u['open_count'] > 0 ? 'bg-slot-available-bg text-slot-available-fg' : 'bg-slot-waitlist-bg text-slot-waitlist-fg' }}">
+                                                    {{ $u['open_count'] }} open
+                                                </span>
+                                            </div>
+
+                                            <div class="relative" style="height: {{ $tlGridH }}px;">
+                                                @foreach ($col['segments'] as $seg)
+                                                    @php
+                                                        $segH = ($seg['span'] * $tlRowH) - 4;
+                                                        $segSlot = $seg['slot'];
+                                                        $isInspected = $inspectedSlotKey !== null && in_array($inspectedSlotKey, $seg['slot_keys'] ?? [], true);
+                                                    @endphp
+                                                    @if ($seg['type'] === 'empty')
+                                                        <div class="my-[2px] rounded-xl bg-myres-subtle/40" style="height: {{ $segH }}px;"></div>
+                                                    @elseif ($seg['type'] === 'booking' && $segSlot)
+                                                        @php
+                                                            $ab = $segSlot['active_booking'];
+                                                            $segClasses = match (true) {
+                                                                $isInspected => 'border-myres-accent bg-myres-accent-soft ring-2 ring-myres-accent/45',
+                                                                $segSlot['status'] === 'group_session' => 'border-myres-accent/55 bg-myres-accent-soft/85 hover:border-myres-accent',
+                                                                $segSlot['status'] === 'walk_in_blocked' => 'border-dashed border-myres-muted/45 bg-slot-blocked-bg hover:border-myres-accent',
+                                                                $segSlot['status'] === 'pending_verification' => 'border-slot-waitlist-border bg-slot-waitlist-bg/85 hover:border-myres-accent',
+                                                                $ab && $ab['status'] === 'checked_in' => 'border-slot-checked-fg/40 bg-slot-checked-bg hover:border-myres-accent',
+                                                                default => 'border-myres-accent/35 bg-myres-accent-soft/55 hover:border-myres-accent',
+                                                            };
+                                                            $segStatusLabel = match (true) {
+                                                                $segSlot['status'] === 'group_session' => $business->session_label ?: 'Session',
+                                                                $segSlot['status'] === 'walk_in_blocked' => 'Walk-In Block',
+                                                                $segSlot['status'] === 'pending_verification' => 'QR Hold',
+                                                                $ab && $ab['status'] === 'checked_in' => 'Checked In',
+                                                                default => 'Confirmed',
+                                                            };
+                                                        @endphp
+                                                        <button
+                                                            type="button"
+                                                            wire:key="tl-seg-{{ $u['id'] }}-{{ $segSlot['key'] }}"
+                                                            wire:click="handleSlotTap({{ $u['id'] }}, '{{ $segSlot['key'] }}')"
+                                                            class="my-[2px] flex w-full cursor-pointer flex-col justify-center overflow-hidden rounded-xl border px-3 py-1.5 text-left transition {{ $segClasses }}"
+                                                            style="height: {{ $segH }}px;"
+                                                        >
+                                                            <div class="flex items-center justify-between gap-2">
+                                                                <span class="truncate text-xs font-bold text-myres-ink">{{ $ab['customer_name'] ?? $segStatusLabel }}</span>
+                                                                <span class="shrink-0 font-mono text-[10px] font-semibold text-myres-muted tabular-nums">
+                                                                    {{ $seg['span'] > 1 ? "{$seg['span']}h" : $segStatusLabel }}
+                                                                </span>
+                                                            </div>
+                                                            <div class="mt-0.5 flex items-center justify-between gap-1.5 truncate text-[11px] text-myres-muted">
+                                                                <span class="truncate font-mono tabular-nums">{{ $seg['start_label'] }} – {{ $seg['end_label'] }}</span>
+                                                                @if (($segSlot['waitlist_count'] ?? 0) > 0)
+                                                                    <span class="shrink-0 rounded-full bg-slot-waitlist-bg px-1.5 py-0.5 font-mono text-[10px] font-bold text-slot-waitlist-fg">
+                                                                        +{{ $segSlot['waitlist_count'] }}Q
+                                                                    </span>
+                                                                @elseif ($seg['span'] > 1)
+                                                                    <span class="shrink-0 font-semibold">{{ $segStatusLabel }}</span>
+                                                                @endif
+                                                            </div>
+                                                        </button>
+                                                    @elseif ($segSlot)
+                                                        @php
+                                                            $isPastOpen = (bool) ($segSlot['has_ended'] ?? $segSlot['is_past'] ?? false);
+                                                            $hasQueue = ($segSlot['waitlist_count'] ?? 0) > 0;
+                                                        @endphp
+                                                        @if ($isPastOpen)
+                                                            <div class="my-[2px] flex items-center rounded-xl border border-myres-border/60 bg-myres-subtle/40 px-3 text-[11px] text-myres-muted opacity-55" style="height: {{ $segH }}px;">
+                                                                Passed
+                                                            </div>
+                                                        @else
+                                                            <button
+                                                                type="button"
+                                                                wire:key="tl-open-{{ $u['id'] }}-{{ $segSlot['key'] }}"
+                                                                wire:click="handleSlotTap({{ $u['id'] }}, '{{ $segSlot['key'] }}')"
+                                                                class="group my-[2px] flex w-full cursor-pointer items-center justify-between rounded-xl border border-dashed px-3 text-left transition {{ $isInspected ? 'border-solid border-myres-accent bg-myres-accent-soft ring-2 ring-myres-accent/40' : ($hasQueue ? 'border-slot-waitlist-border bg-slot-waitlist-bg/60' : ($walkInMode ? 'border-slot-waitlist-border/80 bg-slot-waitlist-bg/20 hover:bg-slot-waitlist-bg/55' : 'border-myres-border bg-myres-surface hover:border-slot-available-border hover:bg-slot-available-bg/50')) }}"
+                                                                style="height: {{ $segH }}px;"
+                                                            >
+                                                                <span class="text-xs font-medium {{ $hasQueue ? 'font-bold text-slot-waitlist-fg' : 'text-myres-muted group-hover:text-slot-available-fg' }}">
+                                                                    {{ $hasQueue ? 'Open · Q:'.$segSlot['waitlist_count'] : ($walkInMode ? '+ Block walk-in' : 'Open') }}
+                                                                </span>
+                                                                <span class="font-mono text-[11px] font-bold text-slot-available-fg opacity-0 transition group-hover:opacity-100 tabular-nums">
+                                                                    {{ $walkInMode ? 'Lock' : '+ '.$segSlot['formatted_rate'] }}
+                                                                </span>
+                                                            </button>
+                                                        @endif
+                                                    @endif
+                                                @endforeach
+
+                                                @if ($tlIndicator['show'])
+                                                    <div class="pointer-events-none absolute left-0 right-0 z-10 flex items-center" style="top: {{ $tlNowTop }}px;">
+                                                        <span class="h-2 w-2 -ml-1 rounded-full bg-slot-danger-fg"></span>
+                                                        <div class="h-[2px] flex-1 bg-slot-danger-fg"></div>
+                                                    </div>
+                                                @endif
+                                            </div>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            </div>
+
+                            {{-- Mobile: Focused Single-Unit Timeline --}}
+                            @if ($mobileActiveTl)
+                                @php $mu = $mobileActiveTl['unit']; @endphp
+                                <div class="space-y-2 p-3.5 md:hidden">
+                                    @foreach ($mobileActiveTl['segments'] as $seg)
+                                        @php
+                                            $segSlot = $seg['slot'];
+                                            $isInspected = $inspectedSlotKey !== null && in_array($inspectedSlotKey, $seg['slot_keys'] ?? [], true);
+                                        @endphp
+                                        @if ($seg['type'] === 'booking' && $segSlot)
+                                            @php $ab = $segSlot['active_booking']; @endphp
+                                            <button
+                                                type="button"
+                                                wire:click="handleSlotTap({{ $mu['id'] }}, '{{ $segSlot['key'] }}')"
+                                                class="flex min-h-14 w-full cursor-pointer items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 text-left transition {{ $isInspected ? 'border-myres-accent bg-myres-accent-soft ring-2 ring-myres-accent/40' : ($segSlot['status'] === 'pending_verification' ? 'border-slot-waitlist-border bg-slot-waitlist-bg/75' : ($segSlot['status'] === 'walk_in_blocked' ? 'border-dashed border-myres-muted/45 bg-slot-blocked-bg' : ($segSlot['status'] === 'group_session' ? 'border-myres-accent/45 bg-myres-accent-soft' : 'border-myres-accent/35 bg-myres-accent-soft/50'))) }}"
+                                            >
+                                                <div class="min-w-0">
+                                                    <div class="font-mono text-[11px] font-bold text-myres-muted tabular-nums">{{ $seg['start_label'] }} – {{ $seg['end_label'] }}</div>
+                                                    <div class="truncate text-xs font-bold text-myres-ink">{{ $ab['customer_name'] ?? 'Booked' }}</div>
+                                                </div>
+                                                <span class="shrink-0 rounded-full bg-myres-surface px-2 py-0.5 text-[10px] font-bold text-myres-charcoal ring-1 ring-myres-border">
+                                                    {{ $seg['span'] > 1 ? "{$seg['span']}h" : ($segSlot['status'] === 'pending_verification' ? 'QR Hold' : ($segSlot['status'] === 'walk_in_blocked' ? 'Walk-In' : ($segSlot['status'] === 'group_session' ? 'Session' : 'Booked'))) }}
+                                                </span>
+                                            </button>
+                                        @elseif ($segSlot)
+                                            @php $isPastOpen = (bool) ($segSlot['has_ended'] ?? $segSlot['is_past'] ?? false); @endphp
+                                            @if ($isPastOpen)
+                                                <div class="flex min-h-11 items-center justify-between rounded-xl border border-myres-border/60 bg-myres-subtle/40 px-3.5 text-xs text-myres-muted opacity-55">
+                                                    <span class="font-mono tabular-nums">{{ $seg['start_label'] }}</span>
+                                                    <span>Passed</span>
+                                                </div>
+                                            @else
+                                                <button
+                                                    type="button"
+                                                    wire:click="handleSlotTap({{ $mu['id'] }}, '{{ $segSlot['key'] }}')"
+                                                    class="flex min-h-12 w-full cursor-pointer items-center justify-between rounded-xl border border-dashed px-3.5 text-xs transition {{ $isInspected ? 'border-solid border-myres-accent bg-myres-accent-soft' : ($walkInMode ? 'border-slot-waitlist-border bg-slot-waitlist-bg/25' : 'border-myres-border bg-myres-surface hover:border-slot-available-border') }}"
+                                                >
+                                                    <span class="font-mono font-bold text-myres-ink tabular-nums">{{ $seg['start_label'] }} – {{ $seg['end_label'] }}</span>
+                                                    <span class="font-semibold {{ $walkInMode ? 'text-slot-waitlist-fg' : 'text-slot-available-fg' }}">
+                                                        {{ ($segSlot['waitlist_count'] ?? 0) > 0 ? 'Q:'.$segSlot['waitlist_count'] : ($walkInMode ? 'Block +' : 'Open · '.$segSlot['formatted_rate']) }}
+                                                    </span>
+                                                </button>
+                                            @endif
+                                        @endif
+                                    @endforeach
+                                </div>
+                            @endif
+                        @endif
                     </div>
                 @endif
             </div>
 
-            {{-- Right Column: Sticky Needs Attention Rail --}}
+            {{-- Right Column: Sticky Unified Slot Inspector + Needs Attention Rail --}}
             <aside class="lg:col-span-4">
-                <div class="sticky top-20 overflow-hidden rounded-[24px] border border-myres-border bg-myres-surface shadow-[var(--shadow-myres-card)]">
+                <div class="space-y-4 lg:sticky lg:top-20">
+                @if ($inspectedSlot && $inspectedUnit)
+                    @php $iab = $inspectedSlot['active_booking']; @endphp
+                    <div class="myres-panel-enter overflow-hidden rounded-[24px] border border-myres-accent/50 bg-myres-surface shadow-[var(--shadow-myres-card)]" role="region" aria-label="Selected slot actions">
+                        <div class="flex items-start justify-between gap-2 border-b border-myres-border bg-myres-accent-soft/75 px-5 py-3.5">
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span class="font-display text-xs font-bold text-myres-ink">{{ $inspectedUnit['name'] }}</span>
+                                    @if (! empty($inspectedUnit['room_type_badge']))
+                                        <span class="inline-flex items-center rounded-full bg-myres-surface px-2 py-0.5 text-[10px] font-bold text-myres-accent">
+                                            {{ $inspectedUnit['room_type_badge'] }}
+                                        </span>
+                                    @endif
+                                </div>
+                                <div class="mt-0.5 font-mono text-xs font-bold text-myres-accent tabular-nums">
+                                    {{ $inspectedSlot['start_label'] }} – {{ $inspectedSlot['end_label'] }} · {{ $inspectedSlot['formatted_rate'] }}
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                wire:click="closeSlotDrawer"
+                                class="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-myres-border bg-myres-surface text-myres-muted hover:border-myres-accent hover:text-myres-ink"
+                                aria-label="Close slot actions"
+                            >
+                                <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15"/></svg>
+                            </button>
+                        </div>
+
+                        <div class="space-y-3.5 p-4 sm:p-5">
+                            @if ($iab)
+                                <div>
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <h3 class="font-display text-base font-bold text-myres-ink">{{ $iab['customer_name'] }}</h3>
+                                        @if (isset($iab['verification_badge']))
+                                            <x-myres.status-pill :variant="$iab['verification_badge']['variant']">
+                                                {{ $iab['verification_badge']['label'] }}
+                                            </x-myres.status-pill>
+                                        @endif
+                                    </div>
+                                    <p class="mt-0.5 font-mono text-[11px] text-myres-muted">{{ $iab['booking_code'] }} · {{ $iab['phone'] }}</p>
+                                    @if (! empty($iab['is_consumable']) && ($iab['consumable_credit'] ?? 0) > 0)
+                                        <div class="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
+                                            <span class="inline-flex items-center rounded-full bg-slot-available-bg px-2.5 py-0.5 font-mono font-bold text-slot-available-fg tabular-nums">
+                                                Consumable Paid: ₱{{ number_format((float) $iab['consumable_credit'], 0) }}
+                                            </span>
+                                            @if ($iab['actual_spend_amount'] !== null)
+                                                <span class="inline-flex items-center rounded-full border border-myres-border bg-myres-subtle px-2.5 py-0.5 font-mono font-semibold text-myres-ink tabular-nums">
+                                                    Orders: ₱{{ number_format((float) $iab['actual_spend_amount'], 0) }} · Balance: ₱{{ number_format((float) $iab['consumable_balance_due'], 0) }}
+                                                </span>
+                                                @if ($iab['consumable_settled_at'])
+                                                    <span class="inline-flex items-center rounded-full bg-myres-accent-soft px-2.5 py-0.5 font-bold text-myres-accent">Settled ✓</span>
+                                                @endif
+                                            @endif
+                                        </div>
+                                    @endif
+                                </div>
+                            @elseif ($inspectedSlot['waitlist_count'] > 0)
+                                <div>
+                                    <h3 class="font-display text-base font-bold text-myres-ink">Open Slot · {{ $inspectedSlot['waitlist_count'] }} in Waitlist</h3>
+                                    <p class="mt-0.5 text-xs text-myres-charcoal">
+                                        Next in queue: <strong>#1 {{ $inspectedSlot['waitlist'][0]['customer_name'] }}</strong> (<span class="font-mono">{{ $inspectedSlot['waitlist'][0]['phone'] }}</span>)
+                                    </p>
+                                </div>
+                            @else
+                                <div>
+                                    <h3 class="font-display text-base font-bold text-slot-available-fg">Open &amp; Available</h3>
+                                    <p class="mt-0.5 text-xs text-myres-muted">Lock this slot for a physical walk-in guest with 1 tap.</p>
+                                </div>
+                            @endif
+
+                            <div class="flex flex-wrap items-center gap-2">
+                                @if ($inspectedSlot['status'] === 'available')
+                                    @if ($inspectedSlot['waitlist_count'] > 0 && $canManageWaitlists)
+                                        <button type="button" wire:click="promoteWaitlist({{ $inspectedUnit['id'] }}, '{{ $inspectedSlot['start_time'] }}')" class="min-h-11 flex-1 cursor-pointer rounded-[12px] bg-myres-accent px-4 text-xs font-bold text-white transition hover:bg-myres-accent-hover">
+                                            Promote #1 {{ $inspectedSlot['waitlist'][0]['customer_name'] }}
+                                        </button>
+                                    @endif
+                                    @if ($canManageWalkIns)
+                                        <button type="button" wire:click="blockWalkIn({{ $inspectedUnit['id'] }}, '{{ $inspectedSlot['start_time'] }}')" class="min-h-11 flex-1 cursor-pointer rounded-[12px] bg-myres-ink px-4 text-xs font-bold text-white transition hover:opacity-90 dark:bg-myres-accent dark:hover:bg-myres-accent-hover">
+                                            + Walk-In Block
+                                        </button>
+                                    @endif
+                                @elseif ($inspectedSlot['status'] === 'walk_in_blocked' && $iab && $canManageWalkIns)
+                                    <button type="button" wire:click="unblockWalkIn({{ $iab['id'] }})" class="min-h-11 w-full cursor-pointer rounded-[12px] border border-myres-border bg-myres-subtle px-4 text-xs font-bold text-myres-ink hover:border-myres-accent hover:text-myres-accent">
+                                        Unblock Walk-In
+                                    </button>
+                                @elseif ($inspectedSlot['status'] === 'group_session' && $iab && $iab['group_session_id'] && $canHostOpenPlay)
+                                    <a href="{{ route('owner.sessions.show', ['session' => $iab['group_session_id']]) }}" class="inline-flex min-h-11 w-full items-center justify-center rounded-[12px] bg-myres-accent px-4 text-xs font-bold text-white hover:bg-myres-accent-hover">
+                                        Open Host Console →
+                                    </a>
+                                @elseif ($inspectedSlot['status'] === 'pending_verification' && $iab)
+                                    @if ($canVerifyQrPayments)
+                                        @if ($iab['has_payment_proof'])
+                                            <a href="{{ route('owner.bookings.payment-proof', ['booking' => $iab['id']]) }}" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-11 flex-1 items-center justify-center rounded-[12px] border border-myres-border bg-myres-subtle px-3.5 text-xs font-bold text-myres-ink hover:border-myres-accent">
+                                                View Receipt ↗
+                                            </a>
+                                        @endif
+                                        <button type="button" wire:click="approvePayment({{ $iab['id'] }})" class="min-h-11 w-full cursor-pointer rounded-[12px] bg-myres-accent px-4 text-xs font-bold text-white hover:bg-myres-accent-hover">
+                                            Approve Payment
+                                        </button>
+                                        <button type="button" wire:click="openRejectModal({{ $iab['id'] }})" class="min-h-11 flex-1 cursor-pointer rounded-[12px] border border-slot-danger-fg/30 bg-myres-surface px-3.5 text-xs font-bold text-slot-danger-fg hover:bg-slot-danger-bg">
+                                            Reject Hold
+                                        </button>
+                                    @else
+                                        <span class="rounded-full bg-slot-waitlist-bg px-3 py-1.5 font-mono text-[11px] font-semibold text-slot-waitlist-fg">Awaiting Owner Verification</span>
+                                    @endif
+                                @elseif ($iab)
+                                    @if ($iab['has_payment_proof'] && $canVerifyQrPayments)
+                                        <a href="{{ route('owner.bookings.payment-proof', ['booking' => $iab['id']]) }}" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-11 items-center justify-center rounded-[12px] border border-myres-border bg-myres-subtle px-3.5 text-xs font-bold text-myres-ink hover:border-myres-accent">
+                                            View Receipt ↗
+                                        </a>
+                                    @endif
+                                    @if (! empty($iab['is_consumable']) && ($iab['consumable_credit'] ?? 0) > 0 && $canCheckIn)
+                                        <button type="button" wire:click="openConsumableModal({{ $iab['id'] }})" class="min-h-11 cursor-pointer rounded-[12px] border border-slot-available-border bg-slot-available-bg px-3.5 text-xs font-bold text-slot-available-fg transition hover:bg-slot-available-fg hover:text-white">
+                                            {{ $iab['actual_spend_amount'] !== null ? 'Update Consumable Bill' : 'Compute Consumable Bill' }}
+                                        </button>
+                                    @endif
+                                    @if ($iab['status'] !== 'checked_in')
+                                        @if ($canCheckIn)
+                                            <button type="button" wire:click="checkInBooking({{ $iab['id'] }})" class="min-h-11 w-full cursor-pointer rounded-[12px] bg-myres-accent px-4 text-xs font-bold text-white hover:bg-myres-accent-hover">
+                                                Check In Guest
+                                            </button>
+                                        @endif
+                                        @if ($canReschedule)
+                                            <button type="button" wire:click="openRescheduleModal({{ $iab['id'] }})" class="min-h-11 flex-1 cursor-pointer rounded-[12px] border border-myres-border bg-myres-surface px-3.5 text-xs font-bold text-myres-charcoal hover:border-myres-accent hover:text-myres-accent">
+                                                Reschedule
+                                            </button>
+                                        @endif
+                                        @if ($canManageBusiness)
+                                            <button type="button" wire:click="openDisapproveModal({{ $iab['id'] }})" class="min-h-11 flex-1 cursor-pointer rounded-[12px] border border-slot-danger-fg/30 bg-myres-surface px-3.5 text-xs font-bold text-slot-danger-fg hover:bg-slot-danger-bg">
+                                                Disapprove
+                                            </button>
+                                        @endif
+                                        @if ($canMarkNoShow)
+                                            <button type="button" wire:click="markNoShow({{ $iab['id'] }})" wire:confirm="Mark this reservation as No-Show and release the slot?" class="min-h-11 w-full cursor-pointer rounded-[12px] border border-slot-danger-fg/30 bg-slot-danger-bg px-3.5 text-xs font-bold text-slot-danger-fg hover:bg-slot-danger-fg hover:text-white">
+                                                Mark No-Show
+                                            </button>
+                                        @endif
+                                    @endif
+                                @endif
+                            </div>
+                        </div>
+                    </div>
+                @endif
+
+                <div class="overflow-hidden rounded-[24px] border border-myres-border bg-myres-surface shadow-[var(--shadow-myres-card)]">
                     <div class="flex items-center justify-between gap-2 border-b border-myres-border bg-myres-subtle/75 px-5 py-4">
                         <div>
                             <h2 class="font-display text-base font-bold text-myres-ink">Needs Attention</h2>
@@ -903,6 +1201,7 @@
                             </div>
                         @endif
                     </div>
+                </div>
                 </div>
             </aside>
         </div>
