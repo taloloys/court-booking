@@ -1,0 +1,50 @@
+name: Scheduled Merge dev to main
+
+on:
+  schedule:
+    # 12:00 PM Asia/Manila (UTC+8) on 2026-12-28 = 04:00 UTC
+    - cron: '0 4 28 12 *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: scheduled-merge-dev-to-main
+  cancel-in-progress: false
+
+jobs:
+  merge-dev:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Guard one-shot 2026 schedule
+        id: guard
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "$(date -u +%Y)" != "2026" ]; then
+            echo "Skipping: 2026 one-shot schedule already passed."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout main
+        if: steps.guard.outputs.skip != 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Merge dev into main and push
+        if: steps.guard.outputs.skip != 'true'
+        run: |
+          git fetch origin main dev
+          if git merge-base --is-ancestor origin/dev HEAD; then
+            echo "dev is already merged into main — nothing to do."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git merge --no-ff origin/dev -m "chore(release): merge dev timeslot redesign into main"
+          git push origin main
