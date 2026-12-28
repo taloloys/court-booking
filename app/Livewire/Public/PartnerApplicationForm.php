@@ -68,6 +68,7 @@ class PartnerApplicationForm extends Component
             $this->category = $defaultCategory->slug;
             $this->unitLabel = $defaultCategory->defaultUnitLabel();
             $this->preferredBookingModes = $defaultCategory->defaultBookingModes();
+            $this->isOpen24Hours = $defaultCategory->hasLodgingDefaultModes();
         }
     }
 
@@ -77,7 +78,7 @@ class PartnerApplicationForm extends Component
         if ($parsed !== null) {
             $this->unitLabel = $parsed->defaultUnitLabel();
             $this->preferredBookingModes = $parsed->defaultBookingModes();
-            $this->isOpen24Hours = in_array($parsed->slug, ['pension_house', 'apartment_boarding'], true);
+            $this->isOpen24Hours = $parsed->hasLodgingDefaultModes();
         }
     }
 

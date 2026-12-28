@@ -56,7 +56,7 @@
                         </label>
                         <label class="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-xs font-semibold transition {{ $isOpen24Hours ? 'border-myres-accent bg-myres-accent-soft text-myres-accent' : 'border-myres-border bg-myres-surface text-myres-charcoal' }}">
                             <input type="radio" wire:model.live="isOpen24Hours" value="1" @checked($isOpen24Hours) class="h-4 w-4 accent-myres-accent">
-                            <span>Open 24 Hours (Hotels, Pension Houses &amp; 24/7 Spaces)</span>
+                            <span>Open 24 Hours (Hotels, Pension Houses, Boarding &amp; 24/7 Spaces)</span>
                         </label>
                     </div>
                 </div>

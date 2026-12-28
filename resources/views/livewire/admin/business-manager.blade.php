@@ -422,7 +422,7 @@
 
                         <label class="flex cursor-pointer items-center gap-2.5 rounded-xl border border-myres-border bg-myres-subtle px-3.5 py-2.5 text-xs font-semibold text-myres-charcoal">
                             <input type="checkbox" wire:model.live="newIsOpen24Hours" class="h-4 w-4 rounded accent-myres-accent">
-                            <span>Open 24 Hours (Hotels, Pension Houses &amp; 24/7 Spaces)</span>
+                            <span>Open 24 Hours (Hotels, Pension Houses, Boarding &amp; 24/7 Spaces)</span>
                         </label>
 
                         <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
@@ -648,7 +648,7 @@
 
                         <label class="flex cursor-pointer items-center gap-2.5 rounded-xl border border-myres-border bg-myres-subtle px-3.5 py-2.5 text-xs font-semibold text-myres-charcoal">
                             <input type="checkbox" wire:model.live="editIsOpen24Hours" class="h-4 w-4 rounded accent-myres-accent">
-                            <span>Open 24 Hours (Hotels, Pension Houses &amp; 24/7 Spaces)</span>
+                            <span>Open 24 Hours (Hotels, Pension Houses, Boarding &amp; 24/7 Spaces)</span>
                         </label>
 
                         <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3">

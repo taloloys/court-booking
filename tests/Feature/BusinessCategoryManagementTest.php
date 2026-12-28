@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\PartnerApplicationStatus;
 use App\Livewire\Admin\BusinessManager;
 use App\Livewire\Admin\CategoryManager;
 use App\Livewire\Public\BusinessDirectory;
@@ -14,6 +15,7 @@ use App\Models\User;
 use App\Services\AuditLogger;
 use App\Services\BusinessCategoryService;
 use App\Services\PartnerApplicationService;
+use Database\Seeders\BusinessCategorySeeder;
 use DomainException;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -32,6 +34,10 @@ class BusinessCategoryManagementTest extends TestCase
         $this->assertDatabaseHas('business_categories', ['slug' => 'pension_house']);
         $this->assertDatabaseHas('business_categories', ['slug' => 'coffee_shop']);
         $this->assertDatabaseHas('business_categories', ['slug' => 'study_hub']);
+        $this->assertDatabaseMissing('business_categories', ['slug' => 'apartment_boarding']);
+
+        BusinessCategorySeeder::seedBaselineRows();
+        $this->assertDatabaseMissing('business_categories', ['slug' => 'apartment_boarding']);
 
         $business = Business::factory()->create();
         $owner = User::factory()->businessOwner($business)->create();
@@ -62,7 +68,7 @@ class BusinessCategoryManagementTest extends TestCase
             ->assertOk()
             ->assertSee('Business Categories')
             ->assertSee('Sports & Courts')
-            ->assertSee('Pension House & Stays');
+            ->assertSee('Stays, Rooms & Boarding');
 
         // 1. Create a new dynamic category via Livewire
         Livewire::actingAs($admin)
@@ -263,5 +269,113 @@ class BusinessCategoryManagementTest extends TestCase
         $this->assertInstanceOf(BusinessCategory::class, $secondRead->first());
         $this->assertTrue($secondRead->first()->exists);
         $this->assertIsBool($secondRead->first()->is_active);
+    }
+
+    public function test_unified_lodging_category_aliases_keyword_search_and_merge_migration_safety(): void
+    {
+        // a. Unified category definition & lodging helper contracts
+        $unified = BusinessCategory::query()->where('slug', 'pension_house')->firstOrFail();
+        $this->assertSame('Stays, Rooms & Boarding', $unified->name);
+        $this->assertSame('Room', $unified->default_unit_label);
+        $this->assertSame(['short_time', 'per_day', 'per_month'], $unified->defaultBookingModes());
+        $this->assertTrue($unified->hasLodgingDefaultModes());
+        $this->assertSame(365, $unified->defaultMaxAdvanceBookingDays());
+
+        // b. Legacy slug alias resolution in BusinessCategoryService & BusinessDirectory URL canonicalization
+        $service = app(BusinessCategoryService::class);
+        $resolved = $service->findBySlug('apartment_boarding');
+        $resolvedActive = $service->findActiveBySlug('apartment_boarding');
+        $this->assertNotNull($resolved);
+        $this->assertNotNull($resolvedActive);
+        $this->assertSame('pension_house', $resolved->slug);
+        $this->assertSame($unified->id, $resolved->id);
+        $this->assertSame($unified->id, $resolvedActive->id);
+
+        Business::factory()->category($unified)->create([
+            'name' => 'Palm Vista Place',
+            'address' => 'Brgy. Cogon, Ormoc City',
+            'description' => 'Clean private spaces near downtown.',
+        ]);
+        Business::factory()->category('sports_court')->create([
+            'name' => 'Bayview Pickleball Arena',
+            'address' => 'Real St., Ormoc City',
+            'description' => 'Dedicated tournament courts.',
+        ]);
+
+        Livewire::withQueryParams(['category' => 'apartment_boarding'])
+            ->test(BusinessDirectory::class)
+            ->assertSet('category', 'pension_house')
+            ->assertSee('Palm Vista Place')
+            ->assertDontSee('Bayview Pickleball Arena');
+
+        // c. Public natural-language keyword searches match unified Stays, Rooms & Boarding businesses
+        foreach (['boarding house', 'bedspace', 'pension', 'mini hotel'] as $query) {
+            Livewire::test(BusinessDirectory::class)
+                ->set('search', $query)
+                ->assertSee('Palm Vista Place')
+                ->assertDontSee('Bayview Pickleball Arena');
+        }
+
+        // d. Data migration safety: pre-merge apartment_boarding + inactive pension_house merges cleanly & audits
+        $unified->update([
+            'name' => 'Pension House & Stays',
+            'summary' => 'Rooms by type · Short-time & overnight stays',
+            'default_booking_modes' => ['short_time', 'per_day'],
+            'search_keywords' => 'pension, hotel, inn, lodge, motel, stay, room, overnight',
+            'is_active' => false,
+            'show_in_showcase' => false,
+        ]);
+
+        $legacyApartmentCategory = BusinessCategory::query()->create([
+            'name' => 'Apartment & Boarding House',
+            'slug' => 'apartment_boarding',
+            'summary' => 'Monthly rooms · Bedspaces · Transient & long-term stays',
+            'default_unit_label' => 'Unit',
+            'default_session_label' => 'Tenant Check-In',
+            'default_group_sessions_enabled' => false,
+            'default_booking_modes' => ['per_month', 'per_day'],
+            'search_keywords' => 'apartment, boarding house, bedspace, dorm, dormitory, pad, room for rent, monthly, condo',
+            'sort_order' => 110,
+            'is_active' => true,
+            'show_in_showcase' => true,
+        ]);
+
+        $legacyBusiness = Business::factory()->category($legacyApartmentCategory)->create([
+            'name' => 'Legacy Boarding Haven',
+        ]);
+
+        $legacyApplication = PartnerApplication::query()->create([
+            'reference_code' => 'PA-20261228-MRG1',
+            'business_name' => 'Legacy Dormitory Applicant',
+            'business_category_id' => $legacyApartmentCategory->id,
+            'unit_label' => 'Unit',
+            'preferred_booking_modes' => ['per_month', 'per_day'],
+            'is_open_24_hours' => true,
+            'operating_open_time' => '00:00:00',
+            'operating_close_time' => '23:59:59',
+            'units_count' => 4,
+            'starting_rate' => 5000,
+            'address' => 'Real St., Ormoc City',
+            'contact_name' => 'Ana Reyes',
+            'contact_phone' => '09173334455',
+            'contact_email' => 'ana@legacydorm.test',
+            'status' => PartnerApplicationStatus::Pending,
+        ]);
+
+        AuditLog::query()->where('action', 'business_category.merged')->delete();
+        $service->clearCache();
+
+        $migration = require database_path('migrations/2026_12_28_000001_merge_lodging_categories.php');
+        $migration->up();
+
+        $this->assertDatabaseMissing('business_categories', ['slug' => 'apartment_boarding']);
+        $this->assertSame($unified->id, $legacyBusiness->fresh()->business_category_id);
+        $this->assertSame($unified->id, $legacyApplication->fresh()->business_category_id);
+
+        $unified->refresh();
+        $this->assertTrue($unified->is_active);
+        $this->assertSame('Stays, Rooms & Boarding', $unified->name);
+        $this->assertSame(['short_time', 'per_day', 'per_month'], $unified->defaultBookingModes());
+        $this->assertDatabaseHas('audit_logs', ['action' => 'business_category.merged']);
     }
 }

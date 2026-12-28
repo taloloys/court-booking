@@ -45,12 +45,14 @@ class MultiModeLodgingAndCheckOutTest extends TestCase
         $admin = User::factory()->superAdmin()->create();
         $this->actingAs($admin);
 
-        // 1. Admin onboard modal auto-selects lodging modes when pension_house is chosen
+        // 1. Admin onboard modal auto-selects unified lodging modes, 24h hours, and 365-day horizon when pension_house is chosen
         Livewire::test(BusinessManager::class)
             ->call('openOnboardModal')
             ->set('newCategory', 'pension_house')
-            ->assertSet('newEnabledBookingModes', ['short_time', 'per_day'])
+            ->assertSet('newEnabledBookingModes', ['short_time', 'per_day', 'per_month'])
             ->assertSet('newUnitPricingModel', 'short_time')
+            ->assertSet('newIsOpen24Hours', true)
+            ->assertSet('newMaxAdvanceBookingDays', 365)
             ->set('newName', 'Harbor View Pension House')
             ->set('newAddress', 'Ormoc City, Leyte')
             ->set('newContactPhone', '09178880001')
@@ -68,11 +70,13 @@ class MultiModeLodgingAndCheckOutTest extends TestCase
         $this->assertTrue($lodge->hasLodgingModes());
         $this->assertFalse($lodge->hasHourlyGridModes());
 
-        // 2. Partner self-registration for apartment_boarding carries preferred modes through approval
+        // 2. Partner self-registration under unified Stays, Rooms & Boarding carries customized preferred modes through approval
         auth()->logout();
         Livewire::test(PartnerApplicationForm::class)
-            ->set('category', 'apartment_boarding')
-            ->assertSet('preferredBookingModes', ['per_month', 'per_day'])
+            ->set('category', 'pension_house')
+            ->assertSet('preferredBookingModes', ['short_time', 'per_day', 'per_month'])
+            ->assertSet('isOpen24Hours', true)
+            ->set('preferredBookingModes', ['per_month', 'per_day'])
             ->set('businessName', 'Palm Grove Apartments')
             ->set('unitsCount', '3')
             ->set('startingRate', '6500')
@@ -163,7 +167,7 @@ class MultiModeLodgingAndCheckOutTest extends TestCase
     {
         Storage::fake();
 
-        $apartment = Business::factory()->category('apartment_boarding')->create([
+        $apartment = Business::factory()->category('pension_house')->create([
             'enabled_booking_modes' => ['per_month', 'per_day'],
             'check_in_time' => '14:00:00',
             'check_out_time' => '12:00:00',

@@ -312,7 +312,8 @@ class BusinessManager extends Component
             $this->newGroupSessionsEnabled = $defaultCat->default_group_sessions_enabled;
             $this->newEnabledBookingModes = $defaultCat->defaultBookingModes();
             $this->newUnitPricingModel = $defaultCat->primaryDefaultPricingModel()->value;
-            $this->newMaxAdvanceBookingDays = $defaultCat->primaryDefaultPricingModel()->defaultAdvanceBookingDays();
+            $this->newIsOpen24Hours = $defaultCat->hasLodgingDefaultModes();
+            $this->newMaxAdvanceBookingDays = $defaultCat->defaultMaxAdvanceBookingDays();
         }
 
         $this->createUnitRoomType = '';
@@ -333,7 +334,8 @@ class BusinessManager extends Component
             $this->newGroupSessionsEnabled = $cat->default_group_sessions_enabled;
             $this->newEnabledBookingModes = $cat->defaultBookingModes();
             $this->newUnitPricingModel = $cat->primaryDefaultPricingModel()->value;
-            $this->newMaxAdvanceBookingDays = $cat->primaryDefaultPricingModel()->defaultAdvanceBookingDays();
+            $this->newIsOpen24Hours = $cat->hasLodgingDefaultModes();
+            $this->newMaxAdvanceBookingDays = $cat->defaultMaxAdvanceBookingDays();
         }
     }
 
