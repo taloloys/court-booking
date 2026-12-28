@@ -7,6 +7,7 @@ use App\Enums\PaymentMethod;
 use App\Enums\SubscriptionStatus;
 use App\Models\Business;
 use App\Models\BusinessCategory;
+use App\Services\BusinessCategoryService;
 use Database\Seeders\BusinessCategorySeeder;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
@@ -96,15 +97,36 @@ class BusinessFactory extends Factory
 
     private function resolveCategory(string $slug): BusinessCategory
     {
-        $category = BusinessCategory::query()->where('slug', $slug)->first();
+        $normalizedSlug = mb_strtolower(trim($slug));
+
+        $category = BusinessCategory::query()->where('slug', $normalizedSlug)->first();
         if ($category !== null) {
             return $category;
         }
 
+        $aliasSlug = BusinessCategoryService::LEGACY_SLUG_ALIASES[$normalizedSlug] ?? null;
+        if ($aliasSlug !== null) {
+            $aliased = BusinessCategory::query()->where('slug', $aliasSlug)->first();
+            if ($aliased !== null) {
+                return $aliased;
+            }
+        }
+
         BusinessCategorySeeder::seedBaselineRows();
 
-        return BusinessCategory::query()->where('slug', $slug)->first()
-            ?? BusinessCategory::query()->firstOrFail();
+        $category = BusinessCategory::query()->where('slug', $normalizedSlug)->first();
+        if ($category !== null) {
+            return $category;
+        }
+
+        if ($aliasSlug !== null) {
+            $aliased = BusinessCategory::query()->where('slug', $aliasSlug)->first();
+            if ($aliased !== null) {
+                return $aliased;
+            }
+        }
+
+        return BusinessCategory::query()->firstOrFail();
     }
 
     public function trial(int $daysLeft = 30): static

@@ -15,7 +15,7 @@
         [
             'category' => 'Any Business',
             'question' => 'What types of businesses can track reservations here?',
-            'answer' => 'Any business that schedules by time slot, room, chair, desk, bay, table, hall, or court — including salons, clinics, dental practices, spas, creative studios, study hubs, pension houses, equipment rentals, event halls, and sports venues. You customize your own resource names, rates, durations, and hours.',
+            'answer' => 'Any business that schedules by time slot, room, chair, desk, bay, table, hall, or court — including salons, clinics, dental practices, spas, creative studios, study hubs, pension houses, boarding houses & stays, equipment rentals, event halls, and sports venues. You customize your own resource names, rates, durations, and hours.',
         ],
         [
             'category' => 'Your Customers',

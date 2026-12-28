@@ -43,8 +43,13 @@ class BusinessDirectory extends Component
 
     public bool $dateManuallyOverridden = false;
 
-    public function mount(): void
+    public function mount(BusinessCategoryService $categoryService): void
     {
+        if ($this->category !== 'all') {
+            $resolved = $categoryService->findActiveBySlug($this->category);
+            $this->category = $resolved !== null ? $resolved->slug : 'all';
+        }
+
         $this->date = $this->normalizeDateForUrl($this->date);
         if (! in_array($this->timeFilter, $this->allowedTimeFilterValues(), true)) {
             $this->timeFilter = 'all';
@@ -83,8 +88,15 @@ class BusinessDirectory extends Component
         $this->visibleLimit = self::PER_PAGE;
     }
 
-    public function updatedCategory(): void
+    public function updatedCategory(string $value, BusinessCategoryService $categoryService): void
     {
+        if ($value !== 'all') {
+            $resolved = $categoryService->findActiveBySlug($value);
+            if ($resolved !== null) {
+                $this->category = $resolved->slug;
+            }
+        }
+
         $this->visibleLimit = self::PER_PAGE;
     }
 
@@ -108,8 +120,16 @@ class BusinessDirectory extends Component
 
     public function setCategory(string $category, BusinessCategoryService $categoryService): void
     {
-        if ($category === 'all' || $categoryService->findActiveBySlug($category) !== null) {
-            $this->category = $category;
+        if ($category === 'all') {
+            $this->category = 'all';
+            $this->visibleLimit = self::PER_PAGE;
+
+            return;
+        }
+
+        $resolved = $categoryService->findActiveBySlug($category);
+        if ($resolved !== null) {
+            $this->category = $resolved->slug;
             $this->visibleLimit = self::PER_PAGE;
         }
     }

@@ -88,8 +88,11 @@ class BusinessCategory extends Model
         }
 
         return match ($this->slug) {
-            'pension_house' => [PricingModel::ShortTime->value, PricingModel::PerDay->value],
-            'apartment_boarding' => [PricingModel::PerMonth->value, PricingModel::PerDay->value],
+            'pension_house' => [
+                PricingModel::ShortTime->value,
+                PricingModel::PerDay->value,
+                PricingModel::PerMonth->value,
+            ],
             'coffee_shop', 'study_hub' => [PricingModel::PerTableConsumable->value],
             default => [PricingModel::PerHour->value],
         };
@@ -100,5 +103,30 @@ class BusinessCategory extends Model
         $modes = $this->defaultBookingModes();
 
         return PricingModel::tryFrom($modes[0] ?? '') ?? PricingModel::PerHour;
+    }
+
+    public function hasLodgingDefaultModes(): bool
+    {
+        foreach ($this->defaultBookingModes() as $mode) {
+            if (PricingModel::tryFrom($mode)?->isLodging() === true) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public function defaultMaxAdvanceBookingDays(): int
+    {
+        $maxDays = 14;
+
+        foreach ($this->defaultBookingModes() as $mode) {
+            $days = PricingModel::tryFrom($mode)?->defaultAdvanceBookingDays();
+            if ($days !== null && $days > $maxDays) {
+                $maxDays = $days;
+            }
+        }
+
+        return $maxDays;
     }
 }

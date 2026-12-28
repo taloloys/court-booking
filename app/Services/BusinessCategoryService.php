@@ -19,9 +19,14 @@ class BusinessCategoryService
     public const CACHE_KEY = 'myres.business_categories.v2.rows';
 
     /** @var list<string> Legacy cache keys evicted during deploys from the former brand prefix. */
-    private const LEGACY_CACHE_KEYS = [
+    public const LEGACY_CACHE_KEYS = [
         'rally.business_categories.v2.rows',
         'rally.business_categories.all',
+    ];
+
+    /** @var array<string, string> Retired category slugs that resolve to their surviving canonical slug. */
+    public const LEGACY_SLUG_ALIASES = [
+        'apartment_boarding' => 'pension_house',
     ];
 
     public const RESERVED_SLUGS = ['all'];
@@ -126,8 +131,23 @@ class BusinessCategoryService
             return null;
         }
 
-        return $this->all()->first(
+        $all = $this->all();
+
+        $exact = $all->first(
             static fn (BusinessCategory $cat): bool => mb_strtolower($cat->slug) === $needle
+        );
+
+        if ($exact !== null) {
+            return $exact;
+        }
+
+        $aliasTarget = self::LEGACY_SLUG_ALIASES[$needle] ?? null;
+        if ($aliasTarget === null) {
+            return null;
+        }
+
+        return $all->first(
+            static fn (BusinessCategory $cat): bool => mb_strtolower($cat->slug) === $aliasTarget
         );
     }
 
