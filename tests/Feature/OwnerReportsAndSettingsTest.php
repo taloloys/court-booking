@@ -368,7 +368,7 @@ class OwnerReportsAndSettingsTest extends TestCase
             ->assertSet('hidePassedSlots', true)
             ->assertSee('Show 10 passed')
             ->call('setViewMode', 'timeline')
-            ->assertSee('All-Studios Timeline')
+            ->assertSee('Day Calendar')
             ->call('inspectUnit', $studioB->id)
             ->assertSet('activeUnitId', $studioB->id)
             ->assertSet('viewMode', 'grid')

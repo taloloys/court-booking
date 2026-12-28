@@ -61,6 +61,8 @@ class BusinessSlotBooking extends Component
 
     public string $periodFilter = 'all';
 
+    public string $scheduleLayout = 'chips';
+
     public int $durationMode = 60;
 
     // Multi-Mode Lodging State (hourly | short_time | per_day | per_month)
@@ -477,6 +479,13 @@ class BusinessSlotBooking extends Component
     {
         if (in_array($period, ['all', 'morning', 'afternoon', 'evening'], true)) {
             $this->periodFilter = $period;
+        }
+    }
+
+    public function setScheduleLayout(string $layout): void
+    {
+        if (in_array($layout, ['chips', 'timeline'], true)) {
+            $this->scheduleLayout = $layout;
         }
     }
 
@@ -938,16 +947,19 @@ class BusinessSlotBooking extends Component
 
         $today = CarbonImmutable::now('Asia/Manila')->startOfDay();
         $activeCarbon = CarbonImmutable::parse($this->date, 'Asia/Manila')->startOfDay();
-        $dateStrip = [];
-        for ($i = 0; $i < 7; $i++) {
-            $day = $today->addDays($i);
-            $dateStrip[] = [
-                'value' => $day->toDateString(),
-                'day' => $i === 0 ? 'Today' : ($i === 1 ? 'Tmrw' : $day->format('D')),
-                'num' => $day->format('d'),
-                'month' => $day->format('M'),
-            ];
-        }
+        $weekOccupancy = $availabilityService->getWeekOccupancySummary($this->business, $today->toDateString(), 7);
+        $dateStrip = array_map(static fn (array $day): array => [
+            'value' => $day['date'],
+            'day' => $day['day_label'],
+            'num' => $day['day_num'],
+            'month' => $day['month'],
+            'open_slots' => $day['open_slots'],
+            'availability_state' => $day['availability_state'],
+        ], $weekOccupancy);
+
+        $timelineData = $this->scheduleLayout === 'timeline'
+            ? $availabilityService->buildMergedTimelineColumns($matrix, $this->periodFilter, false, $visibleUnits)
+            : null;
 
         $rulesLines = array_values(array_filter(
             array_map('trim', preg_split('/\r\n|\r|\n/', (string) $this->business->rules) ?: []),
@@ -1160,6 +1172,8 @@ class BusinessSlotBooking extends Component
             'isPaused' => ! $this->business->isAcceptingPublicBookings(),
             'bookingBlocked' => ! $this->business->isAcceptingPublicBookings() || (! $onlinePaymentReady && ! $isFreeSelection && ! $hasFreeUnit),
             'dateStrip' => $dateStrip,
+            'scheduleLayout' => $this->scheduleLayout,
+            'timelineData' => $timelineData,
             'minDate' => $today->toDateString(),
             'maxDate' => $today->addDays($stayAdvanceDays)->toDateString(),
             'activeDateLabel' => $activeCarbon->format('D, M j, Y'),

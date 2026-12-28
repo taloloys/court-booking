@@ -39,7 +39,9 @@ class OwnerAgenda extends Component
 
     public ?int $activeUnitId = null;
 
-    public string $viewMode = 'grid';
+    public string $viewMode = 'timeline';
+
+    public bool $walkInMode = false;
 
     public string $periodFilter = 'all';
 
@@ -231,12 +233,90 @@ class OwnerAgenda extends Component
         $this->inspectedSlotKey = null;
     }
 
+    public function inspectUnitSlot(int $unitId, string $slotKey): void
+    {
+        $this->activeUnitId = $unitId;
+        $this->inspectedSlotKey = $this->inspectedSlotKey === $slotKey ? null : $slotKey;
+    }
+
     public function setViewMode(string $mode): void
     {
-        if (in_array($mode, ['grid', 'timeline', 'stays'], true)) {
+        if (in_array($mode, ['grid', 'timeline', 'week', 'stays'], true)) {
             $this->viewMode = $mode;
             $this->inspectedSlotKey = null;
         }
+    }
+
+    public function toggleWalkInMode(): void
+    {
+        $this->authorizeOperationalAction(StaffPermission::ManageWalkIns);
+        $this->walkInMode = ! $this->walkInMode;
+    }
+
+    public function jumpToDayFromWeek(string $date): void
+    {
+        $this->date = $this->resolveValidDate($date);
+        $this->viewMode = 'timeline';
+        $this->inspectedSlotKey = null;
+    }
+
+    public function handleSlotTap(
+        int $unitId,
+        string $slotKey,
+        SlotAvailabilityService $availabilityService,
+        WalkInBlockerService $walkInService,
+    ): void {
+        $this->activeUnitId = $unitId;
+
+        if (! $this->walkInMode) {
+            $this->inspectedSlotKey = $this->inspectedSlotKey === $slotKey ? null : $slotKey;
+
+            return;
+        }
+
+        $actor = $this->authorizeOperationalAction(StaffPermission::ManageWalkIns);
+        $matrix = $availabilityService->getDailyMatrix($this->business, $this->date);
+        $unit = collect($matrix['units'])->firstWhere('id', $unitId);
+        $slot = is_array($unit)
+            ? collect($unit['slots'])->firstWhere('key', $slotKey)
+            : null;
+
+        if (! is_array($slot)) {
+            $this->inspectedSlotKey = $slotKey;
+
+            return;
+        }
+
+        $isEnded = (bool) ($slot['has_ended'] ?? $slot['is_past'] ?? false);
+        if ($slot['status'] === 'available' && ! $isEnded) {
+            $unitModel = BookableUnit::query()->where('business_id', $this->business->id)->findOrFail($unitId);
+            try {
+                $walkInService->blockSlot($actor, $unitModel, $this->date, (string) $slot['start_time']);
+                $this->inspectedSlotKey = $slotKey;
+                $this->dispatch('myres-toast', message: "Walk-in locked for {$unitModel->name} · {$slot['start_label']}.");
+            } catch (\Throwable $e) {
+                $this->dispatch('myres-toast', message: $e->getMessage());
+            }
+
+            return;
+        }
+
+        if ($slot['status'] === 'walk_in_blocked' && is_array($slot['active_booking'] ?? null)) {
+            $booking = Booking::query()->where('business_id', $this->business->id)->find($slot['active_booking']['id']);
+            if ($booking !== null) {
+                try {
+                    $walkInService->unblockSlot($actor, $booking);
+                    $this->inspectedSlotKey = $slotKey;
+                    $this->dispatch('myres-toast', message: "Released walk-in block on {$unit['name']} · {$slot['start_label']}.");
+                } catch (\Throwable $e) {
+                    $this->dispatch('myres-toast', message: $e->getMessage());
+                }
+
+                return;
+            }
+        }
+
+        $this->inspectedSlotKey = $this->inspectedSlotKey === $slotKey ? null : $slotKey;
     }
 
     public function checkOutBooking(int $bookingId, StayBookingService $stayService): void
@@ -384,13 +464,6 @@ class OwnerAgenda extends Component
     public function inspectSlot(string $slotKey): void
     {
         $this->inspectedSlotKey = $this->inspectedSlotKey === $slotKey ? null : $slotKey;
-    }
-
-    public function inspectUnitSlot(int $unitId, string $slotKey): void
-    {
-        $this->activeUnitId = $unitId;
-        $this->viewMode = 'grid';
-        $this->inspectedSlotKey = $slotKey;
     }
 
     public function closeSlotDrawer(): void
@@ -1093,6 +1166,10 @@ class OwnerAgenda extends Component
             + ($canCheckIn ? count($awaitingCheckIn) : 0)
             + ($canManageBusiness ? $pendingRefundRequests->count() : 0);
 
+        if (! $canManageWalkIns) {
+            $this->walkInMode = false;
+        }
+
         $hasLodgingModes = $this->business->hasLodgingModes();
         $lodgingAgenda = $hasLodgingModes
             ? $availabilityService->getLodgingAgenda($this->business, $this->date)
@@ -1101,6 +1178,27 @@ class OwnerAgenda extends Component
             ? $this->business->activeUnits()->with('activeRatePackages')->get()
             : collect();
 
+        $inspectedSlot = null;
+        $inspectedUnit = null;
+        if ($this->inspectedSlotKey !== null) {
+            foreach ($units as $candidateUnit) {
+                $matched = collect($candidateUnit['slots'])->firstWhere('key', $this->inspectedSlotKey);
+                if (is_array($matched)) {
+                    $inspectedSlot = $matched;
+                    $inspectedUnit = $candidateUnit;
+                    break;
+                }
+            }
+        }
+
+        $timelineData = $this->viewMode === 'timeline'
+            ? $availabilityService->buildMergedTimelineColumns($matrix, $this->periodFilter, $this->hidePassedSlots)
+            : null;
+
+        $weekSummary = $this->viewMode === 'week'
+            ? $availabilityService->getWeekOccupancySummary($this->business, $today->toDateString(), 7)
+            : [];
+
         return view('livewire.owner.owner-agenda', [
             'hasLodgingModes' => $hasLodgingModes,
             'lodgingAgenda' => $lodgingAgenda,
@@ -1108,6 +1206,10 @@ class OwnerAgenda extends Component
             'matrix' => $matrix,
             'units' => $units,
             'activeUnit' => $activeUnit,
+            'inspectedSlot' => $inspectedSlot,
+            'inspectedUnit' => $inspectedUnit,
+            'timelineData' => $timelineData,
+            'weekSummary' => $weekSummary,
             'dateStrip' => $dateStrip,
             'minDate' => $minDate,
             'maxDate' => $maxDate,
