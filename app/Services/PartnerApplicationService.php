@@ -193,7 +193,7 @@ class PartnerApplicationService
                 'is_open_24_hours' => (bool) $locked->is_open_24_hours,
                 'operating_open_time' => $locked->operating_open_time ?? '06:00:00',
                 'operating_close_time' => $locked->operating_close_time ?? '22:00:00',
-                'group_sessions_enabled' => $category->default_group_sessions_enabled,
+                'group_sessions_enabled' => $category->supportsOpenPlay() && $category->default_group_sessions_enabled,
                 'enabled_booking_modes' => $enabledModes,
                 'unit_name' => "{$locked->unit_label} 1",
                 'unit_rate' => $locked->starting_rate,

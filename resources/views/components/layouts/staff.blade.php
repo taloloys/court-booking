@@ -11,9 +11,10 @@
     $isStaffUser = $authUser?->isBusinessStaff() ?? false;
     $isOwnerOrAdmin = $authUser?->isBusinessOwner() || $authUser?->isSuperAdmin();
     $canCheckInNav = $authUser?->hasStaffPermission(\App\Enums\StaffPermission::CheckIn) ?? false;
-    $canOpenPlayNav = $authUser?->hasStaffPermission(\App\Enums\StaffPermission::HostOpenPlay) ?? false;
     $resolvedRoleLabel = $roleLabel ?? ($authUser?->role?->label() ?? ($portal === 'admin' ? 'Super Admin' : 'Business Owner'));
     $resolvedBusiness = $authUser?->business;
+    $canOpenPlayNav = ($resolvedBusiness?->supportsOpenPlay() ?? false)
+        && ($authUser?->hasStaffPermission(\App\Enums\StaffPermission::HostOpenPlay) ?? false);
     $resolvedBusinessName = $businessName ?? ($resolvedBusiness?->name ?? ($portal === 'admin' ? 'All Partner Businesses' : 'Partner Business'));
     $resolvedSubBadge = $isOwnerOrAdmin
         ? ($subscriptionBadge ?? ($portal === 'owner' && $resolvedBusiness ? $resolvedBusiness->subscriptionBadgeText() : null))

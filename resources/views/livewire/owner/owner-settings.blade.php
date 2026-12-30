@@ -126,23 +126,27 @@
                     @endif
                 </div>
 
-                <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div class="mt-4 grid grid-cols-1 gap-4 {{ $supportsOpenPlay ? 'sm:grid-cols-2' : '' }}">
                     <div>
                         <label for="unit-label" class="block text-xs font-semibold text-myres-charcoal">Resource Label (e.g. Court, Chair, Room)</label>
                         <input id="unit-label" type="text" wire:model="unitLabel" class="mt-1.5 min-h-12 w-full rounded-xl border border-myres-border bg-myres-subtle px-3.5 text-sm focus:border-myres-accent focus:bg-myres-surface focus:outline-none">
                     </div>
-                    <div>
-                        <label for="session-label" class="block text-xs font-semibold text-myres-charcoal">Group Queue Label</label>
-                        <input id="session-label" type="text" wire:model="sessionLabel" class="mt-1.5 min-h-12 w-full rounded-xl border border-myres-border bg-myres-subtle px-3.5 text-sm focus:border-myres-accent focus:bg-myres-surface focus:outline-none">
-                    </div>
+                    @if ($supportsOpenPlay)
+                        <div>
+                            <label for="session-label" class="block text-xs font-semibold text-myres-charcoal">Open Play Label</label>
+                            <input id="session-label" type="text" wire:model="sessionLabel" class="mt-1.5 min-h-12 w-full rounded-xl border border-myres-border bg-myres-subtle px-3.5 text-sm focus:border-myres-accent focus:bg-myres-surface focus:outline-none">
+                        </div>
+                    @endif
                 </div>
 
-                <div class="mt-4">
-                    <label class="inline-flex min-h-11 cursor-pointer items-center gap-2.5 text-xs font-semibold text-myres-charcoal">
-                        <input type="checkbox" wire:model="groupSessionsEnabled" class="h-4 w-4 accent-myres-accent">
-                        <span>Enable Group / Batch Sessions Module ({{ $sessionLabel }})</span>
-                    </label>
-                </div>
+                @if ($supportsOpenPlay)
+                    <div class="mt-4">
+                        <label class="inline-flex min-h-11 cursor-pointer items-center gap-2.5 text-xs font-semibold text-myres-charcoal">
+                            <input type="checkbox" wire:model="groupSessionsEnabled" class="h-4 w-4 accent-myres-accent">
+                            <span>Enable Open Play / Drop-In Sessions Module ({{ $sessionLabel }})</span>
+                        </label>
+                    </div>
+                @endif
 
                 <div class="mt-4">
                     <label for="business-rules" class="block text-xs font-semibold text-myres-charcoal">Public Rules &amp; Policies</label>

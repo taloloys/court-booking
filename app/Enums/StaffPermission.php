@@ -49,6 +49,52 @@ enum StaffPermission: string
     }
 
     /**
+     * @return array<int, self>
+     */
+    public static function availableCases(bool $supportsOpenPlay = true): array
+    {
+        if ($supportsOpenPlay) {
+            return self::cases();
+        }
+
+        return array_values(array_filter(
+            self::cases(),
+            static fn (self $perm): bool => $perm !== self::HostOpenPlay,
+        ));
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public static function defaultValuesFor(bool $supportsOpenPlay = true): array
+    {
+        return array_values(array_map(
+            static fn (self $perm): string => $perm->value,
+            array_filter(self::availableCases($supportsOpenPlay), static fn (self $perm): bool => $perm->isDefaultEnabled()),
+        ));
+    }
+
+    /**
+     * @return array<string, array{label: string, description: string, permissions: array<int, string>}>
+     */
+    public static function presetsFor(bool $supportsOpenPlay = true): array
+    {
+        $presets = self::presets();
+        if ($supportsOpenPlay) {
+            return $presets;
+        }
+
+        foreach ($presets as $key => $preset) {
+            $presets[$key]['permissions'] = array_values(array_filter(
+                $preset['permissions'],
+                static fn (string $value): bool => $value !== self::HostOpenPlay->value,
+            ));
+        }
+
+        return $presets;
+    }
+
+    /**
      * @return array<int, string>
      */
     public static function values(): array

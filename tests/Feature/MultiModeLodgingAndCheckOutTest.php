@@ -403,4 +403,99 @@ class MultiModeLodgingAndCheckOutTest extends TestCase
         $lodgingSummary = app(SlotAvailabilityService::class)->getLodgingAgenda($lodge, $inDate);
         $this->assertGreaterThanOrEqual(0, $lodgingSummary['counts']['checked_out']);
     }
+
+    public function test_stay_checkout_retains_selection_on_date_change_uses_configured_payment_and_unblocks_free_stays(): void
+    {
+        // 1. Lodging business without online payment configured:
+        //    - Paid room gives immediate feedback on selectStayUnit instead of a silent dead button
+        //    - Free stay (daily_rate = 0 even when hourly rate > 0) is NOT blocked and confirms cleanly
+        $unconfiguredLodge = Business::factory()->category('pension_house')->create([
+            'enabled_booking_modes' => ['per_day', 'per_month'],
+            'gcash_account_name' => null,
+            'gcash_account_number' => null,
+            'gcash_qr_path' => null,
+            'maya_qr_path' => null,
+            'payment_accounts' => null,
+            'accepted_payment_methods' => [PaymentMethod::GCash->value, PaymentMethod::Maya->value],
+        ]);
+        $paidRoom = BookableUnit::factory()->for($unconfiguredLodge)->create([
+            'name' => 'Paid Room A',
+            'pricing_model' => PricingModel::PerDay,
+            'rate' => 1200,
+            'daily_rate' => 1200,
+        ]);
+        $freeRoom = BookableUnit::factory()->for($unconfiguredLodge)->create([
+            'name' => 'Free Promo Room',
+            'pricing_model' => PricingModel::PerHour,
+            'rate' => 500,
+            'daily_rate' => 0,
+            'enabled_booking_modes' => ['per_day'],
+        ]);
+
+        $inDate = CarbonImmutable::now('Asia/Manila')->addDay()->toDateString();
+        $outDate = CarbonImmutable::now('Asia/Manila')->addDays(2)->toDateString();
+
+        Livewire::test(BusinessSlotBooking::class, ['business' => $unconfiguredLodge])
+            ->call('setActiveBookingMode', 'per_day')
+            ->set('stayCheckInDate', $inDate)
+            ->set('stayCheckOutDate', $outDate)
+            ->call('selectStayUnit', $paidRoom->id)
+            ->assertSet('selectedStayUnitId', null)
+            ->assertSee('finishes online payment setup')
+            ->call('selectStayUnit', $freeRoom->id)
+            ->assertSet('selectedStayUnitId', $freeRoom->id)
+            ->set('customerName', 'Ana Reyes')
+            ->set('customerPhone', '09174440001')
+            ->call('confirmStayBooking')
+            ->assertHasNoErrors()
+            ->assertRedirect();
+
+        $freeBooking = Booking::query()->where('business_id', $unconfiguredLodge->id)->latest('id')->firstOrFail();
+        $this->assertSame(BookingStatus::Confirmed, $freeBooking->status);
+        $this->assertSame(0.0, (float) $freeBooking->total_amount);
+
+        // 2. Lodging business with ONLY Maya configured (while accepted_payment_methods starts with GCash):
+        //    - Auto-selects Maya instead of unconfigured GCash
+        //    - Adjusting stayMonths / stayCheckOutDate keeps the selected room instead of clearing it
+        //    - Hold Stay & Proceed to Pay succeeds and records Maya as the payment method
+        $mayaOnlyLodge = Business::factory()->category('pension_house')->create([
+            'enabled_booking_modes' => ['per_month', 'per_day'],
+            'gcash_account_name' => null,
+            'gcash_account_number' => null,
+            'gcash_qr_path' => null,
+            'maya_qr_path' => null,
+            'accepted_payment_methods' => [PaymentMethod::GCash->value, PaymentMethod::Maya->value],
+            'payment_accounts' => [
+                PaymentMethod::Maya->value => [
+                    'account_name' => 'Ramas Boarding Desk',
+                    'account_number' => '09185550123',
+                ],
+            ],
+        ]);
+        $boardingRoom = BookableUnit::factory()->for($mayaOnlyLodge)->create([
+            'name' => 'Boarding Room 1',
+            'pricing_model' => PricingModel::PerMonth,
+            'rate' => 3500,
+            'monthly_rate' => 3500,
+            'daily_rate' => 450,
+            'enabled_booking_modes' => ['per_month', 'per_day'],
+        ]);
+
+        Livewire::test(BusinessSlotBooking::class, ['business' => $mayaOnlyLodge])
+            ->assertSet('paymentMethod', PaymentMethod::Maya->value)
+            ->call('selectStayUnit', $boardingRoom->id)
+            ->assertSet('selectedStayUnitId', $boardingRoom->id)
+            ->set('stayMonths', 2)
+            ->assertSet('selectedStayUnitId', $boardingRoom->id)
+            ->set('customerName', 'Jude Alexes')
+            ->set('customerPhone', '09175550199')
+            ->call('confirmStayBooking')
+            ->assertHasNoErrors()
+            ->assertRedirect();
+
+        $mayaBooking = Booking::query()->where('business_id', $mayaOnlyLodge->id)->latest('id')->firstOrFail();
+        $this->assertSame(PricingModel::PerMonth, $mayaBooking->booking_mode);
+        $this->assertSame(PaymentMethod::Maya, $mayaBooking->payment_method);
+        $this->assertSame(7000.0, (float) $mayaBooking->total_amount);
+    }
 }

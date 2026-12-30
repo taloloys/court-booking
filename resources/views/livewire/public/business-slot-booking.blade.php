@@ -1305,10 +1305,9 @@
                                 <div>
                                     <label for="st-time" class="block text-xs font-semibold text-myres-charcoal">Check-In Time (24-Hr Supported)</label>
                                     <select id="st-time" wire:model.live="shortTimeStart" class="mt-1 min-h-12 w-full rounded-xl border border-myres-border bg-myres-subtle px-3.5 font-mono text-sm font-bold text-myres-ink">
-                                        @for ($h = 0; $h < 24; $h++)
-                                            @php $val = sprintf('%02d:00', $h); $lbl = \Carbon\CarbonImmutable::createFromTime($h, 0)->format('h:i A'); @endphp
-                                            <option value="{{ $val }}">{{ $lbl }}</option>
-                                        @endfor
+                                        @foreach ($shortTimeOptions as $stOpt)
+                                            <option value="{{ $stOpt['value'] }}">{{ $stOpt['label'] }}</option>
+                                        @endforeach
                                     </select>
                                 </div>
                             @elseif ($activeBookingMode === 'per_day')
@@ -1453,7 +1452,7 @@
                 </div>
 
                 {{-- Sticky Stay Checkout Rail --}}
-                <aside class="lg:col-span-4">
+                <aside id="stay-checkout-rail" class="scroll-mt-24 lg:col-span-4">
                     <div class="sticky top-24 rounded-3xl border border-myres-border bg-myres-surface p-6 shadow-[var(--shadow-myres-card)]">
                         <h2 class="text-lg font-bold tracking-tight text-myres-ink">
                             {{ ($staySelectedSummary['is_free'] ?? false) ? 'Confirm Free Stay' : 'Hold & Pay Direct' }}
@@ -1507,11 +1506,50 @@
                                     <div class="mt-1.5 grid grid-cols-2 gap-2">
                                         @foreach ($acceptedMethods as $mCase)
                                             <label wire:key="stay-pm-{{ $mCase->value }}" class="flex min-h-11 cursor-pointer items-center justify-center rounded-xl border px-3 text-xs font-bold transition {{ $paymentMethod === $mCase->value ? 'border-myres-accent bg-myres-accent text-white' : 'border-myres-border bg-myres-subtle text-myres-charcoal' }}">
-                                                <input type="radio" wire:model.live="paymentMethod" value="{{ $mCase->value }}" class="sr-only">
+                                                <input type="radio" name="stay_payment_method" wire:model.live="paymentMethod" value="{{ $mCase->value }}" class="sr-only">
                                                 <span>{{ $mCase->shortLabel() }}</span>
                                             </label>
                                         @endforeach
                                     </div>
+                                    @if ($selectedPaymentAccount && ($selectedPaymentAccount['account_name'] || $selectedPaymentAccount['account_number']))
+                                        <div class="mt-2.5 rounded-xl border border-myres-border bg-myres-subtle px-3.5 py-2.5">
+                                            <div class="text-[11px] font-semibold text-myres-muted">
+                                                Send {{ $selectedPaymentAccount['channel_label'] }} Payment To
+                                            </div>
+                                            @if ($selectedPaymentAccount['account_name'])
+                                                <div class="mt-0.5 text-sm font-bold text-myres-ink">
+                                                    {{ $selectedPaymentAccount['account_name'] }}
+                                                </div>
+                                            @endif
+                                            @if ($selectedPaymentAccount['account_number'])
+                                                <div class="mt-1 flex items-center justify-between gap-2">
+                                                    <div class="font-mono text-sm font-bold tracking-wide text-myres-accent tabular-nums">
+                                                        {{ $selectedPaymentAccount['account_number'] }}
+                                                    </div>
+                                                    <button
+                                                        type="button"
+                                                        data-copy-text="{{ $selectedPaymentAccount['account_number'] }}"
+                                                        data-copy-message="Account number copied!"
+                                                        class="inline-flex min-h-8 shrink-0 cursor-pointer items-center rounded-lg border border-myres-border bg-myres-surface px-2.5 text-[11px] font-bold text-myres-ink transition hover:border-myres-accent hover:text-myres-accent"
+                                                    >
+                                                        Copy
+                                                    </button>
+                                                </div>
+                                            @endif
+                                        </div>
+                                    @endif
+                                </div>
+
+                                <div class="rounded-2xl border border-slot-waitlist-border/50 bg-slot-waitlist-bg/65 p-3 text-[11px] leading-relaxed text-slot-waitlist-fg">
+                                    @if ($isAutoConfirmMode)
+                                        Your stay will be held for <strong>{{ $business->payment_hold_minutes }} minutes</strong>. On the next screen, pay via your chosen channel and upload your <strong>receipt screenshot</strong> to unlock your Check-In QR immediately.
+                                    @else
+                                        Your stay will be held for <strong>{{ $business->payment_hold_minutes }} minutes</strong>. On the next screen, pay via your chosen channel and upload your <strong>receipt screenshot</strong> for owner/staff verification.
+                                    @endif
+                                </div>
+                            @elseif ($staySelectedSummary && ($staySelectedSummary['is_free'] ?? false))
+                                <div class="rounded-2xl border border-slot-available-border/50 bg-slot-available-bg/70 p-3 text-[11px] leading-relaxed text-slot-available-fg">
+                                    This is a <strong>Free (₱0)</strong> reservation — your Check-In QR unlocks immediately with no receipt upload required.
                                 </div>
                             @endif
 
@@ -1520,7 +1558,7 @@
                                 variant="primary"
                                 :arrow="true"
                                 class="w-full justify-between"
-                                :disabled="! $staySelectedSummary || $bookingBlocked"
+                                :disabled="! $staySelectedSummary || $stayBookingBlocked"
                                 wire:loading.attr="disabled"
                                 wire:target="confirmStayBooking"
                             >
@@ -1529,6 +1567,16 @@
                                 </span>
                                 <span wire:loading wire:target="confirmStayBooking">Locking Stay...</span>
                             </x-myres.button>
+
+                            @if (! $staySelectedSummary)
+                                <p class="text-center text-[11px] font-medium text-myres-muted">
+                                    Select an available {{ strtolower($business->unit_label) }} above to enable checkout.
+                                </p>
+                            @elseif ($stayBookingBlocked && ! $isPaused && ! $onlinePaymentReady)
+                                <p class="text-center text-[11px] font-semibold text-slot-waitlist-fg">
+                                    This business hasn't finished setting up online payment details yet.
+                                </p>
+                            @endif
                         </form>
                     </div>
                 </aside>
@@ -1557,6 +1605,26 @@
                         <span>Continue</span>
                         <span aria-hidden="true">→</span>
                     </button>
+                </div>
+            </div>
+        @elseif ($activeBookingMode !== 'hourly' && $staySelectedSummary)
+            <div class="fixed inset-x-0 bottom-0 z-30 border-t border-white/12 bg-myres-ink-deep pt-3 pr-[max(1rem,env(safe-area-inset-right))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] text-myres-on-dark shadow-[var(--shadow-myres-float)] lg:hidden">
+                <div class="mx-auto flex max-w-lg items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <div class="text-xs font-bold text-myres-accent-light">
+                            {{ $staySelectedSummary['unit_name'] }} · {{ $staySelectedSummary['formatted_total'] }}
+                        </div>
+                        <div class="truncate font-mono text-[11px] text-myres-on-dark-muted">
+                            {{ $staySelectedSummary['detail'] }}
+                        </div>
+                    </div>
+                    <a
+                        href="#stay-checkout-rail"
+                        class="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-xl bg-myres-accent px-4 text-xs font-bold text-white transition hover:bg-myres-accent-hover"
+                    >
+                        <span>Checkout</span>
+                        <span aria-hidden="true">↓</span>
+                    </a>
                 </div>
             </div>
         @endif

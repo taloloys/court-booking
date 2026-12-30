@@ -79,7 +79,7 @@ class OwnerStaff extends Component
     {
         $this->business = $this->resolveBusiness();
         $this->authorizeOwnerAction();
-        $this->newPermissions = StaffPermission::defaultValues();
+        $this->newPermissions = StaffPermission::defaultValuesFor($this->business->supportsOpenPlay());
     }
 
     public function updatingSearch(): void
@@ -114,14 +114,14 @@ class OwnerStaff extends Component
         $this->newName = '';
         $this->newEmail = '';
         $this->newPassword = '';
-        $this->newPermissions = StaffPermission::defaultValues();
+        $this->newPermissions = StaffPermission::defaultValuesFor($this->business->supportsOpenPlay());
         $this->showCreateModal = true;
     }
 
     public function applyNewPermissionPreset(string $presetKey): void
     {
         $this->authorizeOwnerAction();
-        $presets = StaffPermission::presets();
+        $presets = StaffPermission::presetsFor($this->business->supportsOpenPlay());
         if (isset($presets[$presetKey])) {
             $this->newPermissions = $presets[$presetKey]['permissions'];
         }
@@ -362,13 +362,15 @@ class OwnerStaff extends Component
 
         $staffMembers = $filteredQuery->paginate(12, ['*'], 'staffPage');
 
+        $supportsOpenPlay = $this->business->supportsOpenPlay();
+
         return view('livewire.owner.owner-staff', [
             'staffMembers' => $staffMembers,
             'totalStaffCount' => $totalStaffCount,
             'activeStaffCount' => $activeStaffCount,
             'maxStaffLimit' => BusinessUserService::MAX_STAFF_PER_BUSINESS,
-            'allPermissions' => StaffPermission::cases(),
-            'permissionPresets' => StaffPermission::presets(),
+            'allPermissions' => StaffPermission::availableCases($supportsOpenPlay),
+            'permissionPresets' => StaffPermission::presetsFor($supportsOpenPlay),
         ])->layoutData([
             'portal' => 'owner',
             'title' => "Staff & Permissions — {$this->business->name} | myreservation.space",

@@ -5,15 +5,19 @@ namespace Tests\Feature;
 use App\Enums\GroupSessionStatus;
 use App\Enums\RegistrationStatus;
 use App\Exceptions\InvalidBookingStateException;
+use App\Exceptions\InvalidSlotRequestException;
 use App\Exceptions\SlotAlreadyTakenException;
 use App\Livewire\Owner\OwnerSessionConsole;
 use App\Livewire\Owner\OwnerSessions;
+use App\Livewire\Owner\OwnerSettings;
+use App\Livewire\Owner\OwnerStaff;
 use App\Livewire\Public\GroupSessionBoard;
 use App\Models\BookableUnit;
 use App\Models\BookingSlot;
 use App\Models\Business;
 use App\Models\GroupSessionRegistration;
 use App\Models\User;
+use App\Services\BusinessAdminService;
 use App\Services\GroupSessionService;
 use App\Services\SlotBookingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -282,5 +286,78 @@ class GroupSessionEngineTest extends TestCase
 
         $this->expectException(InvalidBookingStateException::class);
         app(GroupSessionService::class)->registerParticipant($sessionA->fresh(), 'Paused Guest', '09175559999');
+    }
+
+    public function test_open_play_is_restricted_to_sports_court_businesses_across_owner_portal_settings_staff_and_service(): void
+    {
+        $boarding = Business::factory()->category('pension_house')->create([
+            'name' => 'Ramas Boarding House',
+            'session_label' => 'Group Check-In',
+            'group_sessions_enabled' => false,
+        ]);
+        $room = BookableUnit::factory()->for($boarding)->create(['name' => 'Room 101', 'rate' => 3000]);
+        $boardingOwner = User::factory()->businessOwner($boarding)->create();
+
+        $courtBiz = Business::factory()->sportsCourt()->create([
+            'name' => 'Alegria Pickleball Club',
+            'session_label' => 'Open Play',
+            'group_sessions_enabled' => true,
+        ]);
+        $courtOwner = User::factory()->businessOwner($courtBiz)->create();
+
+        // Non-court owner does NOT see Group Check-In / Open Play nav link and gets 403 on /owner/sessions
+        $this->actingAs($boardingOwner)
+            ->get(route('owner.agenda'))
+            ->assertOk()
+            ->assertDontSee(route('owner.sessions'));
+
+        $this->actingAs($boardingOwner)
+            ->get(route('owner.sessions'))
+            ->assertForbidden();
+
+        // OwnerSettings hides Open Play toggle and refuses to flip group_sessions_enabled to true
+        Livewire::actingAs($boardingOwner)
+            ->test(OwnerSettings::class)
+            ->assertDontSee('Enable Open Play / Drop-In Sessions Module')
+            ->set('groupSessionsEnabled', true)
+            ->call('saveSettings')
+            ->assertHasNoErrors();
+
+        $this->assertFalse($boarding->fresh()->group_sessions_enabled);
+
+        // OwnerStaff hides Host Open Play Rotations permission for non-court businesses
+        Livewire::actingAs($boardingOwner)
+            ->test(OwnerStaff::class)
+            ->call('openCreateModal')
+            ->assertDontSee('Host Open Play Rotations');
+
+        // Super Admin update cannot force group_sessions_enabled = true on a non-court business
+        $admin = User::factory()->superAdmin()->create();
+        app(BusinessAdminService::class)->updateBusiness($admin, $boarding, [
+            'group_sessions_enabled' => true,
+        ]);
+        $this->assertFalse($boarding->fresh()->group_sessions_enabled);
+
+        // Court owner still sees the Open Play link and accesses /owner/sessions normally
+        $this->actingAs($courtOwner)
+            ->get(route('owner.agenda'))
+            ->assertOk()
+            ->assertSee(route('owner.sessions'));
+
+        $this->actingAs($courtOwner)
+            ->get(route('owner.sessions'))
+            ->assertOk();
+
+        // Service-level guard blocks creating a session for a non-court business
+        $this->expectException(InvalidSlotRequestException::class);
+        app(GroupSessionService::class)->createSession(
+            actor: $boardingOwner,
+            business: $boarding,
+            unit: $room,
+            title: 'Invalid Boarding Session',
+            sessionDate: now('Asia/Manila')->addDay()->toDateString(),
+            startTime: '18:00:00',
+            endTime: '20:00:00',
+        );
     }
 }

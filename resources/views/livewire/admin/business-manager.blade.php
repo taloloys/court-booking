@@ -534,10 +534,12 @@
                             </div>
                         </div>
 
-                        <label class="flex cursor-pointer items-center gap-2.5 rounded-xl border border-myres-border bg-myres-subtle px-3.5 py-2.5 text-xs font-semibold text-myres-charcoal">
-                            <input type="checkbox" wire:model="newGroupSessionsEnabled" class="h-4 w-4 rounded accent-myres-accent">
-                            <span>Enable Open Play / Group Sessions board for this venue</span>
-                        </label>
+                        @if ($newCategorySupportsOpenPlay)
+                            <label class="flex cursor-pointer items-center gap-2.5 rounded-xl border border-myres-border bg-myres-subtle px-3.5 py-2.5 text-xs font-semibold text-myres-charcoal">
+                                <input type="checkbox" wire:model="newGroupSessionsEnabled" class="h-4 w-4 rounded accent-myres-accent">
+                                <span>Enable Open Play / Group Sessions board for this venue</span>
+                            </label>
+                        @endif
 
                         <div class="rounded-2xl border border-myres-border bg-myres-subtle/60 p-3.5">
                             <div class="text-xs font-bold text-myres-ink">Initial Owner Account (Optional)</div>
@@ -593,7 +595,7 @@
                             </div>
                             <div>
                                 <label for="edit-biz-cat" class="block text-xs font-semibold text-myres-charcoal">Industry Category</label>
-                                <select id="edit-biz-cat" wire:model="editCategory" class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-3.5 text-sm">
+                                <select id="edit-biz-cat" wire:model.live="editCategory" class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-3.5 text-sm">
                                     @foreach ($editCategories as $cat)
                                         <option value="{{ $cat->slug }}">{{ $cat->name }}{{ ! $cat->is_active ? ' (Archived)' : '' }}</option>
                                     @endforeach
@@ -627,16 +629,18 @@
                             </div>
                         </div>
 
-                        <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                        <div class="grid grid-cols-2 gap-2.5 {{ $editCategorySupportsOpenPlay ? 'sm:grid-cols-3' : '' }}">
                             <div>
                                 <label for="edit-unit-label" class="block text-xs font-semibold text-myres-charcoal">Unit Label</label>
                                 <input id="edit-unit-label" type="text" wire:model="editUnitLabel" required class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 text-sm">
                             </div>
-                            <div>
-                                <label for="edit-session-label" class="block text-xs font-semibold text-myres-charcoal">Session Label</label>
-                                <input id="edit-session-label" type="text" wire:model="editSessionLabel" required class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 text-sm">
-                            </div>
-                            <div class="col-span-2 sm:col-span-1">
+                            @if ($editCategorySupportsOpenPlay)
+                                <div>
+                                    <label for="edit-session-label" class="block text-xs font-semibold text-myres-charcoal">Session Label</label>
+                                    <input id="edit-session-label" type="text" wire:model="editSessionLabel" required class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 text-sm">
+                                </div>
+                            @endif
+                            <div class="{{ $editCategorySupportsOpenPlay ? 'col-span-2 sm:col-span-1' : '' }}">
                                 <label for="edit-biz-status" class="block text-xs font-semibold text-myres-charcoal">Directory Status</label>
                                 <select id="edit-biz-status" wire:model="editStatus" class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 text-sm">
                                     @foreach ($statuses as $st)
@@ -703,10 +707,12 @@
                             @endif
                         </div>
 
-                        <label class="flex cursor-pointer items-center gap-2.5 rounded-xl border border-myres-border bg-myres-subtle px-3.5 py-2.5 text-xs font-semibold text-myres-charcoal">
-                            <input type="checkbox" wire:model="editGroupSessionsEnabled" class="h-4 w-4 rounded accent-myres-accent">
-                            <span>Enable Open Play / Group Sessions board</span>
-                        </label>
+                        @if ($editCategorySupportsOpenPlay)
+                            <label class="flex cursor-pointer items-center gap-2.5 rounded-xl border border-myres-border bg-myres-subtle px-3.5 py-2.5 text-xs font-semibold text-myres-charcoal">
+                                <input type="checkbox" wire:model="editGroupSessionsEnabled" class="h-4 w-4 rounded accent-myres-accent">
+                                <span>Enable Open Play / Group Sessions board</span>
+                            </label>
+                        @endif
 
                         <div class="flex gap-3 pt-2">
                             <x-myres.button type="button" variant="ghost" wire:click="closeEditModal" class="flex-1">Cancel</x-myres.button>

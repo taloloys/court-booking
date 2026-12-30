@@ -356,8 +356,8 @@ class OwnerSettings extends Component
                 'max_daily_hours_per_customer' => $maxDailySlots,
                 'max_advance_booking_days' => max(1, min(365, (int) $this->maxAdvanceBookingDays)),
                 'unit_label' => trim($this->unitLabel),
-                'session_label' => trim($this->sessionLabel),
-                'group_sessions_enabled' => $this->groupSessionsEnabled,
+                'session_label' => $this->business->supportsOpenPlay() ? trim($this->sessionLabel) : $this->business->session_label,
+                'group_sessions_enabled' => $this->business->supportsOpenPlay() ? $this->groupSessionsEnabled : false,
                 'enabled_booking_modes' => PricingModel::sanitizeValues($this->enabledBookingModes) ?: [PricingModel::PerHour->value],
                 'rules' => trim($this->rules),
                 'theme_preset' => $this->themePreset,
@@ -965,6 +965,7 @@ class OwnerSettings extends Component
             'showroomPhotos' => $showroomService->allPhotos($this->business),
             'showroomCategories' => ShowroomMediaService::DEFAULT_CATEGORIES,
             'unitsById' => $unitsById,
+            'supportsOpenPlay' => $this->business->supportsOpenPlay(),
         ])->layoutData([
             'portal' => 'owner',
             'title' => "Settings & Payments — {$this->business->name} | myreservation.space",

@@ -1242,6 +1242,10 @@ class BusinessManager extends Component
             }
         }
 
+        $newSelectedCategory = $allCategories->first(fn ($cat) => $cat->slug === $this->newCategory);
+        $editSelectedCategory = $allCategories->first(fn ($cat) => $cat->slug === $this->editCategory);
+        $managedOwnerSupportsOpenPlay = $managedOwnerBusiness?->supportsOpenPlay() ?? true;
+
         return view('livewire.admin.business-manager', [
             'businesses' => $businesses,
             'pendingApplications' => $pendingApplications,
@@ -1252,7 +1256,9 @@ class BusinessManager extends Component
             'statuses' => BusinessStatus::cases(),
             'managedOwners' => $managedOwnerBusiness?->teamUsers ?? collect(),
             'billingBusinessIsActivePaid' => $billingBusinessIsActivePaid,
-            'staffPermissionsCatalog' => StaffPermission::cases(),
+            'staffPermissionsCatalog' => StaffPermission::availableCases($managedOwnerSupportsOpenPlay),
+            'newCategorySupportsOpenPlay' => $newSelectedCategory?->supportsOpenPlay() ?? false,
+            'editCategorySupportsOpenPlay' => $editSelectedCategory?->supportsOpenPlay() ?? false,
             'hasActiveFilters' => $trimmedSearch !== '' || $this->categoryFilter !== 'all' || $this->subscriptionFilter !== 'all',
         ])->layoutData([
             'portal' => 'admin',

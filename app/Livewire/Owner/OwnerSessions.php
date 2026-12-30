@@ -217,6 +217,10 @@ class OwnerSessions extends Component
         $user = auth()->user();
         EnsureOwnerHasBusinessAccess::assertCanPerformAction($user, $this->business->id, StaffPermission::HostOpenPlay);
 
+        if (! $this->business->supportsOpenPlay()) {
+            abort(403, 'Open Play & group sessions are only available for Sports & Courts businesses.');
+        }
+
         if (! $user->isSuperAdmin() && $this->business->fresh()->isSubscriptionSuspended()) {
             abort(403, 'Subscription suspended. Renew at /owner/billing-locked.');
         }
@@ -229,6 +233,10 @@ class OwnerSessions extends Component
         /** @var User $user */
         $user = auth()->user();
         EnsureOwnerHasBusinessAccess::assertCanManageBusiness($user, $this->business->id);
+
+        if (! $this->business->supportsOpenPlay()) {
+            abort(403, 'Open Play & group sessions are only available for Sports & Courts businesses.');
+        }
 
         if (! $user->isSuperAdmin() && $this->business->fresh()->isSubscriptionSuspended()) {
             abort(403, 'Subscription suspended. Renew at /owner/billing-locked.');

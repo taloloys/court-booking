@@ -100,7 +100,9 @@ class BusinessAdminService
                 'business_category_id' => $category->id,
                 'unit_label' => $unitLabel,
                 'session_label' => $sessionLabel,
-                'group_sessions_enabled' => (bool) ($payload['group_sessions_enabled'] ?? false),
+                'group_sessions_enabled' => $category->supportsOpenPlay()
+                    ? (bool) ($payload['group_sessions_enabled'] ?? false)
+                    : false,
                 'enabled_booking_modes' => $enabledModes,
                 'address' => trim((string) ($payload['address'] ?? '')),
                 'contact_phone' => trim((string) ($payload['contact_phone'] ?? '')),
@@ -257,7 +259,9 @@ class BusinessAdminService
                 'status' => $status,
                 'unit_label' => trim((string) ($payload['unit_label'] ?? $locked->unit_label)),
                 'session_label' => trim((string) ($payload['session_label'] ?? $locked->session_label)) ?: $category->defaultSessionLabel(),
-                'group_sessions_enabled' => (bool) ($payload['group_sessions_enabled'] ?? $locked->group_sessions_enabled),
+                'group_sessions_enabled' => $category->supportsOpenPlay()
+                    ? (bool) ($payload['group_sessions_enabled'] ?? $locked->group_sessions_enabled)
+                    : false,
                 'enabled_booking_modes' => $nextEnabledModes,
                 'address' => trim((string) ($payload['address'] ?? $locked->address)),
                 'contact_phone' => trim((string) ($payload['contact_phone'] ?? $locked->contact_phone)),

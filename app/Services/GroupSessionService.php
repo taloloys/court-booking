@@ -58,6 +58,10 @@ class GroupSessionService
     ): GroupSession {
         EnsureOwnerHasBusinessAccess::assertCanManageBusiness($actor, $business->id);
 
+        if (! $business->supportsOpenPlay()) {
+            throw new InvalidSlotRequestException('Open Play sessions are only available for Sports & Courts businesses.');
+        }
+
         if ($unit->business_id !== $business->id) {
             throw new InvalidSlotRequestException('Selected unit does not belong to this business.');
         }

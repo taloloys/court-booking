@@ -75,6 +75,14 @@ class BusinessCategory extends Model
     }
 
     /**
+     * Open Play / drop-in court rotations are restricted to Sports & Courts categories.
+     */
+    public function supportsOpenPlay(): bool
+    {
+        return $this->slug === 'sports_court' || (bool) $this->default_group_sessions_enabled;
+    }
+
+    /**
      * @return array<int, string>
      */
     public function defaultBookingModes(): array

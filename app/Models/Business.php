@@ -199,6 +199,18 @@ class Business extends Model
         return $this->businessCategory?->slug ?? 'other';
     }
 
+    /**
+     * Open Play / drop-in court rotations are restricted to Sports & Courts businesses.
+     */
+    public function supportsOpenPlay(): bool
+    {
+        $category = $this->relationLoaded('businessCategory')
+            ? $this->businessCategory
+            : $this->businessCategory()->first();
+
+        return $category?->supportsOpenPlay() ?? false;
+    }
+
     public function bookableUnits(): HasMany
     {
         return $this->hasMany(BookableUnit::class);

@@ -147,7 +147,8 @@ class BusinessSlotBooking extends Component
         $modeTabs = $this->resolveBookingModeTabs();
         $this->activeBookingMode = $modeTabs[0]['key'] ?? 'hourly';
 
-        $accepted = $this->business->publicPaymentMethods();
+        $configured = $this->business->configuredPublicPaymentMethods();
+        $accepted = $configured !== [] ? $configured : $this->business->publicPaymentMethods();
         $this->paymentMethod = $accepted !== [] ? $accepted[0]->value : '';
 
         if ($this->activeBookingMode === 'hourly') {
@@ -181,8 +182,6 @@ class BusinessSlotBooking extends Component
         if ($out->lessThanOrEqualTo($in)) {
             $this->stayCheckOutDate = $in->addDay()->toDateString();
         }
-        $this->selectedStayUnitId = null;
-        $this->selectedPackageId = null;
         $this->bookingError = null;
     }
 
@@ -201,21 +200,17 @@ class BusinessSlotBooking extends Component
             $out = $in->addDays(StayBookingService::MAX_PER_DAY_NIGHTS);
         }
         $this->stayCheckOutDate = $out->toDateString();
-        $this->selectedStayUnitId = null;
         $this->bookingError = null;
     }
 
     public function updatedShortTimeStart(): void
     {
-        $this->selectedStayUnitId = null;
-        $this->selectedPackageId = null;
         $this->bookingError = null;
     }
 
     public function updatedStayMonths(): void
     {
         $this->stayMonths = max(1, min(StayBookingService::MAX_PER_MONTH_DURATION, (int) $this->stayMonths));
-        $this->selectedStayUnitId = null;
         $this->bookingError = null;
     }
 
@@ -228,7 +223,7 @@ class BusinessSlotBooking extends Component
             return;
         }
 
-        $unit = $this->business->activeUnits->firstWhere('id', $unitId);
+        $unit = $this->business->activeUnits()->with('activeRatePackages')->find($unitId);
         if ($unit === null) {
             return;
         }
@@ -241,9 +236,26 @@ class BusinessSlotBooking extends Component
             if ($pkg === null) {
                 return;
             }
+            $isStayFree = (float) $pkg->price <= 0.0;
+            if (! $isStayFree && ! $this->business->hasOnlinePaymentConfigured()) {
+                $this->bookingError = 'Online booking is temporarily unavailable until this business finishes online payment setup.';
+                $this->dispatch('myres-toast', message: $this->bookingError);
+
+                return;
+            }
             $this->selectedStayUnitId = $unit->id;
             $this->selectedPackageId = $pkg->id;
         } else {
+            $unitStayRate = $this->activeBookingMode === 'per_day'
+                ? ($unit->effectiveDailyRate() ?? 0.0)
+                : ($unit->effectiveMonthlyRate() ?? 0.0);
+            $isStayFree = (float) $unitStayRate <= 0.0;
+            if (! $isStayFree && ! $this->business->hasOnlinePaymentConfigured()) {
+                $this->bookingError = 'Online booking is temporarily unavailable until this business finishes online payment setup.';
+                $this->dispatch('myres-toast', message: $this->bookingError);
+
+                return;
+            }
             $this->selectedStayUnitId = $unit->id;
             $this->selectedPackageId = null;
         }
@@ -305,7 +317,7 @@ class BusinessSlotBooking extends Component
 
             return null;
         }
-        if ($method === null) {
+        if ($method === null || ($configuredMethods !== [] && ! in_array($method, $configuredMethods, true))) {
             $method = $configuredMethods[0] ?? PaymentMethod::GCash;
         }
 
@@ -361,7 +373,9 @@ class BusinessSlotBooking extends Component
             NotificationService::trackGuestBookingCode($booking->booking_code);
 
             return $this->redirectRoute('bookings.pass', ['booking' => $booking->booking_code]);
-        } catch (InvalidSlotRequestException|SlotAlreadyTakenException $e) {
+        } catch (InvalidSlotRequestException $e) {
+            $this->bookingError = $e->getMessage();
+        } catch (SlotAlreadyTakenException $e) {
             $this->bookingError = $e->getMessage();
             $this->selectedStayUnitId = null;
             $this->selectedPackageId = null;
@@ -655,7 +669,7 @@ class BusinessSlotBooking extends Component
 
             return null;
         }
-        if ($method === null) {
+        if ($method === null || ($configuredMethods !== [] && ! in_array($method, $configuredMethods, true))) {
             $method = $configuredMethods[0] ?? PaymentMethod::GCash;
         }
 
@@ -967,7 +981,7 @@ class BusinessSlotBooking extends Component
 
         $publicMethods = $this->business->configuredPublicPaymentMethods();
         $onlinePaymentReady = $publicMethods !== [];
-        $hasFreeUnit = collect($matrix['units'])->contains(static fn (array $u): bool => (float) ($u['rate'] ?? 0) <= 0.0);
+        $hasFreeHourlyUnit = collect($matrix['units'])->contains(static fn (array $u): bool => (float) ($u['rate'] ?? 0) <= 0.0);
         $isFreeSelection = count($selectedDetails) > 0 && round($selectedTotalAmount, 2) <= 0.0;
         $requiresQrHold = ! $isFreeSelection;
         $activeMethodEnum = PaymentMethod::tryFrom($this->paymentMethod);
@@ -988,7 +1002,7 @@ class BusinessSlotBooking extends Component
             : number_format($selectedHoursValue, 1);
 
         $nowManila = CarbonImmutable::now('Asia/Manila');
-        $upcomingSessions = $this->business->group_sessions_enabled
+        $upcomingSessions = ($this->business->supportsOpenPlay() && $this->business->group_sessions_enabled)
             ? $this->business->groupSessions()
                 ->with(['bookableUnit', 'bookableUnits'])
                 ->withCount([
@@ -1056,16 +1070,50 @@ class BusinessSlotBooking extends Component
         $staySelectedSummary = null;
         $stayWindowLabel = '';
         $stayAdvanceDays = $this->business->effectiveAdvanceBookingDays();
+        $shortTimeOptions = [];
 
         if ($this->activeBookingMode !== 'hourly') {
             $inDate = $this->resolveValidDate($this->stayCheckInDate);
             $this->stayCheckInDate = $inDate;
 
             if ($this->activeBookingMode === 'short_time') {
+                $minShortTimeAt = $nowManila->subMinutes(5);
+                $buildHourOptions = static function (string $targetDate) use ($minShortTimeAt): array {
+                    $options = [];
+                    for ($h = 0; $h < 24; $h++) {
+                        $val = sprintf('%02d:00', $h);
+                        $slotAt = CarbonImmutable::parse("{$targetDate} {$val}:00", 'Asia/Manila');
+                        if ($slotAt->lessThan($minShortTimeAt)) {
+                            continue;
+                        }
+                        $options[] = [
+                            'value' => $val,
+                            'label' => $slotAt->format('h:i A'),
+                        ];
+                    }
+
+                    return $options;
+                };
+
+                $shortTimeOptions = $buildHourOptions($inDate);
+                if ($shortTimeOptions === []) {
+                    $inDate = $today->addDay()->toDateString();
+                    $this->stayCheckInDate = $inDate;
+                    $shortTimeOptions = $buildHourOptions($inDate);
+                }
+
+                $validOptionValues = array_column($shortTimeOptions, 'value');
                 $rawStart = trim((string) $this->shortTimeStart);
-                $startTime = preg_match('/^([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/', $rawStart) === 1
-                    ? BookingSlot::normalizeTime($rawStart)
-                    : '14:00:00';
+                $normalizedShortStart = preg_match('/^([01]\d|2[0-3]):([0-5]\d)/', $rawStart, $m) === 1
+                    ? "{$m[1]}:{$m[2]}"
+                    : '';
+
+                if ($normalizedShortStart === '' || ! in_array($normalizedShortStart, $validOptionValues, true)) {
+                    $normalizedShortStart = $validOptionValues[0] ?? '14:00';
+                    $this->shortTimeStart = $normalizedShortStart;
+                }
+
+                $startTime = BookingSlot::normalizeTime($normalizedShortStart);
                 $stayStart = CarbonImmutable::parse("{$inDate} {$startTime}", 'Asia/Manila');
                 $stayEnd = $stayStart->addHours(24);
                 $stayUnits = $availabilityService->getAvailableUnitsForStay($this->business, $stayStart, $stayEnd, PricingModel::ShortTime);
@@ -1121,6 +1169,9 @@ class BusinessSlotBooking extends Component
                                 'formatted_total' => $pickedPkg['formatted_price'],
                                 'is_free' => (float) $pickedPkg['price'] <= 0.0,
                             ];
+                        } else {
+                            $this->selectedStayUnitId = null;
+                            $this->selectedPackageId = null;
                         }
                     } elseif (! empty($pickedUnit['available'])) {
                         $multiplier = $this->activeBookingMode === 'per_day' ? $stayNights : $this->stayMonths;
@@ -1136,10 +1187,25 @@ class BusinessSlotBooking extends Component
                             'formatted_total' => $total <= 0 ? 'Free' : '₱'.number_format($total, 0),
                             'is_free' => $total <= 0.0,
                         ];
+                    } else {
+                        $this->selectedStayUnitId = null;
+                        $this->selectedPackageId = null;
                     }
                 }
             }
         }
+
+        $hasFreeStayOption = collect($stayUnits)->contains(static function (array $u): bool {
+            if (! empty($u['packages'])) {
+                return collect($u['packages'])->contains(static fn (array $p): bool => (float) ($p['price'] ?? 0) <= 0.0);
+            }
+
+            return (float) ($u['rate'] ?? 0) <= 0.0;
+        });
+        $hasFreeUnit = $this->activeBookingMode === 'hourly' ? $hasFreeHourlyUnit : $hasFreeStayOption;
+        $isStayFreeSelection = (bool) ($staySelectedSummary['is_free'] ?? false);
+        $stayBookingBlocked = ! $this->business->isAcceptingPublicBookings()
+            || (! $onlinePaymentReady && ! $isStayFreeSelection);
 
         return view('livewire.public.business-slot-booking', [
             'bookingModeTabs' => $bookingModeTabs,
@@ -1147,6 +1213,8 @@ class BusinessSlotBooking extends Component
             'stayNights' => $stayNights,
             'stayWindowLabel' => $stayWindowLabel,
             'staySelectedSummary' => $staySelectedSummary,
+            'shortTimeOptions' => $shortTimeOptions,
+            'stayBookingBlocked' => $stayBookingBlocked,
             'showroomPhotos' => $filteredShowroomPhotos,
             'showroomTotalCount' => count($allShowroomPhotos),
             'showroomCategories' => $showroomCategories,
