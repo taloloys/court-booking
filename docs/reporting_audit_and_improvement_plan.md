@@ -1,6 +1,6 @@
 # Reporting Audit & Improvement Plan (Business Owners & Super Admin)
 
-**Status:** Approved & Scheduled (Priority 1 in [DEV_PLAN.md](../DEV_PLAN.md))  
+**Status:** Approved & Scheduled (Priority 2 in [DEV_PLAN.md](../DEV_PLAN.md))  
 **Date:** 2026-12-30  
 **Target Portals:** Business Owner Portal (`/owner/reports`, `/owner/payments`) & Super Admin Portal (`/admin/reports`, `/admin`)  
 **Primary Client Focus:** Sports Courts (hourly + Open Play) and Stays, Rooms & Boarding (staycations, pension houses, hotels, boarding houses)
