@@ -986,7 +986,11 @@ class BusinessSlotBooking extends Component
         $requiresQrHold = ! $isFreeSelection;
         $activeMethodEnum = PaymentMethod::tryFrom($this->paymentMethod);
         if ($activeMethodEnum === null || ! in_array($activeMethodEnum, $publicMethods, true)) {
+            $wasOnlineOrEmpty = $this->paymentMethod === '' || ($activeMethodEnum !== null && $activeMethodEnum->requiresQrProof());
             $activeMethodEnum = $publicMethods[0] ?? PaymentMethod::GCash;
+            if ($publicMethods !== [] && $wasOnlineOrEmpty) {
+                $this->paymentMethod = $activeMethodEnum->value;
+            }
         }
         $selectedPaymentAccount = $this->business->paymentAccountFor($activeMethodEnum);
         $selectedPaymentQrUrl = $this->business->paymentQrUrlFor($activeMethodEnum);
@@ -1232,6 +1236,7 @@ class BusinessSlotBooking extends Component
             'isFreeSelection' => $isFreeSelection,
             'hasFreeUnit' => $hasFreeUnit,
             'acceptedMethods' => $publicMethods,
+            'activePaymentMethod' => $activeMethodEnum,
             'selectedPaymentAccount' => $selectedPaymentAccount,
             'selectedPaymentQrUrl' => $selectedPaymentQrUrl,
             'onlinePaymentReady' => $onlinePaymentReady,

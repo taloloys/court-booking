@@ -233,11 +233,12 @@
                         @error('paymentHoldMinutes') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                     </div>
                     <div>
-                        <label for="gcash-name" class="block text-xs font-semibold text-myres-charcoal">Default Account Name (Shared)</label>
-                        <input id="gcash-name" type="text" minlength="2" maxlength="100" wire:model="gcashAccountName" placeholder="e.g. Juan Dela Cruz" class="mt-1.5 min-h-12 w-full rounded-xl border border-myres-border bg-myres-subtle px-3.5 text-sm placeholder:font-normal placeholder:text-myres-muted/45 focus:border-myres-accent focus:bg-myres-surface focus:outline-none">
+                        <label for="gcash-name" class="block text-xs font-semibold text-myres-charcoal">Default Registered Account Name (Shared)</label>
+                        <input id="gcash-name" type="text" minlength="2" maxlength="100" wire:model.live.debounce.300ms="gcashAccountName" placeholder="e.g. Juan Dela Cruz" class="mt-1.5 min-h-12 w-full rounded-xl border border-myres-border bg-myres-subtle px-3.5 text-sm placeholder:font-normal placeholder:text-myres-muted/45 focus:border-myres-accent focus:bg-myres-surface focus:outline-none">
+                        <p class="mt-1 text-[11px] leading-snug text-myres-muted">Exact account holder name registered on your e-wallet/bank (may differ from your store name).</p>
                     </div>
                     <div>
-                        <label for="gcash-number" class="block text-xs font-semibold text-myres-charcoal">Default Mobile # (Shared)</label>
+                        <label for="gcash-number" class="block text-xs font-semibold text-myres-charcoal">Default Mobile # (GCash / Maya Shared)</label>
                         <input
                             id="gcash-number"
                             type="tel"
@@ -247,17 +248,17 @@
                             maxlength="20"
                             data-digits-only
                             data-ph-mobile
-                            wire:model="gcashAccountNumber"
+                            wire:model.live.debounce.300ms="gcashAccountNumber"
                             title="Enter an 11-digit Philippine mobile number starting with 09 (e.g. 09178001122)"
                             placeholder="09178001122"
                             class="mt-1.5 min-h-12 w-full rounded-xl border border-myres-border bg-myres-subtle px-3.5 font-mono text-sm placeholder:font-normal placeholder:text-myres-muted/45 focus:border-myres-accent focus:bg-myres-surface focus:outline-none"
                         >
+                        <p class="mt-1 text-[11px] leading-snug text-myres-muted">Optional fallback when multiple channels share the same 09XX number.</p>
                         @error('gcashAccountNumber') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                     </div>
                 </div>
-                <p class="mt-1.5 text-[11px] text-myres-muted">Used automatically for all selected payment methods when they share the same name and mobile number.</p>
 
-                <div class="mt-4">
+                <div class="mt-5">
                     <span class="block text-xs font-semibold text-myres-charcoal">Accepted Online Payment Methods (Public Checkout)</span>
                     <p class="mt-0.5 text-[11px] text-myres-muted">Choose every e-wallet or bank channel customers can pay into directly. Walk-in cash bookings remain tracked internally via 1-Tap Walk-In Blocks.</p>
                     <div class="mt-2 flex flex-wrap gap-2.5">
@@ -271,41 +272,71 @@
                     @error('acceptedPaymentMethods') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                 </div>
 
+                {{-- Always-Visible Per-Channel Recipient Details & Optional QR Cards --}}
                 @php
-                    $bankTransferSelected = in_array('bank_transfer', $acceptedPaymentMethods, true);
-                    $showPerMethodAccounts = $useSeparatePaymentAccounts || $bankTransferSelected;
-                    $visibleAccountMethods = collect($paymentMethods)->filter(
+                    $enabledChannelMethods = collect($paymentMethods)->filter(
                         fn ($m) => in_array($m->value, $acceptedPaymentMethods, true)
-                            && ($useSeparatePaymentAccounts || $m->value === 'bank_transfer')
                     );
                 @endphp
 
-                <div class="mt-4 rounded-2xl border border-myres-border bg-myres-subtle p-4">
-                    <label class="flex cursor-pointer items-start justify-between gap-4">
-                        <div>
-                            <div class="text-xs font-bold text-myres-ink sm:text-sm">
-                                Use different account name or number per payment method
+                @if ($enabledChannelMethods->isNotEmpty())
+                    <div class="mt-5 rounded-2xl border border-myres-border bg-myres-subtle p-4">
+                        <div class="flex flex-wrap items-start justify-between gap-2">
+                            <div>
+                                <div class="text-xs font-bold text-myres-ink sm:text-sm">
+                                    Per-Channel Recipient Details &amp; QR Codes
+                                </div>
+                                <p class="mt-0.5 text-[11px] leading-relaxed text-myres-muted">
+                                    Enter the exact <strong>Registered Account Name</strong> and <strong>Account / Mobile #</strong> for each enabled channel below. Leave any field blank to inherit the shared default above, or upload an optional static QR image (JPG, PNG, or WebP, max 5 MB).
+                                </p>
                             </div>
-                            <p class="mt-0.5 text-[11px] leading-relaxed text-myres-muted">
-                                Leave unchecked if GCash, Maya, and your other methods use the same account details above. Turn this on if Maya, GoTyme, MariBank, or Bank Transfer uses a different number or account name.
-                            </p>
                         </div>
-                        <input type="checkbox" wire:model.live="useSeparatePaymentAccounts" class="mt-0.5 h-5 w-5 shrink-0 accent-myres-accent">
-                    </label>
 
-                    @if ($showPerMethodAccounts && $visibleAccountMethods->isNotEmpty())
-                        <div class="mt-4 space-y-3 border-t border-myres-border pt-4">
-                            @foreach ($visibleAccountMethods as $m)
+                        <div class="mt-4 space-y-3.5">
+                            @foreach ($enabledChannelMethods as $m)
                                 @php
                                     $isBank = $m->value === 'bank_transfer';
                                     $usesBankDigits = $m->usesBankAccountNumber();
+                                    $diag = $channelDiagnostics[$m->value] ?? [];
+                                    $existingQrUrl = $diag['qr_url'] ?? $business->paymentQrUrlFor($m);
+                                    $missingName = (bool) ($diag['missing_account_name'] ?? false);
+                                    $isIncompleteBank = (bool) ($diag['is_incomplete_bank'] ?? false);
+                                    $isConfigured = (bool) ($diag['is_configured'] ?? false);
+                                    $resolvedName = (string) ($diag['resolved_name'] ?? '');
+                                    $resolvedNumber = (string) ($diag['resolved_number'] ?? '');
+                                    $resolvedBank = (string) ($diag['bank_name'] ?? '');
                                 @endphp
-                                <div wire:key="pay-acct-{{ $m->value }}" class="rounded-xl border border-myres-border bg-myres-surface p-3.5">
+                                <div wire:key="pay-acct-{{ $m->value }}" class="rounded-2xl border {{ $isIncompleteBank ? 'border-slot-danger-fg/40' : ($missingName ? 'border-slot-waitlist-border/70' : 'border-myres-border') }} bg-myres-surface p-4">
                                     <div class="flex flex-wrap items-center justify-between gap-2">
-                                        <span class="text-xs font-bold text-myres-ink">{{ $m->label() }}</span>
-                                        <span class="text-[11px] text-myres-muted">Blank fields fall back to default above</span>
+                                        <span class="text-xs font-bold text-myres-ink sm:text-sm">{{ $m->label() }}</span>
+                                        <div class="flex flex-wrap items-center gap-1.5">
+                                            @if ($isIncompleteBank)
+                                                <span class="inline-flex items-center rounded-full bg-slot-danger-bg px-2.5 py-0.5 text-[11px] font-bold text-slot-danger-fg">
+                                                    Incomplete — add Bank Name &amp; Account # or QR
+                                                </span>
+                                            @elseif (! $isConfigured)
+                                                <span class="inline-flex items-center rounded-full bg-slot-waitlist-bg px-2.5 py-0.5 text-[11px] font-bold text-slot-waitlist-fg">
+                                                    Add {{ $usesBankDigits ? 'Account #' : 'Mobile #' }} or QR
+                                                </span>
+                                            @elseif ($missingName)
+                                                <span class="inline-flex items-center rounded-full bg-slot-waitlist-bg px-2.5 py-0.5 text-[11px] font-bold text-slot-waitlist-fg">
+                                                    Add Registered Account Name
+                                                </span>
+                                            @else
+                                                <span class="inline-flex items-center rounded-full bg-slot-available-bg px-2.5 py-0.5 text-[11px] font-bold text-slot-available-fg">
+                                                    Configured
+                                                </span>
+                                            @endif
+                                        </div>
                                     </div>
-                                    <div class="mt-2.5 grid grid-cols-1 gap-3 {{ $isBank ? 'sm:grid-cols-3' : 'sm:grid-cols-2' }}">
+
+                                    @if ($missingName && $isConfigured)
+                                        <p class="mt-2 rounded-lg border border-slot-waitlist-border/50 bg-slot-waitlist-bg/60 px-3 py-2 text-[11px] leading-relaxed text-slot-waitlist-fg">
+                                            No registered account name set yet for <strong>{{ $m->shortLabel() }}</strong>. Adding the exact account holder name helps customers verify transfers when your e-wallet/bank name differs from your store name.
+                                        </p>
+                                    @endif
+
+                                    <div class="mt-3 grid grid-cols-1 gap-3 {{ $isBank ? 'sm:grid-cols-3' : 'sm:grid-cols-2' }}">
                                         @if ($isBank)
                                             <div>
                                                 <label for="pay-bank-{{ $m->value }}" class="block text-[11px] font-semibold text-myres-charcoal">Bank Name</label>
@@ -314,23 +345,23 @@
                                                     type="text"
                                                     minlength="2"
                                                     maxlength="60"
-                                                    wire:model="paymentAccounts.{{ $m->value }}.bank_name"
+                                                    wire:model.live.debounce.300ms="paymentAccounts.{{ $m->value }}.bank_name"
                                                     placeholder="e.g. BDO, BPI, UnionBank"
-                                                    class="mt-1 min-h-10 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 text-xs text-myres-ink placeholder:text-myres-muted/50 focus:border-myres-accent focus:bg-myres-surface focus:outline-none"
+                                                    class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 text-xs text-myres-ink placeholder:text-myres-muted/50 focus:border-myres-accent focus:bg-myres-surface focus:outline-none"
                                                 >
                                                 @error("paymentAccounts.{$m->value}.bank_name") <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                                             </div>
                                         @endif
                                         <div>
-                                            <label for="pay-name-{{ $m->value }}" class="block text-[11px] font-semibold text-myres-charcoal">Account Name</label>
+                                            <label for="pay-name-{{ $m->value }}" class="block text-[11px] font-semibold text-myres-charcoal">Registered Account Name</label>
                                             <input
                                                 id="pay-name-{{ $m->value }}"
                                                 type="text"
                                                 minlength="2"
                                                 maxlength="100"
-                                                wire:model="paymentAccounts.{{ $m->value }}.account_name"
-                                                placeholder="{{ $gcashAccountName !== '' ? 'Same as default: '.$gcashAccountName : 'e.g. Juan Dela Cruz' }}"
-                                                class="mt-1 min-h-10 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 text-xs text-myres-ink placeholder:text-myres-muted/50 focus:border-myres-accent focus:bg-myres-surface focus:outline-none"
+                                                wire:model.live.debounce.300ms="paymentAccounts.{{ $m->value }}.account_name"
+                                                placeholder="{{ trim($gcashAccountName) !== '' ? 'Inherits default: '.trim($gcashAccountName) : 'e.g. Juan Dela Cruz (as registered on '.$m->shortLabel().')' }}"
+                                                class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 text-xs text-myres-ink placeholder:text-myres-muted/50 focus:border-myres-accent focus:bg-myres-surface focus:outline-none"
                                             >
                                             @error("paymentAccounts.{$m->value}.account_name") <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                                         </div>
@@ -343,51 +374,51 @@
                                                 @if (! $usesBankDigits) pattern="09[0-9]{9}" minlength="11" data-ph-mobile title="Enter an 11-digit Philippine mobile number starting with 09 (e.g. 09178001122)" @else data-max-digits="20" @endif
                                                 maxlength="20"
                                                 data-digits-only
-                                                wire:model="paymentAccounts.{{ $m->value }}.account_number"
-                                                placeholder="{{ $usesBankDigits ? 'e.g. 001234567890' : ($gcashAccountNumber !== '' ? 'Same as default: '.$gcashAccountNumber : '09178001122') }}"
-                                                class="mt-1 min-h-10 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 font-mono text-xs text-myres-ink placeholder:font-sans placeholder:text-myres-muted/50 focus:border-myres-accent focus:bg-myres-surface focus:outline-none"
+                                                wire:model.live.debounce.300ms="paymentAccounts.{{ $m->value }}.account_number"
+                                                placeholder="{{ $isBank ? 'e.g. 001234567890' : ($usesBankDigits ? (trim($gcashAccountNumber) !== '' ? 'Inherits default: '.trim($gcashAccountNumber) : 'e.g. 019283746512') : (trim($gcashAccountNumber) !== '' ? 'Inherits default: '.trim($gcashAccountNumber) : '09178001122')) }}"
+                                                class="mt-1 min-h-11 w-full rounded-xl border border-myres-border bg-myres-subtle px-3 font-mono text-xs text-myres-ink placeholder:font-sans placeholder:text-myres-muted/50 focus:border-myres-accent focus:bg-myres-surface focus:outline-none"
                                             >
                                             @error("paymentAccounts.{$m->value}.account_number") <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                                         </div>
                                     </div>
+
+                                    {{-- Integrated Optional QR Upload Row --}}
+                                    <div class="mt-3 flex flex-col gap-2 border-t border-myres-border/70 pt-3 sm:flex-row sm:items-center sm:justify-between">
+                                        <div class="min-w-0 flex-1">
+                                            <div class="flex flex-wrap items-center gap-2">
+                                                <label for="pay-qr-input-{{ $m->value }}" class="text-[11px] font-semibold text-myres-charcoal">
+                                                    {{ $m->shortLabel() }} QR Code Image <span class="font-normal text-myres-muted">(Optional)</span>
+                                                </label>
+                                                @if ($existingQrUrl)
+                                                    <a href="{{ $existingQrUrl }}" target="_blank" rel="noopener noreferrer" class="text-[11px] font-bold text-myres-accent hover:underline">View Current QR ↗</a>
+                                                    <button type="button" wire:click="removePaymentQr('{{ $m->value }}')" class="cursor-pointer text-[11px] font-bold text-slot-danger-fg hover:underline">Remove</button>
+                                                @endif
+                                            </div>
+                                            <input
+                                                id="pay-qr-input-{{ $m->value }}"
+                                                type="file"
+                                                accept="image/jpeg,image/png,image/webp"
+                                                wire:model="paymentQrUploads.{{ $m->value }}"
+                                                class="mt-1.5 block w-full text-[11px] text-myres-muted file:mr-2.5 file:min-h-9 file:cursor-pointer file:rounded-lg file:border-0 file:bg-myres-ink file:px-3 file:text-[11px] file:font-bold file:text-white"
+                                            >
+                                            @error("paymentQrUploads.{$m->value}") <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
+                                        </div>
+                                    </div>
+
+                                    @if ($resolvedName !== '' || $resolvedNumber !== '' || $resolvedBank !== '')
+                                        <div class="mt-2.5 rounded-lg bg-myres-subtle/80 px-3 py-1.5 text-[11px] text-myres-muted">
+                                            <span class="font-semibold text-myres-charcoal">Customer preview:</span>
+                                            @if ($resolvedBank !== '') {{ $resolvedBank }} · @endif
+                                            @if ($resolvedName !== '') <strong class="text-myres-ink">{{ $resolvedName }}</strong> @endif
+                                            @if ($resolvedName !== '' && $resolvedNumber !== '') · @endif
+                                            @if ($resolvedNumber !== '') <span class="font-mono font-semibold text-myres-accent tabular-nums">{{ $resolvedNumber }}</span> @endif
+                                        </div>
+                                    @endif
                                 </div>
                             @endforeach
                         </div>
-                    @endif
-                </div>
-
-                {{-- Optional Payment QR Image Uploads Per Active Channel --}}
-                <div class="mt-4 rounded-2xl border border-myres-border bg-myres-subtle p-4">
-                    <div class="text-xs font-bold text-myres-ink sm:text-sm">Payment QR Code Images (Optional)</div>
-                    <p class="mt-0.5 text-[11px] leading-relaxed text-myres-muted">
-                        Upload your static GCash, Maya, GoTyme, MariBank, or Bank InstaPay QR image so customers can scan directly on their booking pass (JPG, PNG, or WebP, max 4 MB).
-                    </p>
-                    <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        @foreach ($paymentMethods as $qrMethod)
-                            @if (in_array($qrMethod->value, $acceptedPaymentMethods, true))
-                                @php $existingQrUrl = $business->paymentQrUrlFor($qrMethod); @endphp
-                                <div wire:key="pay-qr-{{ $qrMethod->value }}" class="rounded-xl border border-myres-border bg-myres-surface p-3">
-                                    <div class="flex items-center justify-between gap-2">
-                                        <span class="text-xs font-bold text-myres-ink">{{ $qrMethod->shortLabel() }} QR</span>
-                                        @if ($existingQrUrl)
-                                            <div class="flex items-center gap-2">
-                                                <a href="{{ $existingQrUrl }}" target="_blank" rel="noopener noreferrer" class="text-[11px] font-bold text-myres-accent hover:underline">View ↗</a>
-                                                <button type="button" wire:click="removePaymentQr('{{ $qrMethod->value }}')" class="cursor-pointer text-[11px] font-bold text-slot-danger-fg hover:underline">Remove</button>
-                                            </div>
-                                        @endif
-                                    </div>
-                                    <input
-                                        type="file"
-                                        accept="image/jpeg,image/png,image/webp"
-                                        wire:model="paymentQrUploads.{{ $qrMethod->value }}"
-                                        class="mt-2 block w-full text-[11px] text-myres-muted file:mr-2.5 file:min-h-9 file:cursor-pointer file:rounded-lg file:border-0 file:bg-myres-ink file:px-3 file:text-[11px] file:font-bold file:text-white"
-                                    >
-                                    @error("paymentQrUploads.{$qrMethod->value}") <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
-                                </div>
-                            @endif
-                        @endforeach
                     </div>
-                </div>
+                @endif
             </div>
 
             {{-- Bookable Units Toggle, Rename & Rates --}}

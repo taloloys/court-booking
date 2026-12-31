@@ -780,4 +780,171 @@ class PaymentVerificationAndHistoryTest extends TestCase
             ->set('methodFilter', PaymentMethod::GoTyme->value)
             ->assertDontSee($bankBooking->booking_code);
     }
+
+    public function test_owner_can_save_per_channel_details_directly_without_toggle_preserves_bank_digits_and_qr_on_clear_with_tenant_isolation(): void
+    {
+        Storage::fake();
+
+        $businessA = Business::factory()->activeSubscription(20)->create([
+            'name' => 'Ormoc Smash Center',
+            'gcash_account_name' => 'Juan Dela Cruz',
+            'gcash_account_number' => '09171112222',
+            'accepted_payment_methods' => [PaymentMethod::GCash->value],
+            'payment_accounts' => null,
+        ]);
+        $businessB = Business::factory()->activeSubscription(20)->create([
+            'name' => 'Other Tenant Venue',
+            'gcash_account_name' => 'Other Owner Name',
+            'gcash_account_number' => '09189990000',
+            'accepted_payment_methods' => [PaymentMethod::GCash->value],
+            'payment_accounts' => null,
+        ]);
+        BookableUnit::factory()->for($businessA)->create(['name' => 'Court 1', 'rate' => 300]);
+        $ownerA = User::factory()->businessOwner($businessA)->create();
+        $staffA = User::factory()->businessStaff($businessA, [StaffPermission::VerifyQrPayments->value])->create();
+
+        // Staff cannot access OwnerSettings (403 Forbidden)
+        $this->actingAs($staffA)->get(route('owner.settings'))->assertForbidden();
+
+        // Owner saves distinct per-channel names & bank numbers WITHOUT toggling useSeparatePaymentAccounts
+        $this->actingAs($ownerA);
+        Livewire::test(OwnerSettings::class)
+            ->assertSet('useSeparatePaymentAccounts', false)
+            ->set('acceptedPaymentMethods', [
+                PaymentMethod::GCash->value,
+                PaymentMethod::Maya->value,
+                PaymentMethod::GoTyme->value,
+                PaymentMethod::MariBank->value,
+                PaymentMethod::BankTransfer->value,
+            ])
+            ->set('paymentAccounts.gcash.account_name', 'Juan GCash Registered')
+            ->set('paymentAccounts.gcash.account_number', '09171112222')
+            ->set('paymentAccounts.maya.account_name', 'Maria Maya Registered')
+            ->set('paymentAccounts.maya.account_number', '09182223333')
+            ->set('paymentAccounts.gotyme.account_name', 'Juan GoTyme Holder')
+            ->set('paymentAccounts.gotyme.account_number', '9123456789')
+            ->set('paymentAccounts.maribank.account_name', 'Juan MariBank Holder')
+            ->set('paymentAccounts.maribank.account_number', '639123456789')
+            ->set('paymentAccounts.bank_transfer.bank_name', 'BPI')
+            ->set('paymentAccounts.bank_transfer.account_name', 'Ormoc Smash OPC')
+            ->set('paymentAccounts.bank_transfer.account_number', '001122334455')
+            ->set('paymentQrUploads.gotyme', UploadedFile::fake()->image('gotyme-qr.png', 400, 400))
+            ->call('saveSettings')
+            ->assertHasNoErrors()
+            ->assertSet('useSeparatePaymentAccounts', true);
+
+        $businessA->refresh();
+        $this->assertSame('Juan GCash Registered', $businessA->paymentAccountFor(PaymentMethod::GCash)['account_name']);
+        $this->assertSame('Maria Maya Registered', $businessA->paymentAccountFor(PaymentMethod::Maya)['account_name']);
+        $this->assertSame('9123456789', $businessA->paymentAccountFor(PaymentMethod::GoTyme)['account_number']);
+        $this->assertSame('639123456789', $businessA->paymentAccountFor(PaymentMethod::MariBank)['account_number']);
+        $this->assertNotNull($businessA->paymentQrPathFor(PaymentMethod::GoTyme));
+        $gotymeQrPath = $businessA->paymentQrPathFor(PaymentMethod::GoTyme);
+
+        // Remounting OwnerSettings preserves 10-digit '9...' GoTyme and 12-digit '639...' MariBank numbers unmodified
+        Livewire::test(OwnerSettings::class)
+            ->assertSet('useSeparatePaymentAccounts', true)
+            ->assertSet('paymentAccounts.gotyme.account_number', '9123456789')
+            ->assertSet('paymentAccounts.maribank.account_number', '639123456789')
+            // Clearing GoTyme custom account_name keeps QR intact and falls back to shared default name
+            ->set('paymentAccounts.gotyme.account_name', '')
+            ->call('saveSettings')
+            ->assertHasNoErrors();
+
+        $businessA->refresh();
+        $this->assertSame($gotymeQrPath, $businessA->paymentQrPathFor(PaymentMethod::GoTyme));
+        $this->assertSame('Juan Dela Cruz', $businessA->paymentAccountFor(PaymentMethod::GoTyme)['account_name']);
+        $this->assertSame('9123456789', $businessA->paymentAccountFor(PaymentMethod::GoTyme)['account_number']);
+
+        // Business B remains untouched (strict tenant isolation)
+        $businessB->refresh();
+        $this->assertSame('Other Owner Name', $businessB->gcash_account_name);
+        $this->assertSame('09189990000', $businessB->gcash_account_number);
+        $this->assertNull($businessB->payment_accounts);
+    }
+
+    public function test_digital_booking_pass_labels_registered_account_name_separately_filters_unconfigured_channels_and_hides_on_expired_hold(): void
+    {
+        $business = Business::factory()->activeSubscription(20)->create([
+            'name' => 'Bayview Sports Arena',
+            'gcash_account_name' => 'Juan Dela Cruz',
+            'gcash_account_number' => '09173334444',
+            'accepted_payment_methods' => [
+                PaymentMethod::GCash->value,
+                PaymentMethod::Maya->value,
+                PaymentMethod::BankTransfer->value,
+            ],
+            'payment_accounts' => [
+                PaymentMethod::Maya->value => [
+                    'account_name' => 'Maria Clara Maya',
+                    'account_number' => '09185556666',
+                ],
+                // BankTransfer intentionally left unconfigured (no bank_name, account_number, or qr_path)
+            ],
+        ]);
+        $unit = BookableUnit::factory()->for($business)->create(['name' => 'Court 1', 'rate' => 350]);
+        $date = now('Asia/Manila')->addDay()->toDateString();
+
+        $booking = app(SlotBookingService::class)->bookAvailableSlots(
+            business: $business,
+            customerName: 'Guest Player',
+            phone: '09178887777',
+            requestedSlots: [['bookable_unit_id' => $unit->id, 'date' => $date, 'start_time' => '15:00:00']],
+            paymentMethod: PaymentMethod::GCash,
+        );
+
+        // PendingVerification pass labels Registered Account Name separately from store name and hides unconfigured Bank Transfer
+        Livewire::test(DigitalBookingPass::class, ['booking' => $booking])
+            ->assertSee('Direct Payment — Bayview Sports Arena')
+            ->assertSee('Send GCash Payment To')
+            ->assertSee('Registered Account Name')
+            ->assertSee('Juan Dela Cruz')
+            ->assertSee('09173334444')
+            ->assertSee('Registered account holder for')
+            ->assertDontSee('Bank Transfer')
+            ->set('selectedPaymentMethod', PaymentMethod::Maya->value)
+            ->assertSee('Send Maya Payment To')
+            ->assertSee('Maria Clara Maya')
+            ->assertSee('09185556666');
+
+        // Expired hold completely hides all owner payment recipient details
+        $booking->update(['hold_expires_at' => now()->subMinute()]);
+        Livewire::test(DigitalBookingPass::class, ['booking' => $booking->fresh()])
+            ->assertDontSee('Registered Account Name')
+            ->assertDontSee('Juan Dela Cruz')
+            ->assertDontSee('09173334444');
+    }
+
+    public function test_unchecked_channel_hidden_inputs_do_not_block_save_stale_radio_resyncs_and_copy_text_strips_spaces(): void
+    {
+        $business = Business::factory()->activeSubscription(20)->create([
+            'name' => 'Ormoc Spaced Hub',
+            'gcash_account_name' => 'Juan Dela Cruz',
+            'gcash_account_number' => '0917 800 1122',
+            'accepted_payment_methods' => [PaymentMethod::GCash->value, PaymentMethod::Maya->value],
+            'payment_accounts' => null,
+        ]);
+        BookableUnit::factory()->for($business)->create(['name' => 'Court 1', 'rate' => 300]);
+        $owner = User::factory()->businessOwner($business)->create();
+
+        // 1. Typing a 1-char value into an unchecked (hidden) channel must NOT block OwnerSettings save
+        $this->actingAs($owner);
+        Livewire::test(OwnerSettings::class)
+            ->set('acceptedPaymentMethods', [PaymentMethod::GCash->value])
+            ->set('paymentAccounts.bank_transfer.bank_name', 'B')
+            ->set('paymentAccounts.maya.account_name', 'X')
+            ->call('saveSettings')
+            ->assertHasNoErrors();
+
+        // 2. Storefront resyncs stale $paymentMethod to the first configured channel and strips spaces in data-copy-text
+        $business->update([
+            'gcash_account_number' => '0917 800 1122',
+            'accepted_payment_methods' => [PaymentMethod::Maya->value],
+        ]);
+
+        Livewire::test(BusinessSlotBooking::class, ['business' => $business->fresh()])
+            ->set('paymentMethod', PaymentMethod::GCash->value)
+            ->assertSet('paymentMethod', PaymentMethod::Maya->value)
+            ->assertSeeHtml('data-copy-text="09178001122"');
+    }
 }

@@ -923,11 +923,18 @@ function initRevenueCalculators() {
             const value = copyTrigger.dataset.copyText;
             if (value) {
                 const onCopied = () => {
-                    const original = copyTrigger.textContent;
+                    if (!copyTrigger.dataset.copyOriginalLabel) {
+                        copyTrigger.dataset.copyOriginalLabel = (copyTrigger.textContent || 'Copy').trim();
+                    }
+                    if (copyTrigger._myresCopyTimer) {
+                        clearTimeout(copyTrigger._myresCopyTimer);
+                    }
                     copyTrigger.textContent = 'Copied!';
-                    showToast(`Copied ${value} to clipboard.`);
-                    setTimeout(() => {
-                        copyTrigger.textContent = original;
+                    const customMessage = (copyTrigger.dataset.copyMessage || '').trim();
+                    showToast(customMessage || `Copied ${value} to clipboard.`);
+                    copyTrigger._myresCopyTimer = setTimeout(() => {
+                        copyTrigger.textContent = copyTrigger.dataset.copyOriginalLabel || 'Copy';
+                        delete copyTrigger._myresCopyTimer;
                     }, 2200);
                 };
 

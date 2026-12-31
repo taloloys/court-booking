@@ -159,7 +159,7 @@
                     <div class="mb-6 rounded-2xl border border-slot-waitlist-border/60 bg-slot-waitlist-bg/65 p-5 sm:p-6">
                         <div class="flex flex-wrap items-center justify-between gap-2.5">
                             <span class="text-xs font-bold tracking-wide text-slot-waitlist-fg uppercase sm:text-sm">
-                                {{ $booking->hasConsumableCredit() ? 'Consumable Deposit to ' : 'Direct Payment to ' }}{{ $booking->business?->name }}
+                                {{ $booking->hasConsumableCredit() ? 'Consumable Deposit — ' : 'Direct Payment — ' }}{{ $booking->business?->name }}
                             </span>
                             <span class="font-mono text-lg font-bold text-myres-ink tabular-nums sm:text-xl">
                                 {{ $booking->formattedTotalAmount() }}@if ($booking->hasConsumableCredit()) <span class="ml-1.5 rounded-full bg-slot-available-bg px-2.5 py-0.5 font-sans text-[11px] font-bold text-slot-available-fg">100% Consumable</span>@endif
@@ -171,47 +171,19 @@
                             </p>
                         @endif
 
-                        <div class="mt-3.5 rounded-xl border border-myres-border bg-myres-surface p-4 sm:p-5">
-                            <div class="text-sm font-semibold text-myres-charcoal">
-                                Method: <strong class="text-myres-ink">{{ $activePaymentMethod->label() }}</strong>
-                                @if (! empty($activePaymentAccount['bank_name']))
-                                    <span class="ml-1 rounded-full bg-myres-accent-soft px-2 py-0.5 text-xs font-bold text-myres-accent">{{ $activePaymentAccount['bank_name'] }}</span>
-                                @endif
-                            </div>
-                            @if ($activePaymentAccount && ($activePaymentAccount['account_name'] || $activePaymentAccount['account_number']))
-                                <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
-                                    <div class="font-mono text-base font-semibold tracking-wide text-myres-ink sm:text-lg">
-                                        {{ $activePaymentAccount['account_name'] }}@if ($activePaymentAccount['account_name'] && $activePaymentAccount['account_number']) · @endif<strong class="font-bold">{{ $activePaymentAccount['account_number'] }}</strong>
-                                    </div>
-                                    @if (! empty($activePaymentAccount['account_number']))
-                                        <button
-                                            type="button"
-                                            data-copy-text="{{ $activePaymentAccount['account_number'] }}"
-                                            data-copy-message="Account number copied!"
-                                            class="no-print inline-flex min-h-9 shrink-0 cursor-pointer items-center rounded-lg border border-myres-border bg-myres-subtle px-3 text-xs font-bold text-myres-ink transition hover:border-myres-accent hover:text-myres-accent"
-                                        >
-                                            Copy Number
-                                        </button>
-                                    @endif
-                                </div>
-                            @endif
-                            @if (! empty($activePaymentQrUrl))
-                                <div class="mt-3.5 flex flex-col items-center rounded-xl border border-myres-border bg-myres-subtle p-3">
-                                    <img
-                                        src="{{ $activePaymentQrUrl }}"
-                                        alt="{{ $activePaymentMethod->shortLabel() }} payment QR for {{ $booking->business?->name }}"
-                                        class="max-h-56 w-auto rounded-lg object-contain"
-                                        loading="lazy"
-                                    >
-                                    <span class="mt-1.5 text-[11px] font-medium text-myres-muted">Scan this {{ $activePaymentMethod->shortLabel() }} QR directly in your app</span>
-                                </div>
-                            @endif
+                        <x-myres.payment-recipient-card
+                            :account="$activePaymentAccount"
+                            :method="$activePaymentMethod"
+                            :business-name="$booking->business?->name"
+                            :qr-url="$activePaymentQrUrl"
+                            class="mt-3.5"
+                        >
                             @if ($booking->payment_submitted_at)
-                                <div class="mt-2.5 inline-flex flex-wrap items-center gap-1.5 rounded-full bg-slot-available-bg px-3 py-1 text-xs font-bold text-slot-available-fg">
+                                <div class="inline-flex flex-wrap items-center gap-1.5 rounded-full bg-slot-available-bg px-3 py-1 text-xs font-bold text-slot-available-fg">
                                     <span>Receipt Uploaded · Awaiting Owner Approval</span>
                                 </div>
                             @endif
-                        </div>
+                        </x-myres.payment-recipient-card>
 
                         @if ($paymentSuccess)
                             <div role="status" class="mt-3.5 rounded-xl border border-slot-available-border bg-slot-available-bg px-4 py-3 text-xs font-semibold text-slot-available-fg sm:text-sm">

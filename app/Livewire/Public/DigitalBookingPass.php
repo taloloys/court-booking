@@ -82,7 +82,10 @@ class DigitalBookingPass extends Component
             $relations[] = 'groupSessionRegistrations.session.bookableUnit';
         }
         $this->booking = $booking->load($relations);
-        $publicMethods = $this->booking->business?->publicPaymentMethods() ?? PaymentMethod::publicOnlineCases();
+        $configuredMethods = $this->booking->business?->configuredPublicPaymentMethods() ?? [];
+        $publicMethods = $configuredMethods !== []
+            ? $configuredMethods
+            : ($this->booking->business?->publicPaymentMethods() ?: PaymentMethod::publicOnlineCases());
         $this->selectedPaymentMethod = $this->booking->payment_method->requiresQrProof()
             ? $this->booking->payment_method->value
             : ($publicMethods[0]->value ?? PaymentMethod::GCash->value);
@@ -471,7 +474,17 @@ class DigitalBookingPass extends Component
             },
         )->values();
 
-        $publicMethods = $business?->publicPaymentMethods() ?: PaymentMethod::publicOnlineCases();
+        $configuredMethods = $business?->configuredPublicPaymentMethods() ?? [];
+        $publicMethods = $configuredMethods !== []
+            ? $configuredMethods
+            : ($business?->publicPaymentMethods() ?: PaymentMethod::publicOnlineCases());
+        if (
+            $this->booking->payment_method->requiresQrProof()
+            && ! in_array($this->booking->payment_method, $publicMethods, true)
+        ) {
+            array_unshift($publicMethods, $this->booking->payment_method);
+        }
+
         $selectedMethodEnum = PaymentMethod::tryFrom($this->selectedPaymentMethod);
         if ($selectedMethodEnum === null || ! in_array($selectedMethodEnum, $publicMethods, true)) {
             $selectedMethodEnum = in_array($this->booking->payment_method, $publicMethods, true)

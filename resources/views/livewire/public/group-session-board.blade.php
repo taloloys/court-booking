@@ -399,7 +399,16 @@
                                         </label>
                                     @endif
                                 </div>
-                                <p class="mt-1 text-[11px] text-myres-muted">
+                                @if ($selectedPaymentMethod && $selectedPaymentAccount)
+                                    <x-myres.payment-recipient-card
+                                        :account="$selectedPaymentAccount"
+                                        :method="$selectedPaymentMethod"
+                                        :business-name="$session->business?->name"
+                                        :compact="true"
+                                        class="mt-2.5"
+                                    />
+                                @endif
+                                <p class="mt-1.5 text-[11px] text-myres-muted">
                                     {{ $paymentChoice === 'on_site' ? 'Pay at the front desk upon arrival.' : 'You will get a Digital QR Pass to upload your payment receipt.' }}
                                 </p>
                             </div>

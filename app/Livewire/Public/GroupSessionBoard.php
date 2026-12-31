@@ -199,6 +199,23 @@ class GroupSessionBoard extends Component
 
         $isPaused = $this->session->business !== null && ! $this->session->business->isAcceptingPublicBookings();
         $canJoin = $this->session->isAcceptingRegistrations() && ! $isPaused;
+        $onlinePaymentMethods = $this->session->supportsOnlinePayment()
+            ? ($this->session->business?->configuredPublicPaymentMethods() ?? [])
+            : [];
+
+        $selectedPaymentMethod = null;
+        $selectedPaymentAccount = null;
+        if ($this->session->supportsOnlinePayment() && $this->paymentChoice !== PaymentMethod::OnSite->value) {
+            $parsedChoice = PaymentMethod::tryFrom($this->paymentChoice);
+            if ($parsedChoice !== null && in_array($parsedChoice, $onlinePaymentMethods, true)) {
+                $selectedPaymentMethod = $parsedChoice;
+                $selectedPaymentAccount = $this->session->business?->paymentAccountFor($parsedChoice);
+            } elseif (($this->paymentChoice === '' || ($parsedChoice !== null && $parsedChoice->requiresQrProof())) && $onlinePaymentMethods !== []) {
+                $selectedPaymentMethod = $onlinePaymentMethods[0];
+                $this->paymentChoice = $selectedPaymentMethod->value;
+                $selectedPaymentAccount = $this->session->business?->paymentAccountFor($selectedPaymentMethod);
+            }
+        }
 
         return view('livewire.public.group-session-board', [
             'board' => $board,
@@ -206,9 +223,9 @@ class GroupSessionBoard extends Component
             'isPaused' => $isPaused,
             'canJoin' => $canJoin,
             'skillLevels' => GroupSessionRegistration::SKILL_LEVELS,
-            'onlinePaymentMethods' => $this->session->supportsOnlinePayment()
-                ? ($this->session->business?->configuredPublicPaymentMethods() ?? [])
-                : [],
+            'onlinePaymentMethods' => $onlinePaymentMethods,
+            'selectedPaymentMethod' => $selectedPaymentMethod,
+            'selectedPaymentAccount' => $selectedPaymentAccount,
         ])->layoutData([
             'themePreset' => $this->session->business?->resolvedThemePreset(),
         ])->title("{$this->session->title} — {$this->session->business?->name} | myreservation.space");

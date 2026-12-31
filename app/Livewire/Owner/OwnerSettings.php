@@ -202,8 +202,34 @@ class OwnerSettings extends Component
             ],
             'acceptedPaymentMethods' => ['required', 'array', 'min:1'],
             'paymentQrUploads.*' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
-            'paymentAccounts.*.bank_name' => ['nullable', 'string', 'min:2', 'max:60'],
-            'paymentAccounts.*.account_name' => ['nullable', 'string', 'min:2', 'max:100'],
+            'paymentAccounts.*.bank_name' => [
+                'nullable',
+                'string',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    $methodKey = explode('.', $attribute)[1] ?? '';
+                    if (! in_array($methodKey, $this->acceptedPaymentMethods, true)) {
+                        return;
+                    }
+                    $trimmed = trim((string) $value);
+                    if ($trimmed !== '' && (mb_strlen($trimmed) < 2 || mb_strlen($trimmed) > 60)) {
+                        $fail('Bank name must be between 2 and 60 characters.');
+                    }
+                },
+            ],
+            'paymentAccounts.*.account_name' => [
+                'nullable',
+                'string',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    $methodKey = explode('.', $attribute)[1] ?? '';
+                    if (! in_array($methodKey, $this->acceptedPaymentMethods, true)) {
+                        return;
+                    }
+                    $trimmed = trim((string) $value);
+                    if ($trimmed !== '' && (mb_strlen($trimmed) < 2 || mb_strlen($trimmed) > 100)) {
+                        $fail('Registered account name must be between 2 and 100 characters.');
+                    }
+                },
+            ],
             'paymentAccounts.*.account_number' => [
                 'nullable',
                 'string',
@@ -213,10 +239,6 @@ class OwnerSettings extends Component
                     $methodKey = $parts[1] ?? '';
 
                     if (! in_array($methodKey, $this->acceptedPaymentMethods, true)) {
-                        return;
-                    }
-
-                    if (! $this->useSeparatePaymentAccounts && $methodKey !== PaymentMethod::BankTransfer->value) {
                         return;
                     }
 
@@ -274,6 +296,7 @@ class OwnerSettings extends Component
             'operating_close_time' => $this->business->operating_close_time,
             'max_daily_hours_per_customer' => $this->business->max_daily_hours_per_customer,
             'sport_types' => $this->business->sportTypeValues(),
+            'accepted_payment_methods' => array_map(static fn (PaymentMethod $m): string => $m->value, $this->business->publicPaymentMethods()),
             'theme_preset' => $this->business->resolvedThemePreset(),
             'auto_confirm_bookings' => $this->business->auto_confirm_bookings,
             'payment_hold_minutes' => $this->business->payment_hold_minutes,
@@ -291,6 +314,7 @@ class OwnerSettings extends Component
         $cleanPaymentAccounts = [];
         $newlyStoredQrPaths = [];
         $replacedQrPaths = [];
+        $hasNonBankOverride = false;
 
         foreach (PaymentMethod::publicOnlineCases() as $methodCase) {
             if (! in_array($methodCase->value, $validMethods, true)) {
@@ -337,13 +361,22 @@ class OwnerSettings extends Component
                 }
             }
 
-            $includeOverrides = $this->useSeparatePaymentAccounts || $methodCase === PaymentMethod::BankTransfer;
-            $rawEntry = $includeOverrides ? ($this->paymentAccounts[$methodCase->value] ?? []) : [];
+            $rawEntry = $this->paymentAccounts[$methodCase->value] ?? [];
             $entryBankName = $methodCase === PaymentMethod::BankTransfer
                 ? trim((string) ($rawEntry['bank_name'] ?? ''))
                 : '';
             $entryAccountName = trim((string) ($rawEntry['account_name'] ?? ''));
             $entryAccountNumber = preg_replace('/\D+/', '', trim((string) ($rawEntry['account_number'] ?? ''))) ?? '';
+
+            $this->paymentAccounts[$methodCase->value] = [
+                'bank_name' => $entryBankName,
+                'account_name' => $entryAccountName,
+                'account_number' => $entryAccountNumber,
+            ];
+
+            if ($methodCase !== PaymentMethod::BankTransfer && ($entryAccountName !== '' || $entryAccountNumber !== '')) {
+                $hasNonBankOverride = true;
+            }
 
             $entryData = array_filter([
                 'bank_name' => $entryBankName !== '' ? $entryBankName : null,
@@ -357,6 +390,7 @@ class OwnerSettings extends Component
             }
         }
 
+        $this->useSeparatePaymentAccounts = $hasNonBankOverride;
         $this->paymentQrUploads = [];
 
         $sanitizedSports = $this->business->isSportsCategory()
@@ -452,6 +486,7 @@ class OwnerSettings extends Component
                 'operating_close_time' => $this->business->operating_close_time,
                 'max_daily_hours_per_customer' => $this->business->max_daily_hours_per_customer,
                 'sport_types' => $this->business->sportTypeValues(),
+                'accepted_payment_methods' => $validMethods,
                 'theme_preset' => $this->business->resolvedThemePreset(),
                 'auto_confirm_bookings' => $this->business->auto_confirm_bookings,
                 'payment_hold_minutes' => $this->business->payment_hold_minutes,
@@ -978,8 +1013,42 @@ class OwnerSettings extends Component
         $this->business->refresh();
         $unitsById = $this->business->bookableUnits()->with('ratePackages')->orderBy('name')->get()->keyBy('id');
 
+        $defaultName = trim($this->gcashAccountName);
+        $defaultNumber = preg_replace('/\D+/', '', trim($this->gcashAccountNumber)) ?? '';
+        $channelDiagnostics = [];
+
+        foreach (PaymentMethod::publicOnlineCases() as $methodCase) {
+            $entry = $this->paymentAccounts[$methodCase->value] ?? [];
+            $bankName = $methodCase === PaymentMethod::BankTransfer
+                ? trim((string) ($entry['bank_name'] ?? ''))
+                : '';
+            $typedName = trim((string) ($entry['account_name'] ?? ''));
+            $typedNumber = preg_replace('/\D+/', '', trim((string) ($entry['account_number'] ?? ''))) ?? '';
+
+            $resolvedName = $typedName !== '' ? $typedName : $defaultName;
+            $resolvedNumber = $typedNumber !== ''
+                ? $typedNumber
+                : ($methodCase === PaymentMethod::BankTransfer ? '' : $defaultNumber);
+            $qrUrl = $this->business->paymentQrUrlFor($methodCase);
+            $hasQr = $qrUrl !== null;
+            $isBank = $methodCase === PaymentMethod::BankTransfer;
+            $isConfigured = $hasQr || ($isBank ? ($bankName !== '' && $resolvedNumber !== '') : $resolvedNumber !== '');
+
+            $channelDiagnostics[$methodCase->value] = [
+                'bank_name' => $bankName,
+                'resolved_name' => $resolvedName,
+                'resolved_number' => $resolvedNumber,
+                'qr_url' => $qrUrl,
+                'has_qr' => $hasQr,
+                'is_configured' => $isConfigured,
+                'missing_account_name' => $resolvedName === '',
+                'is_incomplete_bank' => $isBank && ! $isConfigured,
+            ];
+        }
+
         return view('livewire.owner.owner-settings', [
             'paymentMethods' => PaymentMethod::publicOnlineCases(),
+            'channelDiagnostics' => $channelDiagnostics,
             'pricingModels' => PricingModel::cases(),
             'themePresets' => ThemePreset::cases(),
             'sportTypeOptions' => SportType::cases(),
@@ -1039,7 +1108,7 @@ class OwnerSettings extends Component
             $bankName = trim((string) ($entry['bank_name'] ?? ''));
             $acctName = trim((string) ($entry['account_name'] ?? ''));
             $rawAcctNumber = trim((string) ($entry['account_number'] ?? ''));
-            $acctNumber = $methodCase === PaymentMethod::BankTransfer
+            $acctNumber = $methodCase->usesBankAccountNumber()
                 ? (preg_replace('/\D+/', '', $rawAcctNumber) ?? '')
                 : PhoneNormalizer::normalize($rawAcctNumber);
 

@@ -1212,32 +1212,14 @@
                                         </label>
                                     @endforeach
                                 </div>
-                                @if ($selectedPaymentAccount && ($selectedPaymentAccount['account_name'] || $selectedPaymentAccount['account_number']))
-                                    <div class="mt-2.5 rounded-xl border border-myres-border bg-myres-subtle px-3.5 py-2.5">
-                                        <div class="text-[11px] font-semibold text-myres-muted">
-                                            Send {{ $selectedPaymentAccount['channel_label'] }} Payment To
-                                        </div>
-                                        @if ($selectedPaymentAccount['account_name'])
-                                            <div class="mt-0.5 text-sm font-bold text-myres-ink">
-                                                {{ $selectedPaymentAccount['account_name'] }}
-                                            </div>
-                                        @endif
-                                        @if ($selectedPaymentAccount['account_number'])
-                                            <div class="mt-1 flex items-center justify-between gap-2">
-                                                <div class="font-mono text-sm font-bold tracking-wide text-myres-accent tabular-nums">
-                                                    {{ $selectedPaymentAccount['account_number'] }}
-                                                </div>
-                                                <button
-                                                    type="button"
-                                                    data-copy-text="{{ $selectedPaymentAccount['account_number'] }}"
-                                                    data-copy-message="Account number copied!"
-                                                    class="inline-flex min-h-8 shrink-0 cursor-pointer items-center rounded-lg border border-myres-border bg-myres-surface px-2.5 text-[11px] font-bold text-myres-ink transition hover:border-myres-accent hover:text-myres-accent"
-                                                >
-                                                    Copy
-                                                </button>
-                                            </div>
-                                        @endif
-                                    </div>
+                                @if ($selectedPaymentAccount)
+                                    <x-myres.payment-recipient-card
+                                        :account="$selectedPaymentAccount"
+                                        :method="$activePaymentMethod"
+                                        :business-name="$business->name"
+                                        :compact="true"
+                                        class="mt-2.5"
+                                    />
                                 @endif
                             </div>
 
@@ -1511,32 +1493,14 @@
                                             </label>
                                         @endforeach
                                     </div>
-                                    @if ($selectedPaymentAccount && ($selectedPaymentAccount['account_name'] || $selectedPaymentAccount['account_number']))
-                                        <div class="mt-2.5 rounded-xl border border-myres-border bg-myres-subtle px-3.5 py-2.5">
-                                            <div class="text-[11px] font-semibold text-myres-muted">
-                                                Send {{ $selectedPaymentAccount['channel_label'] }} Payment To
-                                            </div>
-                                            @if ($selectedPaymentAccount['account_name'])
-                                                <div class="mt-0.5 text-sm font-bold text-myres-ink">
-                                                    {{ $selectedPaymentAccount['account_name'] }}
-                                                </div>
-                                            @endif
-                                            @if ($selectedPaymentAccount['account_number'])
-                                                <div class="mt-1 flex items-center justify-between gap-2">
-                                                    <div class="font-mono text-sm font-bold tracking-wide text-myres-accent tabular-nums">
-                                                        {{ $selectedPaymentAccount['account_number'] }}
-                                                    </div>
-                                                    <button
-                                                        type="button"
-                                                        data-copy-text="{{ $selectedPaymentAccount['account_number'] }}"
-                                                        data-copy-message="Account number copied!"
-                                                        class="inline-flex min-h-8 shrink-0 cursor-pointer items-center rounded-lg border border-myres-border bg-myres-surface px-2.5 text-[11px] font-bold text-myres-ink transition hover:border-myres-accent hover:text-myres-accent"
-                                                    >
-                                                        Copy
-                                                    </button>
-                                                </div>
-                                            @endif
-                                        </div>
+                                    @if ($selectedPaymentAccount)
+                                        <x-myres.payment-recipient-card
+                                            :account="$selectedPaymentAccount"
+                                            :method="$activePaymentMethod"
+                                            :business-name="$business->name"
+                                            :compact="true"
+                                            class="mt-2.5"
+                                        />
                                     @endif
                                 </div>
 
@@ -1736,32 +1700,14 @@
                                         </label>
                                     @endforeach
                                 </div>
-                                @if ($selectedPaymentAccount && ($selectedPaymentAccount['account_name'] || $selectedPaymentAccount['account_number']))
-                                    <div class="mt-2 rounded-xl border border-myres-border bg-myres-subtle px-3.5 py-2.5">
-                                        <div class="text-[11px] font-semibold text-myres-muted">
-                                            Send {{ $selectedPaymentAccount['channel_label'] }} Payment To
-                                        </div>
-                                        @if ($selectedPaymentAccount['account_name'])
-                                            <div class="mt-0.5 text-sm font-bold text-myres-ink">
-                                                {{ $selectedPaymentAccount['account_name'] }}
-                                            </div>
-                                        @endif
-                                        @if ($selectedPaymentAccount['account_number'])
-                                            <div class="mt-1 flex items-center justify-between gap-2">
-                                                <div class="font-mono text-sm font-bold tracking-wide text-myres-accent tabular-nums">
-                                                    {{ $selectedPaymentAccount['account_number'] }}
-                                                </div>
-                                                <button
-                                                    type="button"
-                                                    data-copy-text="{{ $selectedPaymentAccount['account_number'] }}"
-                                                    data-copy-message="Account number copied!"
-                                                    class="inline-flex min-h-8 shrink-0 cursor-pointer items-center rounded-lg border border-myres-border bg-myres-surface px-2.5 text-[11px] font-bold text-myres-ink"
-                                                >
-                                                    Copy
-                                                </button>
-                                            </div>
-                                        @endif
-                                    </div>
+                                @if ($selectedPaymentAccount)
+                                    <x-myres.payment-recipient-card
+                                        :account="$selectedPaymentAccount"
+                                        :method="$activePaymentMethod"
+                                        :business-name="$business->name"
+                                        :compact="true"
+                                        class="mt-2"
+                                    />
                                 @endif
                             </div>
 

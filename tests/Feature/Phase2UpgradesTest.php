@@ -281,4 +281,87 @@ class Phase2UpgradesTest extends TestCase
 
         Notification::assertSentTo($owner, BrandedResetPasswordNotification::class);
     }
+
+    public function test_stay_checkout_and_open_play_modal_render_registered_payment_recipient_card_and_hide_for_pay_at_court(): void
+    {
+        // 1. Stay / Lodging checkout (per_day) displays labeled Registered Account Name & Account / Mobile #
+        $lodge = Business::factory()->category('pension_house')->activeSubscription(20)->create([
+            'name' => 'Harbor Crest Pension House',
+            'enabled_booking_modes' => [PricingModel::PerDay->value],
+            'gcash_account_name' => 'Elena Santos',
+            'gcash_account_number' => '09171234567',
+            'accepted_payment_methods' => [PaymentMethod::GCash->value, PaymentMethod::GoTyme->value],
+            'payment_accounts' => [
+                PaymentMethod::GoTyme->value => [
+                    'account_name' => 'Elena GoTyme Savings',
+                    'account_number' => '9123456789',
+                ],
+            ],
+        ]);
+        BookableUnit::factory()->for($lodge)->create([
+            'name' => 'Deluxe Room 201',
+            'pricing_model' => PricingModel::PerDay,
+            'enabled_booking_modes' => [PricingModel::PerDay->value],
+            'rate' => 1500,
+            'daily_rate' => 1500,
+        ]);
+
+        Livewire::test(BusinessSlotBooking::class, ['business' => $lodge])
+            ->assertSet('activeBookingMode', 'per_day')
+            ->assertSee('Send GCash Payment To')
+            ->assertSee('Registered Account Name')
+            ->assertSee('Elena Santos')
+            ->assertSee('09171234567')
+            ->assertSee('Registered account holder for')
+            ->set('paymentMethod', PaymentMethod::GoTyme->value)
+            ->assertSee('Send GoTyme Payment To')
+            ->assertSee('Elena GoTyme Savings')
+            ->assertSee('9123456789');
+
+        // 2. Open Play join modal displays Registered Account Name & number for online channels and hides them for Pay at Court
+        $courtBiz = Business::factory()->sportsCourt(['pickleball'])->activeSubscription(20)->create([
+            'name' => 'Rally Courts Ormoc',
+            'group_sessions_enabled' => true,
+            'gcash_account_name' => 'Marco Reyes',
+            'gcash_account_number' => '09179876543',
+            'accepted_payment_methods' => [PaymentMethod::GCash->value, PaymentMethod::GoTyme->value],
+            'payment_accounts' => [
+                PaymentMethod::GoTyme->value => [
+                    'account_name' => 'Marco GoTyme Club',
+                    'account_number' => '019283746512',
+                ],
+            ],
+        ]);
+        $court = BookableUnit::factory()->for($courtBiz)->create(['name' => 'Court 1', 'rate' => 300]);
+        $owner = User::factory()->businessOwner($courtBiz)->create();
+
+        $session = app(GroupSessionService::class)->createSession(
+            actor: $owner,
+            business: $courtBiz,
+            unit: $court,
+            title: 'Sunday Open Play',
+            sessionDate: now('Asia/Manila')->addDay()->toDateString(),
+            startTime: '17:00:00',
+            endTime: '19:00:00',
+            maxParticipants: 16,
+            ratePerParticipant: 150.0,
+            allowPayAtCourt: true,
+        );
+
+        Livewire::test(GroupSessionBoard::class, ['session' => $session])
+            ->call('openJoinModal')
+            ->set('paymentChoice', PaymentMethod::GCash->value)
+            ->assertSee('Send GCash Payment To')
+            ->assertSee('Registered Account Name')
+            ->assertSee('Marco Reyes')
+            ->assertSee('09179876543')
+            ->set('paymentChoice', PaymentMethod::GoTyme->value)
+            ->assertSee('Send GoTyme Payment To')
+            ->assertSee('Marco GoTyme Club')
+            ->assertSee('019283746512')
+            ->set('paymentChoice', PaymentMethod::OnSite->value)
+            ->assertDontSee('Registered Account Name')
+            ->assertDontSee('Marco Reyes')
+            ->assertDontSee('019283746512');
+    }
 }

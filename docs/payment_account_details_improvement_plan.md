@@ -1,6 +1,6 @@
 # Direct-to-Owner Payment Account Name & Per-Channel Details Improvement Plan
 
-**Status:** Planned & Scheduled (Priority 1 in [DEV_PLAN.md](../DEV_PLAN.md))  
+**Status:** Implemented & Verified (Completed in Phase 5 of [DEV_PLAN.md](../DEV_PLAN.md))  
 **Date:** 2026-12-30  
 **Target Portals:** Business Owner Settings (`/owner/settings`), Public Storefront Hourly & Stay Checkout (`/b/{slug}`), Digital Booking Pass (`/bookings/{code}`), and Open Play / Group Session Join Modal (`/sessions/{slug}`)  
 **Triggering Partner Feedback:** Store owners reported that *"Send Payment"* appears to direct customers to the **store name** rather than the **registered GCash / Maya / GoTyme / MariBank account holder name**, and requested clear text fields to input each channel's registered account name and account number because business/store names frequently differ from registered e-wallet or bank account names.
