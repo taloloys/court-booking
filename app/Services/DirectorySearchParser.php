@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\RoomType;
+use App\Enums\SportType;
 use App\Models\Business;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -14,29 +15,6 @@ class DirectorySearchParser
     public const MAX_KEYWORDS = 6;
 
     public const MAX_TOKEN_LENGTH = 40;
-
-    /**
-     * Mutually exclusive sport disciplines that must never fall back to matching
-     * every unrelated venue inside a broad Sports & Courts category.
-     *
-     * @var array<int, string>
-     */
-    private const DISTINCT_SPORT_KEYWORDS = [
-        'pickleball',
-        'badminton',
-        'tennis',
-        'basketball',
-        'volleyball',
-        'futsal',
-        'soccer',
-        'padel',
-        'squash',
-        'bowling',
-        'billiards',
-        'golf',
-        'swimming',
-        'boxing',
-    ];
 
     public function __construct(
         private readonly BusinessCategoryService $categoryService,
@@ -57,6 +35,7 @@ class DirectorySearchParser
      *     detected_duration_hours: ?int,
      *     detected_time_label: ?string,
      *     detected_room_types: array<int, string>,
+     *     detected_sport_types: array<int, string>,
      *     date_notice: ?string
      * }
      */
@@ -74,6 +53,7 @@ class DirectorySearchParser
                 'detected_duration_hours' => null,
                 'detected_time_label' => null,
                 'detected_room_types' => [],
+                'detected_sport_types' => [],
                 'date_notice' => null,
             ];
         }
@@ -309,6 +289,13 @@ class DirectorySearchParser
             $working = RoomType::stripMatchedPhrases($working);
         }
 
+        // 5b. Detect explicit sport discipline phrases (e.g. "pickleball", "badminton", "table tennis")
+        $matchedSportPhrases = SportType::matchedPhrasesInQuery($working);
+        $detectedSportTypes = array_values(array_unique(array_column($matchedSportPhrases, 'value')));
+        if ($matchedSportPhrases !== []) {
+            $working = SportType::stripMatchedPhrases($working);
+        }
+
         // Remove dangling connector words only when a date, time, or duration was extracted
         if ($detectedDate !== null || $detectedTime !== null || $detectedDurationHours !== null) {
             $working = preg_replace('/\b(?:on|at|for|from)\b/i', ' ', $working) ?? $working;
@@ -327,7 +314,11 @@ class DirectorySearchParser
             'available', 'vacant', 'slot', 'slots',
             'find', 'need', 'want', 'looking', 'please', 'pls',
         ];
-        $hasScheduleFilter = $detectedDate !== null || $detectedTime !== null || $detectedDurationHours !== null;
+        $hasScheduleFilter = $detectedDate !== null
+            || $detectedTime !== null
+            || $detectedDurationHours !== null
+            || $detectedRoomTypes !== []
+            || $detectedSportTypes !== [];
 
         $nonFillerTokens = array_values(array_filter(
             $rawTokens,
@@ -363,6 +354,7 @@ class DirectorySearchParser
             'detected_duration_hours' => $detectedDurationHours,
             'detected_time_label' => $detectedTimeLabel,
             'detected_room_types' => $detectedRoomTypes,
+            'detected_sport_types' => $detectedSportTypes,
             'date_notice' => $dateNotice,
         ];
     }
@@ -428,8 +420,9 @@ class DirectorySearchParser
      */
     public function isDistinctSportKeyword(string $token): bool
     {
+        $distinctKeywords = SportType::allDistinctKeywords();
         foreach ($this->tokenVariants($token) as $variant) {
-            if (in_array($variant, self::DISTINCT_SPORT_KEYWORDS, true)) {
+            if (in_array($variant, $distinctKeywords, true)) {
                 return true;
             }
         }
@@ -674,14 +667,30 @@ class DirectorySearchParser
     }
 
     /**
-     * Explain why a business matched non-title search keywords (unit, room type, promo, details, location, or category).
+     * Explain why a business matched non-title search keywords (sport, unit, room type, promo, details, location, or category).
      *
      * @param  array<int, string>  $keywords
      * @param  array<int, string>  $detectedRoomTypes
+     * @param  array<int, string>  $detectedSportTypes
      */
-    public function buildMatchReason(Business $business, array $keywords, array $detectedRoomTypes = []): ?string
-    {
+    public function buildMatchReason(
+        Business $business,
+        array $keywords,
+        array $detectedRoomTypes = [],
+        array $detectedSportTypes = [],
+    ): ?string {
         $nameLower = mb_strtolower($business->name);
+
+        if ($detectedSportTypes !== []) {
+            foreach ($detectedSportTypes as $sportVal) {
+                $sportEnum = SportType::tryFrom($sportVal);
+                if ($sportEnum !== null && $business->hasSportType($sportEnum)) {
+                    if (! str_contains($nameLower, mb_strtolower($sportEnum->shortLabel()))) {
+                        return 'Sport: '.$sportEnum->shortLabel();
+                    }
+                }
+            }
+        }
 
         if ($detectedRoomTypes !== []) {
             foreach ($business->activeUnits as $unit) {

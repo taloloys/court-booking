@@ -43,6 +43,11 @@
                                 <div class="flex flex-wrap items-center gap-2">
                                     <span class="text-base font-bold text-myres-ink">{{ $app->business_name }}</span>
                                     <x-myres.status-pill variant="waitlisted">{{ $app->categoryLabel() }}</x-myres.status-pill>
+                                    @if ($app->sportTypesLabel() !== null)
+                                        <span class="inline-flex items-center rounded-full bg-myres-accent-soft px-2.5 py-0.5 text-[11px] font-bold text-myres-accent">
+                                            {{ $app->sportTypesLabel() }}
+                                        </span>
+                                    @endif
                                     @if ($isDuplicateListedName)
                                         <x-myres.status-pill variant="suspended">Duplicate Name — Already Listed</x-myres.status-pill>
                                     @endif
@@ -174,7 +179,7 @@
                                             @endif
                                         </div>
                                         <p class="mt-1 text-xs text-myres-muted">
-                                            {{ $business->categoryLabel() }} · {{ $business->address }} · <span class="font-mono tabular-nums">{{ $business->contact_phone }}</span>
+                                            {{ $business->categoryWithSportsLabel() }} · {{ $business->address }} · <span class="font-mono tabular-nums">{{ $business->contact_phone }}</span>
                                         </p>
                                         <p class="mt-0.5 text-[11px] text-myres-muted">
                                             Day 1: <span class="font-mono font-semibold text-myres-charcoal tabular-nums">{{ $business->created_at?->timezone('Asia/Manila')->format('M j, Y') }}</span>
@@ -393,6 +398,24 @@
                             </div>
                         </div>
 
+                        @if ($newCategory === 'sports_court')
+                            <div class="rounded-2xl border border-myres-accent/35 bg-myres-accent-soft/45 p-3.5">
+                                <span class="block text-xs font-bold text-myres-ink">
+                                    Specify Sport(s) Offered <span class="text-slot-danger-fg" aria-hidden="true">*</span>
+                                </span>
+                                <p class="mt-0.5 text-[11px] text-myres-muted">Select every sport played at this venue so customers searching for a sport see only matching courts.</p>
+                                <div class="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                                    @foreach ($sportTypeOptions as $sportCase)
+                                        <label wire:key="onboard-sport-{{ $sportCase->value }}" class="flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-semibold transition {{ in_array($sportCase->value, $newSportTypes, true) ? 'border-myres-accent bg-myres-surface text-myres-accent shadow-xs' : 'border-myres-border bg-myres-surface text-myres-charcoal hover:border-myres-accent/60' }}">
+                                            <input type="checkbox" wire:model.live="newSportTypes" value="{{ $sportCase->value }}" class="h-4 w-4 shrink-0 rounded accent-myres-accent">
+                                            <span class="truncate">{{ $sportCase->shortLabel() }}</span>
+                                        </label>
+                                    @endforeach
+                                </div>
+                                @error('newSportTypes') <p class="mt-1.5 text-xs font-semibold text-slot-danger-fg">{{ $message }}</p> @enderror
+                            </div>
+                        @endif
+
                         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <div>
                                 <label for="new-biz-address" class="block text-xs font-semibold text-myres-charcoal">Address</label>
@@ -602,6 +625,24 @@
                                 </select>
                             </div>
                         </div>
+
+                        @if ($editCategory === 'sports_court')
+                            <div class="rounded-2xl border border-myres-accent/35 bg-myres-accent-soft/45 p-3.5">
+                                <span class="block text-xs font-bold text-myres-ink">
+                                    Specify Sport(s) Offered <span class="text-slot-danger-fg" aria-hidden="true">*</span>
+                                </span>
+                                <p class="mt-0.5 text-[11px] text-myres-muted">Select every sport played at this venue so customers searching for a sport see only matching courts.</p>
+                                <div class="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                                    @foreach ($sportTypeOptions as $sportCase)
+                                        <label wire:key="edit-sport-{{ $sportCase->value }}" class="flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-semibold transition {{ in_array($sportCase->value, $editSportTypes, true) ? 'border-myres-accent bg-myres-surface text-myres-accent shadow-xs' : 'border-myres-border bg-myres-surface text-myres-charcoal hover:border-myres-accent/60' }}">
+                                            <input type="checkbox" wire:model.live="editSportTypes" value="{{ $sportCase->value }}" class="h-4 w-4 shrink-0 rounded accent-myres-accent">
+                                            <span class="truncate">{{ $sportCase->shortLabel() }}</span>
+                                        </label>
+                                    @endforeach
+                                </div>
+                                @error('editSportTypes') <p class="mt-1.5 text-xs font-semibold text-slot-danger-fg">{{ $message }}</p> @enderror
+                            </div>
+                        @endif
 
                         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <div>

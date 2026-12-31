@@ -6,6 +6,7 @@ use App\Enums\BusinessStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\PricingModel;
 use App\Enums\RoomType;
+use App\Enums\SportType;
 use App\Enums\SubscriptionStatus;
 use App\Enums\UserRole;
 use App\Models\BookableUnit;
@@ -93,11 +94,15 @@ class BusinessAdminService
                 : $defaultAdvanceDays;
 
             $isOpen24Hours = (bool) ($payload['is_open_24_hours'] ?? false);
+            $sportTypes = $category->slug === 'sports_court' && isset($payload['sport_types']) && is_array($payload['sport_types'])
+                ? SportType::sanitizeValues($payload['sport_types'])
+                : [];
 
             $business = Business::query()->create([
                 'name' => $name,
                 'slug' => $slug,
                 'business_category_id' => $category->id,
+                'sport_types' => $sportTypes !== [] ? $sportTypes : null,
                 'unit_label' => $unitLabel,
                 'session_label' => $sessionLabel,
                 'group_sessions_enabled' => $category->supportsOpenPlay()
@@ -181,6 +186,7 @@ class BusinessAdminService
                 subject: $business->name,
                 newValues: [
                     'category' => $category->slug,
+                    'sport_types' => $business->sportTypeValues(),
                     'subscription_status' => SubscriptionStatus::Trial->value,
                     'group_sessions_enabled' => $business->group_sessions_enabled,
                 ],
@@ -227,6 +233,7 @@ class BusinessAdminService
             $oldValues = [
                 'name' => $locked->name,
                 'category' => $locked->categorySlug(),
+                'sport_types' => $locked->sportTypeValues(),
                 'status' => $locked->status->value,
                 'unit_label' => $locked->unit_label,
                 'session_label' => $locked->session_label,
@@ -253,9 +260,16 @@ class BusinessAdminService
                 ? (bool) $payload['is_open_24_hours']
                 : (bool) $locked->is_open_24_hours;
 
+            $nextSportTypes = $category->slug === 'sports_court'
+                ? (array_key_exists('sport_types', $payload) && is_array($payload['sport_types'])
+                    ? (SportType::sanitizeValues($payload['sport_types']) ?: null)
+                    : $locked->sport_types)
+                : null;
+
             $locked->update([
                 'name' => $nextName,
                 'business_category_id' => $category->id,
+                'sport_types' => $nextSportTypes,
                 'status' => $status,
                 'unit_label' => trim((string) ($payload['unit_label'] ?? $locked->unit_label)),
                 'session_label' => trim((string) ($payload['session_label'] ?? $locked->session_label)) ?: $category->defaultSessionLabel(),
@@ -289,6 +303,7 @@ class BusinessAdminService
                 newValues: [
                     'name' => $locked->name,
                     'category' => $category->slug,
+                    'sport_types' => $locked->sportTypeValues(),
                     'status' => $locked->status->value,
                     'unit_label' => $locked->unit_label,
                     'session_label' => $locked->session_label,

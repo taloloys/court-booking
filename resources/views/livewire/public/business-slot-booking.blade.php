@@ -22,7 +22,7 @@
                             {{ $business->name }}
                         </h1>
                         <x-myres.status-pill variant="accent">
-                            {{ $business->categoryLabel() }} · {{ count($matrix['units']) }} {{ count($matrix['units']) === 1 ? $business->unit_label : $business->unitLabelPlural() }}
+                            {{ $business->categoryWithSportsLabel() }} · {{ count($matrix['units']) }} {{ count($matrix['units']) === 1 ? $business->unit_label : $business->unitLabelPlural() }}
                         </x-myres.status-pill>
                     </div>
                     <p class="myres-hero-beat-2 mt-2.5 text-sm text-myres-on-dark-muted">

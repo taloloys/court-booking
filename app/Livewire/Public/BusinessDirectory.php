@@ -3,6 +3,7 @@
 namespace App\Livewire\Public;
 
 use App\Enums\RoomType;
+use App\Enums\SportType;
 use App\Models\BookableUnit;
 use App\Models\Business;
 use App\Services\BusinessCategoryService;
@@ -29,6 +30,9 @@ class BusinessDirectory extends Component
 
     #[Url(as: 'room_type', except: 'all')]
     public string $roomTypeFilter = 'all';
+
+    #[Url(as: 'sport', except: 'all')]
+    public string $sportFilter = 'all';
 
     #[Url(except: '')]
     public string $date = '';
@@ -59,6 +63,9 @@ class BusinessDirectory extends Component
         }
         if ($this->roomTypeFilter !== 'all' && ! in_array($this->roomTypeFilter, RoomType::values(), true)) {
             $this->roomTypeFilter = 'all';
+        }
+        if ($this->sportFilter !== 'all' && ! in_array($this->sportFilter, SportType::values(), true)) {
+            $this->sportFilter = 'all';
         }
     }
 
@@ -97,6 +104,31 @@ class BusinessDirectory extends Component
             }
         }
 
+        if ($this->category !== 'sports_court') {
+            $this->sportFilter = 'all';
+        }
+
+        $this->visibleLimit = self::PER_PAGE;
+    }
+
+    public function updatedSportFilter(string $value): void
+    {
+        if ($value !== 'all' && ! in_array($value, SportType::values(), true)) {
+            $this->sportFilter = 'all';
+        }
+        $this->visibleLimit = self::PER_PAGE;
+    }
+
+    public function setSportFilter(string $sport): void
+    {
+        if ($sport === 'all' || in_array($sport, SportType::values(), true)) {
+            $this->sportFilter = $sport;
+            if ($sport !== 'all' && $this->category !== 'all' && $this->category !== 'sports_court') {
+                $this->category = 'sports_court';
+            }
+        } else {
+            $this->sportFilter = 'all';
+        }
         $this->visibleLimit = self::PER_PAGE;
     }
 
@@ -130,6 +162,9 @@ class BusinessDirectory extends Component
         $resolved = $categoryService->findActiveBySlug($category);
         if ($resolved !== null) {
             $this->category = $resolved->slug;
+            if ($this->category !== 'sports_court') {
+                $this->sportFilter = 'all';
+            }
             $this->visibleLimit = self::PER_PAGE;
         }
     }
@@ -191,6 +226,7 @@ class BusinessDirectory extends Component
         $this->search = trim($term);
         $this->category = 'all';
         $this->roomTypeFilter = 'all';
+        $this->sportFilter = 'all';
         $this->timeFilter = 'all';
         $this->durationHours = 0;
         $this->date = '';
@@ -204,6 +240,7 @@ class BusinessDirectory extends Component
         $this->search = '';
         $this->category = 'all';
         $this->roomTypeFilter = 'all';
+        $this->sportFilter = 'all';
         $this->timeFilter = 'all';
         $this->durationHours = 0;
         $this->date = '';
@@ -248,6 +285,20 @@ class BusinessDirectory extends Component
         $availableRoomTypes = array_values(array_filter(
             RoomType::cases(),
             static fn (RoomType $case): bool => in_array($case->value, $presentRoomTypeValues, true),
+        ));
+
+        $presentSportTypeValues = Business::query()
+            ->active()
+            ->whereNotNull('sport_types')
+            ->pluck('sport_types')
+            ->flatMap(static fn ($list): array => is_array($list) ? SportType::sanitizeValues($list) : [])
+            ->unique()
+            ->values()
+            ->all();
+
+        $availableSportTypes = array_values(array_filter(
+            SportType::cases(),
+            static fn (SportType $case): bool => in_array($case->value, $presentSportTypeValues, true),
         ));
 
         $parsedSearch = $searchParser->parse($this->search, $today, 14);
@@ -307,6 +358,46 @@ class BusinessDirectory extends Component
             if ($parsedSearch['detected_room_types'] !== []) {
                 $detectedTypes = $parsedSearch['detected_room_types'];
                 $businessesQuery->whereHas('activeUnits', fn ($q) => $q->whereIn('room_type', $detectedTypes));
+            }
+
+            $activeSportsToMatch = [];
+            if ($this->sportFilter !== 'all') {
+                $activeSportsToMatch[] = $this->sportFilter;
+            }
+            foreach ($parsedSearch['detected_sport_types'] as $detectedSport) {
+                if (! in_array($detectedSport, $activeSportsToMatch, true)) {
+                    $activeSportsToMatch[] = $detectedSport;
+                }
+            }
+
+            foreach ($activeSportsToMatch as $sportVal) {
+                $sportEnum = SportType::tryFrom($sportVal);
+                $sportSynonyms = $sportEnum?->synonyms() ?? [];
+
+                $businessesQuery->where(function ($sportQuery) use ($sportVal, $sportSynonyms): void {
+                    $sportQuery->whereJsonContains('sport_types', $sportVal);
+
+                    // Gracefully match legacy untagged sports venues whose own name/details/units mention the sport
+                    if ($sportSynonyms !== []) {
+                        $sportQuery->orWhere(function ($legacyQuery) use ($sportSynonyms): void {
+                            $legacyQuery->whereNull('sport_types')
+                                ->where(function ($textQuery) use ($sportSynonyms): void {
+                                    foreach ($sportSynonyms as $phrase) {
+                                        $like = '%'.mb_strtolower($phrase).'%';
+                                        $textQuery->orWhereRaw('LOWER(name) LIKE ?', [$like])
+                                            ->orWhereRaw("LOWER(COALESCE(description, '')) LIKE ?", [$like])
+                                            ->orWhereHas('activeUnits', fn ($uq) => $uq
+                                                ->whereRaw('LOWER(name) LIKE ?', [$like])
+                                                ->orWhereRaw("LOWER(COALESCE(description, '')) LIKE ?", [$like]))
+                                            ->orWhereHas('activePromos', fn ($pq) => $pq
+                                                ->whereRaw('LOWER(title) LIKE ?', [$like])
+                                                ->orWhereRaw("LOWER(COALESCE(badge_text, '')) LIKE ?", [$like])
+                                                ->orWhereRaw("LOWER(COALESCE(description, '')) LIKE ?", [$like]));
+                                    }
+                                });
+                        });
+                    }
+                });
             }
 
             foreach ($parsedSearch['keywords'] as $token) {
@@ -379,9 +470,14 @@ class BusinessDirectory extends Component
         $remainingBusinessesCount = max(0, $totalMatchedBusinesses - $visibleBusinesses->count());
         $canShowLess = $this->visibleLimit > self::PER_PAGE && $totalMatchedBusinesses > self::PER_PAGE;
 
-        if (($parsedSearch['keywords'] !== [] || $parsedSearch['detected_room_types'] !== []) && $visibleBusinesses->isNotEmpty()) {
+        if (($parsedSearch['keywords'] !== [] || $parsedSearch['detected_room_types'] !== [] || $parsedSearch['detected_sport_types'] !== []) && $visibleBusinesses->isNotEmpty()) {
             foreach ($visibleBusinesses as $business) {
-                $reason = $searchParser->buildMatchReason($business, $parsedSearch['keywords'], $parsedSearch['detected_room_types']);
+                $reason = $searchParser->buildMatchReason(
+                    $business,
+                    $parsedSearch['keywords'],
+                    $parsedSearch['detected_room_types'],
+                    $parsedSearch['detected_sport_types'],
+                );
                 if ($reason !== null) {
                     $matchReasons[$business->id] = $reason;
                 }
@@ -430,6 +526,7 @@ class BusinessDirectory extends Component
             'quickSearches' => ['Court 2-5pm tomorrow', 'Salon', 'Clinic', 'Studio', '2pm tomorrow', 'Free Water'],
             'categories' => $activeCategories,
             'availableRoomTypes' => $availableRoomTypes,
+            'availableSportTypes' => $availableSportTypes,
             'showcaseCategories' => $showcaseCategories,
             'selectedDateLabel' => CarbonImmutable::parse($effectiveDate, 'Asia/Manila')->format('D, M j, Y'),
         ]);

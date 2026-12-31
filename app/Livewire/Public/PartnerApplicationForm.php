@@ -3,6 +3,7 @@
 namespace App\Livewire\Public;
 
 use App\Enums\PricingModel;
+use App\Enums\SportType;
 use App\Models\PartnerApplication;
 use App\Models\User;
 use App\Rules\PhilippineMobileNumber;
@@ -20,6 +21,9 @@ class PartnerApplicationForm extends Component
     public string $businessName = '';
 
     public string $category = 'sports_court';
+
+    /** @var array<int, string> */
+    public array $sportTypes = [];
 
     public string $unitLabel = 'Court';
 
@@ -74,6 +78,10 @@ class PartnerApplicationForm extends Component
 
     public function updatedCategory(string $value, BusinessCategoryService $categoryService): void
     {
+        if ($value !== 'sports_court') {
+            $this->sportTypes = [];
+        }
+
         $parsed = $categoryService->findActiveBySlug($value);
         if ($parsed !== null) {
             $this->unitLabel = $parsed->defaultUnitLabel();
@@ -134,6 +142,8 @@ class PartnerApplicationForm extends Component
                         },
                     ],
                     'category' => ['required', 'string', Rule::exists('business_categories', 'slug')->where('is_active', true)],
+                    'sportTypes' => $this->category === 'sports_court' ? ['required', 'array', 'min:1'] : ['nullable', 'array'],
+                    'sportTypes.*' => ['string', Rule::in(SportType::values())],
                     'unitLabel' => ['required', 'string', 'min:2', 'max:40'],
                     'preferredBookingModes' => ['required', 'array', 'min:1'],
                     'preferredBookingModes.*' => ['string', Rule::in(PricingModel::values())],
@@ -179,6 +189,8 @@ class PartnerApplicationForm extends Component
                     'notes' => ['nullable', 'string', 'max:500'],
                 ],
                 [
+                    'sportTypes.required' => 'Please select at least one sport for Sports & Courts.',
+                    'sportTypes.min' => 'Please select at least one sport for Sports & Courts.',
                     'unitsCount.regex' => 'Units must be a whole number only.',
                     'startingRate.regex' => 'Rate must be a whole number only.',
                     'contactPhone.size' => 'Enter a valid 11-digit Philippine mobile number starting with 09 (e.g. 09170000000).',
@@ -187,6 +199,7 @@ class PartnerApplicationForm extends Component
                 ],
                 [
                     'businessName' => 'business name',
+                    'sportTypes' => 'sport(s) offered',
                     'unitLabel' => 'unit type',
                     'unitsCount' => 'units',
                     'startingRate' => 'rate',
@@ -203,6 +216,7 @@ class PartnerApplicationForm extends Component
                 $application = $applicationService->submitApplication([
                     'business_name' => $this->businessName,
                     'category' => $this->category,
+                    'sport_types' => $this->category === 'sports_court' ? SportType::sanitizeValues($this->sportTypes) : [],
                     'unit_label' => $this->unitLabel,
                     'preferred_booking_modes' => PricingModel::sanitizeValues($this->preferredBookingModes),
                     'is_open_24_hours' => $this->isOpen24Hours,
@@ -232,6 +246,7 @@ class PartnerApplicationForm extends Component
 
             $this->reset([
                 'businessName',
+                'sportTypes',
                 'address',
                 'contactName',
                 'contactPhone',
@@ -268,6 +283,7 @@ class PartnerApplicationForm extends Component
         return view('livewire.public.partner-application-form', [
             'categories' => $categoryService->active(),
             'bookingModes' => PricingModel::cases(),
+            'sportTypeOptions' => SportType::cases(),
         ]);
     }
 }

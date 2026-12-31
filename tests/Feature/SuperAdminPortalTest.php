@@ -42,6 +42,7 @@ class SuperAdminPortalTest extends TestCase
             ->call('openOnboardModal')
             ->set('newName', 'Bayview Pickleball Club')
             ->set('newCategory', 'sports_court')
+            ->set('newSportTypes', ['pickleball'])
             ->set('newAddress', 'Ormoc City, Leyte')
             ->set('newContactPhone', '09171234567')
             ->set('newOperatingOpen', '07:00')
@@ -59,6 +60,7 @@ class SuperAdminPortalTest extends TestCase
             ->assertHasNoErrors();
 
         $business = Business::query()->where('name', 'Bayview Pickleball Club')->firstOrFail();
+        $this->assertSame(['pickleball'], $business->sportTypeValues());
         $this->assertTrue($business->group_sessions_enabled);
         $this->assertSame('07:00:00', $business->operating_open_time);
         $this->assertSame('21:00:00', $business->operating_close_time);
@@ -93,8 +95,8 @@ class SuperAdminPortalTest extends TestCase
     public function test_super_admin_blocks_duplicate_business_names_and_non_numeric_contact_phones(): void
     {
         $admin = User::factory()->superAdmin()->create();
-        $existingA = Business::factory()->create(['name' => 'Solana Spa', 'contact_phone' => '09178001111']);
-        $existingB = Business::factory()->create(['name' => 'Metro Courts', 'contact_phone' => '09178002222']);
+        $existingA = Business::factory()->salonSpa()->create(['name' => 'Solana Spa', 'contact_phone' => '09178001111']);
+        $existingB = Business::factory()->sportsCourt(['basketball'])->create(['name' => 'Metro Courts', 'contact_phone' => '09178002222']);
         $this->actingAs($admin);
 
         // Duplicate name (case/whitespace-insensitive) & non-numeric phone rejected on create

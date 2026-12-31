@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\PartnerApplicationStatus;
 use App\Enums\PricingModel;
+use App\Enums\SportType;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Builder;
@@ -14,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'reference_code',
     'business_name',
     'business_category_id',
+    'sport_types',
     'unit_label',
     'preferred_booking_modes',
     'is_open_24_hours',
@@ -40,6 +42,7 @@ class PartnerApplication extends Model
     {
         return [
             'business_category_id' => 'integer',
+            'sport_types' => 'array',
             'preferred_booking_modes' => 'array',
             'is_open_24_hours' => 'boolean',
             'units_count' => 'integer',
@@ -47,6 +50,24 @@ class PartnerApplication extends Model
             'status' => PartnerApplicationStatus::class,
             'reviewed_at' => 'datetime',
         ];
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public function sportTypeValues(): array
+    {
+        return is_array($this->sport_types) ? SportType::sanitizeValues($this->sport_types) : [];
+    }
+
+    public function sportTypesLabel(): ?string
+    {
+        $labels = array_values(array_filter(array_map(
+            static fn (string $val): ?string => SportType::tryFrom($val)?->shortLabel(),
+            $this->sportTypeValues(),
+        )));
+
+        return $labels !== [] ? implode(' · ', $labels) : null;
     }
 
     public function businessCategory(): BelongsTo

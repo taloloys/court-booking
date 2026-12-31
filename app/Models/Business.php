@@ -6,6 +6,7 @@ use App\Enums\BusinessStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\PricingModel;
 use App\Enums\RoomType;
+use App\Enums\SportType;
 use App\Enums\SubscriptionStatus;
 use App\Enums\ThemePreset;
 use App\Enums\UserRole;
@@ -24,6 +25,7 @@ use Illuminate\Support\Str;
     'name',
     'slug',
     'business_category_id',
+    'sport_types',
     'unit_label',
     'session_label',
     'group_sessions_enabled',
@@ -72,6 +74,7 @@ class Business extends Model
     {
         return [
             'business_category_id' => 'integer',
+            'sport_types' => 'array',
             'group_sessions_enabled' => 'boolean',
             'enabled_booking_modes' => 'array',
             'lat' => 'float',
@@ -197,6 +200,60 @@ class Business extends Model
     public function categorySlug(): string
     {
         return $this->businessCategory?->slug ?? 'other';
+    }
+
+    public function isSportsCategory(): bool
+    {
+        return $this->categorySlug() === 'sports_court';
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public function sportTypeValues(): array
+    {
+        if (! $this->isSportsCategory()) {
+            return [];
+        }
+
+        return is_array($this->sport_types) ? SportType::sanitizeValues($this->sport_types) : [];
+    }
+
+    /**
+     * @return array<int, SportType>
+     */
+    public function sportTypes(): array
+    {
+        return array_values(array_filter(array_map(
+            static fn (string $val): ?SportType => SportType::tryFrom($val),
+            $this->sportTypeValues(),
+        )));
+    }
+
+    public function sportTypesLabel(): ?string
+    {
+        $labels = array_map(
+            static fn (SportType $sport): string => $sport->shortLabel(),
+            $this->sportTypes(),
+        );
+
+        return $labels !== [] ? implode(' · ', $labels) : null;
+    }
+
+    public function categoryWithSportsLabel(): string
+    {
+        $sportLabel = $this->sportTypesLabel();
+
+        return $sportLabel !== null
+            ? "{$this->categoryLabel()} · {$sportLabel}"
+            : $this->categoryLabel();
+    }
+
+    public function hasSportType(SportType|string $sport): bool
+    {
+        $value = $sport instanceof SportType ? $sport->value : trim($sport);
+
+        return in_array($value, $this->sportTypeValues(), true);
     }
 
     /**

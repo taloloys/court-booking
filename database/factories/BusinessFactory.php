@@ -4,6 +4,7 @@ namespace Database\Factories;
 
 use App\Enums\BusinessStatus;
 use App\Enums\PaymentMethod;
+use App\Enums\SportType;
 use App\Enums\SubscriptionStatus;
 use App\Models\Business;
 use App\Models\BusinessCategory;
@@ -75,9 +76,23 @@ class BusinessFactory extends Factory
         });
     }
 
-    public function sportsCourt(): static
+    public function sportsCourt(?array $sports = null): static
     {
-        return $this->category('sports_court');
+        return $this->category('sports_court')->state(fn () => [
+            'sport_types' => $sports !== null ? SportType::sanitizeValues($sports) : null,
+        ]);
+    }
+
+    /**
+     * @param  array<int, SportType|string>  $sports
+     */
+    public function withSports(array $sports): static
+    {
+        $sanitized = SportType::sanitizeValues($sports);
+
+        return $this->state(fn () => [
+            'sport_types' => $sanitized !== [] ? $sanitized : null,
+        ]);
     }
 
     public function salonSpa(): static

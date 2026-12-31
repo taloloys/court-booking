@@ -47,6 +47,26 @@
 
                 <x-myres.section-divider class="my-5" />
 
+                @if ($isSportsCategory)
+                    <div class="mb-5 rounded-2xl border border-myres-accent/35 bg-myres-accent-soft/45 p-4">
+                        <span class="block text-xs font-bold text-myres-ink">
+                            Sport(s) Offered <span class="text-slot-danger-fg" aria-hidden="true">*</span>
+                        </span>
+                        <p class="mt-0.5 text-[11px] text-myres-muted">
+                            Specify every sport available at your venue so customers searching for a sport (e.g. Badminton or Pickleball) see only matching sports venues.
+                        </p>
+                        <div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+                            @foreach ($sportTypeOptions as $sportCase)
+                                <label wire:key="owner-sport-{{ $sportCase->value }}" class="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-semibold transition {{ in_array($sportCase->value, $sportTypes, true) ? 'border-myres-accent bg-myres-surface text-myres-accent shadow-xs' : 'border-myres-border bg-myres-surface text-myres-charcoal hover:border-myres-accent/60' }}">
+                                    <input type="checkbox" wire:model.live="sportTypes" value="{{ $sportCase->value }}" class="h-4 w-4 shrink-0 rounded accent-myres-accent">
+                                    <span class="truncate">{{ $sportCase->shortLabel() }}</span>
+                                </label>
+                            @endforeach
+                        </div>
+                        @error('sportTypes') <p class="mt-1.5 text-xs font-semibold text-slot-danger-fg">{{ $message }}</p> @enderror
+                    </div>
+                @endif
+
                 <div class="mb-4 rounded-2xl border border-myres-border bg-myres-subtle/60 p-3.5">
                     <span class="block text-xs font-bold text-myres-ink">Operating Schedule Mode</span>
                     <div class="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">

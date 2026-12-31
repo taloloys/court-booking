@@ -5,6 +5,7 @@ namespace App\Livewire\Owner;
 use App\Enums\PaymentMethod;
 use App\Enums\PricingModel;
 use App\Enums\RoomType;
+use App\Enums\SportType;
 use App\Enums\ThemePreset;
 use App\Exceptions\InvalidImageUploadException;
 use App\Http\Middleware\EnsureOwnerHasBusinessAccess;
@@ -56,6 +57,9 @@ class OwnerSettings extends Component
 
     /** @var array<int, string> */
     public array $enabledBookingModes = ['per_hour'];
+
+    /** @var array<int, string> */
+    public array $sportTypes = [];
 
     public string $rules = '';
 
@@ -165,6 +169,9 @@ class OwnerSettings extends Component
         $actor = $this->authorizeOwnerAction();
         $this->unitError = null;
 
+        $requireSportSelection = $this->business->isSportsCategory()
+            && $this->business->sportTypeValues() !== [];
+
         $this->validate([
             'isOpen24Hours' => ['boolean'],
             'operatingOpenTime' => $this->isOpen24Hours ? ['nullable', 'date_format:H:i'] : ['required', 'date_format:H:i'],
@@ -175,6 +182,8 @@ class OwnerSettings extends Component
             'maxAdvanceBookingDays' => ['required', 'integer', 'min:1', 'max:365'],
             'enabledBookingModes' => ['required', 'array', 'min:1'],
             'enabledBookingModes.*' => ['string', Rule::in(PricingModel::values())],
+            'sportTypes' => $requireSportSelection ? ['required', 'array', 'min:1'] : ['nullable', 'array'],
+            'sportTypes.*' => ['string', Rule::in(SportType::values())],
             'unitLabel' => ['required', 'string', 'min:2', 'max:40'],
             'sessionLabel' => ['required', 'string', 'min:2', 'max:60'],
             'themePreset' => ['required', 'string', Rule::in(ThemePreset::values())],
@@ -244,6 +253,9 @@ class OwnerSettings extends Component
             'unitsState.*.daily_rate' => ['nullable', 'numeric', 'min:0', 'max:500000'],
             'unitsState.*.monthly_rate' => ['nullable', 'numeric', 'min:0', 'max:1000000'],
             'unitsState.*.capacity' => ['required', 'integer', 'min:1', 'max:500'],
+        ], [
+            'sportTypes.required' => 'Please select at least one sport offered by your venue.',
+            'sportTypes.min' => 'Please select at least one sport offered by your venue.',
         ]);
 
         $validMethods = array_values(array_intersect(
@@ -261,6 +273,7 @@ class OwnerSettings extends Component
             'operating_open_time' => $this->business->operating_open_time,
             'operating_close_time' => $this->business->operating_close_time,
             'max_daily_hours_per_customer' => $this->business->max_daily_hours_per_customer,
+            'sport_types' => $this->business->sportTypeValues(),
             'theme_preset' => $this->business->resolvedThemePreset(),
             'auto_confirm_bookings' => $this->business->auto_confirm_bookings,
             'payment_hold_minutes' => $this->business->payment_hold_minutes,
@@ -346,6 +359,10 @@ class OwnerSettings extends Component
 
         $this->paymentQrUploads = [];
 
+        $sanitizedSports = $this->business->isSportsCategory()
+            ? SportType::sanitizeValues($this->sportTypes)
+            : [];
+
         try {
             $this->business->update([
                 'is_open_24_hours' => $this->isOpen24Hours,
@@ -358,6 +375,9 @@ class OwnerSettings extends Component
                 'unit_label' => trim($this->unitLabel),
                 'session_label' => $this->business->supportsOpenPlay() ? trim($this->sessionLabel) : $this->business->session_label,
                 'group_sessions_enabled' => $this->business->supportsOpenPlay() ? $this->groupSessionsEnabled : false,
+                'sport_types' => $this->business->isSportsCategory()
+                    ? ($sanitizedSports !== [] ? $sanitizedSports : null)
+                    : null,
                 'enabled_booking_modes' => PricingModel::sanitizeValues($this->enabledBookingModes) ?: [PricingModel::PerHour->value],
                 'rules' => trim($this->rules),
                 'theme_preset' => $this->themePreset,
@@ -431,6 +451,7 @@ class OwnerSettings extends Component
                 'operating_open_time' => $this->business->operating_open_time,
                 'operating_close_time' => $this->business->operating_close_time,
                 'max_daily_hours_per_customer' => $this->business->max_daily_hours_per_customer,
+                'sport_types' => $this->business->sportTypeValues(),
                 'theme_preset' => $this->business->resolvedThemePreset(),
                 'auto_confirm_bookings' => $this->business->auto_confirm_bookings,
                 'payment_hold_minutes' => $this->business->payment_hold_minutes,
@@ -961,6 +982,8 @@ class OwnerSettings extends Component
             'paymentMethods' => PaymentMethod::publicOnlineCases(),
             'pricingModels' => PricingModel::cases(),
             'themePresets' => ThemePreset::cases(),
+            'sportTypeOptions' => SportType::cases(),
+            'isSportsCategory' => $this->business->isSportsCategory(),
             'promos' => $this->business->promos()->get(),
             'showroomPhotos' => $showroomService->allPhotos($this->business),
             'showroomCategories' => ShowroomMediaService::DEFAULT_CATEGORIES,
@@ -987,6 +1010,16 @@ class OwnerSettings extends Component
         $this->sessionLabel = $this->business->session_label;
         $this->groupSessionsEnabled = (bool) $this->business->group_sessions_enabled;
         $this->enabledBookingModes = $this->business->enabledBookingModeValues();
+        $this->sportTypes = $this->business->sportTypeValues();
+        if ($this->business->isSportsCategory() && $this->sportTypes === []) {
+            $inferred = SportType::inferFromText(implode(' ', array_filter([
+                $this->business->name,
+                $this->business->description,
+            ])));
+            if ($inferred !== []) {
+                $this->sportTypes = $inferred;
+            }
+        }
         $this->rules = (string) ($this->business->rules ?? '');
         $this->themePreset = $this->business->resolvedThemePreset();
         $this->autoConfirmBookings = (bool) $this->business->auto_confirm_bookings;

@@ -5,6 +5,7 @@ namespace App\Livewire\Admin;
 use App\Enums\BusinessStatus;
 use App\Enums\PricingModel;
 use App\Enums\RoomType;
+use App\Enums\SportType;
 use App\Enums\StaffPermission;
 use App\Enums\SubscriptionPaymentStatus;
 use App\Enums\SubscriptionStatus;
@@ -48,6 +49,9 @@ class BusinessManager extends Component
     public string $newName = '';
 
     public string $newCategory = 'sports_court';
+
+    /** @var array<int, string> */
+    public array $newSportTypes = [];
 
     public string $newUnitLabel = 'Court';
 
@@ -98,6 +102,9 @@ class BusinessManager extends Component
     public string $editName = '';
 
     public string $editCategory = 'sports_court';
+
+    /** @var array<int, string> */
+    public array $editSportTypes = [];
 
     public string $editStatus = 'active';
 
@@ -316,6 +323,7 @@ class BusinessManager extends Component
             $this->newMaxAdvanceBookingDays = $defaultCat->defaultMaxAdvanceBookingDays();
         }
 
+        $this->newSportTypes = [];
         $this->createUnitRoomType = '';
         $this->showOnboardModal = true;
     }
@@ -327,6 +335,10 @@ class BusinessManager extends Component
 
     public function updatedNewCategory(string $value, BusinessCategoryService $categoryService): void
     {
+        if ($value !== 'sports_court') {
+            $this->newSportTypes = [];
+        }
+
         $cat = $categoryService->findActiveBySlug($value);
         if ($cat !== null) {
             $this->newUnitLabel = $cat->defaultUnitLabel();
@@ -359,6 +371,8 @@ class BusinessManager extends Component
                 },
             ],
             'newCategory' => ['required', 'string', Rule::exists('business_categories', 'slug')->where('is_active', true)],
+            'newSportTypes' => $this->newCategory === 'sports_court' ? ['required', 'array', 'min:1'] : ['nullable', 'array'],
+            'newSportTypes.*' => ['string', Rule::in(SportType::values())],
             'newUnitLabel' => ['required', 'string', 'min:2', 'max:40'],
             'newAddress' => ['required', 'string', 'min:4', 'max:255'],
             'newContactPhone' => ['required', 'string', 'size:11', new PhilippineMobileNumber],
@@ -391,6 +405,8 @@ class BusinessManager extends Component
                 },
             ],
         ], [
+            'newSportTypes.required' => 'Please select at least one sport for Sports & Courts.',
+            'newSportTypes.min' => 'Please select at least one sport for Sports & Courts.',
             'newContactPhone.size' => 'Enter a valid 11-digit Philippine mobile number starting with 09 (e.g. 09178001234).',
         ]);
 
@@ -398,6 +414,7 @@ class BusinessManager extends Component
             $business = $adminService->onboardBusiness($actor, [
                 'name' => $this->newName,
                 'category' => $this->newCategory,
+                'sport_types' => $this->newCategory === 'sports_court' ? SportType::sanitizeValues($this->newSportTypes) : [],
                 'unit_label' => $this->newUnitLabel,
                 'address' => $this->newAddress,
                 'contact_phone' => $this->newContactPhone,
@@ -426,7 +443,7 @@ class BusinessManager extends Component
         }
 
         $this->reset([
-            'newName', 'newAddress', 'newContactPhone', 'newOwnerName', 'newOwnerEmail', 'newOwnerPassword', 'createUnitRoomType',
+            'newName', 'newSportTypes', 'newAddress', 'newContactPhone', 'newOwnerName', 'newOwnerEmail', 'newOwnerPassword', 'createUnitRoomType',
         ]);
         $this->showOnboardModal = false;
         $this->dispatch('myres-toast', message: "Onboarded {$business->name} with 30-day free trial.");
@@ -440,11 +457,22 @@ class BusinessManager extends Component
         abort_unless(auth()->user()?->isSuperAdmin(), 403);
         $this->resetValidation();
 
-        $business = Business::query()->with('businessCategory')->findOrFail($businessId);
+        $business = Business::query()->with(['businessCategory', 'bookableUnits'])->findOrFail($businessId);
 
         $this->editBusinessId = $business->id;
         $this->editName = $business->name;
         $this->editCategory = $business->categorySlug();
+        $this->editSportTypes = $business->sportTypeValues();
+        if ($business->isSportsCategory() && $this->editSportTypes === []) {
+            $inferred = SportType::inferFromText(implode(' ', array_filter([
+                $business->name,
+                $business->description,
+                $business->bookableUnits->pluck('name')->implode(' '),
+            ])));
+            if ($inferred !== []) {
+                $this->editSportTypes = $inferred;
+            }
+        }
         $this->editStatus = $business->status->value;
         $this->editUnitLabel = $business->unit_label;
         $this->editSessionLabel = $business->session_label;
@@ -462,10 +490,18 @@ class BusinessManager extends Component
         $this->showEditModal = true;
     }
 
+    public function updatedEditCategory(string $value): void
+    {
+        if ($value !== 'sports_court') {
+            $this->editSportTypes = [];
+        }
+    }
+
     public function closeEditModal(): void
     {
         $this->showEditModal = false;
         $this->editBusinessId = null;
+        $this->editSportTypes = [];
     }
 
     public function saveBusiness(BusinessAdminService $adminService): void
@@ -494,6 +530,8 @@ class BusinessManager extends Component
                 },
             ],
             'editCategory' => ['required', 'string', Rule::exists('business_categories', 'slug')],
+            'editSportTypes' => $this->editCategory === 'sports_court' ? ['required', 'array', 'min:1'] : ['nullable', 'array'],
+            'editSportTypes.*' => ['string', Rule::in(SportType::values())],
             'editStatus' => ['required', 'in:active,inactive'],
             'editUnitLabel' => ['required', 'string', 'min:2', 'max:40'],
             'editSessionLabel' => ['required', 'string', 'min:2', 'max:50'],
@@ -509,6 +547,8 @@ class BusinessManager extends Component
             'editCheckOutTime' => ['required', 'date_format:H:i'],
             'editMaxAdvanceBookingDays' => ['required', 'integer', 'min:1', 'max:365'],
         ], [
+            'editSportTypes.required' => 'Please select at least one sport for Sports & Courts.',
+            'editSportTypes.min' => 'Please select at least one sport for Sports & Courts.',
             'editContactPhone.size' => 'Enter a valid 11-digit Philippine mobile number starting with 09 (e.g. 09178001234).',
         ]);
 
@@ -518,6 +558,7 @@ class BusinessManager extends Component
             $updated = $adminService->updateBusiness($actor, $business, [
                 'name' => $this->editName,
                 'category' => $this->editCategory,
+                'sport_types' => $this->editCategory === 'sports_court' ? SportType::sanitizeValues($this->editSportTypes) : [],
                 'status' => $this->editStatus,
                 'unit_label' => $this->editUnitLabel,
                 'session_label' => $this->editSessionLabel,
@@ -1253,6 +1294,7 @@ class BusinessManager extends Component
             'categories' => $allCategories,
             'activeCategories' => $activeCategories,
             'editCategories' => $editCategories,
+            'sportTypeOptions' => SportType::cases(),
             'statuses' => BusinessStatus::cases(),
             'managedOwners' => $managedOwnerBusiness?->teamUsers ?? collect(),
             'billingBusinessIsActivePaid' => $billingBusinessIsActivePaid,

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\PartnerApplicationStatus;
 use App\Enums\PricingModel;
+use App\Enums\SportType;
 use App\Models\Business;
 use App\Models\PartnerApplication;
 use App\Models\User;
@@ -80,11 +81,15 @@ class PartnerApplicationService
                 ? Hash::make($rawPassword)
                 : null;
             $isOpen24Hours = (bool) ($payload['is_open_24_hours'] ?? false);
+            $sportTypes = $category->slug === 'sports_court' && isset($payload['sport_types']) && is_array($payload['sport_types'])
+                ? SportType::sanitizeValues($payload['sport_types'])
+                : [];
 
             $application = PartnerApplication::query()->create([
                 'reference_code' => $this->generateReferenceCode(),
                 'business_name' => $businessName,
                 'business_category_id' => $category->id,
+                'sport_types' => $sportTypes !== [] ? $sportTypes : null,
                 'unit_label' => $unitLabel,
                 'preferred_booking_modes' => $preferredModes,
                 'is_open_24_hours' => $isOpen24Hours,
@@ -187,6 +192,7 @@ class PartnerApplicationService
             $business = $this->businessAdminService->onboardBusiness($actor, [
                 'name' => $locked->business_name,
                 'category' => $category->slug,
+                'sport_types' => $locked->sportTypeValues(),
                 'unit_label' => $locked->unit_label,
                 'address' => $locked->address,
                 'contact_phone' => $locked->contact_phone,

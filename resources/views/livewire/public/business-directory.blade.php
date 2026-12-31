@@ -42,6 +42,7 @@
     $hasActiveFilters = trim($search) !== ''
         || $category !== 'all'
         || $roomTypeFilter !== 'all'
+        || $sportFilter !== 'all'
         || $timeFilter !== 'all'
         || $durationHours > 0
         || $selectedDate !== $minDate;
@@ -219,6 +220,31 @@
                     </div>
                 </div>
 
+                @if ($category === 'sports_court' && count($availableSportTypes) > 0)
+                    <div class="mt-3 flex flex-wrap items-center gap-2 border-t border-white/10 pt-3" role="group" aria-label="Specify sport">
+                        <span class="font-mono text-[11px] font-bold tracking-[0.08em] text-myres-accent-light uppercase">Specify Sport:</span>
+                        <button
+                            type="button"
+                            wire:click="setSportFilter('all')"
+                            aria-pressed="{{ $sportFilter === 'all' ? 'true' : 'false' }}"
+                            class="inline-flex min-h-9 cursor-pointer items-center rounded-full px-3 text-xs font-bold transition {{ $sportFilter === 'all' ? 'bg-myres-accent text-white shadow-xs' : 'border border-white/20 bg-white/8 text-myres-on-dark hover:border-myres-accent-light hover:text-white' }}"
+                        >
+                            All Sports
+                        </button>
+                        @foreach ($availableSportTypes as $sType)
+                            <button
+                                type="button"
+                                wire:key="hero-sport-{{ $sType->value }}"
+                                wire:click="setSportFilter('{{ $sType->value }}')"
+                                aria-pressed="{{ $sportFilter === $sType->value ? 'true' : 'false' }}"
+                                class="inline-flex min-h-9 cursor-pointer items-center rounded-full px-3 text-xs font-bold transition {{ $sportFilter === $sType->value ? 'bg-myres-accent text-white shadow-xs' : 'border border-white/20 bg-white/8 text-myres-on-dark hover:border-myres-accent-light hover:text-white' }}"
+                            >
+                                {{ $sType->shortLabel() }}
+                            </button>
+                        @endforeach
+                    </div>
+                @endif
+
                 @if ($parsedSearch['detected_date_label'] || $parsedSearch['detected_time_label'] || $parsedSearch['detected_duration_hours'] || $hasActiveFilters)
                     <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
                         <div class="flex flex-wrap items-center gap-2">
@@ -310,9 +336,34 @@
 
             <div
                 wire:loading.class="opacity-65"
-                wire:target="search,category,roomTypeFilter,date,timeFilter,durationHours,submitSearch,setCategory,setRoomTypeFilter,setTimeFilter,setDurationHours,selectDate,clearSearch,resetFilters,showMore,showLess"
+                wire:target="search,category,roomTypeFilter,sportFilter,date,timeFilter,durationHours,submitSearch,setCategory,setRoomTypeFilter,setSportFilter,setTimeFilter,setDurationHours,selectDate,clearSearch,resetFilters,showMore,showLess"
                 class="transition-opacity duration-200"
             >
+                @if ($totalActiveBusinesses > 0 && count($availableSportTypes) > 0 && ($category === 'all' || $category === 'sports_court'))
+                    <div class="mt-5 flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar" role="group" aria-label="Filter by sport">
+                        <span class="mr-1 shrink-0 font-mono text-[11px] font-bold tracking-[0.06em] text-myres-muted uppercase">Sport</span>
+                        <button
+                            type="button"
+                            wire:click="setSportFilter('all')"
+                            aria-pressed="{{ $sportFilter === 'all' ? 'true' : 'false' }}"
+                            class="inline-flex min-h-10 shrink-0 cursor-pointer items-center rounded-full px-3.5 text-xs font-bold transition {{ $sportFilter === 'all' ? 'bg-myres-accent text-white shadow-xs' : 'border border-myres-border bg-myres-subtle text-myres-charcoal hover:border-myres-accent hover:text-myres-accent' }}"
+                        >
+                            All Sports
+                        </button>
+                        @foreach ($availableSportTypes as $sType)
+                            <button
+                                type="button"
+                                wire:key="dir-sport-type-{{ $sType->value }}"
+                                wire:click="setSportFilter('{{ $sType->value }}')"
+                                aria-pressed="{{ $sportFilter === $sType->value ? 'true' : 'false' }}"
+                                class="inline-flex min-h-10 shrink-0 cursor-pointer items-center rounded-full px-3.5 text-xs font-bold transition {{ $sportFilter === $sType->value ? 'bg-myres-accent text-white shadow-xs' : 'border border-myres-border bg-myres-subtle text-myres-charcoal hover:border-myres-accent hover:text-myres-accent' }}"
+                            >
+                                {{ $sType->shortLabel() }}
+                            </button>
+                        @endforeach
+                    </div>
+                @endif
+
                 @if ($totalActiveBusinesses > 0 && count($availableRoomTypes) > 0)
                     <div class="mt-5 flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar" role="group" aria-label="Filter by room or space type">
                         <span class="mr-1 shrink-0 font-mono text-[11px] font-bold tracking-[0.06em] text-myres-muted uppercase">Space Type</span>
@@ -375,6 +426,16 @@
                                 @endif
                             @endforeach
                         @endif
+                        @if ($parsedSearch['detected_sport_types'] !== [])
+                            @foreach ($parsedSearch['detected_sport_types'] as $detectedSportValue)
+                                @php $detectedSportEnum = \App\Enums\SportType::tryFrom($detectedSportValue); @endphp
+                                @if ($detectedSportEnum)
+                                    <span wire:key="dir-detected-st-{{ $detectedSportValue }}" class="inline-flex min-h-10 items-center rounded-full border border-myres-accent/25 bg-myres-accent-soft px-3.5 font-semibold text-myres-accent">
+                                        Sport: {{ $detectedSportEnum->shortLabel() }}
+                                    </span>
+                                @endif
+                            @endforeach
+                        @endif
                         @if ($parsedSearch['date_notice'])
                             <span class="text-xs font-medium text-slot-waitlist-fg">{{ $parsedSearch['date_notice'] }}</span>
                         @endif
@@ -430,7 +491,7 @@
                                         <div class="relative flex items-start justify-between gap-3">
                                             <div class="min-w-0">
                                                 <div class="font-mono text-[11px] font-semibold tracking-wider text-myres-accent-light uppercase">
-                                                    {{ $business->categoryLabel() }} · {{ $units->count() }} {{ $units->count() === 1 ? $business->unit_label : $business->unitLabelPlural() }}
+                                                    {{ $business->categoryWithSportsLabel() }} · {{ $units->count() }} {{ $units->count() === 1 ? $business->unit_label : $business->unitLabelPlural() }}
                                                 </div>
                                                 <h3 class="font-display mt-1.5 text-xl font-bold tracking-[-0.02em] text-white sm:text-[1.4rem]">
                                                     {{ $business->name }}
