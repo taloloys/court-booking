@@ -15,6 +15,29 @@ class DirectorySearchParser
 
     public const MAX_TOKEN_LENGTH = 40;
 
+    /**
+     * Mutually exclusive sport disciplines that must never fall back to matching
+     * every unrelated venue inside a broad Sports & Courts category.
+     *
+     * @var array<int, string>
+     */
+    private const DISTINCT_SPORT_KEYWORDS = [
+        'pickleball',
+        'badminton',
+        'tennis',
+        'basketball',
+        'volleyball',
+        'futsal',
+        'soccer',
+        'padel',
+        'squash',
+        'bowling',
+        'billiards',
+        'golf',
+        'swimming',
+        'boxing',
+    ];
+
     public function __construct(
         private readonly BusinessCategoryService $categoryService,
     ) {}
@@ -400,11 +423,26 @@ class DirectorySearchParser
     }
 
     /**
-     * Find category IDs whose name, slug, default unit label, summary, or keywords match a search token.
+     * Determine whether a token names a specific sport discipline that should only
+     * match venues explicitly offering that sport (never broad sibling sports).
+     */
+    public function isDistinctSportKeyword(string $token): bool
+    {
+        foreach ($this->tokenVariants($token) as $variant) {
+            if (in_array($variant, self::DISTINCT_SPORT_KEYWORDS, true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Find category IDs whose core identity (name, slug, or default unit label) matches a search token.
      *
      * @return array<int, int>
      */
-    public function matchingCategoryIds(string $token): array
+    public function matchingCoreCategoryIds(string $token): array
     {
         $variants = $this->tokenVariants($token);
         if ($variants === []) {
@@ -416,9 +454,7 @@ class DirectorySearchParser
             $haystack = mb_strtolower(
                 $category->name.' '.
                 $category->slug.' '.
-                $category->defaultUnitLabel().' '.
-                ($category->summary ?? '').' '.
-                ($category->search_keywords ?? '')
+                $category->defaultUnitLabel()
             );
             foreach ($variants as $variant) {
                 if (str_contains($haystack, $variant)) {
@@ -429,6 +465,139 @@ class DirectorySearchParser
         }
 
         return $matched;
+    }
+
+    /**
+     * Find category IDs whose name, slug, default unit label, summary, or keywords match a search token.
+     *
+     * Distinct sport discipline keywords (e.g. "pickleball", "badminton", "tennis") are excluded from
+     * broad category fallback so searching one sport never returns unrelated venues in Sports & Courts.
+     *
+     * @return array<int, int>
+     */
+    public function matchingCategoryIds(string $token): array
+    {
+        $variants = $this->tokenVariants($token);
+        if ($variants === []) {
+            return [];
+        }
+
+        $isDistinctSport = $this->isDistinctSportKeyword($token);
+        $matched = [];
+        foreach ($this->categoryService->all() as $category) {
+            $coreHaystack = mb_strtolower(
+                $category->name.' '.
+                $category->slug.' '.
+                $category->defaultUnitLabel()
+            );
+
+            $haystack = $isDistinctSport
+                ? $coreHaystack
+                : mb_strtolower(
+                    $coreHaystack.' '.
+                    ($category->summary ?? '').' '.
+                    ($category->search_keywords ?? '')
+                );
+
+            foreach ($variants as $variant) {
+                if (str_contains($haystack, $variant)) {
+                    $matched[] = $category->id;
+                    break;
+                }
+            }
+        }
+
+        return $matched;
+    }
+
+    /**
+     * When a keyword directly matches one or more businesses (by title, details, units, promos,
+     * room type, or core category identity), drop weaker sibling businesses that only matched via
+     * broad category search_keywords fallback.
+     *
+     * @param  Collection<int, Business>  $businesses
+     * @param  array<int, string>  $keywords
+     * @return Collection<int, Business>
+     */
+    public function prioritizeDirectMatches(Collection $businesses, array $keywords): Collection
+    {
+        $filtered = $businesses;
+
+        foreach ($keywords as $token) {
+            if ($filtered->isEmpty()) {
+                break;
+            }
+
+            $strongMatches = $filtered
+                ->filter(fn (Business $business): bool => $this->businessStronglyMatchesToken($business, $token))
+                ->values();
+
+            if ($strongMatches->isNotEmpty()) {
+                $filtered = $strongMatches;
+            }
+        }
+
+        return $filtered;
+    }
+
+    /**
+     * Check whether a business matches a keyword directly (or via its category's core identity)
+     * rather than solely through broad category synonym keywords.
+     */
+    public function businessStronglyMatchesToken(Business $business, string $token): bool
+    {
+        $variants = $this->tokenVariants($token);
+        if ($variants === []) {
+            return false;
+        }
+
+        if (in_array($business->business_category_id, $this->matchingCoreCategoryIds($token), true)) {
+            return true;
+        }
+
+        $businessHaystack = mb_strtolower(
+            $business->name.' '.
+            $business->address.' '.
+            ($business->description ?? '').' '.
+            $business->unit_label.' '.
+            ($business->session_label ?? '')
+        );
+
+        foreach ($variants as $variant) {
+            if (str_contains($businessHaystack, $variant)) {
+                return true;
+            }
+        }
+
+        $matchingRoomTypes = $this->matchingRoomTypeValues($token);
+
+        foreach ($business->activeUnits as $unit) {
+            if (
+                $matchingRoomTypes !== []
+                && $unit->room_type !== null
+                && in_array($unit->room_type->value, $matchingRoomTypes, true)
+            ) {
+                return true;
+            }
+
+            $unitHaystack = mb_strtolower($unit->name.' '.($unit->description ?? ''));
+            foreach ($variants as $variant) {
+                if (str_contains($unitHaystack, $variant)) {
+                    return true;
+                }
+            }
+        }
+
+        foreach ($business->activePromos as $promo) {
+            $promoHaystack = mb_strtolower(($promo->badge_text ?? '').' '.$promo->title.' '.($promo->description ?? ''));
+            foreach ($variants as $variant) {
+                if (str_contains($promoHaystack, $variant)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /**

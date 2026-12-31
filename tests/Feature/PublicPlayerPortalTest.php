@@ -642,4 +642,63 @@ class PublicPlayerPortalTest extends TestCase
 
         $this->assertDatabaseCount('bookings', 0);
     }
+
+    public function test_specific_sport_search_excludes_other_sports_in_the_same_category(): void
+    {
+        $tomorrow = CarbonImmutable::now('Asia/Manila')->startOfDay()->addDay()->toDateString();
+
+        $pickleball = Business::factory()->sportsCourt()->create([
+            'name' => 'Leyte Rally Pickleball Club',
+            'description' => 'Indoor acrylic pickleball courts with open play.',
+            'operating_open_time' => '06:00:00',
+            'operating_close_time' => '22:00:00',
+        ]);
+        $pickleCourt = BookableUnit::factory()->for($pickleball)->create([
+            'name' => 'Pickleball Court 1',
+            'rate' => 320,
+        ]);
+
+        $badminton = Business::factory()->sportsCourt()->create([
+            'name' => 'SmashZone Badminton Center',
+            'description' => 'High-ceiling BWF Taraflex badminton courts.',
+            'operating_open_time' => '07:00:00',
+            'operating_close_time' => '22:00:00',
+        ]);
+        BookableUnit::factory()->for($badminton)->create([
+            'name' => 'Badminton Court 1',
+            'rate' => 280,
+        ]);
+
+        Livewire::test(BusinessDirectory::class)
+            ->call('selectDate', $tomorrow)
+            // Searching Pickleball 4pm-5pm must ONLY show Pickleball, never Badminton
+            ->set('search', 'Pickleball 4pm-5pm')
+            ->assertSee('Leyte Rally Pickleball Club')
+            ->assertDontSee('SmashZone Badminton Center')
+            // Searching Badminton 4pm-5pm must ONLY show Badminton, never Pickleball
+            ->set('search', 'Badminton 4pm-5pm')
+            ->assertSee('SmashZone Badminton Center')
+            ->assertDontSee('Leyte Rally Pickleball Club')
+            // Searching Tennis (no tennis venue exists) must show neither Pickleball nor Badminton
+            ->set('search', 'Tennis 4pm-5pm')
+            ->assertSee('No matching businesses found')
+            ->assertDontSee('Leyte Rally Pickleball Club')
+            ->assertDontSee('SmashZone Badminton Center')
+            // Broad category / unit search ("Court 4pm-5pm") still returns BOTH sports venues
+            ->set('search', 'Court 4pm-5pm')
+            ->assertSee('Leyte Rally Pickleball Club')
+            ->assertSee('SmashZone Badminton Center');
+
+        // Even if Pickleball is fully booked at 4pm-5pm while Badminton is open,
+        // searching "Pickleball 4pm-5pm" must NOT fall back to showing Badminton.
+        app(SlotBookingService::class)->bookAvailableSlots($pickleball, 'Afternoon Player', '09175551234', [
+            ['bookable_unit_id' => $pickleCourt->id, 'date' => $tomorrow, 'start_time' => '16:00:00'],
+        ]);
+
+        Livewire::test(BusinessDirectory::class)
+            ->call('selectDate', $tomorrow)
+            ->set('search', 'Pickleball 4pm-5pm')
+            ->assertSee('No matching businesses found')
+            ->assertDontSee('SmashZone Badminton Center');
+    }
 }

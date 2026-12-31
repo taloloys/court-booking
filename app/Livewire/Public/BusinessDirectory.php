@@ -344,6 +344,11 @@ class BusinessDirectory extends Component
             }
 
             $businesses = $businessesQuery->get();
+
+            if ($parsedSearch['keywords'] !== [] && $businesses->isNotEmpty()) {
+                $businesses = $searchParser->prioritizeDirectMatches($businesses, $parsedSearch['keywords']);
+            }
+
             $openCounts = $availabilityService->countOpenSlotsByBusinessForDate(
                 $businesses,
                 $effectiveDate,
