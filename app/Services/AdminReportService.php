@@ -18,6 +18,37 @@ class AdminReportService
 {
     public const MONTHLY_PLAN_RATE = 700.0;
 
+    public static function monthlyPlanRate(): float
+    {
+        $configured = (float) config('billing.monthly_rate', self::MONTHLY_PLAN_RATE);
+
+        return $configured > 0 ? $configured : self::MONTHLY_PLAN_RATE;
+    }
+
+    /**
+     * Ordered list of platform SaaS payment channels derived from config('billing.channels') plus Cash.
+     *
+     * @return array<int, string>
+     */
+    public static function paymentChannels(): array
+    {
+        $configured = config('billing.channels', ['GCash', 'GoTyme', 'MariBank']);
+        $raw = is_array($configured) ? [...$configured, 'Cash'] : ['GCash', 'GoTyme', 'MariBank', 'Cash'];
+
+        $channels = [];
+        $seen = [];
+        foreach ($raw as $channel) {
+            $clean = trim((string) $channel);
+            $key = mb_strtolower($clean);
+            if ($clean !== '' && ! isset($seen[$key])) {
+                $seen[$key] = true;
+                $channels[] = $clean;
+            }
+        }
+
+        return $channels !== [] ? $channels : ['GCash', 'GoTyme', 'MariBank', 'Cash'];
+    }
+
     /**
      * Resolve a timezone-aware (Asia/Manila) date window for Super Admin reports.
      *
@@ -156,15 +187,24 @@ class AdminReportService
         $suspendedCount = $suspendedBusinesses->count();
         $expiringSoonCount = $expiringSoonBusinesses->count();
 
-        $activeMrr = $paidCount * self::MONTHLY_PLAN_RATE;
-        $projectedArr = $activeMrr * 12;
-        $trialPipelineMrr = $trialCount * self::MONTHLY_PLAN_RATE;
-        $pastDueMrr = $pastDueCount * self::MONTHLY_PLAN_RATE;
-        $upcomingRenewalAmount = ($expiringSoonCount + $pastDueCount) * self::MONTHLY_PLAN_RATE;
-        $atRiskMrr = ($suspendedCount + $pastDueCount) * self::MONTHLY_PLAN_RATE;
+        $planRate = self::monthlyPlanRate();
+        $pendingBusinessIds = $allPendingPayments->pluck('business_id')->unique()->all();
+        $expiringSoonUnsubmittedCount = $expiringSoonBusinesses
+            ->reject(fn (Business $b): bool => in_array($b->id, $pendingBusinessIds, true))
+            ->count();
+        $pastDueUnsubmittedCount = $pastDueBusinesses
+            ->reject(fn (Business $b): bool => in_array($b->id, $pendingBusinessIds, true))
+            ->count();
 
-        // Channel breakdown (GCash, GoTyme, MariBank, Cash) — approved + pending awaiting reconciliation
-        $channels = ['GCash', 'GoTyme', 'MariBank', 'Cash'];
+        $activeMrr = $paidCount * $planRate;
+        $projectedArr = $activeMrr * 12;
+        $trialPipelineMrr = $trialCount * $planRate;
+        $pastDueMrr = $pastDueCount * $planRate;
+        $upcomingRenewalAmount = ($expiringSoonUnsubmittedCount + $pastDueUnsubmittedCount) * $planRate;
+        $atRiskMrr = ($suspendedCount + $pastDueCount) * $planRate;
+
+        // Channel breakdown (derived from config('billing.channels') + Cash) — approved + pending awaiting reconciliation
+        $channels = self::paymentChannels();
         $channelBreakdown = [];
         foreach ($channels as $channel) {
             $approvedSubset = $approvedPayments->filter(
@@ -184,8 +224,8 @@ class AdminReportService
             ];
         }
 
-        // Platform-wide customer bookings in selected range (Direct-to-Owner GMV)
-        $bookingsQuery = Booking::query();
+        // Platform-wide customer bookings in selected range (Direct-to-Owner GMV; excluding internal Open Play host blocks)
+        $bookingsQuery = Booking::query()->excludingOpenPlayBlocks();
         if ($businessId !== null) {
             $bookingsQuery->where('business_id', $businessId);
         }
@@ -222,6 +262,9 @@ class AdminReportService
         $expiredCount = $periodBookings->where('status', BookingStatus::Expired)->count();
 
         $netCustomerVolume = (float) $verifiedBookings->sum('total_amount');
+        $consumableOverageVolume = (float) $verifiedBookings
+            ->filter(fn (Booking $b): bool => $b->consumable_settled_at !== null && (float) ($b->consumable_balance_due ?? 0) > 0)
+            ->sum('consumable_balance_due');
         $pendingQrVolume = (float) $pendingQrBookings->sum('total_amount');
         $refundedAmount = (float) $refundedBookings->sum('total_amount');
         $pendingRefundAmount = (float) $pendingRefundBookings->sum('total_amount');
@@ -285,7 +328,9 @@ class AdminReportService
                 'renewal_due_at' => $expiryDate?->timezone('Asia/Manila')->format('M j, Y') ?? '—',
                 'is_expiring_soon' => $biz->isExpiringSoon(7),
                 'subscription_badge' => $biz->subscriptionBadgeText(),
-                'subscription_variant' => $biz->isSubscriptionSuspended() ? 'suspended' : $biz->subscription_status->badgeVariant(),
+                'subscription_variant' => $biz->isSubscriptionSuspended()
+                    ? 'suspended'
+                    : ($biz->isInGracePeriod() ? 'waitlisted' : $biz->subscription_status->badgeVariant()),
                 'active_units' => (int) $biz->active_units_count,
                 'period_saas_paid' => (float) $bizPayments->sum('amount'),
                 'pending_saas_amount' => (float) $bizPending->sum('amount'),
@@ -334,8 +379,10 @@ class AdminReportService
                 'trial_businesses_count' => $trialCount,
                 'trial_pipeline_mrr' => $trialPipelineMrr,
                 'past_due_businesses_count' => $pastDueCount,
+                'past_due_unsubmitted_count' => $pastDueUnsubmittedCount,
                 'past_due_mrr' => $pastDueMrr,
                 'expiring_soon_count' => $expiringSoonCount,
+                'expiring_soon_unsubmitted_count' => $expiringSoonUnsubmittedCount,
                 'upcoming_renewal_amount' => $upcomingRenewalAmount,
                 'suspended_businesses_count' => $suspendedCount,
                 'at_risk_mrr' => $atRiskMrr,
@@ -361,6 +408,7 @@ class AdminReportService
                 'lost_volume' => $lostVolume,
                 'gross_customer_volume' => $grossCustomerVolume,
                 'customer_volume' => $netCustomerVolume,
+                'consumable_overage_volume' => $consumableOverageVolume,
                 'payment_methods' => $customerPaymentBreakdown,
             ],
             'pulse' => $pulse,
@@ -517,7 +565,9 @@ class AdminReportService
         $today = CarbonImmutable::now('Asia/Manila')->startOfDay();
         $start = $today->subDays(6);
 
-        $query = Booking::query()->where('created_at', '>=', $start->timezone(config('app.timezone', 'Asia/Manila')));
+        $query = Booking::query()
+            ->excludingOpenPlayBlocks()
+            ->where('created_at', '>=', $start->timezone(config('app.timezone', 'Asia/Manila')));
         if ($businessId !== null) {
             $query->where('business_id', $businessId);
         }

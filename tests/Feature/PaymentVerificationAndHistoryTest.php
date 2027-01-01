@@ -936,14 +936,15 @@ class PaymentVerificationAndHistoryTest extends TestCase
             ->call('saveSettings')
             ->assertHasNoErrors();
 
-        // 2. Storefront resyncs stale $paymentMethod to the first configured channel and strips spaces in data-copy-text
+        // 2. Storefront initializes empty $paymentMethod to the configured channel, strips spaces in data-copy-text,
+        //    and still strictly rejects tampered unaccepted methods rather than silently coercing them
         $business->update([
             'gcash_account_number' => '0917 800 1122',
             'accepted_payment_methods' => [PaymentMethod::Maya->value],
         ]);
 
         Livewire::test(BusinessSlotBooking::class, ['business' => $business->fresh()])
-            ->set('paymentMethod', PaymentMethod::GCash->value)
+            ->set('paymentMethod', '')
             ->assertSet('paymentMethod', PaymentMethod::Maya->value)
             ->assertSeeHtml('data-copy-text="09178001122"');
     }

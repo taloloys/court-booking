@@ -986,9 +986,8 @@ class BusinessSlotBooking extends Component
         $requiresQrHold = ! $isFreeSelection;
         $activeMethodEnum = PaymentMethod::tryFrom($this->paymentMethod);
         if ($activeMethodEnum === null || ! in_array($activeMethodEnum, $publicMethods, true)) {
-            $wasOnlineOrEmpty = $this->paymentMethod === '' || ($activeMethodEnum !== null && $activeMethodEnum->requiresQrProof());
             $activeMethodEnum = $publicMethods[0] ?? PaymentMethod::GCash;
-            if ($publicMethods !== [] && $wasOnlineOrEmpty) {
+            if ($publicMethods !== [] && $this->paymentMethod === '') {
                 $this->paymentMethod = $activeMethodEnum->value;
             }
         }

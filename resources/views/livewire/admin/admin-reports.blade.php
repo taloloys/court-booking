@@ -202,7 +202,10 @@
                         </dd>
                         <dd class="mt-1.5 text-xs text-myres-on-dark-muted tabular-nums">
                             ₱{{ number_format((float) $report['saas']['pending_amount'], 0) }} awaiting review ({{ $report['saas']['pending_count'] }}) ·
-                            ₱{{ number_format((float) $report['saas']['upcoming_renewal_amount'], 0) }} due ≤7d ({{ $report['saas']['expiring_soon_count'] }})
+                            ₱{{ number_format((float) $report['saas']['upcoming_renewal_amount'], 0) }} unpaid due ({{ $report['saas']['expiring_soon_unsubmitted_count'] ?? $report['saas']['expiring_soon_count'] }} ≤7d
+                            @if (($report['saas']['past_due_unsubmitted_count'] ?? 0) > 0)
+                                , {{ $report['saas']['past_due_unsubmitted_count'] }} past due
+                            @endif)
                         </dd>
                     </div>
 
@@ -212,7 +215,11 @@
                             ₱{{ number_format((float) $report['saas']['at_risk_mrr'], 0) }}<span class="text-sm font-normal text-myres-on-dark-muted">/mo</span>
                         </dd>
                         <dd class="mt-1.5 text-xs text-myres-on-dark-muted tabular-nums">
-                            {{ $report['saas']['suspended_businesses_count'] }} suspended · {{ $report['saas']['rejected_count'] }} rejected (₱{{ number_format((float) $report['saas']['rejected_amount'], 0) }})
+                            {{ $report['saas']['suspended_businesses_count'] }} suspended
+                            @if (($report['saas']['past_due_businesses_count'] ?? 0) > 0)
+                                · {{ $report['saas']['past_due_businesses_count'] }} past due
+                            @endif
+                            · {{ $report['saas']['rejected_count'] }} rejected (₱{{ number_format((float) $report['saas']['rejected_amount'], 0) }})
                         </dd>
                     </div>
                 </dl>
@@ -242,6 +249,9 @@
                         </dd>
                         <dd class="mt-1.5 text-xs text-myres-muted tabular-nums">
                             {{ $report['bookings']['successful'] }} verified ({{ $report['bookings']['checked_in'] }} checked in · {{ $report['bookings']['walk_in'] }} walk-ins)
+                            @if (($report['bookings']['consumable_overage_volume'] ?? 0) > 0)
+                                · <strong class="font-mono text-slot-available-fg">+₱{{ number_format((float) $report['bookings']['consumable_overage_volume'], 0) }} overages</strong>
+                            @endif
                         </dd>
                     </div>
 
@@ -286,7 +296,7 @@
                     <div>
                         <div class="flex flex-wrap items-baseline justify-between gap-2">
                             <h2 class="text-base font-bold text-myres-ink">SaaS Collections by Channel</h2>
-                            <span class="font-mono text-xs text-myres-muted tabular-nums">Acct: 09224689057</span>
+                            <span class="font-mono text-xs text-myres-muted tabular-nums">Acct: {{ config('billing.account_number') }}</span>
                         </div>
 
                         <div class="mt-4 space-y-3.5">
@@ -525,10 +535,9 @@
                     <div class="grid grid-cols-2 gap-2 sm:flex sm:items-center">
                         <select wire:model.live="ledgerChannelFilter" aria-label="Filter payment ledger by channel" class="min-h-11 w-full min-w-0 cursor-pointer rounded-xl border border-myres-border bg-myres-subtle px-3 py-2 pr-8 text-xs font-semibold text-myres-charcoal focus:border-myres-accent focus:outline-none sm:min-h-10 sm:w-auto">
                             <option value="all">All Channels</option>
-                            <option value="GCash">GCash</option>
-                            <option value="GoTyme">GoTyme</option>
-                            <option value="MariBank">MariBank</option>
-                            <option value="Cash">Cash</option>
+                            @foreach ($paymentChannels as $channelOption)
+                                <option value="{{ $channelOption }}">{{ $channelOption }}</option>
+                            @endforeach
                         </select>
 
                         <select wire:model.live="ledgerStatusFilter" aria-label="Filter payment ledger by status" class="min-h-11 w-full min-w-0 cursor-pointer rounded-xl border border-myres-border bg-myres-subtle px-3 py-2 pr-8 text-xs font-semibold text-myres-charcoal focus:border-myres-accent focus:outline-none sm:min-h-10 sm:w-auto">

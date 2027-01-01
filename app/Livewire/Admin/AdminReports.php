@@ -208,14 +208,32 @@ class AdminReports extends Component
 
         $ledgerQuery = $this->buildLedgerQuery($businessId, $report['range']);
 
-        // Filtered ledger totals for fast reconciliation
-        $ledgerAllForSummary = (clone $ledgerQuery)->get(['status', 'amount', 'days_extended']);
+        // Single-query SQL aggregate for filtered ledger totals (avoids hydrating full Eloquent models)
+        $ledgerSummaryRow = (clone $ledgerQuery)
+            ->setEagerLoads([])
+            ->reorder()
+            ->toBase()
+            ->selectRaw(
+                'COUNT(*) as total_count,
+                COALESCE(SUM(CASE WHEN status = ? THEN amount ELSE 0 END), 0) as approved_amount,
+                COALESCE(SUM(CASE WHEN status = ? THEN amount ELSE 0 END), 0) as pending_amount,
+                COALESCE(SUM(CASE WHEN status = ? THEN amount ELSE 0 END), 0) as rejected_amount,
+                COALESCE(SUM(CASE WHEN status = ? THEN days_extended ELSE 0 END), 0) as days_extended',
+                [
+                    SubscriptionPaymentStatus::Approved->value,
+                    SubscriptionPaymentStatus::Pending->value,
+                    SubscriptionPaymentStatus::Rejected->value,
+                    SubscriptionPaymentStatus::Approved->value,
+                ],
+            )
+            ->first();
+
         $ledgerTotals = [
-            'count' => $ledgerAllForSummary->count(),
-            'approved_amount' => (float) $ledgerAllForSummary->where('status', SubscriptionPaymentStatus::Approved)->sum('amount'),
-            'pending_amount' => (float) $ledgerAllForSummary->where('status', SubscriptionPaymentStatus::Pending)->sum('amount'),
-            'rejected_amount' => (float) $ledgerAllForSummary->where('status', SubscriptionPaymentStatus::Rejected)->sum('amount'),
-            'days_extended' => (int) $ledgerAllForSummary->where('status', SubscriptionPaymentStatus::Approved)->sum('days_extended'),
+            'count' => (int) ($ledgerSummaryRow->total_count ?? 0),
+            'approved_amount' => (float) ($ledgerSummaryRow->approved_amount ?? 0),
+            'pending_amount' => (float) ($ledgerSummaryRow->pending_amount ?? 0),
+            'rejected_amount' => (float) ($ledgerSummaryRow->rejected_amount ?? 0),
+            'days_extended' => (int) ($ledgerSummaryRow->days_extended ?? 0),
         ];
 
         $ledgerPayments = $ledgerQuery->paginate(10, ['*'], 'ledgerPage');
@@ -231,6 +249,7 @@ class AdminReports extends Component
             'ledgerPayments' => $ledgerPayments,
             'ledgerTotals' => $ledgerTotals,
             'hasLedgerFilters' => $hasLedgerFilters,
+            'paymentChannels' => AdminReportService::paymentChannels(),
         ])->layoutData([
             'portal' => 'admin',
             'title' => 'Reports & Billing — Super Admin | myreservation.space',
@@ -256,7 +275,7 @@ class AdminReports extends Component
             $query->where('status', $this->ledgerStatusFilter);
         }
 
-        if ($this->ledgerChannelFilter !== 'all' && in_array($this->ledgerChannelFilter, ['GCash', 'GoTyme', 'MariBank', 'Cash'], true)) {
+        if ($this->ledgerChannelFilter !== 'all' && in_array($this->ledgerChannelFilter, AdminReportService::paymentChannels(), true)) {
             $query->whereRaw('LOWER(payment_channel) = ?', [mb_strtolower($this->ledgerChannelFilter)]);
         }
 
@@ -271,11 +290,12 @@ class AdminReports extends Component
         }
 
         if ($range['start'] !== null && $range['end'] !== null) {
-            $startUtc = $range['start']->utc();
-            $endUtc = $range['end']->utc();
-            $query->where(function (Builder $q) use ($startUtc, $endUtc): void {
-                $q->whereBetween('paid_at', [$startUtc, $endUtc])
-                    ->orWhere(fn (Builder $sub) => $sub->whereNull('paid_at')->whereBetween('created_at', [$startUtc, $endUtc]));
+            $appTimezone = config('app.timezone', 'Asia/Manila');
+            $startLocal = $range['start']->timezone($appTimezone);
+            $endLocal = $range['end']->timezone($appTimezone);
+            $query->where(function (Builder $q) use ($startLocal, $endLocal): void {
+                $q->whereBetween('paid_at', [$startLocal, $endLocal])
+                    ->orWhere(fn (Builder $sub) => $sub->whereNull('paid_at')->whereBetween('created_at', [$startLocal, $endLocal]));
             });
         }
 
@@ -292,6 +312,7 @@ class AdminReports extends Component
             if ($handle === false) {
                 return;
             }
+            fwrite($handle, "\xEF\xBB\xBF");
             foreach ($csvRows as $row) {
                 fputcsv($handle, $row);
             }

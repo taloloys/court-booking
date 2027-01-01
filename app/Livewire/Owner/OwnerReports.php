@@ -5,6 +5,7 @@ namespace App\Livewire\Owner;
 use App\Enums\BookingStatus;
 use App\Enums\BookingType;
 use App\Enums\PaymentMethod;
+use App\Enums\PricingModel;
 use App\Enums\RefundStatus;
 use App\Http\Middleware\EnsureOwnerHasBusinessAccess;
 use App\Models\Booking;
@@ -33,6 +34,9 @@ class OwnerReports extends Component
     #[Url(except: 'month')]
     public string $period = 'month';
 
+    #[Url(except: 'created_at')]
+    public string $dateBasis = OwnerReportService::DATE_BASIS_BOOKED;
+
     public string $customFrom = '';
 
     public string $customTo = '';
@@ -41,12 +45,16 @@ class OwnerReports extends Component
 
     public string $paymentMethodFilter = 'all';
 
+    public string $modeFilter = 'all';
+
     public string $ledgerSearch = '';
 
     public function mount(): void
     {
         $this->business = $this->resolveBusiness();
         $this->authorizeBusinessAction();
+
+        $this->dateBasis = OwnerReportService::normalizeDateBasis($this->dateBasis);
 
         $now = CarbonImmutable::now('Asia/Manila');
         $this->customFrom = $now->startOfMonth()->toDateString();
@@ -55,11 +63,38 @@ class OwnerReports extends Component
 
     public function setPeriod(string $period): void
     {
+        $this->authorizeBusinessAction();
+
         $allowed = ['today', 'week', 'month', 'last_30_days', 'all_time', 'custom'];
         if (in_array($period, $allowed, true)) {
             $this->period = $period;
             $this->resetPage('ledgerPage');
         }
+    }
+
+    public function setDateBasis(string $basis): void
+    {
+        $this->authorizeBusinessAction();
+
+        $normalized = OwnerReportService::normalizeDateBasis($basis);
+        if ($this->dateBasis !== $normalized) {
+            $this->dateBasis = $normalized;
+            $this->resetPage('ledgerPage');
+        }
+    }
+
+    public function drillDownLedger(string $filter): void
+    {
+        $this->authorizeBusinessAction();
+
+        $allowed = ['all', 'successful', 'pending_qr', 'moved', 'refunds', 'cancelled', 'walk_in'];
+        if (! in_array($filter, $allowed, true)) {
+            return;
+        }
+
+        $this->ledgerFilter = $filter;
+        $this->resetPage('ledgerPage');
+        $this->dispatch('owner-reports-scroll-ledger');
     }
 
     public function updatingCustomFrom(): void
@@ -82,6 +117,11 @@ class OwnerReports extends Component
         $this->resetPage('ledgerPage');
     }
 
+    public function updatingModeFilter(): void
+    {
+        $this->resetPage('ledgerPage');
+    }
+
     public function updatingLedgerSearch(): void
     {
         $this->resetPage('ledgerPage');
@@ -89,8 +129,11 @@ class OwnerReports extends Component
 
     public function resetLedgerFilters(): void
     {
+        $this->authorizeBusinessAction();
+
         $this->ledgerFilter = 'all';
         $this->paymentMethodFilter = 'all';
+        $this->modeFilter = 'all';
         $this->ledgerSearch = '';
         $this->resetPage('ledgerPage');
     }
@@ -100,7 +143,7 @@ class OwnerReports extends Component
         $this->authorizeBusinessAction();
 
         $range = $reportService->resolveDateRange($this->period, $this->customFrom, $this->customTo);
-        $bookings = $this->buildLedgerQuery($range['start'], $range['end'])->get();
+        $bookings = $this->buildLedgerQuery($reportService, $range)->get();
         $csvRows = $reportService->exportCsvRows($bookings);
         $filename = $this->business->slug.'-transactions-'.CarbonImmutable::now('Asia/Manila')->format('Y-m-d').'.csv';
 
@@ -116,6 +159,7 @@ class OwnerReports extends Component
             preset: $this->period,
             customFrom: $this->customFrom,
             customTo: $this->customTo,
+            dateBasis: $this->dateBasis,
         );
         $csvRows = $reportService->exportUnitSummaryCsvRows($this->business, $report);
         $filename = $this->business->slug.'-unit-summary-'.CarbonImmutable::now('Asia/Manila')->format('Y-m-d').'.csv';
@@ -129,17 +173,17 @@ class OwnerReports extends Component
         $bookingService->releaseExpiredHolds($this->business->id);
         $this->business->refresh();
 
+        $this->dateBasis = OwnerReportService::normalizeDateBasis($this->dateBasis);
+
         $report = $reportService->buildReport(
             business: $this->business,
             preset: $this->period,
             customFrom: $this->customFrom,
             customTo: $this->customTo,
+            dateBasis: $this->dateBasis,
         );
 
-        $ledgerQuery = $this->buildLedgerQuery(
-            $report['range']['start'],
-            $report['range']['end'],
-        );
+        $ledgerQuery = $this->buildLedgerQuery($reportService, $report['range']);
 
         $successful = BookingStatus::successfulValues();
         $successfulPlaceholders = implode(', ', array_fill(0, count($successful), '?'));
@@ -172,16 +216,35 @@ class OwnerReports extends Component
 
         $ledgerBookings = $ledgerQuery->paginate(15, ['*'], 'ledgerPage');
 
+        $scheduleSummaries = [];
+        foreach ($ledgerBookings->items() as $booking) {
+            $scheduleSummaries[$booking->id] = $reportService->formatBookingScheduleSummary($booking);
+        }
+
+        $activeModeRows = collect($report['mode_breakdown'] ?? [])
+            ->filter(fn (array $m): bool => $m['count'] > 0 || in_array($m['value'], $this->business->enabledBookingModeValues(), true))
+            ->values()
+            ->all();
+
+        $showModeControls = $this->business->hasLodgingModes()
+            || count($this->business->enabledBookingModeValues()) > 1
+            || collect($report['mode_breakdown'] ?? [])->where('count', '>', 0)->count() > 1;
+
         $hasLedgerFilters = $this->ledgerFilter !== 'all'
             || $this->paymentMethodFilter !== 'all'
+            || $this->modeFilter !== 'all'
             || trim($this->ledgerSearch) !== '';
 
         return view('livewire.owner.owner-reports', [
             'report' => $report,
             'ledgerBookings' => $ledgerBookings,
+            'scheduleSummaries' => $scheduleSummaries,
             'ledgerTotals' => $ledgerTotals,
             'hasLedgerFilters' => $hasLedgerFilters,
             'paymentMethods' => PaymentMethod::cases(),
+            'pricingModels' => PricingModel::cases(),
+            'activeModeRows' => $activeModeRows,
+            'showModeControls' => $showModeControls,
         ])->layoutData([
             'portal' => 'owner',
             'title' => "Income & Activity Reports — {$this->business->name} | myreservation.space",
@@ -190,24 +253,40 @@ class OwnerReports extends Component
         ]);
     }
 
-    private function buildLedgerQuery(?CarbonImmutable $start, ?CarbonImmutable $end): Builder
+    /**
+     * @param  array{preset: string, label: string, start: ?CarbonImmutable, end: ?CarbonImmutable}  $range
+     * @return Builder<Booking>
+     */
+    private function buildLedgerQuery(OwnerReportService $reportService, array $range): Builder
     {
         $query = Booking::query()
-            ->with(['slots.bookableUnit'])
+            ->with([
+                'slots:id,booking_id,bookable_unit_id,date,start_time,end_time,unit_rate',
+                'slots.bookableUnit:id,name',
+                'groupSessionRegistrations:id,group_session_id,booking_id,assigned_unit_id',
+                'groupSessionRegistrations.assignedUnit:id,name',
+                'groupSessionRegistrations.session:id,bookable_unit_id,title,session_date,start_time,end_time',
+                'groupSessionRegistrations.session.bookableUnit:id,name',
+            ])
             ->where('business_id', $this->business->id)
             ->excludingOpenPlayBlocks()
             ->latest('created_at');
 
-        if ($start !== null && $end !== null) {
-            $appTimezone = config('app.timezone', 'Asia/Manila');
-            $query->whereBetween('created_at', [
-                $start->timezone($appTimezone),
-                $end->timezone($appTimezone),
-            ]);
-        }
+        $reportService->applyDateBasisScope($query, $range, $this->dateBasis);
 
         if ($this->paymentMethodFilter !== 'all' && PaymentMethod::tryFrom($this->paymentMethodFilter) !== null) {
             $query->where('payment_method', $this->paymentMethodFilter);
+        }
+
+        if ($this->modeFilter !== 'all' && PricingModel::tryFrom($this->modeFilter) !== null) {
+            if ($this->modeFilter === PricingModel::PerHour->value) {
+                $query->where(function (Builder $q): void {
+                    $q->where('booking_mode', PricingModel::PerHour->value)
+                        ->orWhereNull('booking_mode');
+                });
+            } else {
+                $query->where('booking_mode', $this->modeFilter);
+            }
         }
 
         $trimmedSearch = trim($this->ledgerSearch);
@@ -246,6 +325,7 @@ class OwnerReports extends Component
             if ($handle === false) {
                 return;
             }
+            fwrite($handle, "\xEF\xBB\xBF");
             foreach ($csvRows as $row) {
                 fputcsv($handle, $row);
             }

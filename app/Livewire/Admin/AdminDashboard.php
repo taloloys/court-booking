@@ -9,6 +9,7 @@ use App\Models\BookableUnit;
 use App\Models\Booking;
 use App\Models\Business;
 use App\Models\PartnerApplication;
+use App\Services\AdminReportService;
 use App\Services\BusinessCategoryService;
 use App\Services\SubscriptionService;
 use Illuminate\Contracts\View\View;
@@ -165,7 +166,7 @@ class AdminDashboard extends Component
         $pastDueCount = $pastDueBusinesses->count();
         $suspendedCount = $businesses->filter(fn (Business $b) => $b->isSubscriptionSuspended())->count();
         $expiringSoonBusinesses = $businesses->filter(fn (Business $b) => $b->isExpiringSoon(7))->values();
-        $estimatedMrr = $paidCount * 700;
+        $estimatedMrr = $paidCount * AdminReportService::monthlyPlanRate();
 
         $activeLocksCount = Booking::query()->whereIn('status', [
             BookingStatus::PendingVerification->value,

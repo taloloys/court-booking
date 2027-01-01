@@ -4,7 +4,9 @@ namespace Tests\Feature;
 
 use App\Enums\BookingStatus;
 use App\Enums\PaymentMethod;
+use App\Enums\PricingModel;
 use App\Enums\RefundStatus;
+use App\Enums\StaffPermission;
 use App\Livewire\Owner\OwnerAgenda;
 use App\Livewire\Owner\OwnerReports;
 use App\Livewire\Owner\OwnerSettings;
@@ -12,8 +14,10 @@ use App\Models\BookableUnit;
 use App\Models\Business;
 use App\Models\BusinessPromo;
 use App\Models\User;
+use App\Services\GroupSessionService;
 use App\Services\OwnerReportService;
 use App\Services\SlotBookingService;
+use App\Services\StayBookingService;
 use App\Services\WalkInBlockerService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -409,5 +413,170 @@ class OwnerReportsAndSettingsTest extends TestCase
             ->assertOk()
             ->assertSee('Max 5 slots/day')
             ->assertSee('0 / 5 hrs');
+    }
+
+    public function test_owner_reports_handles_stay_summaries_open_play_reconciliation_cash_open_play_date_basis_drilldown_overages_bom_and_staff_lockout(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-10 10:00:00', 'Asia/Manila'));
+
+        // === Part A: Sports Court with Open Play (online + cash), advance court booking, consumable overage & staff 403 ===
+        $courtBiz = Business::factory()->sportsCourt(['pickleball'])->create([
+            'name' => 'Ormoc Rally Courts',
+            'group_sessions_enabled' => true,
+            'auto_confirm_bookings' => true,
+            'max_daily_hours_per_customer' => 6,
+        ]);
+        $court1 = BookableUnit::factory()->for($courtBiz)->create(['name' => 'Court 1', 'rate' => 300]);
+        $owner = User::factory()->businessOwner($courtBiz)->create();
+        $staff = User::factory()->businessStaff($courtBiz, [StaffPermission::CheckIn->value])->create();
+
+        // Business staff remains strictly locked out of /owner/reports (Option A: 403 Forbidden)
+        $this->actingAs($staff)->get(route('owner.reports'))->assertForbidden();
+
+        // 1. Open Play session on Dec 15 with 1 online paid participant (₱150) + 1 cash paid participant (₱150)
+        $sessionService = app(GroupSessionService::class);
+        $session = $sessionService->createSession(
+            actor: $owner,
+            business: $courtBiz,
+            unit: $court1,
+            title: 'Tuesday Smash Open Play',
+            sessionDate: '2026-12-15',
+            startTime: '18:00:00',
+            endTime: '20:00:00',
+            maxParticipants: 16,
+            ratePerParticipant: 150.0,
+            allowPayAtCourt: true,
+        );
+        $onlineReg = $sessionService->registerParticipant(
+            session: $session,
+            participantName: 'Open Play Online Player',
+            contact: '09171110011',
+            skillLevel: 'intermediate',
+            paymentMethod: PaymentMethod::GCash,
+        );
+        app(SlotBookingService::class)->submitPaymentProof($onlineReg->booking, 'payment-proofs/op-online.jpg');
+
+        $cashReg = $sessionService->registerParticipant(
+            session: $session,
+            participantName: 'Open Play Cash Player',
+            contact: '09171110012',
+            skillLevel: 'intermediate',
+            actor: $owner,
+            autoCheckIn: true,
+        );
+        $sessionService->markParticipantPaid($owner, $cashReg);
+        $cashReg->refresh();
+        $this->assertNull($cashReg->booking_id);
+
+        // 2. Advance court booking created on Dec 10 for Play Date Dec 22 (₱300) + settled consumable overage (+₱150)
+        $advanceBooking = $this->createConfirmedBooking(
+            business: $courtBiz,
+            customerName: 'Advance Player',
+            phone: '09171110013',
+            requestedSlots: [['bookable_unit_id' => $court1->id, 'date' => '2026-12-22', 'start_time' => '14:00:00']],
+            paymentMethod: PaymentMethod::GCash,
+        );
+        $advanceBooking->update([
+            'is_consumable' => true,
+            'consumable_credit' => 300,
+            'actual_spend_amount' => 450,
+            'consumable_balance_due' => 150,
+            'consumable_settled_at' => now(),
+        ]);
+
+        $reportService = app(OwnerReportService::class);
+        $bookedMonth = $reportService->buildReport($courtBiz, 'month', dateBasis: OwnerReportService::DATE_BASIS_BOOKED);
+
+        // Band 1 net_income (₱150 online Open Play + ₱300 advance = ₱450) reconciles 100% with Band 3 unit_totals!
+        $this->assertSame(450.0, $bookedMonth['summary']['net_income']);
+        $this->assertSame(450.0, $bookedMonth['unit_totals']['net_income']);
+        $this->assertSame(450.0, $bookedMonth['unit_rows'][0]['net_income']);
+        // Additive cash Open Play & settled consumable overages surfaced cleanly without breaking net_income
+        $this->assertSame(1, $bookedMonth['summary']['open_play_cash_count']);
+        $this->assertSame(150.0, $bookedMonth['summary']['open_play_cash_income']);
+        $this->assertSame(150.0, $bookedMonth['summary']['consumable_overage_income']);
+        // Prior month had ₱0 income -> delta_pct stays null (no misleading +100% division-by-zero)
+        $this->assertNull($bookedMonth['previous_period']['delta_pct']);
+        $this->assertSame(450.0, $bookedMonth['previous_period']['delta_amount']);
+
+        // Date basis toggle: under 'today' (Dec 10), Booked Date includes both bookings (₱450); Play Date excludes Dec 15 & Dec 22 (₱0)!
+        $bookedToday = $reportService->buildReport($courtBiz, 'today', dateBasis: OwnerReportService::DATE_BASIS_BOOKED);
+        $serviceToday = $reportService->buildReport($courtBiz, 'today', dateBasis: OwnerReportService::DATE_BASIS_SERVICE);
+        $serviceDec20To25 = $reportService->buildReport($courtBiz, 'custom', '2026-12-20', '2026-12-25', OwnerReportService::DATE_BASIS_SERVICE);
+        $this->assertSame(450.0, $bookedToday['summary']['net_income']);
+        $this->assertSame(0.0, $serviceToday['summary']['net_income']);
+        $this->assertSame(300.0, $serviceDec20To25['summary']['net_income']);
+
+        // OwnerReports UI shows Open Play summary, additive cash Open Play badge, drillDownLedger & UTF-8 BOM CSV
+        $this->actingAs($owner);
+        $ownerReports = Livewire::test(OwnerReports::class)
+            ->assertSee('Open Play: Tuesday Smash Open Play')
+            ->assertSee('+₱150 Cash Open Play (1)')
+            ->assertSee('+₱150 consumable overages')
+            ->call('drillDownLedger', 'pending_qr')
+            ->assertSet('ledgerFilter', 'pending_qr')
+            ->assertDispatched('owner-reports-scroll-ledger')
+            ->call('resetLedgerFilters')
+            ->call('setDateBasis', 'service_date')
+            ->assertSet('dateBasis', 'service_date');
+
+        $csvDownload = $ownerReports->call('exportCsv');
+        $csvDownload->assertFileDownloaded();
+        $csvBytes = base64_decode((string) ($csvDownload->effects['download']['content'] ?? ''));
+        $this->assertStringStartsWith("\xEF\xBB\xBF", $csvBytes);
+        $this->assertStringContainsString('Open Play: Tuesday Smash Open Play', $csvBytes);
+
+        // === Part B: Multi-Mode Lodging / Boarding House (30-day stay 1-line summary, no cross-month double-count, mode breakdown & rate_label) ===
+        $lodge = Business::factory()->category('pension_house')->create([
+            'name' => 'Harbor Crest Boarding',
+            'unit_label' => 'Room',
+            'enabled_booking_modes' => [PricingModel::PerDay->value, PricingModel::PerMonth->value],
+            'auto_confirm_bookings' => true,
+        ]);
+        $room = BookableUnit::factory()->for($lodge)->create([
+            'name' => 'Room 101',
+            'pricing_model' => PricingModel::PerDay,
+            'enabled_booking_modes' => [PricingModel::PerDay->value, PricingModel::PerMonth->value],
+            'rate' => 1500,
+            'daily_rate' => 1500,
+            'monthly_rate' => 6500,
+        ]);
+        $lodgeOwner = User::factory()->businessOwner($lodge)->create();
+
+        $stayService = app(StayBookingService::class);
+        $monthlyStay = $stayService->bookMonthlyStay(
+            business: $lodge,
+            unit: $room,
+            moveInDate: '2026-12-20',
+            months: 1,
+            customerName: 'Monthly Boarder',
+            phone: '09172223333',
+            paymentMethod: PaymentMethod::GCash,
+        );
+        app(SlotBookingService::class)->submitPaymentProof($monthlyStay, 'payment-proofs/monthly.jpg');
+        $monthlyStay->refresh();
+        $this->assertGreaterThanOrEqual(30, $monthlyStay->slots()->count());
+
+        // Dec 20 -> Jan 20 stay is counted ONCE in Dec 2026 under service_date, and ZERO in Jan 2027!
+        $decStayReport = $reportService->buildReport($lodge, 'custom', '2026-12-01', '2026-12-31', OwnerReportService::DATE_BASIS_SERVICE);
+        $janStayReport = $reportService->buildReport($lodge, 'custom', '2027-01-01', '2027-01-31', OwnerReportService::DATE_BASIS_SERVICE);
+        $this->assertSame(6500.0, $decStayReport['summary']['net_income']);
+        $this->assertSame(0.0, $janStayReport['summary']['net_income']);
+        $this->assertStringContainsString('/night', $decStayReport['unit_rows'][0]['rate_label']);
+
+        // Ledger & CSV show concise 1-line stay summary (NOT 32 stacked daily slot strings)
+        $summaryLine = $reportService->formatBookingScheduleSummary($monthlyStay->load('slots.bookableUnit'));
+        $this->assertStringContainsString('Room 101 · 1 Month', $summaryLine);
+        $this->assertStringNotContainsString(';', $summaryLine);
+
+        $this->actingAs($lodgeOwner);
+        Livewire::test(OwnerReports::class)
+            ->assertSee('By Stay / Booking Type')
+            ->assertSee('Room 101 · 1 Month')
+            ->assertSee('₱1,500/night')
+            ->set('modeFilter', PricingModel::PerMonth->value)
+            ->assertSee('Monthly Boarder')
+            ->set('modeFilter', PricingModel::PerDay->value)
+            ->assertDontSee('Monthly Boarder');
     }
 }

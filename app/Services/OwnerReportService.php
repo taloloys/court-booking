@@ -5,14 +5,28 @@ namespace App\Services;
 use App\Enums\BookingStatus;
 use App\Enums\BookingType;
 use App\Enums\PaymentMethod;
+use App\Enums\PricingModel;
 use App\Enums\RefundStatus;
 use App\Models\Booking;
 use App\Models\Business;
+use App\Models\GroupSessionRegistration;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 class OwnerReportService
 {
+    public const DATE_BASIS_BOOKED = 'created_at';
+
+    public const DATE_BASIS_SERVICE = 'service_date';
+
+    public static function normalizeDateBasis(string $dateBasis): string
+    {
+        return $dateBasis === self::DATE_BASIS_SERVICE
+            ? self::DATE_BASIS_SERVICE
+            : self::DATE_BASIS_BOOKED;
+    }
+
     /**
      * @return array{preset: string, label: string, start: ?CarbonImmutable, end: ?CarbonImmutable}
      */
@@ -56,6 +70,137 @@ class OwnerReportService
     }
 
     /**
+     * Apply either Booked Date (cash basis: created_at) or Play / Check-In Date (service_date)
+     * without cross-month double-counting of multi-day or monthly stays.
+     *
+     * @param  Builder<Booking>  $query
+     * @param  array{preset: string, label: string, start: ?CarbonImmutable, end: ?CarbonImmutable}  $range
+     * @return Builder<Booking>
+     */
+    public function applyDateBasisScope(Builder $query, array $range, string $dateBasis = self::DATE_BASIS_BOOKED): Builder
+    {
+        if ($range['start'] === null || $range['end'] === null) {
+            return $query;
+        }
+
+        $basis = self::normalizeDateBasis($dateBasis);
+        $appTimezone = config('app.timezone', 'Asia/Manila');
+        $startLocal = $range['start']->timezone($appTimezone);
+        $endLocal = $range['end']->timezone($appTimezone);
+
+        if ($basis === self::DATE_BASIS_BOOKED) {
+            return $query->whereBetween('bookings.created_at', [$startLocal, $endLocal]);
+        }
+
+        $startDate = $startLocal->toDateString();
+        $endDate = $endLocal->toDateString();
+
+        return $query->where(function (Builder $q) use ($startLocal, $endLocal, $startDate, $endDate): void {
+            // 1. Lodging / stay bookings are counted ONCE on their check_in_at timestamp (no cross-month double-count)
+            $q->where(function (Builder $stay) use ($startLocal, $endLocal): void {
+                $stay->whereNotNull('bookings.check_in_at')
+                    ->whereBetween('bookings.check_in_at', [$startLocal, $endLocal]);
+            })
+            // 2. Open Play participant bookings match by their session_date
+                ->orWhere(function (Builder $openPlay) use ($startDate, $endDate): void {
+                    $openPlay->whereNull('bookings.check_in_at')
+                        ->where('bookings.booking_type', BookingType::GroupSession->value)
+                        ->whereHas('groupSessionRegistrations.session', function (Builder $sq) use ($startDate, $endDate): void {
+                            $sq->whereDate('session_date', '>=', $startDate)
+                                ->whereDate('session_date', '<=', $endDate);
+                        });
+                })
+            // 3. Standard / walk-in hourly & table bookings match by earliest slot date (portable SQLite + MySQL)
+                ->orWhere(function (Builder $hourly) use ($startDate, $endDate): void {
+                    $hourly->whereNull('bookings.check_in_at')
+                        ->where('bookings.booking_type', '!=', BookingType::GroupSession->value)
+                        ->whereRaw(
+                            '(SELECT DATE(MIN(bs.date)) FROM booking_slots bs WHERE bs.booking_id = bookings.id) BETWEEN ? AND ?',
+                            [$startDate, $endDate],
+                        );
+                })
+            // 4. Defensive fallback for any legacy slotless non-stay booking
+                ->orWhere(function (Builder $fallback) use ($startLocal, $endLocal): void {
+                    $fallback->whereNull('bookings.check_in_at')
+                        ->where('bookings.booking_type', '!=', BookingType::GroupSession->value)
+                        ->whereDoesntHave('slots')
+                        ->whereBetween('bookings.created_at', [$startLocal, $endLocal]);
+                });
+        });
+    }
+
+    /**
+     * Build a concise, single-line human-readable schedule summary for ledger UI & CSV export
+     * so 30–365 day stays and Open Play passes never dump bloated or blank slot cells.
+     */
+    public function formatBookingScheduleSummary(Booking $booking): string
+    {
+        if ($booking->isStayBooking()) {
+            $unitName = $booking->slots->first()?->bookableUnit?->name;
+            $stayText = $booking->staySummaryLabel() ?? $booking->stayDurationLabel();
+
+            return $unitName !== null && trim($unitName) !== ''
+                ? "{$unitName} · {$stayText}"
+                : $stayText;
+        }
+
+        if ($booking->isOpenPlayParticipantBooking()) {
+            $registration = $booking->groupSessionRegistrations->first();
+            $session = $registration?->session;
+            $unitName = $registration?->assignedUnit?->name ?? $session?->bookableUnit?->name;
+
+            if ($session !== null) {
+                $parts = ["Open Play: {$session->title}"];
+                if ($unitName !== null && trim($unitName) !== '') {
+                    $parts[] = $unitName;
+                }
+                if ($session->session_date !== null) {
+                    $dateStr = $session->session_date->format('M j, Y');
+                    $timeRange = $this->formatTimePair($session->start_time, $session->end_time);
+                    $parts[] = $timeRange !== '' ? "{$dateStr} · {$timeRange}" : $dateStr;
+                }
+
+                return implode(' · ', $parts);
+            }
+
+            return 'Open Play Session';
+        }
+
+        if ($booking->slots->isEmpty()) {
+            return '—';
+        }
+
+        if ($booking->slots->count() > 3) {
+            $unitNames = $booking->slots
+                ->map(fn ($s) => $s->bookableUnit?->name ?? 'Unit')
+                ->unique()
+                ->values();
+            $firstSlot = $booking->slots->first();
+            $lastSlot = $booking->slots->last();
+            $unitText = $unitNames->count() === 1 ? $unitNames->first() : $unitNames->implode(', ');
+            $dateText = $firstSlot?->date?->format('M j, Y') ?? '';
+            $timeSpan = ($firstSlot !== null && $lastSlot !== null)
+                ? $this->formatTimePair($firstSlot->start_time, $lastSlot->end_time)
+                : '';
+
+            return trim(implode(' · ', array_filter([
+                $unitText,
+                $dateText,
+                $booking->slots->count().' slots'.($timeSpan !== '' ? " ({$timeSpan})" : ''),
+            ])));
+        }
+
+        return $booking->slots
+            ->map(function ($slot): string {
+                $unit = $slot->bookableUnit?->name ?? 'Unit';
+                $date = $slot->date?->format('M j') ?? '';
+
+                return trim("{$unit} · {$date} {$slot->formattedTimeRange()}");
+            })
+            ->implode('; ');
+    }
+
+    /**
      * Build financial and operational report strictly scoped to a single Business.
      *
      * @return array<string, mixed>
@@ -65,21 +210,24 @@ class OwnerReportService
         string $preset = 'month',
         ?string $customFrom = null,
         ?string $customTo = null,
+        string $dateBasis = self::DATE_BASIS_BOOKED,
     ): array {
+        $resolvedDateBasis = self::normalizeDateBasis($dateBasis);
         $range = $this->resolveDateRange($preset, $customFrom, $customTo);
 
         $bookingsQuery = Booking::query()
-            ->with(['slots.bookableUnit'])
+            ->with([
+                'slots:id,booking_id,bookable_unit_id,date,start_time,end_time,unit_rate',
+                'slots.bookableUnit:id,name',
+                'groupSessionRegistrations:id,group_session_id,booking_id,assigned_unit_id',
+                'groupSessionRegistrations.assignedUnit:id,name',
+                'groupSessionRegistrations.session:id,bookable_unit_id,title,session_date,start_time,end_time',
+                'groupSessionRegistrations.session.bookableUnit:id,name',
+            ])
             ->where('business_id', $business->id)
             ->excludingOpenPlayBlocks();
 
-        if ($range['start'] !== null && $range['end'] !== null) {
-            $appTimezone = config('app.timezone', 'Asia/Manila');
-            $bookingsQuery->whereBetween('created_at', [
-                $range['start']->timezone($appTimezone),
-                $range['end']->timezone($appTimezone),
-            ]);
-        }
+        $this->applyDateBasisScope($bookingsQuery, $range, $resolvedDateBasis);
 
         /** @var Collection<int, Booking> $bookings */
         $bookings = $bookingsQuery->get();
@@ -119,6 +267,16 @@ class OwnerReportService
             ? round($netIncome / $successfulBookings->count(), 2)
             : 0.0;
 
+        // Settled consumable overages (additive — preserves net_income contract)
+        $settledConsumableOverages = $successfulBookings->filter(
+            fn (Booking $b): bool => $b->consumable_settled_at !== null && (float) ($b->consumable_balance_due ?? 0) > 0
+        );
+        $consumableOverageIncome = (float) $settledConsumableOverages->sum('consumable_balance_due');
+        $consumableOverageCount = $settledConsumableOverages->count();
+
+        // Paid cash / on-site Open Play registrations (booking_id IS NULL) — additive Option A metric
+        $cashOpenPlayStats = $this->queryCashOpenPlayStats($business->id, $range, $resolvedDateBasis);
+
         $confirmedCount = $bookings->where('status', BookingStatus::Confirmed)->count();
         $checkedInCount = $bookings->filter(fn (Booking $b): bool => in_array($b->status, [BookingStatus::CheckedIn, BookingStatus::CheckedOut], true))->count();
         $movedCount = $bookings->filter(fn (Booking $b): bool => (int) ($b->reschedule_count ?? 0) > 0)->count();
@@ -147,13 +305,30 @@ class OwnerReportService
             ];
         }
 
-        // Per-Unit Financial & Operational Breakdown
-        $units = $business->bookableUnits()->orderBy('name')->get();
+        // Booking Mode Breakdown (for multi-mode & lodging venues)
+        $modeBreakdown = [];
+        foreach (PricingModel::cases() as $modeCase) {
+            $subset = $successfulBookings->filter(fn (Booking $b): bool => $b->resolvedBookingMode() === $modeCase);
+            $amount = (float) $subset->sum('total_amount');
+            $modeBreakdown[] = [
+                'value' => $modeCase->value,
+                'label' => $modeCase->label(),
+                'short_label' => $modeCase->shortLabel(),
+                'count' => $subset->count(),
+                'amount' => $amount,
+                'share' => $netIncome > 0 ? round(($amount / $netIncome) * 100) : 0,
+            ];
+        }
+
+        // Per-Unit Financial & Operational Breakdown (includes online Open Play unit attribution)
+        $units = $business->bookableUnits()->with('activeRatePackages')->orderBy('name')->get();
+        $hasMultiUnitBookings = $bookings->contains(
+            fn (Booking $b): bool => $b->slots->pluck('bookable_unit_id')->unique()->count() > 1
+        );
+
         $unitRows = [];
         foreach ($units as $unit) {
-            $unitBookings = $bookings->filter(
-                fn (Booking $b): bool => $b->slots->contains('bookable_unit_id', $unit->id)
-            );
+            $unitBookings = $bookings->filter(fn (Booking $b): bool => $this->bookingAppliesToUnit($b, $unit->id));
             $unitSuccessful = $unitBookings->filter(
                 fn (Booking $b): bool => $b->status->isSuccessful()
                     && $b->refund_status !== RefundStatus::Approved
@@ -163,17 +338,17 @@ class OwnerReportService
 
             $unitIncome = 0.0;
             foreach ($unitSuccessful as $b) {
-                $unitIncome += (float) $b->slots->where('bookable_unit_id', $unit->id)->sum('unit_rate');
+                $unitIncome += $this->bookingAmountForUnit($b, $unit->id);
             }
 
             $unitRefundedAmount = 0.0;
             foreach ($unitRefunded as $b) {
-                $unitRefundedAmount += (float) $b->slots->where('bookable_unit_id', $unit->id)->sum('unit_rate');
+                $unitRefundedAmount += $this->bookingAmountForUnit($b, $unit->id);
             }
 
             $unitPendingAmount = 0.0;
             foreach ($unitPending as $b) {
-                $unitPendingAmount += (float) $b->slots->where('bookable_unit_id', $unit->id)->sum('unit_rate');
+                $unitPendingAmount += $this->bookingAmountForUnit($b, $unit->id);
             }
 
             $unitRows[] = [
@@ -181,6 +356,7 @@ class OwnerReportService
                 'name' => $unit->name,
                 'is_active' => $unit->is_active,
                 'rate' => (float) $unit->rate,
+                'rate_label' => $unit->formattedRateWithBasis($business->unit_label),
                 'successful' => $unitSuccessful->count(),
                 'walk_in' => $unitSuccessful->where('booking_type', BookingType::WalkIn)->count(),
                 'moved' => $unitBookings->filter(fn (Booking $b): bool => (int) ($b->reschedule_count ?? 0) > 0)->count(),
@@ -207,8 +383,13 @@ class OwnerReportService
             'net_income' => array_sum(array_column($unitRows, 'net_income')),
         ];
 
+        $previousPeriod = $this->buildPreviousPeriodComparison($business->id, $range, $resolvedDateBasis, $netIncome);
+
         return [
             'range' => $range,
+            'date_basis' => $resolvedDateBasis,
+            'previous_period' => $previousPeriod,
+            'has_multi_unit_bookings' => $hasMultiUnitBookings,
             'summary' => [
                 'total_bookings' => $bookings->count(),
                 'gross_income' => $grossIncome,
@@ -221,6 +402,10 @@ class OwnerReportService
                 'refunded_amount' => $refundedAmount,
                 'pending_refund_amount' => $pendingRefundAmount,
                 'lost_amount' => $lostAmount,
+                'open_play_cash_count' => $cashOpenPlayStats['count'],
+                'open_play_cash_income' => $cashOpenPlayStats['income'],
+                'consumable_overage_count' => $consumableOverageCount,
+                'consumable_overage_income' => $consumableOverageIncome,
                 'successful' => $successfulBookings->count(),
                 'confirmed' => $confirmedCount,
                 'checked_in' => $checkedInCount,
@@ -235,6 +420,7 @@ class OwnerReportService
                 'refund_approved' => $refundedBookings->count(),
             ],
             'payment_breakdown' => $paymentBreakdown,
+            'mode_breakdown' => $modeBreakdown,
             'pulse' => $this->buildSevenDayPulse($business->id),
             'unit_rows' => $unitRows,
             'unit_totals' => $unitTotals,
@@ -265,9 +451,7 @@ class OwnerReportService
         ]];
 
         foreach ($bookings as $booking) {
-            $slotsLabel = $booking->slots
-                ->map(fn ($s) => ($s->bookableUnit?->name ?? 'Unit').' '.$s->date?->format('Y-m-d').' '.$s->formattedTimeRange())
-                ->implode('; ');
+            $slotsLabel = $this->formatBookingScheduleSummary($booking);
 
             $rows[] = array_map(
                 $this->sanitizeCsvCell(...),
@@ -293,6 +477,7 @@ class OwnerReportService
 
     /**
      * Format per-unit financial summary rows into formula-safe CSV lines.
+     * Preserves exact column indices 0..9 for reconciliation tests.
      *
      * @param  array<string, mixed>  $report
      * @return array<int, array<int, string|int|float>>
@@ -347,6 +532,158 @@ class OwnerReportService
         }
 
         return $rows;
+    }
+
+    private function bookingAppliesToUnit(Booking $booking, int $unitId): bool
+    {
+        if ($booking->slots->isNotEmpty()) {
+            return $booking->slots->contains('bookable_unit_id', $unitId);
+        }
+
+        if ($booking->groupSessionRegistrations->isNotEmpty()) {
+            $reg = $booking->groupSessionRegistrations->first();
+            $attributedUnitId = $reg?->assigned_unit_id ?? $reg?->session?->bookable_unit_id;
+
+            return $attributedUnitId === $unitId;
+        }
+
+        return false;
+    }
+
+    private function bookingAmountForUnit(Booking $booking, int $unitId): float
+    {
+        if ($booking->slots->isNotEmpty()) {
+            return (float) $booking->slots->where('bookable_unit_id', $unitId)->sum('unit_rate');
+        }
+
+        if ($booking->groupSessionRegistrations->isNotEmpty()) {
+            $reg = $booking->groupSessionRegistrations->first();
+            $attributedUnitId = $reg?->assigned_unit_id ?? $reg?->session?->bookable_unit_id;
+
+            return $attributedUnitId === $unitId ? (float) $booking->total_amount : 0.0;
+        }
+
+        return 0.0;
+    }
+
+    /**
+     * Query paid cash / on-site Open Play registrations (booking_id IS NULL) as an additive metric.
+     *
+     * @param  array{preset: string, label: string, start: ?CarbonImmutable, end: ?CarbonImmutable}  $range
+     * @return array{count: int, income: float}
+     */
+    private function queryCashOpenPlayStats(int $businessId, array $range, string $dateBasis): array
+    {
+        $query = GroupSessionRegistration::query()
+            ->whereNull('booking_id')
+            ->where('payment_status', GroupSessionRegistration::PAYMENT_PAID)
+            ->where('amount_paid', '>', 0)
+            ->whereHas('session', fn (Builder $sq) => $sq->where('business_id', $businessId));
+
+        if ($range['start'] !== null && $range['end'] !== null) {
+            $appTimezone = config('app.timezone', 'Asia/Manila');
+            $startLocal = $range['start']->timezone($appTimezone);
+            $endLocal = $range['end']->timezone($appTimezone);
+
+            if ($dateBasis === self::DATE_BASIS_SERVICE) {
+                $startDate = $startLocal->toDateString();
+                $endDate = $endLocal->toDateString();
+                $query->whereHas('session', function (Builder $sq) use ($startDate, $endDate): void {
+                    $sq->whereDate('session_date', '>=', $startDate)
+                        ->whereDate('session_date', '<=', $endDate);
+                });
+            } else {
+                $query->where(function (Builder $q) use ($startLocal, $endLocal): void {
+                    $q->whereBetween('paid_at', [$startLocal, $endLocal])
+                        ->orWhere(fn (Builder $sub) => $sub->whereNull('paid_at')->whereBetween('created_at', [$startLocal, $endLocal]));
+                });
+            }
+        }
+
+        $row = $query->toBase()
+            ->selectRaw('COUNT(*) as reg_count, COALESCE(SUM(amount_paid), 0) as reg_income')
+            ->first();
+
+        return [
+            'count' => (int) ($row->reg_count ?? 0),
+            'income' => (float) ($row->reg_income ?? 0),
+        ];
+    }
+
+    /**
+     * Lightweight SQL previous-period comparison for bounded date presets.
+     *
+     * @param  array{preset: string, label: string, start: ?CarbonImmutable, end: ?CarbonImmutable}  $range
+     * @return array{label: string, net_income: float, delta_amount: float, delta_pct: ?int}|null
+     */
+    private function buildPreviousPeriodComparison(int $businessId, array $range, string $dateBasis, float $currentNetIncome): ?array
+    {
+        if ($range['start'] === null || $range['end'] === null) {
+            return null;
+        }
+
+        if ($range['preset'] === 'month') {
+            $prevStart = $range['start']->subMonthNoOverflow()->startOfMonth();
+            $prevEnd = $prevStart->endOfMonth();
+            $prevLabel = $prevStart->format('M Y');
+        } else {
+            $spanDays = max(1, (int) $range['start']->startOfDay()->diffInDays($range['end']->startOfDay()) + 1);
+            $prevEnd = $range['start']->subDay()->endOfDay();
+            $prevStart = $prevEnd->subDays($spanDays - 1)->startOfDay();
+            $prevLabel = match ($range['preset']) {
+                'today' => 'yesterday',
+                'week' => 'prev week',
+                'last_30_days' => 'prev 30d',
+                default => 'prev period',
+            };
+        }
+
+        $prevRange = [
+            'preset' => 'previous',
+            'label' => $prevLabel,
+            'start' => $prevStart,
+            'end' => $prevEnd,
+        ];
+
+        $prevQuery = Booking::query()
+            ->where('business_id', $businessId)
+            ->excludingOpenPlayBlocks()
+            ->whereIn('status', BookingStatus::successfulValues())
+            ->where(function (Builder $q): void {
+                $q->whereNull('refund_status')
+                    ->orWhere('refund_status', '!=', RefundStatus::Approved->value);
+            });
+
+        $this->applyDateBasisScope($prevQuery, $prevRange, $dateBasis);
+
+        $prevIncome = (float) $prevQuery->sum('total_amount');
+        $deltaAmount = round($currentNetIncome - $prevIncome, 2);
+        $deltaPct = $prevIncome > 0
+            ? (int) round(($deltaAmount / $prevIncome) * 100)
+            : null;
+
+        return [
+            'label' => $prevLabel,
+            'net_income' => $prevIncome,
+            'delta_amount' => $deltaAmount,
+            'delta_pct' => $deltaPct,
+        ];
+    }
+
+    private function formatTimePair(?string $startTime, ?string $endTime): string
+    {
+        if (! is_string($startTime) || trim($startTime) === '' || ! is_string($endTime) || trim($endTime) === '') {
+            return '';
+        }
+
+        try {
+            $start = CarbonImmutable::parse($startTime, 'Asia/Manila')->format('g:i A');
+            $end = CarbonImmutable::parse($endTime, 'Asia/Manila')->format('g:i A');
+
+            return "{$start}–{$end}";
+        } catch (\Throwable) {
+            return '';
+        }
     }
 
     private function sanitizeCsvCell(string|int|float $value): string|int|float

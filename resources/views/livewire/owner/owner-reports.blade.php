@@ -1,11 +1,12 @@
-<div>
+<div x-on:owner-reports-scroll-ledger.window="document.getElementById('owner-ledger')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })">
     <section class="mx-auto max-w-[1440px] px-4 py-6 pb-24 sm:px-6 lg:px-8">
         {{-- Page Header & Dual Exports --}}
         <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
                 <h1 class="text-2xl font-bold tracking-tight text-myres-ink sm:text-3xl">Income &amp; Activity Reports</h1>
                 <p class="mt-1 text-sm text-myres-muted">
-                    {{ $business->name }} · Revenue reconciliation, payment channels, refunds, and booking audit for <strong class="font-semibold text-myres-ink">{{ $report['range']['label'] }}</strong>.
+                    {{ $business->name }} · Revenue reconciliation, payment channels, refunds, and booking audit for <strong class="font-semibold text-myres-ink">{{ $report['range']['label'] }}</strong>
+                    <span class="text-xs">({{ $dateBasis === 'service_date' ? 'by Play / Check-In Date' : 'by Booked Date' }})</span>.
                 </p>
             </div>
             <div class="no-print flex flex-wrap items-center gap-2">
@@ -49,7 +50,7 @@
             </div>
         </div>
 
-        {{-- Period Selector --}}
+        {{-- Period & Date Basis Selector --}}
         <div data-reveal class="no-print mt-5 flex flex-col gap-3 rounded-2xl border border-myres-border bg-myres-surface p-3.5 shadow-[var(--shadow-myres-card)] xl:flex-row xl:items-center xl:justify-between">
             <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Report date period">
                 @foreach ([
@@ -71,19 +72,48 @@
                 @endforeach
             </div>
 
-            @if ($period === 'custom')
-                <div class="flex flex-wrap items-center gap-1.5 text-xs">
-                    <input type="date" wire:model.live="customFrom" aria-label="Start date" class="min-h-11 min-w-0 flex-1 rounded-xl border border-myres-border bg-myres-subtle px-2.5 font-mono text-xs text-myres-charcoal focus:border-myres-accent focus:outline-none sm:flex-none dark:[color-scheme:dark]">
-                    <span class="text-myres-muted">to</span>
-                    <input type="date" wire:model.live="customTo" aria-label="End date" class="min-h-11 min-w-0 flex-1 rounded-xl border border-myres-border bg-myres-subtle px-2.5 font-mono text-xs text-myres-charcoal focus:border-myres-accent focus:outline-none sm:flex-none dark:[color-scheme:dark]">
+            <div class="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
+                @if ($period === 'custom')
+                    <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                        <input type="date" wire:model.live="customFrom" aria-label="Start date" class="min-h-11 min-w-0 flex-1 rounded-xl border border-myres-border bg-myres-subtle px-2.5 font-mono text-xs text-myres-charcoal focus:border-myres-accent focus:outline-none sm:flex-none dark:[color-scheme:dark]">
+                        <span class="text-myres-muted">to</span>
+                        <input type="date" wire:model.live="customTo" aria-label="End date" class="min-h-11 min-w-0 flex-1 rounded-xl border border-myres-border bg-myres-subtle px-2.5 font-mono text-xs text-myres-charcoal focus:border-myres-accent focus:outline-none sm:flex-none dark:[color-scheme:dark]">
+                    </div>
+                @endif
+
+                <div class="inline-flex items-center rounded-xl border border-myres-border bg-myres-subtle p-1" role="group" aria-label="Report date basis">
+                    <button
+                        type="button"
+                        wire:click="setDateBasis('created_at')"
+                        title="Count bookings by when they were booked/paid (cash basis)"
+                        class="min-h-11 cursor-pointer rounded-lg px-3 text-xs transition duration-150 sm:min-h-9 {{ $dateBasis === 'created_at' ? 'bg-myres-surface font-bold text-myres-accent shadow-xs' : 'font-semibold text-myres-muted hover:text-myres-ink' }}"
+                    >
+                        Booked Date
+                    </button>
+                    <button
+                        type="button"
+                        wire:click="setDateBasis('service_date')"
+                        title="Count bookings by their play date, Open Play session date, or stay check-in date"
+                        class="min-h-11 cursor-pointer rounded-lg px-3 text-xs transition duration-150 sm:min-h-9 {{ $dateBasis === 'service_date' ? 'bg-myres-surface font-bold text-myres-accent shadow-xs' : 'font-semibold text-myres-muted hover:text-myres-ink' }}"
+                    >
+                        Play / Check-In Date
+                    </button>
                 </div>
-            @endif
+            </div>
         </div>
 
-        <div wire:loading.class="opacity-65" wire:target="period,setPeriod,customFrom,customTo" class="transition-opacity duration-200">
+        <div wire:loading.class="opacity-65" wire:target="period,setPeriod,dateBasis,setDateBasis,customFrom,customTo" class="transition-opacity duration-200">
             {{-- =================================================================
                  BAND 1: EXECUTIVE VENUE MONEY SUMMARY (100% YOURS · 0% CUT)
             ================================================================== --}}
+            @php
+                $prevPeriod = $report['previous_period'] ?? null;
+                $prevDeltaPct = is_array($prevPeriod) ? ($prevPeriod['delta_pct'] ?? null) : null;
+                $prevDeltaAmt = is_array($prevPeriod) ? (float) ($prevPeriod['delta_amount'] ?? 0) : 0.0;
+                $cashOpenPlayIncome = (float) ($report['summary']['open_play_cash_income'] ?? 0);
+                $cashOpenPlayCount = (int) ($report['summary']['open_play_cash_count'] ?? 0);
+                $consumableOverageIncome = (float) ($report['summary']['consumable_overage_income'] ?? 0);
+            @endphp
             <div class="mt-6 overflow-hidden rounded-2xl border border-white/10 bg-myres-ink text-myres-on-dark shadow-[var(--shadow-myres-card)]">
                 <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-myres-ink-deep/65 px-5 py-3">
                     <div class="flex flex-wrap items-center gap-2">
@@ -97,50 +127,93 @@
                     </div>
                 </div>
 
-                <dl class="grid grid-cols-1 divide-y divide-white/10 sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4">
+                <div class="grid grid-cols-1 divide-y divide-white/10 sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4">
                     <div class="p-5">
-                        <dt class="text-xs font-medium text-myres-on-dark-muted">Net Booking Income</dt>
-                        <dd class="mt-1.5 font-mono text-2xl font-bold text-myres-accent-light tabular-nums sm:text-3xl">
+                        <div class="flex flex-wrap items-center justify-between gap-1.5 text-xs font-medium text-myres-on-dark-muted">
+                            <span>Net Booking Income</span>
+                            @if ($prevPeriod !== null && $prevDeltaPct !== null)
+                                <span class="rounded-full px-2 py-0.5 font-mono text-[10px] font-bold tabular-nums {{ $prevDeltaAmt > 0 ? 'bg-emerald-400/20 text-emerald-200' : ($prevDeltaAmt < 0 ? 'bg-rose-400/20 text-rose-200' : 'bg-white/10 text-myres-on-dark-muted') }}">
+                                    {{ $prevDeltaAmt > 0 ? '+' : '' }}{{ $prevDeltaPct }}% vs {{ $prevPeriod['label'] }}
+                                </span>
+                            @elseif ($prevPeriod !== null && $prevDeltaAmt > 0)
+                                <span class="rounded-full bg-emerald-400/20 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-200 tabular-nums">
+                                    +₱{{ number_format($prevDeltaAmt, 0) }} vs {{ $prevPeriod['label'] }}
+                                </span>
+                            @endif
+                        </div>
+                        <div class="mt-1.5 font-mono text-2xl font-bold text-myres-accent-light tabular-nums sm:text-3xl">
                             ₱{{ number_format((float) $report['summary']['net_income'], 0) }}
-                        </dd>
-                        <dd class="mt-1.5 text-xs text-myres-on-dark-muted tabular-nums">
+                        </div>
+                        <div class="mt-1.5 text-xs text-myres-on-dark-muted tabular-nums">
                             {{ $report['summary']['successful'] }} verified · Gross ₱{{ number_format((float) $report['summary']['gross_income'], 0) }}
-                        </dd>
+                        </div>
+                        @if ($cashOpenPlayIncome > 0 || $consumableOverageIncome > 0)
+                            <div class="mt-2 flex flex-wrap gap-1.5">
+                                @if ($cashOpenPlayIncome > 0)
+                                    <span class="inline-flex items-center rounded-full bg-emerald-400/15 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-emerald-200 tabular-nums">
+                                        +₱{{ number_format($cashOpenPlayIncome, 0) }} Cash Open Play ({{ $cashOpenPlayCount }})
+                                    </span>
+                                @endif
+                                @if ($consumableOverageIncome > 0)
+                                    <span class="inline-flex items-center rounded-full bg-sky-400/15 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-sky-200 tabular-nums">
+                                        +₱{{ number_format($consumableOverageIncome, 0) }} consumable overages
+                                    </span>
+                                @endif
+                            </div>
+                        @endif
                     </div>
 
                     <div class="p-5 sm:border-l sm:border-white/10">
-                        <dt class="text-xs font-medium text-myres-on-dark-muted">Online vs. On-Site Walk-In</dt>
-                        <dd class="mt-1.5 flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 font-mono tabular-nums">
+                        <div class="text-xs font-medium text-myres-on-dark-muted">Online vs. On-Site Walk-In</div>
+                        <div class="mt-1.5 flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 font-mono tabular-nums">
                             <span class="text-2xl font-bold text-myres-on-dark sm:text-3xl">₱{{ number_format((float) $report['summary']['online_income'], 0) }}</span>
                             <span class="text-xs text-myres-on-dark-muted">online</span>
-                        </dd>
-                        <dd class="mt-1.5 text-xs text-myres-on-dark-muted tabular-nums">
+                        </div>
+                        <div class="mt-1.5 text-xs text-myres-on-dark-muted tabular-nums">
                             Walk-In: <strong class="font-mono text-myres-on-dark">₱{{ number_format((float) $report['summary']['walk_in_income'], 0) }}</strong> ({{ $report['summary']['walk_in'] }}) ·
                             Avg ₱{{ number_format((float) $report['summary']['avg_booking_value'], 0) }}/booking
-                        </dd>
+                        </div>
                     </div>
 
-                    <div class="p-5 sm:border-t sm:border-white/10 lg:border-t-0 lg:border-l">
-                        <dt class="text-xs font-medium text-myres-on-dark-muted">Pending QR Verification</dt>
-                        <dd class="mt-1.5 font-mono text-2xl font-bold tabular-nums sm:text-3xl {{ $report['summary']['pending_verification_amount'] > 0 ? 'text-amber-300' : 'text-myres-on-dark' }}">
-                            ₱{{ number_format((float) $report['summary']['pending_verification_amount'], 0) }}
-                        </dd>
-                        <dd class="mt-1.5 text-xs text-myres-on-dark-muted tabular-nums">
-                            {{ $report['summary']['pending_verification'] }} awaiting QR check · {{ $report['summary']['waitlisted'] }} waitlisted
-                        </dd>
+                    <div class="p-0 sm:border-t sm:border-white/10 lg:border-t-0 lg:border-l">
+                        <button
+                            type="button"
+                            wire:click="drillDownLedger('pending_qr')"
+                            class="block h-full w-full cursor-pointer p-5 text-left transition duration-150 hover:bg-white/5 focus:bg-white/5 focus:outline-none"
+                        >
+                            <span class="flex items-center justify-between gap-2 text-xs font-medium text-myres-on-dark-muted">
+                                <span>Pending QR Verification</span>
+                                <span class="no-print text-[10px] font-bold text-myres-accent-light">View ↓</span>
+                            </span>
+                            <span class="mt-1.5 block font-mono text-2xl font-bold tabular-nums sm:text-3xl {{ $report['summary']['pending_verification_amount'] > 0 ? 'text-amber-300' : 'text-myres-on-dark' }}">
+                                ₱{{ number_format((float) $report['summary']['pending_verification_amount'], 0) }}
+                            </span>
+                            <span class="mt-1.5 block text-xs text-myres-on-dark-muted tabular-nums">
+                                {{ $report['summary']['pending_verification'] }} awaiting QR check · {{ $report['summary']['waitlisted'] }} waitlisted
+                            </span>
+                        </button>
                     </div>
 
-                    <div class="p-5 sm:border-t sm:border-l sm:border-white/10 lg:border-t-0">
-                        <dt class="text-xs font-medium text-myres-on-dark-muted">Refunds &amp; Cancelled Value</dt>
-                        <dd class="mt-1.5 font-mono text-2xl font-bold tabular-nums sm:text-3xl {{ $report['summary']['refunded_amount'] > 0 || $report['summary']['pending_refund_amount'] > 0 ? 'text-rose-300' : 'text-myres-on-dark' }}">
-                            ₱{{ number_format((float) $report['summary']['refunded_amount'], 0) }}
-                        </dd>
-                        <dd class="mt-1.5 text-xs text-myres-on-dark-muted tabular-nums">
-                            {{ $report['summary']['refund_approved'] }} refunded · {{ $report['summary']['refund_requested'] }} requested (₱{{ number_format((float) $report['summary']['pending_refund_amount'], 0) }}) ·
-                            ₱{{ number_format((float) $report['summary']['lost_amount'], 0) }} lost
-                        </dd>
+                    <div class="p-0 sm:border-t sm:border-l sm:border-white/10 lg:border-t-0">
+                        <button
+                            type="button"
+                            wire:click="drillDownLedger('refunds')"
+                            class="block h-full w-full cursor-pointer p-5 text-left transition duration-150 hover:bg-white/5 focus:bg-white/5 focus:outline-none"
+                        >
+                            <span class="flex items-center justify-between gap-2 text-xs font-medium text-myres-on-dark-muted">
+                                <span>Refunds &amp; Cancelled Value</span>
+                                <span class="no-print text-[10px] font-bold text-myres-accent-light">View ↓</span>
+                            </span>
+                            <span class="mt-1.5 block font-mono text-2xl font-bold tabular-nums sm:text-3xl {{ $report['summary']['refunded_amount'] > 0 || $report['summary']['pending_refund_amount'] > 0 ? 'text-rose-300' : 'text-myres-on-dark' }}">
+                                ₱{{ number_format((float) $report['summary']['refunded_amount'], 0) }}
+                            </span>
+                            <span class="mt-1.5 block text-xs text-myres-on-dark-muted tabular-nums">
+                                {{ $report['summary']['refund_approved'] }} refunded · {{ $report['summary']['refund_requested'] }} requested (₱{{ number_format((float) $report['summary']['pending_refund_amount'], 0) }}) ·
+                                ₱{{ number_format((float) $report['summary']['lost_amount'], 0) }} lost
+                            </span>
+                        </button>
                     </div>
-                </dl>
+                </div>
             </div>
 
             {{-- =================================================================
@@ -181,44 +254,88 @@
                         </div>
                     </div>
 
-                    <div class="mt-5 flex items-center justify-between border-t border-myres-border pt-3.5 text-xs">
-                        <span class="font-semibold text-myres-muted">Period Net Verified Income</span>
-                        <span class="font-mono text-sm font-bold text-myres-accent tabular-nums">
-                            ₱{{ number_format((float) $report['summary']['net_income'], 0) }}
-                        </span>
+                    <div class="mt-5 space-y-1.5 border-t border-myres-border pt-3.5 text-xs">
+                        <div class="flex items-center justify-between">
+                            <span class="font-semibold text-myres-muted">Period Net Verified Income</span>
+                            <span class="font-mono text-sm font-bold text-myres-accent tabular-nums">
+                                ₱{{ number_format((float) $report['summary']['net_income'], 0) }}
+                            </span>
+                        </div>
+                        @if ($cashOpenPlayIncome > 0)
+                            <div class="flex items-center justify-between text-[11px]">
+                                <span class="font-semibold text-slot-available-fg">+ Cash Open Play collected ({{ $cashOpenPlayCount }})</span>
+                                <span class="font-mono font-bold text-slot-available-fg tabular-nums">+₱{{ number_format($cashOpenPlayIncome, 0) }}</span>
+                            </div>
+                        @endif
                     </div>
                 </div>
 
-                {{-- Booking Outcomes Strip + 7-Day Income Pulse --}}
+                {{-- Booking Outcomes Strip + Optional Mode Strip + 7-Day Income Pulse --}}
                 <div class="grid grid-cols-1 gap-6 lg:col-span-7">
                     <div class="rounded-2xl border border-myres-border bg-myres-surface p-5 shadow-[var(--shadow-myres-card)]">
                         <div class="flex flex-wrap items-baseline justify-between gap-2">
                             <h2 class="text-base font-bold text-myres-ink">Booking Activity Breakdown</h2>
-                            <span class="font-mono text-xs text-myres-muted tabular-nums">{{ $report['summary']['total_bookings'] }} total in period</span>
+                            <span class="font-mono text-xs text-myres-muted tabular-nums">{{ $report['summary']['total_bookings'] }} total · tap any card to filter ledger</span>
                         </div>
 
-                        <dl class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                            <div class="rounded-xl border border-myres-border bg-myres-subtle/75 p-3">
-                                <dt class="text-[11px] font-medium text-myres-muted">Successful</dt>
-                                <dd class="mt-1 font-mono text-xl font-bold text-slot-available-fg tabular-nums">{{ $report['summary']['successful'] }}</dd>
-                                <dd class="mt-0.5 text-[11px] text-myres-muted tabular-nums">{{ $report['summary']['checked_in'] }} checked in</dd>
+                        <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                            <button
+                                type="button"
+                                wire:click="drillDownLedger('successful')"
+                                class="min-h-20 cursor-pointer rounded-xl border p-3 text-left transition {{ $ledgerFilter === 'successful' ? 'border-myres-accent bg-myres-accent-soft/60' : 'border-myres-border bg-myres-subtle/75 hover:border-myres-accent/50' }}"
+                            >
+                                <span class="block text-[11px] font-medium text-myres-muted">Successful</span>
+                                <span class="mt-1 block font-mono text-xl font-bold text-slot-available-fg tabular-nums">{{ $report['summary']['successful'] }}</span>
+                                <span class="mt-0.5 block text-[11px] text-myres-muted tabular-nums">{{ $report['summary']['checked_in'] }} checked in</span>
+                            </button>
+                            <button
+                                type="button"
+                                wire:click="drillDownLedger('walk_in')"
+                                class="min-h-20 cursor-pointer rounded-xl border p-3 text-left transition {{ $ledgerFilter === 'walk_in' ? 'border-myres-accent bg-myres-accent-soft/60' : 'border-myres-border bg-myres-subtle/75 hover:border-myres-accent/50' }}"
+                            >
+                                <span class="block text-[11px] font-medium text-myres-muted">On-Site Walk-Ins</span>
+                                <span class="mt-1 block font-mono text-xl font-bold text-myres-ink tabular-nums">{{ $report['summary']['walk_in'] }}</span>
+                                <span class="mt-0.5 block text-[11px] text-myres-muted tabular-nums">₱{{ number_format((float) $report['summary']['walk_in_income'], 0) }}</span>
+                            </button>
+                            <button
+                                type="button"
+                                wire:click="drillDownLedger('moved')"
+                                class="min-h-20 cursor-pointer rounded-xl border p-3 text-left transition {{ $ledgerFilter === 'moved' ? 'border-myres-accent bg-myres-accent-soft/60' : 'border-myres-border bg-myres-subtle/75 hover:border-myres-accent/50' }}"
+                            >
+                                <span class="block text-[11px] font-medium text-myres-muted">Moved / Rescheduled</span>
+                                <span class="mt-1 block font-mono text-xl font-bold text-myres-accent tabular-nums">{{ $report['summary']['moved'] }}</span>
+                                <span class="mt-0.5 block text-[11px] text-myres-muted">Saved revenue</span>
+                            </button>
+                            <button
+                                type="button"
+                                wire:click="drillDownLedger('cancelled')"
+                                class="min-h-20 cursor-pointer rounded-xl border p-3 text-left transition {{ $ledgerFilter === 'cancelled' ? 'border-myres-accent bg-myres-accent-soft/60' : 'border-myres-border bg-myres-subtle/75 hover:border-myres-accent/50' }}"
+                            >
+                                <span class="block text-[11px] font-medium text-myres-muted">Cancelled / Lost</span>
+                                <span class="mt-1 block font-mono text-xl font-bold text-slot-danger-fg tabular-nums">{{ $report['summary']['cancelled'] + $report['summary']['no_show'] + $report['summary']['expired'] }}</span>
+                                <span class="mt-0.5 block text-[11px] text-myres-muted tabular-nums">{{ $report['summary']['cancelled'] }} canc · {{ $report['summary']['no_show'] }} no-show</span>
+                            </button>
+                        </div>
+
+                        @if ($showModeControls && count($activeModeRows) > 0)
+                            <div class="mt-4 border-t border-myres-border pt-4">
+                                <div class="text-[11px] font-bold tracking-wide text-myres-muted uppercase">By Stay / Booking Type</div>
+                                <div class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                                    @foreach ($activeModeRows as $modeRow)
+                                        <div wire:key="owner-mode-row-{{ $modeRow['value'] }}" class="rounded-xl border border-myres-border bg-myres-subtle/60 px-3 py-2 text-xs">
+                                            <div class="flex items-center justify-between gap-1.5">
+                                                <span class="truncate font-semibold text-myres-charcoal">{{ $modeRow['short_label'] }}</span>
+                                                <span class="font-mono text-[10px] text-myres-muted tabular-nums">{{ $modeRow['share'] }}%</span>
+                                            </div>
+                                            <div class="mt-1 font-mono text-sm font-bold text-myres-ink tabular-nums">
+                                                ₱{{ number_format((float) $modeRow['amount'], 0) }}
+                                                <span class="text-[11px] font-normal text-myres-muted">({{ $modeRow['count'] }})</span>
+                                            </div>
+                                        </div>
+                                    @endforeach
+                                </div>
                             </div>
-                            <div class="rounded-xl border border-myres-border bg-myres-subtle/75 p-3">
-                                <dt class="text-[11px] font-medium text-myres-muted">On-Site Walk-Ins</dt>
-                                <dd class="mt-1 font-mono text-xl font-bold text-myres-ink tabular-nums">{{ $report['summary']['walk_in'] }}</dd>
-                                <dd class="mt-0.5 text-[11px] text-myres-muted tabular-nums">₱{{ number_format((float) $report['summary']['walk_in_income'], 0) }}</dd>
-                            </div>
-                            <div class="rounded-xl border border-myres-border bg-myres-subtle/75 p-3">
-                                <dt class="text-[11px] font-medium text-myres-muted">Moved / Rescheduled</dt>
-                                <dd class="mt-1 font-mono text-xl font-bold text-myres-accent tabular-nums">{{ $report['summary']['moved'] }}</dd>
-                                <dd class="mt-0.5 text-[11px] text-myres-muted">Saved revenue</dd>
-                            </div>
-                            <div class="rounded-xl border border-myres-border bg-myres-subtle/75 p-3">
-                                <dt class="text-[11px] font-medium text-myres-muted">Cancelled / Lost</dt>
-                                <dd class="mt-1 font-mono text-xl font-bold text-slot-danger-fg tabular-nums">{{ $report['summary']['cancelled'] + $report['summary']['no_show'] + $report['summary']['expired'] }}</dd>
-                                <dd class="mt-0.5 text-[11px] text-myres-muted tabular-nums">{{ $report['summary']['cancelled'] }} canc · {{ $report['summary']['no_show'] }} no-show</dd>
-                            </div>
-                        </dl>
+                        @endif
                     </div>
 
                     <div class="rounded-2xl border border-myres-border bg-myres-surface p-5 shadow-[var(--shadow-myres-card)]">
@@ -288,7 +405,7 @@
                                             <span class="ml-1.5 rounded-full bg-slot-blocked-bg px-2 py-0.5 text-[10px] font-semibold text-slot-blocked-fg">Paused</span>
                                         @endif
                                     </td>
-                                    <td class="px-4 py-3.5 text-right font-mono text-myres-muted tabular-nums">₱{{ number_format((float) $uRow['rate'], 0) }}</td>
+                                    <td class="px-4 py-3.5 text-right font-mono text-myres-muted tabular-nums">{{ $uRow['rate_label'] ?? ('₱'.number_format((float) $uRow['rate'], 0)) }}</td>
                                     <td class="px-4 py-3.5 text-right font-mono font-bold text-slot-available-fg tabular-nums">{{ $uRow['successful'] }}</td>
                                     <td class="px-4 py-3.5 text-right font-mono text-myres-charcoal tabular-nums">{{ $uRow['walk_in'] }}</td>
                                     <td class="px-4 py-3.5 text-right font-mono text-myres-accent tabular-nums">{{ $uRow['moved'] }}</td>
@@ -333,13 +450,19 @@
                         @endif
                     </table>
                 </div>
+
+                @if (! empty($report['has_multi_unit_bookings']))
+                    <div class="border-t border-myres-border bg-myres-subtle/50 px-5 py-2.5 text-[11px] text-myres-muted">
+                        Multi-{{ strtolower($business->unit_label) }} bookings appear under each {{ strtolower($business->unit_label) }} they used; the Totals row reflects unique bookings and exact net income.
+                    </div>
+                @endif
             </div>
         </div>
 
         {{-- =================================================================
              BAND 4: ITEMIZED RESERVATION & REFUND LEDGER (RECONCILIATION)
         ================================================================== --}}
-        <div class="mt-6 overflow-hidden rounded-2xl border border-myres-border bg-myres-surface shadow-[var(--shadow-myres-card)]">
+        <div id="owner-ledger" class="mt-6 overflow-hidden rounded-2xl border border-myres-border bg-myres-surface shadow-[var(--shadow-myres-card)]">
             <div class="flex flex-col gap-3 border-b border-myres-border px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
                 <div>
                     <h2 class="text-base font-bold text-myres-ink">Reservation &amp; Refund Ledger</h2>
@@ -361,6 +484,15 @@
                     </div>
 
                     <div class="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+                        @if ($showModeControls)
+                            <select wire:model.live="modeFilter" aria-label="Filter by booking mode" class="min-h-11 w-full min-w-0 cursor-pointer rounded-xl border border-myres-border bg-myres-subtle px-3 py-2 pr-8 text-xs font-semibold text-myres-charcoal focus:border-myres-accent focus:outline-none sm:w-auto">
+                                <option value="all">All Modes</option>
+                                @foreach ($pricingModels as $modeCase)
+                                    <option value="{{ $modeCase->value }}">{{ $modeCase->shortLabel() }}</option>
+                                @endforeach
+                            </select>
+                        @endif
+
                         <select wire:model.live="paymentMethodFilter" aria-label="Filter by payment method" class="min-h-11 w-full min-w-0 cursor-pointer rounded-xl border border-myres-border bg-myres-subtle px-3 py-2 pr-8 text-xs font-semibold text-myres-charcoal focus:border-myres-accent focus:outline-none sm:w-auto">
                             <option value="all">All Methods</option>
                             @foreach ($paymentMethods as $method)
@@ -418,7 +550,7 @@
                         <tr>
                             <th class="px-5 py-3">Date / Code</th>
                             <th class="px-4 py-3">Customer</th>
-                            <th class="px-4 py-3">Slot(s)</th>
+                            <th class="px-4 py-3">Schedule / Stay</th>
                             <th class="px-4 py-3">Status &amp; Flags</th>
                             <th class="px-4 py-3">Payment &amp; Proof</th>
                             <th class="px-5 py-3 text-right">Amount</th>
@@ -426,7 +558,14 @@
                     </thead>
                     <tbody class="divide-y divide-myres-border">
                         @forelse ($ledgerBookings as $booking)
-                            @php $isRefunded = $booking->refund_status === \App\Enums\RefundStatus::Approved; @endphp
+                            @php
+                                $isRefunded = $booking->refund_status === \App\Enums\RefundStatus::Approved;
+                                $bookingMode = $booking->resolvedBookingMode();
+                                $scheduleText = $scheduleSummaries[$booking->id] ?? '—';
+                                $settledOverage = ($booking->consumable_settled_at !== null && (float) ($booking->consumable_balance_due ?? 0) > 0)
+                                    ? (float) $booking->consumable_balance_due
+                                    : 0.0;
+                            @endphp
                             <tr wire:key="owner-ledger-{{ $booking->id }}" class="transition-colors duration-150 hover:bg-myres-subtle/70">
                                 <td class="px-5 py-3.5 align-top font-mono tabular-nums">
                                     <div class="font-bold text-myres-ink">{{ $booking->booking_code }}</div>
@@ -437,12 +576,12 @@
                                     <div class="font-mono text-[11px] text-myres-muted">{{ $booking->phone }}</div>
                                 </td>
                                 <td class="px-4 py-3.5 align-top">
-                                    @foreach ($booking->slots as $slot)
-                                        <div class="text-[11px] text-myres-charcoal">
-                                            <strong>{{ $slot->bookableUnit?->name ?? 'Unit' }}</strong> ·
-                                            <span class="font-mono">{{ $slot->date?->format('M j') }} {{ $slot->formattedTimeRange() }}</span>
-                                        </div>
-                                    @endforeach
+                                    <div class="text-[11px] font-medium text-myres-charcoal">{{ $scheduleText }}</div>
+                                    @if ($booking->isStayBooking() || $booking->isOpenPlayParticipantBooking() || $bookingMode !== \App\Enums\PricingModel::PerHour)
+                                        <span class="mt-1 inline-flex items-center rounded-full bg-myres-subtle px-2 py-0.5 text-[10px] font-bold text-myres-muted ring-1 ring-myres-border">
+                                            {{ $booking->isOpenPlayParticipantBooking() ? 'Open Play' : $bookingMode->shortLabel() }}
+                                        </span>
+                                    @endif
                                 </td>
                                 <td class="px-4 py-3.5 align-top">
                                     <div class="flex flex-wrap gap-1">
@@ -481,6 +620,9 @@
                                     <div class="font-bold {{ $isRefunded ? 'text-slot-danger-fg line-through' : 'text-myres-ink' }}">
                                         {{ $booking->formattedTotalAmount() }}
                                     </div>
+                                    @if ($settledOverage > 0 && ! $isRefunded)
+                                        <div class="mt-0.5 text-[10px] font-semibold text-slot-available-fg">+₱{{ number_format($settledOverage, 0) }} overage</div>
+                                    @endif
                                     @if ($isRefunded)
                                         <div class="mt-0.5 font-sans text-[10px] font-semibold text-slot-danger-fg">Refunded</div>
                                     @endif

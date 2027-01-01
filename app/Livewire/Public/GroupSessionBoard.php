@@ -54,6 +54,14 @@ class GroupSessionBoard extends Component
     public function openJoinModal(): void
     {
         $this->formError = null;
+        $this->session->loadMissing('business');
+        if ($this->session->supportsOnlinePayment() && ! $this->session->allowsPayAtCourt()) {
+            $configured = $this->session->business?->configuredPublicPaymentMethods() ?? [];
+            $parsed = PaymentMethod::tryFrom($this->paymentChoice);
+            if ($configured !== [] && ($parsed === null || ! in_array($parsed, $configured, true))) {
+                $this->paymentChoice = $configured[0]->value;
+            }
+        }
         $this->showJoinModal = true;
     }
 
@@ -210,7 +218,7 @@ class GroupSessionBoard extends Component
             if ($parsedChoice !== null && in_array($parsedChoice, $onlinePaymentMethods, true)) {
                 $selectedPaymentMethod = $parsedChoice;
                 $selectedPaymentAccount = $this->session->business?->paymentAccountFor($parsedChoice);
-            } elseif (($this->paymentChoice === '' || ($parsedChoice !== null && $parsedChoice->requiresQrProof())) && $onlinePaymentMethods !== []) {
+            } elseif ($this->paymentChoice === '' && $onlinePaymentMethods !== []) {
                 $selectedPaymentMethod = $onlinePaymentMethods[0];
                 $this->paymentChoice = $selectedPaymentMethod->value;
                 $selectedPaymentAccount = $this->session->business?->paymentAccountFor($selectedPaymentMethod);

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\BookingStatus;
+use App\Enums\BookingType;
 use App\Enums\BusinessStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\RefundStatus;
@@ -23,6 +24,7 @@ use App\Services\AdminReportService;
 use App\Services\BusinessAdminService;
 use App\Services\BusinessUserService;
 use App\Services\SubscriptionService;
+use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -576,5 +578,119 @@ class SuperAdminPortalTest extends TestCase
                 $this->addToAssertionCount(1);
             }
         }
+    }
+
+    public function test_admin_reports_fixes_late_evening_pht_ledger_parity_open_play_exclusion_renewal_deduplication_dynamic_billing_and_utf8_bom(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-15 21:30:00', 'Asia/Manila'));
+
+        config()->set('billing.monthly_rate', 850);
+        config()->set('billing.account_number', '09998887777');
+        config()->set('billing.channels', ['GCash', 'GoTyme', 'MariBank']);
+
+        $admin = User::factory()->superAdmin()->create();
+
+        // Expiring soon WITH pending proof (must NOT be double-counted in upcoming_renewal_amount)
+        $expiringWithPending = Business::factory()->create([
+            'name' => 'Expiring With Proof Hub',
+            'subscription_status' => SubscriptionStatus::Active,
+            'subscription_ends_at' => now()->addDays(3),
+        ]);
+        // Expiring soon WITHOUT pending proof (counts in upcoming_renewal_amount at dynamic ₱850)
+        $expiringUnpaid = Business::factory()->create([
+            'name' => 'Expiring Unpaid Hub',
+            'subscription_status' => SubscriptionStatus::Active,
+            'subscription_ends_at' => now()->addDays(4),
+        ]);
+        // Grace-period overdue business (still marked Active in DB before daily cron; must show amber waitlisted badge & past-due subtitle)
+        $overdueGrace = Business::factory()->create([
+            'name' => 'Grace Period Arena',
+            'subscription_status' => SubscriptionStatus::Active,
+            'subscription_ends_at' => now()->subDays(2),
+        ]);
+
+        // Late-evening 9:30 PM Asia/Manila approved payment + pending payment
+        SubscriptionPayment::factory()->create([
+            'business_id' => $expiringUnpaid->id,
+            'amount' => 850,
+            'days_extended' => 30,
+            'payment_channel' => 'GCash',
+            'notes' => 'Late night PHT payment',
+            'status' => SubscriptionPaymentStatus::Approved,
+            'paid_at' => now(),
+        ]);
+        SubscriptionPayment::factory()->pending()->create([
+            'business_id' => $expiringWithPending->id,
+            'amount' => 850,
+            'days_extended' => 30,
+            'payment_channel' => 'GoTyme',
+            'notes' => 'Pending renewal proof',
+            'paid_at' => now(),
+        ]);
+
+        // 1 internal Open Play host block (zero registrations) + 1 real confirmed customer booking
+        Booking::factory()->for($expiringUnpaid)->create([
+            'booking_type' => BookingType::GroupSession,
+            'status' => BookingStatus::Confirmed,
+            'payment_method' => PaymentMethod::OnSite,
+            'total_amount' => 0,
+        ]);
+        Booking::factory()->for($expiringUnpaid)->create([
+            'booking_type' => BookingType::Standard,
+            'status' => BookingStatus::Confirmed,
+            'payment_method' => PaymentMethod::GCash,
+            'total_amount' => 600,
+        ]);
+
+        $report = app(AdminReportService::class)->buildReport('today');
+
+        // Dynamic billing rate (2 active paid businesses * ₱850 = ₱1,700 MRR; grace-period overdue excluded from active MRR)
+        $this->assertSame(1700.0, $report['saas']['active_mrr']);
+        // Non-double-counted upcoming renewals: $expiringUnpaid + $overdueGrace (2 * ₱850), NOT $expiringWithPending
+        $this->assertSame(2, $report['saas']['expiring_soon_count']);
+        $this->assertSame(1, $report['saas']['expiring_soon_unsubmitted_count']);
+        $this->assertSame(1, $report['saas']['past_due_businesses_count']);
+        $this->assertSame(1, $report['saas']['past_due_unsubmitted_count']);
+        $this->assertSame(1700.0, $report['saas']['upcoming_renewal_amount']);
+        $this->assertSame(850.0, $report['saas']['at_risk_mrr']);
+        $this->assertSame(850.0, $report['saas']['pending_amount']);
+
+        // Grace-period overdue business shows amber ('waitlisted') badge variant, not green 'active'
+        $graceRow = collect($report['business_rows'])->firstWhere('id', $overdueGrace->id);
+        $this->assertNotNull($graceRow);
+        $this->assertSame('waitlisted', $graceRow['subscription_variant']);
+
+        // Open Play host block excluded from bookings count & pulse
+        $this->assertSame(1, $report['bookings']['total']);
+        $this->assertSame(600.0, $report['bookings']['customer_volume']);
+        $todayPulse = collect($report['pulse'])->firstWhere('date', '2026-12-15');
+        $this->assertSame(1, $todayPulse['bookings']);
+
+        $this->actingAs($admin);
+
+        // AdminDashboard respects dynamic config('billing.monthly_rate')
+        Livewire::test(AdminDashboard::class)
+            ->assertViewHas('estimatedMrr', 1700.0);
+
+        // AdminReports Band 5 ledger includes the 9:30 PM PHT payments (no 8-hour UTC shift), renders dynamic acct # & Card 4 past-due count
+        $component = Livewire::test(AdminReports::class)
+            ->call('setPeriod', 'today')
+            ->assertSee('09998887777')
+            ->assertSee('1 past due')
+            ->assertSee('Dec 15, 2026 09:30 PM')
+            ->assertSee('Expiring Unpaid Hub')
+            ->assertSee('Expiring With Proof Hub')
+            ->assertViewHas('ledgerTotals', fn (array $totals): bool => $totals['count'] === 2
+                && $totals['approved_amount'] === 850.0
+                && $totals['pending_amount'] === 850.0);
+
+        // Both CSV exports start with UTF-8 BOM for clean Windows Excel peso symbol rendering
+        $venueCsv = $component->call('exportCsv');
+        $venueCsv->assertFileDownloaded();
+        $this->assertStringStartsWith("\xEF\xBB\xBF", $venueCsv->effects['download']['content'] ? base64_decode($venueCsv->effects['download']['content']) : '');
+
+        $ledgerCsv = $component->call('exportLedgerCsv');
+        $ledgerCsv->assertFileDownloaded();
+        $this->assertStringStartsWith("\xEF\xBB\xBF", $ledgerCsv->effects['download']['content'] ? base64_decode($ledgerCsv->effects['download']['content']) : '');
     }
 }
