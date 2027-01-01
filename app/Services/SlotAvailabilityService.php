@@ -472,6 +472,159 @@ class SlotAvailabilityService
     }
 
     /**
+     * Collect live open unit-slot chips per business for a searched date and time window
+     * (used on directory cards when 2+ businesses match a time-filtered search).
+     *
+     * @param  Collection<int, Business>  $businesses
+     * @return array<int, array<int, array{
+     *     unit_id: int,
+     *     unit_name: string,
+     *     start_time: string,
+     *     end_time: string,
+     *     time_label: string,
+     *     rate: float,
+     *     price_label: string
+     * }>>
+     */
+    public function getOpenSlotChipsByBusinessForDate(
+        Collection $businesses,
+        string $date,
+        ?string $timeFilter = null,
+        ?string $endTimeFilter = null,
+        ?int $durationHours = null,
+        ?string $roomTypeFilter = null,
+    ): array {
+        if ($businesses->isEmpty()) {
+            return [];
+        }
+
+        $this->bookingService->releaseExpiredHolds();
+
+        $normalizedDate = CarbonImmutable::parse($date, 'Asia/Manila')->toDateString();
+        $nowManila = CarbonImmutable::now('Asia/Manila');
+
+        $unitsQuery = BookableUnit::query()
+            ->whereIn('business_id', $businesses->pluck('id'))
+            ->where('is_active', true)
+            ->orderBy('id');
+
+        if ($roomTypeFilter !== null && $roomTypeFilter !== '' && $roomTypeFilter !== 'all') {
+            $unitsQuery->where('room_type', $roomTypeFilter);
+        }
+
+        $units = $unitsQuery->get(['id', 'business_id', 'name', 'rate', 'slot_duration_minutes']);
+        $unitsByBusiness = $units->groupBy('business_id');
+
+        $lockedSlots = BookingSlot::query()
+            ->whereIn('bookable_unit_id', $units->pluck('id'))
+            ->whereDate('date', $normalizedDate)
+            ->whereNotNull('active_lock_key')
+            ->get(['bookable_unit_id', 'start_time', 'end_time']);
+
+        $lockedRangesByUnit = [];
+        foreach ($lockedSlots as $slot) {
+            $lockedRangesByUnit[$slot->bookable_unit_id][] = [
+                'start_time' => BookingSlot::normalizeTime((string) $slot->start_time),
+                'end_time' => BookingSlot::normalizeTime((string) $slot->end_time),
+            ];
+        }
+
+        $effectiveTime = ($timeFilter === null || $timeFilter === '' || $timeFilter === 'all')
+            ? 'all'
+            : (in_array($timeFilter, ['morning', 'afternoon', 'evening'], true)
+                ? $timeFilter
+                : BookingSlot::normalizeTime($timeFilter));
+
+        $isClockStart = preg_match('/^\d{2}:\d{2}:\d{2}$/', $effectiveTime) === 1;
+        $normalizedEnd = ($endTimeFilter !== null && $endTimeFilter !== '')
+            ? BookingSlot::normalizeTime($endTimeFilter)
+            : null;
+
+        if ($normalizedEnd === null && $isClockStart && $durationHours !== null && $durationHours > 1) {
+            [$h, $m] = array_map('intval', explode(':', $effectiveTime));
+            $endMinutes = ($h * 60) + $m + ($durationHours * 60);
+            if ($endMinutes <= 1440) {
+                $normalizedEnd = $endMinutes === 1440
+                    ? '00:00:00'
+                    : sprintf('%02d:%02d:00', intdiv($endMinutes, 60), $endMinutes % 60);
+            }
+        }
+
+        $isExplicitRange = $isClockStart && $normalizedEnd !== null && BookingSlot::comparableEndTime($normalizedEnd) > $effectiveTime;
+        $requiredMinutes = ($durationHours !== null && $durationHours > 1) ? $durationHours * 60 : null;
+
+        $chipsByBusiness = [];
+
+        foreach ($businesses as $business) {
+            $businessUnits = $unitsByBusiness->get($business->id, collect());
+            $chips = [];
+
+            foreach ($businessUnits as $unit) {
+                $times = $this->generateSlotTimes($business, $unit->slot_duration_minutes);
+                $unitLockedRanges = $lockedRangesByUnit[$unit->id] ?? [];
+                $unitRate = (float) $unit->rate;
+
+                if ($isExplicitRange) {
+                    $rangeSlots = [];
+                    $comparableTargetEnd = BookingSlot::comparableEndTime($normalizedEnd);
+                    foreach ($times as $timeDef) {
+                        if ($timeDef['start_time'] >= $effectiveTime && BookingSlot::comparableEndTime($timeDef['end_time']) <= $comparableTargetEnd) {
+                            $rangeSlots[] = $timeDef;
+                        }
+                    }
+
+                    if ($this->rangeSlotsFullyOpen($rangeSlots, $effectiveTime, $normalizedEnd, $normalizedDate, $nowManila, $unitLockedRanges)) {
+                        $totalRate = $unitRate * count($rangeSlots);
+                        $chips[] = $this->buildSlotChip($unit, $effectiveTime, $normalizedEnd, $totalRate);
+                    }
+
+                    continue;
+                }
+
+                foreach ($times as $timeDef) {
+                    if ($effectiveTime !== 'all') {
+                        if (in_array($effectiveTime, ['morning', 'afternoon', 'evening'], true)) {
+                            if ($timeDef['period'] !== $effectiveTime) {
+                                continue;
+                            }
+                        } elseif ($timeDef['start_time'] !== $effectiveTime) {
+                            continue;
+                        }
+                    }
+
+                    if ($requiredMinutes !== null && ! $isClockStart) {
+                        $idx = array_search($timeDef, $times, true);
+                        if ($idx === false || ! $this->hasConsecutiveOpenMinutes($times, (int) $idx, $requiredMinutes, $normalizedDate, $nowManila, $unitLockedRanges)) {
+                            continue;
+                        }
+                        $endIdx = (int) $idx + max(0, (int) ceil($requiredMinutes / max(15, (int) $unit->slot_duration_minutes)) - 1);
+                        $rangeEnd = $times[$endIdx]['end_time'] ?? $timeDef['end_time'];
+                        $slotCount = ($endIdx - (int) $idx) + 1;
+                        $chips[] = $this->buildSlotChip($unit, $timeDef['start_time'], $rangeEnd, $unitRate * $slotCount);
+                        break;
+                    }
+
+                    $slotStart = CarbonImmutable::parse($normalizedDate.' '.$timeDef['start_time'], 'Asia/Manila');
+                    if ($slotStart->lessThan($nowManila)) {
+                        continue;
+                    }
+
+                    if (! $this->isRangeLocked($unitLockedRanges, $timeDef['start_time'], $timeDef['end_time'])) {
+                        $chips[] = $this->buildSlotChip($unit, $timeDef['start_time'], $timeDef['end_time'], $unitRate);
+                        if (! $isClockStart) {
+                            break;
+                        }
+                    }
+                }
+            }
+
+            $chipsByBusiness[$business->id] = $chips;
+        }
+
+        return $chipsByBusiness;
+    }
+
+    /**
      * Find the first active unit on a business that can fulfill a requested start clock time
      * (and optional end time or duration), respecting the business's daily customer slot cap.
      *
@@ -493,6 +646,7 @@ class SlotAvailabilityService
         string $startTime,
         ?string $endTime = null,
         ?int $durationHours = null,
+        ?int $preferredUnitId = null,
     ): array {
         $normalizedStart = BookingSlot::normalizeTime($startTime);
         $normalizedEnd = ($endTime !== null && $endTime !== '')
@@ -513,8 +667,13 @@ class SlotAvailabilityService
         $targetMinutes = min($requestedMinutes, $maxMinutes);
 
         $matrix = $this->getDailyMatrix($business, $date);
+        $units = $matrix['units'];
 
-        foreach ($matrix['units'] as $unit) {
+        if ($preferredUnitId !== null && $preferredUnitId > 0) {
+            usort($units, static fn (array $a, array $b): int => ((int) $b['id'] === $preferredUnitId ? 1 : 0) <=> ((int) $a['id'] === $preferredUnitId ? 1 : 0));
+        }
+
+        foreach ($units as $unit) {
             $slots = array_values($unit['slots']);
             $startIndex = null;
 
@@ -1350,5 +1509,47 @@ class SlotAvailabilityService
             'units' => $timelineUnits,
             'current_time_indicator' => $indicator,
         ];
+    }
+
+    /**
+     * @return array{
+     *     unit_id: int,
+     *     unit_name: string,
+     *     start_time: string,
+     *     end_time: string,
+     *     time_label: string,
+     *     rate: float,
+     *     price_label: string
+     * }
+     */
+    private function buildSlotChip(BookableUnit $unit, string $startTime, string $endTime, float $rate): array
+    {
+        return [
+            'unit_id' => (int) $unit->id,
+            'unit_name' => (string) $unit->name,
+            'start_time' => $startTime,
+            'end_time' => $endTime,
+            'time_label' => $this->formatCompactTimeRange($startTime, $endTime),
+            'rate' => $rate,
+            'price_label' => $rate <= 0.0 ? 'Free' : '₱'.number_format($rate, 0),
+        ];
+    }
+
+    private function formatCompactTimeRange(string $startTime, string $endTime): string
+    {
+        $start = CarbonImmutable::createFromFormat('H:i:s', BookingSlot::normalizeTime($startTime), 'Asia/Manila');
+        $normalizedEnd = BookingSlot::normalizeTime($endTime);
+        $end = $normalizedEnd === '00:00:00'
+            ? CarbonImmutable::createFromTime(0, 0, 0, 'Asia/Manila')
+            : CarbonImmutable::createFromFormat('H:i:s', $normalizedEnd, 'Asia/Manila');
+
+        $startTimePart = $start->minute === 0 ? $start->format('g') : $start->format('g:i');
+        $endTimePart = $end->minute === 0 ? $end->format('g') : $end->format('g:i');
+
+        if ($start->format('A') === $end->format('A')) {
+            return "{$startTimePart}–{$endTimePart} {$end->format('A')}";
+        }
+
+        return "{$startTimePart} {$start->format('A')}–{$endTimePart} {$end->format('A')}";
     }
 }

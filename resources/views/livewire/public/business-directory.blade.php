@@ -559,6 +559,55 @@
                                                 @endif
                                             </div>
                                         @endif
+
+                                        @php
+                                            $cardChips = $shouldRequireOpen ? ($openSlotChips[$business->id] ?? []) : [];
+                                            $visibleCardChips = array_slice($cardChips, 0, 4);
+                                            $extraChipCount = max(0, count($cardChips) - count($visibleCardChips));
+                                        @endphp
+                                        @if ($visibleCardChips !== [])
+                                            <div class="mt-4 border-t border-myres-border/60 pt-3.5">
+                                                <div class="mb-2 flex items-center justify-between gap-2">
+                                                    <span class="font-mono text-[10px] font-bold tracking-[0.06em] text-myres-open-text uppercase">
+                                                        Open {{ $effectiveTimeLabel ?: 'Slots' }} · Tap to Book
+                                                    </span>
+                                                </div>
+                                                <div class="flex flex-wrap gap-2">
+                                                    @foreach ($visibleCardChips as $chip)
+                                                        @php
+                                                            $chipUrl = route('businesses.show', array_merge(
+                                                                ['business' => $business->slug],
+                                                                $bookingLinkParams,
+                                                                [
+                                                                    'time' => $chip['start_time'],
+                                                                    'end' => $chip['end_time'],
+                                                                    'unit' => $chip['unit_id'],
+                                                                    'autoscroll' => 1,
+                                                                ]
+                                                            )).'#booking-slot-matrix';
+                                                        @endphp
+                                                        <a
+                                                            wire:key="dir-chip-{{ $business->id }}-{{ $chip['unit_id'] }}-{{ $chip['start_time'] }}"
+                                                            href="{{ $chipUrl }}"
+                                                            class="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-myres-accent/30 bg-myres-accent-soft px-3 py-2 text-xs font-bold text-myres-accent transition hover:border-myres-accent hover:bg-myres-accent hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-myres-accent"
+                                                        >
+                                                            <span>{{ $chip['unit_name'] }} · {{ $chip['time_label'] }} · {{ $chip['price_label'] }}</span>
+                                                            <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                                <path d="M5 10h10M11 6l4 4-4 4"/>
+                                                            </svg>
+                                                        </a>
+                                                    @endforeach
+                                                    @if ($extraChipCount > 0)
+                                                        <a
+                                                            href="{{ route('businesses.show', array_merge(['business' => $business->slug], $bookingLinkParams, ['autoscroll' => 1])).'#booking-slot-matrix' }}"
+                                                            class="inline-flex min-h-11 items-center rounded-xl border border-myres-border bg-myres-subtle px-3 py-2 font-mono text-xs font-bold text-myres-charcoal transition hover:border-myres-accent hover:text-myres-accent"
+                                                        >
+                                                            +{{ $extraChipCount }} more
+                                                        </a>
+                                                    @endif
+                                                </div>
+                                            </div>
+                                        @endif
                                     </div>
                                 </div>
 
@@ -632,6 +681,52 @@
                             </div>
                         </div>
                     @endif
+                @elseif ($shouldRequireOpen && $soldOutBusinesses->isNotEmpty())
+                    <div class="mt-6 rounded-[24px] border border-amber-200/80 bg-amber-50/50 p-6 sm:p-8">
+                        <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                            <div>
+                                <span class="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 font-mono text-[11px] font-bold tracking-[0.06em] text-amber-900 uppercase">
+                                    {{ $effectiveTimeLabel ? "{$effectiveTimeLabel} is full" : 'All slots full' }}
+                                </span>
+                                <h3 class="font-display mt-2 text-lg font-bold text-myres-ink sm:text-xl">
+                                    All matching venues are booked for {{ $effectiveTimeLabel ?: 'that time' }} on {{ $selectedDateLabel }}
+                                </h3>
+                                <p class="mt-1 text-sm text-myres-muted">
+                                    Pick a venue below to view other open times or join the waitlist if a slot opens up.
+                                </p>
+                            </div>
+                            <x-myres.button type="button" variant="outline" wire:click="resetFilters" class="shrink-0">
+                                Reset Filters
+                            </x-myres.button>
+                        </div>
+
+                        <div class="mt-5 grid gap-4 md:grid-cols-2">
+                            @foreach ($soldOutBusinesses as $soldOut)
+                                <article wire:key="dir-soldout-main-{{ $soldOut->id }}" class="flex flex-col justify-between gap-4 rounded-[20px] border border-myres-border bg-myres-surface p-5 shadow-[var(--shadow-myres-card)]">
+                                    <div>
+                                        <div class="flex items-start justify-between gap-3">
+                                            <div>
+                                                <span class="font-mono text-[10px] font-bold tracking-[0.08em] text-myres-muted uppercase">
+                                                    {{ $soldOut->categoryWithSportsLabel() }}
+                                                </span>
+                                                <h4 class="font-display mt-1 text-xl font-bold text-myres-ink">{{ $soldOut->name }}</h4>
+                                            </div>
+                                            <x-myres.status-pill variant="waitlist">Full at {{ $effectiveTimeLabel ?: 'Selected Time' }}</x-myres.status-pill>
+                                        </div>
+                                        <p class="mt-1.5 text-sm text-myres-muted">{{ $soldOut->address }}</p>
+                                    </div>
+                                    <x-myres.button
+                                        variant="secondary"
+                                        :href="route('businesses.show', ['business' => $soldOut->slug, 'date' => $effectiveDate, 'autoscroll' => 1]).'#booking-slot-matrix'"
+                                        :arrow="true"
+                                        class="w-full justify-between"
+                                    >
+                                        {{ $effectiveTimeLabel ? "{$effectiveTimeLabel} is full — View other open times / Join Waitlist" : 'View other open times / Join Waitlist' }}
+                                    </x-myres.button>
+                                </article>
+                            @endforeach
+                        </div>
+                    </div>
                 @elseif ($totalActiveBusinesses === 0)
                     <div class="mt-6 rounded-[24px] border border-myres-border bg-myres-cream p-8 text-center sm:p-10">
                         <span class="inline-flex items-center gap-2 rounded-full border border-myres-accent/25 bg-myres-accent-soft px-3.5 py-1 font-mono text-[11px] font-bold tracking-[0.08em] text-myres-accent uppercase">

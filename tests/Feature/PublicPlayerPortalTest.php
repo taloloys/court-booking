@@ -126,13 +126,17 @@ class PublicPlayerPortalTest extends TestCase
             ->assertSee('Ormoc Pickleball Hub')
             ->assertSee('Matched · Details:')
             ->assertDontSee('Atelier Glow Salon')
-            // Typo-tolerant "Did you mean" suggestion & 1-click apply
+            // Sport typo tolerance directly matches Pickleball
             ->set('search', 'pikleball')
+            ->assertSee('Ormoc Pickleball Hub')
+            ->assertDontSee('No matching businesses found')
+            // Typo-tolerant "Did you mean" suggestion & 1-click apply for venue name typos
+            ->set('search', 'atlier')
             ->assertSee('No matching businesses found')
             ->assertSee('Did you mean:')
-            ->assertSee('Ormoc Pickleball Hub')
-            ->call('applySuggestedSearch', 'Ormoc Pickleball Hub')
-            ->assertSee('Ormoc Pickleball Hub')
+            ->assertSee('Atelier Glow Salon')
+            ->call('applySuggestedSearch', 'Atelier Glow Salon')
+            ->assertSee('Atelier Glow Salon')
             ->assertDontSee('No matching businesses found')
             // Natural time + date query (7pm tomorrow: only sports open until 10pm; salon closes at 6pm)
             ->set('search', '7pm tomorrow')
@@ -492,15 +496,23 @@ class PublicPlayerPortalTest extends TestCase
             ['bookable_unit_id' => $busyCourt->id, 'date' => $targetIso, 'start_time' => '15:00:00'],
         ]);
 
-        // Natural range search "2-5pm on Dec. XX, YYYY" + Search button submit
+        // Natural range search "2-5pm on Dec. XX, YYYY" filters while typing and auto-redirects on Search submit (1 match)
         Livewire::test(BusinessDirectory::class)
             ->set('search', "2-5pm on {$targetMonthLabel}")
-            ->call('submitSearch')
-            ->assertDispatched('directory-search-submitted')
             ->assertSee('Ormoc Open Arena')
             ->assertSee('2:00 PM – 5:00 PM')
-            ->assertSee('Reserve Now')
             ->assertDontSee('Mid-Slot Busy Arena')
+            ->call('submitSearch')
+            ->assertRedirect(route('businesses.show', [
+                'business' => $openArena->slug,
+                'date' => $targetIso,
+                'time' => '14:00:00',
+                'end' => '17:00:00',
+                'autoscroll' => 1,
+                'unit' => $openCourt->id,
+            ]).'#booking-slot-matrix');
+
+        Livewire::test(BusinessDirectory::class)
             // Numeric date search "2pm on MM-DD-YYYY" finds both since 2-3pm is open on both
             ->set('search', "2pm on {$targetNumericLabel}")
             ->assertSee('Ormoc Open Arena')
@@ -698,7 +710,8 @@ class PublicPlayerPortalTest extends TestCase
         Livewire::test(BusinessDirectory::class)
             ->call('selectDate', $tomorrow)
             ->set('search', 'Pickleball 4pm-5pm')
-            ->assertSee('No matching businesses found')
+            ->assertSee('Leyte Rally Pickleball Club')
+            ->assertSee('4:00 PM – 5:00 PM is full — View other open times / Join Waitlist')
             ->assertDontSee('SmashZone Badminton Center');
     }
 }

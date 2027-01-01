@@ -296,6 +296,18 @@ class DirectorySearchParser
             $working = SportType::stripMatchedPhrases($working);
         }
 
+        // 5c. Light typo-matching for single-word sport keywords (e.g. "Badmintion", "Picleball")
+        $fuzzySportMatches = SportType::fuzzyMatchedTokensInQuery($working);
+        if ($fuzzySportMatches !== []) {
+            foreach ($fuzzySportMatches as $fuzzyMatch) {
+                if (! in_array($fuzzyMatch['value'], $detectedSportTypes, true)) {
+                    $detectedSportTypes[] = $fuzzyMatch['value'];
+                }
+                $tokenPattern = '/\b'.preg_quote($fuzzyMatch['token'], '/').'\b/i';
+                $working = preg_replace($tokenPattern, ' ', $working) ?? $working;
+            }
+        }
+
         // Remove dangling connector words only when a date, time, or duration was extracted
         if ($detectedDate !== null || $detectedTime !== null || $detectedDurationHours !== null) {
             $working = preg_replace('/\b(?:on|at|for|from)\b/i', ' ', $working) ?? $working;

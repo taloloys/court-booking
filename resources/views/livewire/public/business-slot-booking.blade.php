@@ -2,6 +2,9 @@
     wire:poll.8s
     x-on:keydown.escape.window="$wire.closeWaitlistSheet(); $wire.closeMobileBookingSheet();"
     x-on:scroll-to-booking-matrix.window="document.getElementById('booking-slot-matrix')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })"
+    @if ($autoScrollToSlots === 1 || $requestedTime !== '')
+        x-init="setTimeout(() => { document.getElementById('booking-slot-matrix')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); }, 80)"
+    @endif
 >
     {{-- Business Header Strip (Smoked Espresso & Champagne) --}}
     <section data-hero-spotlight class="myres-hero-band relative overflow-hidden text-white">

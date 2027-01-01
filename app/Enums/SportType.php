@@ -250,6 +250,80 @@ enum SportType: string
     }
 
     /**
+     * Light typo-matching for single-word sport keywords (e.g. "Badmintion" -> Badminton,
+     * "Picleball" -> Pickleball) so minor spelling mistakes still resolve cleanly.
+     *
+     * @return array<int, array{value: string, token: string}>
+     */
+    public static function fuzzyMatchedTokensInQuery(string $query): array
+    {
+        if (trim($query) === '') {
+            return [];
+        }
+
+        preg_match_all('/\b[a-zA-Z]{5,40}\b/', $query, $tokenMatches);
+        $tokens = $tokenMatches[0] ?? [];
+        if ($tokens === []) {
+            return [];
+        }
+
+        $matches = [];
+        $seenValues = [];
+
+        foreach ($tokens as $rawToken) {
+            $needle = mb_strtolower($rawToken);
+            $candidates = [$needle];
+            if (mb_strlen($needle) >= 6 && str_ends_with($needle, 's')) {
+                $candidates[] = mb_substr($needle, 0, -1);
+            }
+
+            $bestCase = null;
+            $bestDistance = PHP_INT_MAX;
+            $bestPercent = 0.0;
+
+            foreach (self::cases() as $case) {
+                foreach ($case->singleTokenKeywords() as $keyword) {
+                    $maxDistance = mb_strlen($keyword) >= 7 ? 2 : 1;
+
+                    foreach ($candidates as $candidate) {
+                        if (abs(mb_strlen($candidate) - mb_strlen($keyword)) > $maxDistance) {
+                            continue;
+                        }
+
+                        $distance = levenshtein($candidate, $keyword);
+                        if ($distance === 0 || $distance > $maxDistance) {
+                            continue;
+                        }
+
+                        similar_text($candidate, $keyword, $percent);
+                        if ($percent < 70.0) {
+                            continue;
+                        }
+
+                        if ($distance < $bestDistance || ($distance === $bestDistance && $percent > $bestPercent)) {
+                            $bestDistance = $distance;
+                            $bestPercent = $percent;
+                            $bestCase = $case;
+                        }
+                    }
+                }
+            }
+
+            if ($bestCase !== null) {
+                if (! isset($seenValues[$bestCase->value])) {
+                    $seenValues[$bestCase->value] = true;
+                    $matches[] = [
+                        'value' => $bestCase->value,
+                        'token' => $rawToken,
+                    ];
+                }
+            }
+        }
+
+        return $matches;
+    }
+
+    /**
      * Infer sport type values from existing business/unit text (used for safe legacy backfill).
      *
      * @return array<int, string>

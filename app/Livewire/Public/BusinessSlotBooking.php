@@ -50,6 +50,12 @@ class BusinessSlotBooking extends Component
     #[Url(as: 'hours', except: 0)]
     public int $requestedHours = 0;
 
+    #[Url(as: 'unit', except: 0)]
+    public int $requestedUnitId = 0;
+
+    #[Url(as: 'autoscroll', except: 0)]
+    public int $autoScrollToSlots = 0;
+
     public ?string $preselectedNotice = null;
 
     public string $unitFilter = 'all';
@@ -1406,6 +1412,7 @@ class BusinessSlotBooking extends Component
             $normalizedStart,
             $normalizedEnd,
             $hours,
+            $this->requestedUnitId > 0 ? $this->requestedUnitId : null,
         );
 
         if ($match['matched']) {

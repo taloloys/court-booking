@@ -11,6 +11,7 @@ use App\Services\DirectorySearchParser;
 use App\Services\SlotAvailabilityService;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Collection;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
@@ -79,13 +80,51 @@ class BusinessDirectory extends Component
         $this->visibleLimit = self::PER_PAGE;
     }
 
-    public function submitSearch(): void
-    {
+    public function submitSearch(
+        SlotAvailabilityService $availabilityService,
+        DirectorySearchParser $searchParser,
+        BusinessCategoryService $categoryService,
+    ): mixed {
         $this->search = trim($this->search);
         $this->dateManuallyOverridden = false;
         $this->syncDropdownsWithNaturalSearch();
         $this->visibleLimit = self::PER_PAGE;
+
+        $hasSearchIntent = $this->search !== ''
+            || $this->category !== 'all'
+            || $this->sportFilter !== 'all'
+            || $this->roomTypeFilter !== 'all'
+            || $this->timeFilter !== 'all'
+            || $this->durationHours > 0;
+
+        if ($hasSearchIntent) {
+            $state = $this->resolveDirectoryState($availabilityService, $searchParser, $categoryService);
+            if ($state['businesses']->count() === 1) {
+                /** @var Business $onlyBusiness */
+                $onlyBusiness = $state['businesses']->first();
+                $canBookOnline = $onlyBusiness->hasActiveSubscription()
+                    && ($onlyBusiness->hasOnlinePaymentConfigured() || $onlyBusiness->startingRate() <= 0.0);
+
+                if ($canBookOnline && ($state['shouldRequireOpen'] || $this->search !== '')) {
+                    $params = array_merge(
+                        ['business' => $onlyBusiness->slug],
+                        $state['bookingLinkParams'],
+                        ['autoscroll' => 1],
+                    );
+
+                    $chips = $state['openSlotChips'][$onlyBusiness->id] ?? [];
+                    if ($chips !== []) {
+                        $params['unit'] = $chips[0]['unit_id'];
+                    }
+
+                    return $this->redirect(route('businesses.show', $params).'#booking-slot-matrix', navigate: false);
+                }
+            }
+        }
+
         $this->dispatch('directory-search-submitted');
+
+        return null;
     }
 
     public function updatedSearch(): void
@@ -253,13 +292,6 @@ class BusinessDirectory extends Component
         DirectorySearchParser $searchParser,
         BusinessCategoryService $categoryService,
     ): View {
-        $today = CarbonImmutable::now('Asia/Manila')->startOfDay();
-        $minDate = $today->toDateString();
-        $maxDate = $today->addDays(14)->toDateString();
-
-        $selectedDate = $this->resolveValidDate($this->date);
-        $this->date = $selectedDate === $minDate ? '' : $selectedDate;
-
         $activeCategories = $categoryService->active();
         $showcaseCategories = $categoryService->showcase();
 
@@ -298,8 +330,114 @@ class BusinessDirectory extends Component
 
         $availableSportTypes = array_values(array_filter(
             SportType::cases(),
-            static fn (SportType $case): bool => in_array($case->value, $presentSportTypeValues, true),
+            static fn (RoomType|SportType $case): bool => in_array($case->value, $presentSportTypeValues, true),
         ));
+
+        $state = $this->resolveDirectoryState($availabilityService, $searchParser, $categoryService, $totalActiveBusinesses);
+
+        $businesses = $state['businesses'];
+        $soldOutBusinesses = $state['soldOutBusinesses'];
+        $parsedSearch = $state['parsedSearch'];
+
+        $didYouMeanSuggestions = [];
+        if ($parsedSearch['keywords'] !== [] && $businesses->isEmpty() && $soldOutBusinesses->isEmpty()) {
+            $allActive = Business::query()->active()->with(['businessCategory', 'activeUnits'])->orderBy('name')->get();
+            $didYouMeanSuggestions = $searchParser->suggestCorrections($parsedSearch['keywords'], $allActive, 3);
+        }
+
+        $totalMatchedBusinesses = $businesses->count();
+        $visibleBusinesses = $businesses->take(max(self::PER_PAGE, $this->visibleLimit))->values();
+        $remainingBusinessesCount = max(0, $totalMatchedBusinesses - $visibleBusinesses->count());
+        $canShowLess = $this->visibleLimit > self::PER_PAGE && $totalMatchedBusinesses > self::PER_PAGE;
+
+        $matchReasons = [];
+        if (($parsedSearch['keywords'] !== [] || $parsedSearch['detected_room_types'] !== [] || $parsedSearch['detected_sport_types'] !== []) && ($visibleBusinesses->isNotEmpty() || $soldOutBusinesses->isNotEmpty())) {
+            foreach ($visibleBusinesses->concat($soldOutBusinesses) as $business) {
+                $reason = $searchParser->buildMatchReason(
+                    $business,
+                    $parsedSearch['keywords'],
+                    $parsedSearch['detected_room_types'],
+                    $parsedSearch['detected_sport_types'],
+                );
+                if ($reason !== null) {
+                    $matchReasons[$business->id] = $reason;
+                }
+            }
+        }
+
+        $effectiveTimeLabel = $this->formatEffectiveTimeLabel(
+            $state['effectiveTimeFilter'],
+            $state['effectiveEndTime'],
+            $state['effectiveDurationHours'],
+        );
+
+        return view('livewire.public.business-directory', [
+            'businesses' => $visibleBusinesses,
+            'soldOutBusinesses' => $soldOutBusinesses,
+            'openSlotChips' => $state['openSlotChips'],
+            'shouldRequireOpen' => $state['shouldRequireOpen'],
+            'totalMatchedBusinesses' => $totalMatchedBusinesses,
+            'remainingBusinessesCount' => $remainingBusinessesCount,
+            'canShowLess' => $canShowLess,
+            'totalActiveBusinesses' => $totalActiveBusinesses,
+            'activeCountsByCategoryId' => $activeCountsByCategoryId,
+            'openCounts' => $state['openCounts'],
+            'minDate' => $state['minDate'],
+            'maxDate' => $state['maxDate'],
+            'selectedDate' => $state['selectedDate'],
+            'effectiveDate' => $state['effectiveDate'],
+            'effectiveTimeFilter' => $state['effectiveTimeFilter'],
+            'effectiveEndTime' => $state['effectiveEndTime'],
+            'effectiveDurationHours' => $state['effectiveDurationHours'],
+            'effectiveTimeLabel' => $effectiveTimeLabel,
+            'isExplicitRange' => $state['isExplicitRange'],
+            'bookingLinkParams' => $state['bookingLinkParams'],
+            'timeOptions' => $this->timeFilterOptions(),
+            'parsedSearch' => $parsedSearch,
+            'matchReasons' => $matchReasons,
+            'didYouMeanSuggestions' => $didYouMeanSuggestions,
+            'quickSearches' => ['Court 2-5pm tomorrow', 'Salon', 'Clinic', 'Studio', '2pm tomorrow', 'Free Water'],
+            'categories' => $activeCategories,
+            'availableRoomTypes' => $availableRoomTypes,
+            'availableSportTypes' => $availableSportTypes,
+            'showcaseCategories' => $showcaseCategories,
+            'selectedDateLabel' => CarbonImmutable::parse($state['effectiveDate'], 'Asia/Manila')->format('D, M j, Y'),
+        ]);
+    }
+
+    /**
+     * @return array{
+     *     minDate: string,
+     *     maxDate: string,
+     *     selectedDate: string,
+     *     effectiveDate: string,
+     *     effectiveTimeFilter: string,
+     *     effectiveEndTime: ?string,
+     *     effectiveDurationHours: ?int,
+     *     isExplicitRange: bool,
+     *     shouldRequireOpen: bool,
+     *     parsedSearch: array<string, mixed>,
+     *     businesses: Collection<int, Business>,
+     *     soldOutBusinesses: Collection<int, Business>,
+     *     openCounts: array<int, int>,
+     *     openSlotChips: array<int, array<int, array<string, mixed>>>,
+     *     bookingLinkParams: array<string, mixed>
+     * }
+     */
+    private function resolveDirectoryState(
+        SlotAvailabilityService $availabilityService,
+        DirectorySearchParser $searchParser,
+        BusinessCategoryService $categoryService,
+        ?int $totalActiveBusinesses = null,
+    ): array {
+        $today = CarbonImmutable::now('Asia/Manila')->startOfDay();
+        $minDate = $today->toDateString();
+        $maxDate = $today->addDays(14)->toDateString();
+
+        $selectedDate = $this->resolveValidDate($this->date);
+        $this->date = $selectedDate === $minDate ? '' : $selectedDate;
+
+        $totalActiveBusinesses ??= Business::query()->active()->count();
 
         $parsedSearch = $searchParser->parse($this->search, $today, 14);
         $effectiveDate = $this->dateManuallyOverridden
@@ -332,11 +470,13 @@ class BusinessDirectory extends Component
 
         $isClockTimeSelected = preg_match('/^\d{2}:\d{2}:\d{2}$/', $effectiveTimeFilter) === 1;
         $isExplicitRange = $isClockTimeSelected && $effectiveEndTime !== null;
+        $shouldRequireOpen = $effectiveTimeFilter !== 'all'
+            || ($effectiveDurationHours !== null && $effectiveDurationHours >= 1);
 
         $businesses = collect();
+        $soldOutBusinesses = collect();
         $openCounts = [];
-        $matchReasons = [];
-        $didYouMeanSuggestions = [];
+        $openSlotChips = [];
 
         if ($totalActiveBusinesses > 0) {
             $businessesQuery = Business::query()
@@ -350,6 +490,10 @@ class BusinessDirectory extends Component
                     $businessesQuery->where('business_category_id', $selectedCat->id);
                 }
             }
+
+            $activeRoomType = $this->roomTypeFilter !== 'all'
+                ? $this->roomTypeFilter
+                : (count($parsedSearch['detected_room_types']) === 1 ? $parsedSearch['detected_room_types'][0] : null);
 
             if ($this->roomTypeFilter !== 'all') {
                 $businessesQuery->whereHas('activeUnits', fn ($q) => $q->where('room_type', $this->roomTypeFilter));
@@ -377,7 +521,6 @@ class BusinessDirectory extends Component
                 $businessesQuery->where(function ($sportQuery) use ($sportVal, $sportSynonyms): void {
                     $sportQuery->whereJsonContains('sport_types', $sportVal);
 
-                    // Gracefully match legacy untagged sports venues whose own name/details/units mention the sport
                     if ($sportSynonyms !== []) {
                         $sportQuery->orWhere(function ($legacyQuery) use ($sportSynonyms): void {
                             $legacyQuery->whereNull('sport_types')
@@ -448,38 +591,29 @@ class BusinessDirectory extends Component
                 $effectiveDurationHours,
             );
 
-            $shouldRequireOpen = $effectiveTimeFilter !== 'all'
-                || ($effectiveDurationHours !== null && $effectiveDurationHours >= 1);
-
             if ($shouldRequireOpen) {
-                $businesses = $businesses
-                    ->filter(fn (Business $b) => ($openCounts[$b->id] ?? 0) > 0
-                        && $b->hasActiveSubscription()
-                        && ($b->hasOnlinePaymentConfigured() || $b->startingRate() <= 0.0))
-                    ->values();
-            }
-
-            if ($parsedSearch['keywords'] !== [] && $businesses->isEmpty()) {
-                $allActive = Business::query()->active()->with(['businessCategory', 'activeUnits'])->orderBy('name')->get();
-                $didYouMeanSuggestions = $searchParser->suggestCorrections($parsedSearch['keywords'], $allActive, 3);
-            }
-        }
-
-        $totalMatchedBusinesses = $businesses->count();
-        $visibleBusinesses = $businesses->take(max(self::PER_PAGE, $this->visibleLimit))->values();
-        $remainingBusinessesCount = max(0, $totalMatchedBusinesses - $visibleBusinesses->count());
-        $canShowLess = $this->visibleLimit > self::PER_PAGE && $totalMatchedBusinesses > self::PER_PAGE;
-
-        if (($parsedSearch['keywords'] !== [] || $parsedSearch['detected_room_types'] !== [] || $parsedSearch['detected_sport_types'] !== []) && $visibleBusinesses->isNotEmpty()) {
-            foreach ($visibleBusinesses as $business) {
-                $reason = $searchParser->buildMatchReason(
-                    $business,
-                    $parsedSearch['keywords'],
-                    $parsedSearch['detected_room_types'],
-                    $parsedSearch['detected_sport_types'],
+                $bookable = $businesses->filter(
+                    fn (Business $b): bool => $b->hasActiveSubscription()
+                        && ($b->hasOnlinePaymentConfigured() || $b->startingRate() <= 0.0)
                 );
-                if ($reason !== null) {
-                    $matchReasons[$business->id] = $reason;
+
+                $soldOutBusinesses = $bookable
+                    ->filter(fn (Business $b): bool => ($openCounts[$b->id] ?? 0) === 0)
+                    ->values();
+
+                $businesses = $bookable
+                    ->filter(fn (Business $b): bool => ($openCounts[$b->id] ?? 0) > 0)
+                    ->values();
+
+                if ($businesses->isNotEmpty()) {
+                    $openSlotChips = $availabilityService->getOpenSlotChipsByBusinessForDate(
+                        $businesses,
+                        $effectiveDate,
+                        $effectiveTimeFilter,
+                        $effectiveEndTime,
+                        $effectiveDurationHours,
+                        $activeRoomType,
+                    );
                 }
             }
         }
@@ -499,16 +633,7 @@ class BusinessDirectory extends Component
             $bookingLinkParams['room_type'] = $parsedSearch['detected_room_types'][0];
         }
 
-        $effectiveTimeLabel = $this->formatEffectiveTimeLabel($effectiveTimeFilter, $effectiveEndTime, $effectiveDurationHours);
-
-        return view('livewire.public.business-directory', [
-            'businesses' => $visibleBusinesses,
-            'totalMatchedBusinesses' => $totalMatchedBusinesses,
-            'remainingBusinessesCount' => $remainingBusinessesCount,
-            'canShowLess' => $canShowLess,
-            'totalActiveBusinesses' => $totalActiveBusinesses,
-            'activeCountsByCategoryId' => $activeCountsByCategoryId,
-            'openCounts' => $openCounts,
+        return [
             'minDate' => $minDate,
             'maxDate' => $maxDate,
             'selectedDate' => $selectedDate,
@@ -516,20 +641,15 @@ class BusinessDirectory extends Component
             'effectiveTimeFilter' => $effectiveTimeFilter,
             'effectiveEndTime' => $effectiveEndTime,
             'effectiveDurationHours' => $effectiveDurationHours,
-            'effectiveTimeLabel' => $effectiveTimeLabel,
             'isExplicitRange' => $isExplicitRange,
-            'bookingLinkParams' => $bookingLinkParams,
-            'timeOptions' => $this->timeFilterOptions(),
+            'shouldRequireOpen' => $shouldRequireOpen,
             'parsedSearch' => $parsedSearch,
-            'matchReasons' => $matchReasons,
-            'didYouMeanSuggestions' => $didYouMeanSuggestions,
-            'quickSearches' => ['Court 2-5pm tomorrow', 'Salon', 'Clinic', 'Studio', '2pm tomorrow', 'Free Water'],
-            'categories' => $activeCategories,
-            'availableRoomTypes' => $availableRoomTypes,
-            'availableSportTypes' => $availableSportTypes,
-            'showcaseCategories' => $showcaseCategories,
-            'selectedDateLabel' => CarbonImmutable::parse($effectiveDate, 'Asia/Manila')->format('D, M j, Y'),
-        ]);
+            'businesses' => $businesses,
+            'soldOutBusinesses' => $soldOutBusinesses,
+            'openCounts' => $openCounts,
+            'openSlotChips' => $openSlotChips,
+            'bookingLinkParams' => $bookingLinkParams,
+        ];
     }
 
     /**
