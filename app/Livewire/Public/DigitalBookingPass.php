@@ -46,6 +46,8 @@ class DigitalBookingPass extends Component
 
     public mixed $paymentProof = null;
 
+    public string $paymentProofNote = '';
+
     public ?string $paymentSuccess = null;
 
     // Schedule Move (1-Hour Cutoff)
@@ -130,6 +132,7 @@ class DigitalBookingPass extends Component
         $this->validate([
             'selectedPaymentMethod' => ['required', 'string', Rule::in(PaymentMethod::publicOnlineValues())],
             'paymentProof' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'paymentProofNote' => ['nullable', 'string', 'max:500'],
         ], [
             'selectedPaymentMethod.required' => 'Select a payment method to submit your payment proof.',
             'paymentProof.required' => 'Upload a screenshot of your payment receipt.',
@@ -177,6 +180,7 @@ class DigitalBookingPass extends Component
                 booking: $this->booking,
                 proofPath: $storedPath,
                 paymentMethod: $chosenMethod,
+                paymentProofNote: $this->paymentProofNote,
             );
 
             if ($previousProofPath !== null && $previousProofPath !== $storedPath) {
@@ -184,6 +188,7 @@ class DigitalBookingPass extends Component
             }
 
             $this->paymentProof = null;
+            $this->paymentProofNote = '';
             if ($this->booking->status === BookingStatus::Confirmed) {
                 $this->paymentSuccess = 'Receipt uploaded! Your reservation is auto-accepted and your Check-In QR is now unlocked (verified on-site).';
                 $this->dispatch('myres-toast', message: 'Booking confirmed! Check-In QR unlocked.');

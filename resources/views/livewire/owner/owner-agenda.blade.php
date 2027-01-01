@@ -993,6 +993,18 @@
                                         @endif
                                     </div>
                                     <p class="mt-0.5 font-mono text-[11px] text-myres-muted">{{ $iab['booking_code'] }} · {{ $iab['phone'] }}</p>
+                                    @if (! empty($iab['special_instructions']))
+                                        <div class="mt-2.5 rounded-xl border border-myres-accent/25 bg-myres-accent-soft/65 px-3 py-2 text-xs text-myres-charcoal">
+                                            <span class="font-mono text-[10px] font-bold tracking-wider text-myres-accent uppercase">Special Instructions</span>
+                                            <p class="mt-0.5 leading-snug">{{ $iab['special_instructions'] }}</p>
+                                        </div>
+                                    @endif
+                                    @if (! empty($iab['payment_proof_note']))
+                                        <div class="mt-2 rounded-xl border border-slot-waitlist-border bg-slot-waitlist-bg/70 px-3 py-2 text-xs text-slot-waitlist-fg">
+                                            <span class="font-mono text-[10px] font-bold tracking-wider uppercase">Payment Note</span>
+                                            <p class="mt-0.5 leading-snug">{{ $iab['payment_proof_note'] }}</p>
+                                        </div>
+                                    @endif
                                     @if (! empty($iab['is_consumable']) && ($iab['consumable_credit'] ?? 0) > 0)
                                         <div class="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
                                             <span class="inline-flex items-center rounded-full bg-slot-available-bg px-2.5 py-0.5 font-mono font-bold text-slot-available-fg tabular-nums">
@@ -1156,6 +1168,18 @@
                                                     <span>Awaiting receipt screenshot</span>
                                                 @endif
                                             </div>
+                                            @if (! empty($item['booking']['payment_proof_note']))
+                                                <div class="mt-2 rounded-xl border border-slot-waitlist-border bg-myres-surface/90 px-2.5 py-2 text-[11px] text-myres-charcoal">
+                                                    <span class="font-mono text-[10px] font-bold text-slot-waitlist-fg uppercase">Payment Note:</span>
+                                                    <span>{{ $item['booking']['payment_proof_note'] }}</span>
+                                                </div>
+                                            @endif
+                                            @if (! empty($item['booking']['special_instructions']))
+                                                <div class="mt-1.5 rounded-xl border border-myres-accent/25 bg-myres-accent-soft/60 px-2.5 py-2 text-[11px] text-myres-charcoal">
+                                                    <span class="font-mono text-[10px] font-bold text-myres-accent uppercase">Booking Note:</span>
+                                                    <span>{{ $item['booking']['special_instructions'] }}</span>
+                                                </div>
+                                            @endif
                                             <div class="mt-2.5 flex gap-2">
                                                 <button type="button" wire:click="approvePayment({{ $item['booking']['id'] }})" class="min-h-11 flex-1 cursor-pointer rounded-[12px] bg-myres-accent px-3 text-xs font-bold text-white hover:bg-myres-accent-hover">
                                                     Approve

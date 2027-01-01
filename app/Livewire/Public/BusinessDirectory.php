@@ -48,6 +48,18 @@ class BusinessDirectory extends Component
 
     public bool $dateManuallyOverridden = false;
 
+    public ?int $contactBusinessId = null;
+
+    public function openContactModal(int $businessId): void
+    {
+        $this->contactBusinessId = $businessId;
+    }
+
+    public function closeContactModal(): void
+    {
+        $this->contactBusinessId = null;
+    }
+
     public function mount(BusinessCategoryService $categoryService): void
     {
         if ($this->category !== 'all') {
@@ -373,6 +385,9 @@ class BusinessDirectory extends Component
 
         return view('livewire.public.business-directory', [
             'businesses' => $visibleBusinesses,
+            'contactBusiness' => $this->contactBusinessId !== null
+                ? Business::query()->active()->find($this->contactBusinessId)
+                : null,
             'soldOutBusinesses' => $soldOutBusinesses,
             'openSlotChips' => $state['openSlotChips'],
             'shouldRequireOpen' => $state['shouldRequireOpen'],

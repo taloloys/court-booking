@@ -150,6 +150,7 @@ class StayBookingService
         string $customerName,
         string $phone,
         PaymentMethod $paymentMethod = PaymentMethod::GCash,
+        ?string $specialInstructions = null,
     ): Booking {
         if (! $business->supportsBookingMode(PricingModel::ShortTime)) {
             throw new InvalidSlotRequestException("{$business->name} does not accept Short-Time package bookings.");
@@ -186,6 +187,7 @@ class StayBookingService
             phone: $phone,
             paymentMethod: $paymentMethod,
             package: $package,
+            specialInstructions: $specialInstructions,
         );
     }
 
@@ -200,6 +202,7 @@ class StayBookingService
         string $customerName,
         string $phone,
         PaymentMethod $paymentMethod = PaymentMethod::GCash,
+        ?string $specialInstructions = null,
     ): Booking {
         if (! $business->supportsBookingMode(PricingModel::PerDay)) {
             throw new InvalidSlotRequestException("{$business->name} does not accept Per-Day room bookings.");
@@ -242,6 +245,7 @@ class StayBookingService
             customerName: $customerName,
             phone: $phone,
             paymentMethod: $paymentMethod,
+            specialInstructions: $specialInstructions,
         );
     }
 
@@ -256,6 +260,7 @@ class StayBookingService
         string $customerName,
         string $phone,
         PaymentMethod $paymentMethod = PaymentMethod::GCash,
+        ?string $specialInstructions = null,
     ): Booking {
         if (! $business->supportsBookingMode(PricingModel::PerMonth)) {
             throw new InvalidSlotRequestException("{$business->name} does not accept Monthly bookings.");
@@ -292,6 +297,7 @@ class StayBookingService
             customerName: $customerName,
             phone: $phone,
             paymentMethod: $paymentMethod,
+            specialInstructions: $specialInstructions,
         );
     }
 
@@ -778,6 +784,7 @@ class StayBookingService
         string $phone,
         PaymentMethod $paymentMethod,
         ?UnitRatePackage $package = null,
+        ?string $specialInstructions = null,
     ): Booking {
         if (! $business->isAcceptingPublicBookings()) {
             throw new InvalidSlotRequestException('This business is currently not accepting online reservations.');
@@ -793,6 +800,8 @@ class StayBookingService
         }
 
         $normalizedPhone = PhoneNormalizer::normalize($phone);
+        $cleanInstructions = $specialInstructions !== null ? mb_substr(trim($specialInstructions), 0, 500) : '';
+        $cleanInstructions = $cleanInstructions !== '' ? $cleanInstructions : null;
         $isFreeReservation = $totalAmount <= 0.0;
 
         if (! $isFreeReservation) {
@@ -824,6 +833,7 @@ class StayBookingService
                 $isFreeReservation,
                 $cleanName,
                 $normalizedPhone,
+                $cleanInstructions,
                 $paymentMethod,
                 $segments,
             ): Booking {
@@ -850,6 +860,7 @@ class StayBookingService
                     'business_id' => $business->id,
                     'customer_name' => $cleanName,
                     'phone' => $normalizedPhone,
+                    'special_instructions' => $cleanInstructions,
                     'booking_type' => BookingType::Standard,
                     'booking_mode' => $mode,
                     'unit_rate_package_id' => $package?->id,

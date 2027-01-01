@@ -226,6 +226,23 @@
                                     <p class="mt-1.5 text-xs font-semibold text-slot-danger-fg">{{ $message }}</p>
                                 @enderror
                             </div>
+
+                            <div>
+                                <label for="pass-proof-note" class="block text-sm font-semibold text-myres-charcoal">
+                                    Message to Staff / Payment Note <span class="font-normal text-myres-muted">(Optional)</span>
+                                </label>
+                                <textarea
+                                    id="pass-proof-note"
+                                    rows="2"
+                                    maxlength="500"
+                                    wire:model="paymentProofNote"
+                                    placeholder="e.g., This is a partial payment; I will pay the remaining balance upon arrival."
+                                    class="mt-1.5 w-full rounded-xl border border-myres-border bg-myres-surface px-3.5 py-2.5 text-sm text-myres-charcoal placeholder:text-myres-muted/55 focus:border-myres-accent focus:outline-none"
+                                ></textarea>
+                                @error('paymentProofNote')
+                                    <p class="mt-1 text-xs font-semibold text-slot-danger-fg">{{ $message }}</p>
+                                @enderror
+                            </div>
                             <x-myres.button type="submit" variant="primary" :arrow="true" class="w-full justify-between" wire:loading.attr="disabled" wire:target="submitPaymentProof,paymentProof">
                                 <span wire:loading.remove wire:target="submitPaymentProof,paymentProof">
                                     {{ $booking->business?->auto_confirm_bookings ? 'Upload Receipt & Unlock Check-In QR' : ($booking->payment_submitted_at ? 'Replace Receipt Screenshot' : 'Upload Receipt for Approval') }}
@@ -698,4 +715,8 @@
             </div>
         </article>
     </section>
+
+    @if ($booking->business)
+        <livewire:public.business-chat-widget :business="$booking->business" :booking="$booking" :wire:key="'chat-pass-'.$booking->id" />
+    @endif
 </div>

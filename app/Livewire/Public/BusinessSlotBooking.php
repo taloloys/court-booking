@@ -96,6 +96,8 @@ class BusinessSlotBooking extends Component
 
     public string $customerPhone = '';
 
+    public string $specialInstructions = '';
+
     public string $paymentMethod = 'gcash';
 
     public bool $showMobileBookingSheet = false;
@@ -349,6 +351,7 @@ class BusinessSlotBooking extends Component
                     customerName: $this->customerName,
                     phone: $this->customerPhone,
                     paymentMethod: $method,
+                    specialInstructions: $this->specialInstructions,
                 );
             } elseif ($this->activeBookingMode === 'per_day') {
                 $booking = $stayService->bookPerDayStay(
@@ -359,6 +362,7 @@ class BusinessSlotBooking extends Component
                     customerName: $this->customerName,
                     phone: $this->customerPhone,
                     paymentMethod: $method,
+                    specialInstructions: $this->specialInstructions,
                 );
             } elseif ($this->activeBookingMode === 'per_month') {
                 $booking = $stayService->bookMonthlyStay(
@@ -369,6 +373,7 @@ class BusinessSlotBooking extends Component
                     customerName: $this->customerName,
                     phone: $this->customerPhone,
                     paymentMethod: $method,
+                    specialInstructions: $this->specialInstructions,
                 );
             } else {
                 $this->bookingError = 'Unsupported reservation mode.';
@@ -686,6 +691,7 @@ class BusinessSlotBooking extends Component
                 phone: $this->customerPhone,
                 requestedSlots: $requestedSlots,
                 paymentMethod: $method,
+                specialInstructions: $this->specialInstructions,
             );
 
             $presenceService->clearViewer($this->business->id, $this->date, $this->resolveViewerToken());

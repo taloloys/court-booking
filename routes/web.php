@@ -10,11 +10,13 @@ use App\Http\Controllers\Public\PaymentQrController;
 use App\Http\Controllers\Public\ShowroomPhotoController;
 use App\Livewire\Account\UserProfile;
 use App\Livewire\Admin\AdminDashboard;
+use App\Livewire\Admin\AdminMessages;
 use App\Livewire\Admin\AdminReports;
 use App\Livewire\Admin\BusinessManager;
 use App\Livewire\Admin\CategoryManager;
 use App\Livewire\Owner\OwnerAgenda;
 use App\Livewire\Owner\OwnerCheckIn;
+use App\Livewire\Owner\OwnerMessages;
 use App\Livewire\Owner\OwnerPayments;
 use App\Livewire\Owner\OwnerReports;
 use App\Livewire\Owner\OwnerSessionConsole;
@@ -109,6 +111,7 @@ Route::prefix('owner')
             Route::livewire('/check-in', OwnerCheckIn::class)
                 ->middleware('staff.permission:check_in')
                 ->name('check-in');
+            Route::livewire('/messages', OwnerMessages::class)->name('messages');
             Route::livewire('/sessions', OwnerSessions::class)
                 ->middleware('staff.permission:host_open_play')
                 ->name('sessions');
@@ -138,6 +141,7 @@ Route::prefix('admin')
         Route::livewire('/businesses', BusinessManager::class)->name('businesses');
         Route::livewire('/categories', CategoryManager::class)->name('categories');
         Route::livewire('/reports', AdminReports::class)->name('reports');
+        Route::livewire('/messages', AdminMessages::class)->name('messages');
         Route::livewire('/profile', UserProfile::class)->name('profile');
         Route::get('/subscription-payments/{payment}/proof', [SubscriptionPaymentProofController::class, 'show'])
             ->name('subscription-payments.proof');

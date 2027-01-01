@@ -1204,6 +1204,23 @@
                             @enderror
                         </div>
 
+                        <div>
+                            <label for="booking-special-instructions" class="block text-xs font-semibold text-myres-charcoal">
+                                Special Instructions <span class="font-normal text-myres-muted">(Optional)</span>
+                            </label>
+                            <textarea
+                                id="booking-special-instructions"
+                                rows="2"
+                                maxlength="500"
+                                wire:model="specialInstructions"
+                                placeholder="e.g., Need 2 extra rackets, arriving 10 mins early, or room preference"
+                                class="mt-1.5 w-full rounded-xl border border-myres-border bg-myres-subtle px-3.5 py-2.5 text-sm text-myres-charcoal placeholder:text-myres-muted/55 focus:border-myres-accent focus:bg-myres-surface focus:outline-none"
+                            ></textarea>
+                            @error('specialInstructions')
+                                <p class="mt-1 text-xs font-semibold text-slot-danger-fg">{{ $message }}</p>
+                            @enderror
+                        </div>
+
                         @if (! $isFreeSelection && count($acceptedMethods) > 0)
                             <div>
                                 <span class="block text-xs font-semibold text-myres-charcoal">Payment Method (Direct to Business)</span>
@@ -1484,6 +1501,11 @@
                                 <input id="stay-customer-phone" type="tel" inputmode="numeric" pattern="09[0-9]{9}" minlength="11" maxlength="20" data-digits-only data-ph-mobile wire:model="customerPhone" required title="Enter an 11-digit Philippine mobile number starting with 09 (e.g. 09175550194)" placeholder="09175550194" class="mt-1 min-h-12 w-full rounded-xl border border-myres-border bg-myres-subtle px-3.5 font-mono text-sm">
                                 @error('customerPhone') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
                             </div>
+                            <div>
+                                <label for="stay-special-instructions" class="block text-xs font-semibold text-myres-charcoal">Special Instructions <span class="font-normal text-myres-muted">(Optional)</span></label>
+                                <textarea id="stay-special-instructions" rows="2" maxlength="500" wire:model="specialInstructions" placeholder="e.g., Late check-in around 9 PM, extra pillow, or special request" class="mt-1 w-full rounded-xl border border-myres-border bg-myres-subtle px-3.5 py-2 text-sm text-myres-charcoal placeholder:text-myres-muted/55 focus:border-myres-accent focus:bg-myres-surface focus:outline-none"></textarea>
+                                @error('specialInstructions') <p class="mt-1 text-xs text-slot-danger-fg">{{ $message }}</p> @enderror
+                            </div>
 
                             @if (! ($staySelectedSummary['is_free'] ?? false) && count($acceptedMethods) > 0)
                                 <div>
@@ -1692,6 +1714,22 @@
                                 <p class="mt-1 text-xs font-semibold text-slot-danger-fg">{{ $message }}</p>
                             @enderror
                         </div>
+                        <div>
+                            <label for="mobile-special-instructions" class="block text-xs font-semibold text-myres-charcoal">
+                                Special Instructions <span class="font-normal text-myres-muted">(Optional)</span>
+                            </label>
+                            <textarea
+                                id="mobile-special-instructions"
+                                rows="2"
+                                maxlength="500"
+                                wire:model="specialInstructions"
+                                placeholder="e.g., Need extra rackets or arriving 10 mins early"
+                                class="mt-1 w-full rounded-xl border border-myres-border bg-myres-subtle px-3.5 py-2 text-sm text-myres-charcoal placeholder:text-myres-muted/55 focus:border-myres-accent focus:bg-myres-surface focus:outline-none"
+                            ></textarea>
+                            @error('specialInstructions')
+                                <p class="mt-1 text-xs font-semibold text-slot-danger-fg">{{ $message }}</p>
+                            @enderror
+                        </div>
                         @if (! $isFreeSelection && count($acceptedMethods) > 0)
                             <div>
                                 <span class="block text-xs font-semibold text-myres-charcoal">Payment Method (Direct to Business)</span>
@@ -1821,4 +1859,6 @@
             </div>
         @endif
     </section>
+
+    <livewire:public.business-chat-widget :business="$business" :wire:key="'chat-biz-'.$business->id" />
 </div>

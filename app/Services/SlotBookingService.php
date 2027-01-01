@@ -131,6 +131,7 @@ class SlotBookingService
         string $phone,
         array $requestedSlots,
         PaymentMethod $paymentMethod = PaymentMethod::GCash,
+        ?string $specialInstructions = null,
     ): Booking {
         if (! $business->isAcceptingPublicBookings()) {
             throw new InvalidSlotRequestException('This business is currently not accepting online reservations.');
@@ -146,6 +147,8 @@ class SlotBookingService
         }
 
         $normalizedPhone = PhoneNormalizer::normalize($phone);
+        $cleanInstructions = $specialInstructions !== null ? mb_substr(trim($specialInstructions), 0, 500) : '';
+        $cleanInstructions = $cleanInstructions !== '' ? $cleanInstructions : null;
 
         if ($requestedSlots === []) {
             throw new InvalidSlotRequestException('Select at least one available time slot.');
@@ -156,6 +159,7 @@ class SlotBookingService
                 $business,
                 $cleanName,
                 $normalizedPhone,
+                $cleanInstructions,
                 $requestedSlots,
                 $paymentMethod,
             ): Booking {
@@ -274,6 +278,7 @@ class SlotBookingService
                     'business_id' => $business->id,
                     'customer_name' => $cleanName,
                     'phone' => $normalizedPhone,
+                    'special_instructions' => $cleanInstructions,
                     'booking_type' => BookingType::Standard,
                     'status' => $isFreeReservation ? BookingStatus::Confirmed : BookingStatus::PendingVerification,
                     'queue_position' => null,
@@ -395,15 +400,19 @@ class SlotBookingService
         Booking $booking,
         string $proofPath,
         ?PaymentMethod $paymentMethod = null,
+        ?string $paymentProofNote = null,
     ): Booking {
         $cleanProofPath = trim($proofPath);
         if ($cleanProofPath === '') {
             throw new InvalidBookingStateException('Please upload a screenshot of your online payment receipt.');
         }
 
+        $cleanProofNote = $paymentProofNote !== null ? mb_substr(trim($paymentProofNote), 0, 500) : '';
+        $cleanProofNote = $cleanProofNote !== '' ? $cleanProofNote : null;
+
         $sessionIds = $this->linkedOpenPlaySessionIds($booking);
 
-        $result = DB::transaction(function () use ($booking, $cleanProofPath, $paymentMethod, $sessionIds): ?Booking {
+        $result = DB::transaction(function () use ($booking, $cleanProofPath, $paymentMethod, $cleanProofNote, $sessionIds): ?Booking {
             $openPlayContext = $this->lockLinkedOpenPlayContext($booking->id, $sessionIds);
             $lockedRegs = $openPlayContext['registrations'];
 
@@ -447,6 +456,7 @@ class SlotBookingService
                 $locked->update([
                     'payment_method' => $resolvedMethod,
                     'payment_proof_path' => $cleanProofPath,
+                    'payment_proof_note' => $cleanProofNote,
                     'payment_submitted_at' => now(),
                     'payment_verified_at' => now(),
                     'payment_verified_by_user_id' => null,
@@ -513,6 +523,7 @@ class SlotBookingService
             $locked->update([
                 'payment_method' => $resolvedMethod,
                 'payment_proof_path' => $cleanProofPath,
+                'payment_proof_note' => $cleanProofNote,
                 'payment_submitted_at' => now(),
                 'hold_expires_at' => null,
             ]);

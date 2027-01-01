@@ -238,6 +238,8 @@ class SlotAvailabilityService
                         'booking_code' => $activeBooking->booking_code,
                         'customer_name' => $activeBooking->customer_name,
                         'phone' => $activeBooking->phone,
+                        'special_instructions' => $activeBooking->special_instructions,
+                        'payment_proof_note' => $activeBooking->payment_proof_note,
                         'status' => $activeBooking->status->value,
                         'booking_type' => $activeBooking->booking_type->value,
                         'payment_method' => $activeBooking->payment_method->value,
@@ -959,6 +961,8 @@ class SlotAvailabilityService
                 'can_extend' => in_array($stay->booking_mode, [PricingModel::PerDay, PricingModel::PerMonth], true)
                     && in_array($stay->status, [BookingStatus::Confirmed, BookingStatus::CheckedIn], true),
                 'has_payment_proof' => is_string($stay->payment_proof_path) && $stay->payment_proof_path !== '',
+                'special_instructions' => $stay->special_instructions,
+                'payment_proof_note' => $stay->payment_proof_note,
                 'payment_submitted_at' => $stay->payment_submitted_at?->toIso8601String(),
                 'verification_badge' => $stay->paymentVerificationBadge(),
                 'is_active_now' => $stay->status === BookingStatus::CheckedIn

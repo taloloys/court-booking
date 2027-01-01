@@ -109,7 +109,7 @@
                         <input
                             id="business-search-input"
                             type="text"
-                            wire:model.live.debounce.250ms="search"
+                            wire:model.live.debounce.350ms="search"
                             autocomplete="off"
                             placeholder="Try 'court 2-5pm on Dec. 15, 2026' or 'salon 2pm on 12-15-2026'…"
                             aria-label="Search what, when, and what time to reserve"
@@ -638,13 +638,25 @@
                                             @endif
                                         </div>
                                     </div>
-                                    <x-myres.button
-                                        variant="{{ $hasDirectSchedule && ! $isSetupPending && $openSlots > 0 ? 'primary' : 'secondary' }}"
-                                        :href="route('businesses.show', array_merge(['business' => $business->slug], $bookingLinkParams))"
-                                        :arrow="true"
-                                    >
-                                        {{ $isSetupPending ? 'View Venue' : ($hasDirectSchedule && $openSlots > 0 ? 'Reserve Now' : 'View Slots') }}
-                                    </x-myres.button>
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <button
+                                            type="button"
+                                            wire:click="openContactModal({{ $business->id }})"
+                                            class="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[12px] border border-myres-border bg-myres-surface px-3.5 text-xs font-bold text-myres-charcoal transition hover:border-myres-accent hover:text-myres-accent"
+                                        >
+                                            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                                            </svg>
+                                            <span>Contact Owner</span>
+                                        </button>
+                                        <x-myres.button
+                                            variant="{{ $hasDirectSchedule && ! $isSetupPending && $openSlots > 0 ? 'primary' : 'secondary' }}"
+                                            :href="route('businesses.show', array_merge(['business' => $business->slug], $bookingLinkParams))"
+                                            :arrow="true"
+                                        >
+                                            {{ $isSetupPending ? 'View Venue' : ($hasDirectSchedule && $openSlots > 0 ? 'Reserve Now' : 'View Slots') }}
+                                        </x-myres.button>
+                                    </div>
                                 </div>
                             </article>
                         @endforeach
@@ -807,6 +819,73 @@
             </div>
         </div>
     </section>
+
+    {{-- Contact Owner & Direct Chat Modal --}}
+    @if ($contactBusiness)
+        <div
+            class="myres-modal-backdrop fixed inset-0 z-50 flex items-end justify-center bg-myres-ink-deep/75 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+            wire:click.self="closeContactModal"
+            x-on:keydown.escape.window="$wire.closeContactModal()"
+        >
+            <div
+                class="myres-sheet-enter max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-[28px] border border-myres-border bg-myres-surface p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[var(--shadow-myres-float)] sm:rounded-[28px] sm:p-6"
+                role="dialog"
+                aria-modal="true"
+                aria-label="Contact {{ $contactBusiness->name }}"
+            >
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <span class="font-mono text-[10px] font-bold tracking-[0.08em] text-myres-accent uppercase">Contact Owner</span>
+                        <h3 class="font-display mt-0.5 text-xl font-bold text-myres-ink">{{ $contactBusiness->name }}</h3>
+                        <p class="mt-0.5 text-xs text-myres-muted">{{ $contactBusiness->address }}</p>
+                    </div>
+                    <button
+                        type="button"
+                        wire:click="closeContactModal"
+                        class="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-myres-border bg-myres-subtle text-myres-charcoal hover:border-myres-accent hover:text-myres-ink"
+                        aria-label="Close"
+                    >
+                        <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15"/></svg>
+                    </button>
+                </div>
+
+                <div class="mt-4 rounded-2xl border border-myres-border bg-myres-subtle/75 p-3.5">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <div class="font-mono text-[10px] font-bold tracking-wider text-myres-muted uppercase">Owner / Front Desk Mobile</div>
+                            <div class="mt-0.5 font-mono text-base font-bold text-myres-ink tabular-nums">{{ $contactBusiness->contact_phone ?: 'Not listed' }}</div>
+                            <div class="mt-0.5 text-[11px] text-myres-muted">Open {{ $contactBusiness->formattedOperatingHours() }}</div>
+                        </div>
+                        @if ($contactBusiness->contact_phone)
+                            <div class="flex items-center gap-2">
+                                <button
+                                    type="button"
+                                    data-copy-text="{{ $contactBusiness->contact_phone }}"
+                                    class="min-h-10 cursor-pointer rounded-xl border border-myres-border bg-myres-surface px-3 text-xs font-bold text-myres-charcoal hover:border-myres-accent hover:text-myres-accent"
+                                >
+                                    Copy
+                                </button>
+                                <a
+                                    href="tel:{{ $contactBusiness->contact_phone }}"
+                                    class="inline-flex min-h-10 items-center rounded-xl bg-myres-ink px-3.5 text-xs font-bold text-white hover:opacity-90"
+                                >
+                                    Call / SMS
+                                </a>
+                            </div>
+                        @endif
+                    </div>
+                </div>
+
+                <div class="mt-4">
+                    <livewire:public.business-chat-widget
+                        :business="$contactBusiness"
+                        :inline="true"
+                        :wire:key="'dir-contact-chat-'.$contactBusiness->id"
+                    />
+                </div>
+            </div>
+        </div>
+    @endif
 
     {{-- =====================================================================
          BAND 3: WARM LINEN UTILITY BAND — ALREADY BOOKED? FIND MY BOOKING PASS

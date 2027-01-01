@@ -2048,3 +2048,38 @@ html.myres-entered .myres-hero-beat-3 {
         break-inside: avoid;
     }
 }
+
+@keyframes myres-chat-shake {
+    0%, 68%, 100% {
+        transform: translate3d(0, 0, 0) rotate(0deg);
+    }
+    72% {
+        transform: translate3d(-3px, 0, 0) rotate(-3deg);
+    }
+    76% {
+        transform: translate3d(3px, 0, 0) rotate(3deg);
+    }
+    80% {
+        transform: translate3d(-3px, 0, 0) rotate(-2deg);
+    }
+    84% {
+        transform: translate3d(3px, 0, 0) rotate(2deg);
+    }
+    88% {
+        transform: translate3d(-2px, 0, 0) rotate(-1deg);
+    }
+    92% {
+        transform: translate3d(0, 0, 0) rotate(0deg);
+    }
+}
+
+.myres-chat-attention {
+    animation: myres-chat-shake 2.4s ease-in-out infinite;
+    will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .myres-chat-attention {
+        animation: none !important;
+    }
+}

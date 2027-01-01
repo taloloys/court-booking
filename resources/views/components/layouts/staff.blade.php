@@ -7,15 +7,16 @@
 ])
 
 @php
+    $portal = request()->routeIs('admin.*') ? 'admin' : $portal;
     $authUser = auth()->user();
     $isStaffUser = $authUser?->isBusinessStaff() ?? false;
     $isOwnerOrAdmin = $authUser?->isBusinessOwner() || $authUser?->isSuperAdmin();
     $canCheckInNav = $authUser?->hasStaffPermission(\App\Enums\StaffPermission::CheckIn) ?? false;
     $resolvedRoleLabel = $roleLabel ?? ($authUser?->role?->label() ?? ($portal === 'admin' ? 'Super Admin' : 'Business Owner'));
-    $resolvedBusiness = $authUser?->business;
+    $resolvedBusiness = $portal === 'admin' ? null : $authUser?->business;
     $canOpenPlayNav = ($resolvedBusiness?->supportsOpenPlay() ?? false)
         && ($authUser?->hasStaffPermission(\App\Enums\StaffPermission::HostOpenPlay) ?? false);
-    $resolvedBusinessName = $businessName ?? ($resolvedBusiness?->name ?? ($portal === 'admin' ? 'All Partner Businesses' : 'Partner Business'));
+    $resolvedBusinessName = $businessName ?? ($portal === 'admin' ? 'All Partner Businesses' : ($resolvedBusiness?->name ?? 'Partner Business'));
     $resolvedSubBadge = $isOwnerOrAdmin
         ? ($subscriptionBadge ?? ($portal === 'owner' && $resolvedBusiness ? $resolvedBusiness->subscriptionBadgeText() : null))
         : null;
@@ -26,6 +27,7 @@
         request()->routeIs('admin.businesses') => 'Businesses & SaaS Cutoffs',
         request()->routeIs('admin.categories') => 'Business Categories',
         request()->routeIs('admin.reports') => 'Reports & Billing',
+        request()->routeIs('admin.messages') => 'Partner Messages',
         request()->routeIs('admin.profile') => 'Account & Profile',
         default => 'Operations Monitor',
     };
@@ -181,6 +183,22 @@
                                 </li>
                             @endif
                             @if ($resolvedBusiness)
+                                @php
+                                    $ownerChatUnread = app(\App\Services\ChatService::class)->unreadCountForBusiness($resolvedBusiness->id);
+                                @endphp
+                                <li>
+                                    <a href="{{ route('owner.messages') }}" class="myres-sidebar-link relative flex min-h-11 items-center justify-between rounded-[12px] px-3 text-sm font-semibold {{ request()->routeIs('owner.messages') ? 'bg-myres-ink text-white font-bold shadow-xs dark:bg-myres-accent' : 'text-myres-muted hover:bg-myres-subtle hover:text-myres-ink' }}">
+                                        <span class="inline-flex items-center gap-2.5">
+                                            <svg class="h-4 w-4 {{ request()->routeIs('owner.messages') ? 'text-myres-accent-light dark:text-white' : 'text-myres-accent' }}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                <path d="M17 12.5a1.5 1.5 0 0 1-1.5 1.5H6l-3 3V4.5A1.5 1.5 0 0 1 4.5 3h11A1.5 1.5 0 0 1 17 4.5v8Z"/>
+                                            </svg>
+                                            <span>Messages</span>
+                                        </span>
+                                        @if ($ownerChatUnread > 0)
+                                            <span class="rounded-full bg-red-600 px-2 py-0.5 font-mono text-[10px] font-bold text-white tabular-nums">{{ $ownerChatUnread }}</span>
+                                        @endif
+                                    </a>
+                                </li>
                                 <li>
                                     <a href="{{ route('businesses.show', ['business' => $resolvedBusiness->slug]) }}" class="myres-sidebar-link relative flex min-h-11 items-center justify-between rounded-[12px] px-3 text-sm font-semibold text-myres-muted hover:bg-myres-subtle hover:text-myres-ink">
                                         <span class="inline-flex items-center gap-2.5">
@@ -251,6 +269,22 @@
                                         </svg>
                                         <span>Categories</span>
                                     </span>
+                                </a>
+                            </li>
+                            @php
+                                $adminChatUnread = app(\App\Services\ChatService::class)->unreadCountForAdmin();
+                            @endphp
+                            <li>
+                                <a href="{{ route('admin.messages') }}" class="myres-sidebar-link relative flex min-h-11 items-center justify-between rounded-[12px] px-3 text-sm font-semibold {{ request()->routeIs('admin.messages') ? 'bg-myres-ink text-white font-bold shadow-xs dark:bg-myres-accent' : 'text-myres-muted hover:bg-myres-subtle hover:text-myres-ink' }}">
+                                    <span class="inline-flex items-center gap-2.5">
+                                        <svg class="h-4 w-4 {{ request()->routeIs('admin.messages') ? 'text-myres-accent-light dark:text-white' : 'text-myres-accent' }}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <path d="M17 12.5a1.5 1.5 0 0 1-1.5 1.5H6l-3 3V4.5A1.5 1.5 0 0 1 4.5 3h11A1.5 1.5 0 0 1 17 4.5v8Z"/>
+                                        </svg>
+                                        <span>Partner Messages</span>
+                                    </span>
+                                    @if ($adminChatUnread > 0)
+                                        <span class="rounded-full bg-red-600 px-2 py-0.5 font-mono text-[10px] font-bold text-white tabular-nums">{{ $adminChatUnread }}</span>
+                                    @endif
                                 </a>
                             </li>
                             <li>
@@ -581,5 +615,11 @@
             </nav>
         </div>
     </div>
+
+    @if ($authUser?->isSuperAdmin() && ! request()->routeIs('admin.messages'))
+        <livewire:admin.admin-chat-widget :wire:key="'admin-float-chat'" />
+    @elseif ($portal === 'owner' && $resolvedBusiness && ! request()->routeIs('owner.messages'))
+        <livewire:owner.owner-chat-widget :business="$resolvedBusiness" :wire:key="'owner-float-chat-'.$resolvedBusiness->id" />
+    @endif
 </body>
 </html>

@@ -1061,6 +1061,8 @@ class OwnerAgenda extends Component
                         'id' => $opBooking->id,
                         'booking_code' => $opBooking->booking_code,
                         'customer_name' => $opBooking->customer_name,
+                        'special_instructions' => $opBooking->special_instructions,
+                        'payment_proof_note' => $opBooking->payment_proof_note,
                         'has_payment_proof' => is_string($opBooking->payment_proof_path) && $opBooking->payment_proof_path !== '',
                     ],
                     'slot_count' => 1,
